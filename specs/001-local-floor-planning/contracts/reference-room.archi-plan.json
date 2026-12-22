@@ -1,0 +1,154 @@
+{
+  "format": "archi-plan",
+  "version": 1,
+  "unit": "mm",
+  "project": {
+    "id": "reference-room",
+    "name": "Reference Room",
+    "level": {
+      "id": "ground",
+      "name": "Ground Floor",
+      "elevationMm": 0,
+      "walls": [
+        {
+          "id": "wall-south",
+          "thicknessMm": 150,
+          "heightMm": 2700,
+          "reference": {
+            "kind": "room-side",
+            "startCornerId": "sw",
+            "endCornerId": "se",
+            "measurement": {
+              "enteredMm": 4000,
+              "status": "confirmed"
+            }
+          }
+        },
+        {
+          "id": "wall-east",
+          "thicknessMm": 150,
+          "heightMm": 2700,
+          "reference": {
+            "kind": "room-side",
+            "startCornerId": "se",
+            "endCornerId": "ne",
+            "measurement": {
+              "enteredMm": 5000,
+              "status": "confirmed"
+            }
+          }
+        },
+        {
+          "id": "wall-north",
+          "thicknessMm": 150,
+          "heightMm": 2700,
+          "reference": {
+            "kind": "room-side",
+            "startCornerId": "ne",
+            "endCornerId": "nw",
+            "measurement": {
+              "enteredMm": 4000,
+              "status": "confirmed"
+            }
+          }
+        },
+        {
+          "id": "wall-west",
+          "thicknessMm": 150,
+          "heightMm": 2700,
+          "reference": {
+            "kind": "room-side",
+            "startCornerId": "nw",
+            "endCornerId": "sw",
+            "measurement": {
+              "enteredMm": 5000,
+              "status": "confirmed"
+            }
+          }
+        }
+      ],
+      "openings": [
+        {
+          "id": "door-entry",
+          "kind": "door",
+          "wallId": "wall-south",
+          "offsetMm": 900,
+          "widthMm": 900,
+          "heightMm": 2100,
+          "sillMm": 0
+        },
+        {
+          "id": "window-east",
+          "kind": "window",
+          "wallId": "wall-east",
+          "offsetMm": 1500,
+          "widthMm": 1200,
+          "heightMm": 1000,
+          "sillMm": 1000
+        }
+      ],
+      "furniture": [
+        {
+          "id": "table",
+          "kind": "table",
+          "position": {
+            "xMm": 1700,
+            "yMm": 2600
+          },
+          "widthMm": 1400,
+          "depthMm": 800,
+          "heightMm": 740,
+          "rotationMilliDegrees": 30000
+        },
+        {
+          "id": "chair",
+          "kind": "chair",
+          "position": {
+            "xMm": 900,
+            "yMm": 3000
+          },
+          "widthMm": 500,
+          "depthMm": 520,
+          "heightMm": 850,
+          "rotationMilliDegrees": 90000
+        }
+      ],
+      "roomOutline": {
+        "corners": [
+          {
+            "id": "sw",
+            "position": {
+              "xMm": 0,
+              "yMm": 0
+            },
+            "rightAngle": true
+          },
+          {
+            "id": "se",
+            "position": {
+              "xMm": 4000,
+              "yMm": 0
+            },
+            "rightAngle": true
+          },
+          {
+            "id": "ne",
+            "position": {
+              "xMm": 4000,
+              "yMm": 5000
+            },
+            "rightAngle": true
+          },
+          {
+            "id": "nw",
+            "position": {
+              "xMm": 0,
+              "yMm": 5000
+            },
+            "rightAngle": true
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,438 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Archi Plan JSON v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "unit",
+    "project"
+  ],
+  "properties": {
+    "format": {
+      "const": "archi-plan"
+    },
+    "version": {
+      "const": 2
+    },
+    "unit": {
+      "const": "mm"
+    },
+    "project": {
+      "$ref": "#/$defs/project"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "coordinate": {
+      "type": "number",
+      "minimum": -1000000,
+      "maximum": 1000000,
+      "description": "Millimetres on a 0.001 mm grid. Check grid alignment during semantic validation."
+    },
+    "dimension": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "offset": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3000000
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "xMm",
+        "yMm"
+      ],
+      "properties": {
+        "xMm": {
+          "$ref": "#/$defs/coordinate"
+        },
+        "yMm": {
+          "$ref": "#/$defs/coordinate"
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "level"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        }
+      }
+    },
+    "level": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "elevationMm",
+        "walls",
+        "openings",
+        "furniture",
+        "junctions",
+        "roomBoundary"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/label"
+        },
+        "elevationMm": {
+          "const": 0
+        },
+        "walls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/wall"
+          }
+        },
+        "openings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/opening"
+          }
+        },
+        "furniture": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/furniture"
+          }
+        },
+        "junctions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/junction"
+          }
+        },
+        "roomBoundary": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "wallIds"
+              ],
+              "properties": {
+                "wallIds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "minItems": 3,
+                  "uniqueItems": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "wall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "start",
+        "end",
+        "profile",
+        "boundaryMember",
+        "thicknessMm",
+        "heightMm",
+        "measurement"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "start": {
+          "$ref": "#/$defs/wallEnd"
+        },
+        "end": {
+          "$ref": "#/$defs/wallEnd"
+        },
+        "profile": {
+          "enum": [
+            "inside-face",
+            "centreline"
+          ]
+        },
+        "boundaryMember": {
+          "type": "boolean"
+        },
+        "thicknessMm": {
+          "$ref": "#/$defs/dimension"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/dimension"
+        },
+        "measurement": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/measurement"
+            }
+          ]
+        }
+      }
+    },
+    "opening": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "wallId",
+        "offsetMm",
+        "widthMm",
+        "heightMm",
+        "sillMm"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "door",
+            "window"
+          ]
+        },
+        "wallId": {
+          "$ref": "#/$defs/id"
+        },
+        "offsetMm": {
+          "$ref": "#/$defs/offset"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/dimension"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/dimension"
+        },
+        "sillMm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "door"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "sillMm": {
+            "const": 0
+          }
+        }
+      }
+    },
+    "furniture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "position",
+        "widthMm",
+        "depthMm",
+        "heightMm",
+        "rotationMilliDegrees"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "$ref": "#/$defs/id"
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/dimension"
+        },
+        "depthMm": {
+          "$ref": "#/$defs/dimension"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/dimension"
+        },
+        "rotationMilliDegrees": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 359999
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enteredMm",
+        "status"
+      ],
+      "properties": {
+        "enteredMm": {
+          "$ref": "#/$defs/offset",
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "confirmed",
+            "recheck"
+          ]
+        }
+      }
+    },
+    "junction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "rightAngle",
+        "anchor"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "rightAngle": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "point"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "point"
+                },
+                "point": {
+                  "$ref": "#/$defs/point"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "hostWallIds",
+                "face",
+                "referenceEnd",
+                "distanceMm"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "face"
+                },
+                "hostWallIds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "face": {
+                  "enum": [
+                    "left",
+                    "right"
+                  ]
+                },
+                "referenceEnd": {
+                  "enum": [
+                    "start",
+                    "end"
+                  ]
+                },
+                "distanceMm": {
+                  "$ref": "#/$defs/offset"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "wallEnd": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "junctionId"
+      ],
+      "properties": {
+        "junctionId": {
+          "$ref": "#/$defs/id"
+        },
+        "contact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "hostWallIds",
+            "face"
+          ],
+          "properties": {
+            "hostWallIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "face": {
+              "enum": [
+                "left",
+                "right"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
