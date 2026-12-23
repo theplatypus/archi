@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-23. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: everything a machine can check passes. Three checks need a person, at the end of this page.
+**Status**: everything passes except the timing with two people new to Archi, which is still to do.
 
 ## Success criteria
 
@@ -14,7 +14,7 @@
 | SC-005: a plan of 50 walls keeps up, within 50 ms | Pass | `speed.spec.ts`, on this computer |
 | SC-006: 10,000 random edits | Pass | `long-session.test.ts`: 10,000 changes in one session, all undone and redone |
 | SC-007: projects reopen the same, offline | Pass | `random-edits.test.ts`, `files.spec.ts`, and the steps below |
-| SC-008: feels like the mockup | **To do** | The project owner, below |
+| SC-008: feels like the mockup | Pass | The project owner, below |
 
 ## Shared layer
 
@@ -44,7 +44,7 @@ Both gave the same results.
 | Step | Result | Seen |
 | --- | --- | --- |
 | 1, 2 | Pass | The unsaved mark appears |
-| 3, 4 | **To confirm** | Tests replace the system's window with a stand-in. Writing and updating the same file pass with it |
+| 3, 4 | Pass | Confirmed by the project owner with the system's window. Tests cover the rest with a stand-in |
 | 5 | Pass | Saved to disk as a download and reopened: same plan, and saving again gives an identical file |
 | 6 | Pass | The browser warns |
 | 7 | Pass | 31.7 m² kitchen, 47.7 m² living room, left wall locked |
@@ -64,8 +64,8 @@ Both gave the same results.
 ## Left for people
 
 1. **Save window** (T088): in Chrome or Edge, save a plan, change it, and save again. The second time, no window
-   opens. Result:
+   opens. Result: good, confirmed by the project owner on 2026-12-23.
 2. **Mockup** (T089, SC-008): the 11 points of "Behaviour to keep" in [design/README.md](../../design/README.md).
-   Result:
+   Result: good, confirmed by the project owner on 2026-12-23, with no differences reported.
 3. **Two people new to Archi** (T090). An L-shaped home with given outside sizes in under 2 minutes, then a measured
-   home of 4 rooms, each inside size within 1 cm, in under 10 minutes. Results:
+   home of 4 rooms, each inside size within 1 cm, in under 10 minutes. Results: to do.
