@@ -17,4 +17,7 @@ test("10,000 edits in a row, on one plan and in one session", { timeout: 30_000 
     { numRuns: 1, endOnFailure: true },
   );
   expect(seen.changed).toBeGreaterThanOrEqual(10_000);
+  // SC-004 of doors-and-windows: walls and openings are mixed.
+  expect(seen.placed + seen.slid + seen.resized).toBeGreaterThan(1_000);
+  expect(seen.kept).toBeGreaterThan(2_000);
 });

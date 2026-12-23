@@ -29,7 +29,7 @@ wall to the middle of the opening.
 | Name | Change |
 | --- | --- |
 | `describe-plan` | Also lists each opening with its fields and its distance to the neighbour on each side, and the free stretches of each wall |
-| `split-wall` | Openings stay in place, in the half where they are. Refused inside an opening |
+| `split-wall` | Openings stay in place, in the half where they are. Refused inside an opening, and as too short within 80 mm of an end, even a millimetre from it |
 | `delete-walls` | Deletes the openings of these walls too |
 | `start-plan` | The new plan has no openings |
 

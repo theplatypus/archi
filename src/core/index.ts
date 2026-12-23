@@ -12,8 +12,9 @@ export {
 export { type Reading, readProject, writeProject } from "./format";
 export { formatArea, formatLength, readLength } from "./units";
 export { type Computed, computed } from "./plan/computed";
-export type { Corner, NamedRoom, Plan, Reference, Shape, Wall, WallKind } from "./plan/model";
-export { LIMITS, THICKNESS, cornerOf, directionOf, distanceAlong, endsOf, isFree, otherEnd, reach, samePlan, wallOf, wallsAt } from "./plan/model";
+export type { Corner, Door, DoorType, NamedRoom, Opening, Plan, Reference, Shape, Wall, WallKind } from "./plan/model";
+export { LIMITS, THICKNESS, USUAL_SIZES, cornerOf, directionOf, distanceAlong, endsOf, isFree, otherEnd, reach, samePlan, wallOf, wallsAt } from "./plan/model";
+export { type Space, edgesOf, freeSpaces, nearestPlace, spaceOf } from "./plan/openings";
 export { type Angle, type Joint, type Outline, angleAt, angleBeside } from "./plan/outlines";
 export { DEFAULT_ROOM_NAME, type Face, type Room } from "./plan/rooms";
 export { REASONS } from "./plan/rules";

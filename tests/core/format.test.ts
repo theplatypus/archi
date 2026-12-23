@@ -4,9 +4,10 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { type Plan, computed, readProject, samePlan, writeProject } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
-import { LEFT, partitioned, withLock } from "./build";
+import { LEFT, TOP, partitioned, withLock, withOpening } from "./build";
 
-const contracts = resolve(import.meta.dirname, "../../specs/001-draw-and-reshape/contracts");
+const contracts = resolve(import.meta.dirname, "../../specs/002-doors-and-windows/contracts");
+const earlier = readFileSync(resolve(contracts, "../../001-draw-and-reshape/contracts/example.archi"), "utf8");
 const example = readFileSync(resolve(contracts, "example.archi"), "utf8");
 const schema = z.fromJSONSchema(JSON.parse(readFileSync(resolve(contracts, "project-file.schema.json"), "utf8")));
 
@@ -21,6 +22,7 @@ describe("saving and opening", () => {
     ["the L-shape", startingPlan("l-shape")],
     ["a blank plan", startingPlan("blank")],
     ["a partition, a lock, a long number and a strange name", awkward],
+    ["a door, a window and a plain opening", withOpening(withOpening(withOpening(awkward, "o1", TOP, 2_000 / 3 + 1_000, "door"), "o2", TOP, 5_000.123_456), "o3", LEFT, 4_000, "plain")],
   ])("%s comes back identical, and matches the documented schema", (_name, plan) => {
     const text = writeProject(plan);
     expect(schema.safeParse(JSON.parse(text)).success).toBe(true);
@@ -34,6 +36,7 @@ describe("saving and opening", () => {
     if (!("plan" in reading)) throw new Error(reading.problem);
     expect(writeProject(reading.plan)).toBe(example);
     expect(reading.plan.walls.get("w4")?.locked).toBe(true);
+    expect([...reading.plan.openings.values()].map((opening) => (opening.kind === "door" ? opening.type : opening.kind))).toEqual(["single", "sliding", "double", "window", "window", "plain"]);
     const rooms = computed(reading.plan).rooms.map(({ name, area }) => [name, (area / 1e6).toFixed(1)]);
     expect(rooms).toEqual(expect.arrayContaining([["Kitchen", "31.7"], ["Living room", "47.7"]]));
   });
@@ -46,6 +49,7 @@ type Item = Record<string, unknown>;
 interface Content extends Item {
   corners: Item[];
   walls: Item[];
+  openings: Item[];
   rooms: Item[];
 }
 
@@ -55,7 +59,7 @@ function broken(change: (content: Content) => void): string {
   change(content);
   return JSON.stringify(content);
 }
-const set = (list: "corners" | "walls" | "rooms", index: number, values: Item) =>
+const set = (list: "corners" | "walls" | "openings" | "rooms", index: number, values: Item) =>
   broken((content) => Object.assign(content[list][index] ?? {}, values));
 
 describe("refusals", () => {
@@ -72,9 +76,13 @@ describe("refusals", () => {
     expect(readProject(text)).toEqual({ problem: NOT_A_PROJECT });
   });
 
-  test.each([0, 2, 99])("format %d isn't supported, whatever else is in the file", (version) => {
-    const problem = `This project uses format ${version}. This version of Archi opens format 1.`;
+  test.each([0, 1, 99])("format %d isn't supported, whatever else is in the file", (version) => {
+    const problem = `This project uses format ${version}. This version of Archi opens format 2.`;
     expect(readProject(broken((content) => Object.assign(content, { version, corners: "new" })))).toEqual({ problem });
+  });
+
+  test("a project of the first format isn't supported", () => {
+    expect(readProject(earlier)).toEqual({ problem: "This project uses format 1. This version of Archi opens format 2." });
   });
 
   test.each([
@@ -92,6 +100,19 @@ describe("refusals", () => {
     ["an id that isn't allowed", set("corners", 0, { id: "Corner 1" })],
     ["a position too far away", set("corners", 0, { x: 10_000_001 })],
     ["a position that isn't a number", example.replace('"x": 0,', '"x": 1e999,')],
+    ["no list of openings", broken((content) => delete (content as Item)["openings"])],
+    ["an opening past the end of its wall", set("openings", 3, { at: 9_500 })],
+    ["an opening in the place of a partition", set("openings", 3, { at: 4_000 })],
+    ["an opening over another one", set("openings", 5, { at: 5_500 })],
+    ["an opening without its wall", set("openings", 0, { wall: "w9" })],
+    ["two openings with one id", set("openings", 1, { id: "o1" })],
+    ["a window with hinges", set("openings", 3, { hinges: "start" })],
+    ["a door above the floor", set("openings", 0, { aboveFloor: 100 })],
+    ["a door without a type", broken(({ openings }) => delete openings[0]?.["type"])],
+    ["an unknown kind of opening", set("openings", 5, { kind: "hatch" })],
+    ["a locked opening", set("openings", 5, { locked: true })],
+    ["an opening that is too narrow", set("openings", 5, { width: 299 })],
+    ["an opening that is too high", set("openings", 5, { height: 10_001 })],
     ["an empty room name", set("rooms", 0, { name: "" })],
     ["a long room name", set("rooms", 0, { name: "x".repeat(61) })],
     ["two corners with one id", set("corners", 1, { id: "c1" })],

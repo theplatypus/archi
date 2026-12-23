@@ -6,7 +6,7 @@ export const deleteWalls = defineCommand({
   name: "delete-walls",
   title: "Delete walls",
   description:
-    "Deletes walls, and the corners that are left without a wall. Walls that were attached along a deleted one stay " +
+    "Deletes walls with their openings, and the corners that are left without a wall. Walls that were attached along a deleted one stay " +
     "where they are, with a free end. A room that loses a wall opens or becomes part of its neighbour.",
   capability: "delete",
   input: z.strictObject({ walls: z.array(id).min(1) }),
@@ -23,6 +23,7 @@ export const deleteWalls = defineCommand({
       const isAttached = corner.attachedTo === undefined || walls.has(corner.attachedTo);
       corners.set(name, isAttached ? corner : { id: name, x: corner.x, y: corner.y });
     }
-    return { plan: { ...plan, corners, walls } };
+    const openings = new Map([...plan.openings].filter(([, opening]) => walls.has(opening.wall)));
+    return { plan: { ...plan, corners, walls, openings } };
   },
 });

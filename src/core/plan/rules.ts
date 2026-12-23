@@ -1,6 +1,7 @@
 // Is this plan possible, and if not, why? See "Rules for a possible plan" in data-model.md.
 import { computed } from "./computed";
 import { LIMITS, type Plan, type Wall, cornerOf, directionOf, distanceAlong, endsOf, otherEnd, wallOf } from "./model";
+import { openingProblem } from "./openings";
 import { type Point, cross, distance, dot, length, rightOf, subtract, unit } from "./vector";
 
 export const REASONS = {
@@ -11,11 +12,17 @@ export const REASONS = {
   "no-space": "No space left",
   locked: "Locked wall",
   "no-fit": "That length doesn't fit here",
+  "no-space-door": "No space for the door",
+  "no-space-window": "No space for the window",
+  "no-space-plain": "No space for the opening",
+  "in-the-way": "There is an opening here",
 } as const;
 
 export interface Problem {
   readonly reason: keyof typeof REASONS;
   readonly wall: string;
+  /** The opening that is the cause, if one is. */
+  readonly opening?: string;
 }
 
 const TOUCHING = 1;
@@ -28,7 +35,7 @@ export function problemIn(plan: Plan): Problem | undefined {
     const [start, end] = endsOf(plan, wall);
     if (!(distance(start, end) >= LIMITS.wallLength.min - 1e-6)) return { reason: "too-short", wall: wall.id };
   }
-  return attachmentProblem(plan) ?? pairProblem(plan, walls) ?? spaceProblem(plan);
+  return attachmentProblem(plan) ?? pairProblem(plan, walls) ?? spaceProblem(plan) ?? openingProblem(plan);
 }
 
 function attachmentProblem(plan: Plan): Problem | undefined {

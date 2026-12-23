@@ -72,7 +72,7 @@ const statusOf = ({ status }: Answer) => status;
 describe("an agent, without a screen", () => {
   test("finds every command, with a description and a JSON Schema", () => {
     const list = overWire(listCommands());
-    expect(list).toHaveLength(12);
+    expect(list).toHaveLength(16);
     for (const { name, title, description, capability, inputSchema } of list) {
       expect(name).toMatch(/^[a-z]+(-[a-z]+)*$/);
       expect(title).not.toBe("");

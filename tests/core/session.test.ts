@@ -136,6 +136,10 @@ describe("commands", () => {
       ["set-thickness", "edit"],
       ["set-locked", "lock"],
       ["delete-walls", "delete"],
+      ["place-opening", "edit"],
+      ["move-opening", "edit"],
+      ["set-opening", "edit"],
+      ["delete-openings", "delete"],
       ["name-room", "edit"],
     ]);
     for (const { title, description, inputSchema } of list) {

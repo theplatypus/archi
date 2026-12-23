@@ -36,7 +36,8 @@ which are the inside sizes shown on screen.
 the wall it is attached to, not at its face, so that case needs a second calculation.
 
 **Limit**: in very sharp corners, under about 20°, faces stop square at the corner. An opening may then touch the
-other wall by a little.
+other wall by a little. The same goes for a corner where three or more walls meet at small angles, and for two walls of
+different thickness that are almost in line, because their shapes overlap each other there.
 
 ## 3. How openings follow walls
 

@@ -1,5 +1,5 @@
 // Small helpers to describe plans in tests. Lengths in millimetres.
-import { type Corner, type Plan, type Wall, startingPlan } from "../../src/core/plan/model";
+import { type Corner, type Opening, type Plan, type Wall, startingPlan } from "../../src/core/plan/model";
 
 export const rectangle = startingPlan("rectangle");
 /** Walls of the starting rectangle. */
@@ -49,4 +49,16 @@ export function withLock(plan: Plan, id: string): Plan {
   const wall = plan.walls.get(id);
   if (!wall) throw new Error(id);
   return { ...plan, walls: new Map(plan.walls).set(id, { ...wall, locked: true }) };
+}
+
+/** With a window of 120 cm, a door of 90 cm that opens inside, or a plain opening of 90 cm. */
+export function withOpening(plan: Plan, id: string, wall: string, at: number, kind: Opening["kind"] = "window", width = kind === "window" ? 1_200 : 900): Plan {
+  const base = { id, wall, at, width };
+  const opening: Opening =
+    kind === "door"
+      ? { ...base, kind, height: 2_100, type: "single", hinges: "start", opensTo: "right" }
+      : kind === "window"
+        ? { ...base, kind, height: 1_200, aboveFloor: 900 }
+        : { ...base, kind, height: 2_100 };
+  return { ...plan, openings: new Map(plan.openings).set(id, opening) };
 }

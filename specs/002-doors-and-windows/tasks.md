@@ -34,7 +34,7 @@ is committed with the light tag `002-phase-N`. The first feature already uses th
 
 **Purpose**: A known starting point, to see later that walls feel and perform as before.
 
-- [ ] T001 Run all tests on the unchanged code and record the number of tests and the drag times of `tests/e2e/speed.spec.ts` in `specs/002-doors-and-windows/validation.md`
+- [X] T001 Run all tests on the unchanged code and record the number of tests and the drag times of `tests/e2e/speed.spec.ts` in `specs/002-doors-and-windows/validation.md`
 
 ---
 
@@ -44,26 +44,26 @@ is committed with the light tag `002-phase-N`. The first feature already uses th
 
 ### Tests
 
-- [ ] T002 [P] Write tests in `tests/core/openings.test.ts` for the computed items and the rules of `data-model.md`: free parts beside corners, partitions on one side and on both, thick and slanted walls, free ends, neighbours, nearest place, and one test per rule
-- [ ] T003 [P] Write tests in `tests/core/following.test.ts` for "Following walls" in `data-model.md`: place kept in the home, a wall that turns, pushed by a corner, by a partition, by a thickness and by another opening, a partition that goes past, nothing moved without need, no rounding left after going back and forth, and a connecting wall that holds an opening
-- [ ] T004 [P] Write tests in `tests/core/opening-commands.test.ts` for everything in `contracts/commands.md`: usual sizes, hinges by the nearest neighbour, inputs that don't fit the kind, exactly there or refused, `keeps`, usual widths when a door changes type, locked walls, splitting beside and inside an opening, deleting a wall with openings, and what `describe-plan` lists
-- [ ] T005 [P] Extend `tests/core/format.test.ts` for `contracts/project-file.md`: the example and the schema of this feature, identical plan after saving and opening, an opening outside its wall, over another one, on a missing wall or with fields of another kind refused as damaged, and the example of the first feature refused as format 1
+- [X] T002 [P] Write tests in `tests/core/openings.test.ts` for the computed items and the rules of `data-model.md`: free parts beside corners, partitions on one side and on both, thick and slanted walls, free ends, neighbours, nearest place, and one test per rule
+- [X] T003 [P] Write tests in `tests/core/following.test.ts` for "Following walls" in `data-model.md`: place kept in the home, a wall that turns, pushed by a corner, by a partition, by a thickness and by another opening, a partition that goes past, nothing moved without need, no rounding left after going back and forth, and a connecting wall that holds an opening
+- [X] T004 [P] Write tests in `tests/core/opening-commands.test.ts` for everything in `contracts/commands.md`: usual sizes, hinges by the nearest neighbour, inputs that don't fit the kind, exactly there or refused, `keeps`, usual widths when a door changes type, locked walls, splitting beside and inside an opening, deleting a wall with openings, and what `describe-plan` lists
+- [X] T005 [P] Extend `tests/core/format.test.ts` for `contracts/project-file.md`: the example and the schema of this feature, identical plan after saving and opening, an opening outside its wall, over another one, on a missing wall or with fields of another kind refused as damaged, and the example of the first feature refused as format 1
 
 ### Implementation
 
-- [ ] T006 Add openings to the plan in `src/core/plan/model.ts`, following `data-model.md` for `Opening.id`, `Opening.wall`, `Opening.at`, `Opening.kind`, `Opening.width`, `Opening.height`, `Opening.aboveFloor`, `Opening.type`, `Opening.hinges` and `Opening.opensTo`, with the usual sizes, the limits, free ids and the comparison of two plans (FR-002, FR-009). Add a helper that puts an opening in a plan to `tests/core/build.ts`
-- [ ] T007 Compute the free parts of a wall from its faces, the neighbours of an opening and the nearest place for a width in `src/core/plan/openings.ts` (FR-008, FR-010, `research.md` sections 2 and 7)
-- [ ] T008 Check openings after walls in `src/core/plan/rules.ts`, with a reason for each kind, and name the opening in refusals in `src/core/commands/command.ts` (FR-008, FR-025)
-- [ ] T009 Carry openings along and push them aside in `src/core/plan/openings.ts`, and do it after every command that changes walls or corners in `src/core/commands/registry.ts`. Keep connecting walls that hold an opening in `src/core/commands/settle.ts` (FR-022, FR-023, FR-024, `research.md` sections 3 and 4)
-- [ ] T010 [P] Add `place-opening` in `src/core/commands/place-opening.ts`, checking its inputs against `data-model.md` for `Opening.at`, `Opening.kind`, `Opening.width`, `Opening.height`, `Opening.aboveFloor`, `Opening.type`, `Opening.hinges` and `Opening.opensTo` (FR-001, FR-002, FR-004)
-- [ ] T011 [P] Add `move-opening` in `src/core/commands/move-opening.ts`, following `data-model.md` for `Opening.wall`, `Opening.at` and `Opening.opensTo` (FR-011, FR-012)
-- [ ] T012 [P] Add `set-opening` in `src/core/commands/set-opening.ts`, following `data-model.md` for `Opening.width`, `Opening.height`, `Opening.aboveFloor`, `Opening.type`, `Opening.hinges` and `Opening.opensTo` (FR-014, FR-018, FR-019, FR-020)
-- [ ] T013 [P] Add `delete-openings` in `src/core/commands/delete-openings.ts` (FR-007)
-- [ ] T014 [P] Share openings between the halves and refuse a cut inside one in `src/core/commands/split-wall.ts`, and delete the openings of deleted walls in `src/core/commands/delete-walls.ts` (FR-026, FR-027)
-- [ ] T015 [P] List openings, their distances to their neighbours and the free stretches of each wall in `src/core/commands/describe-plan.ts` (FR-030)
-- [ ] T016 Put the four commands in the list and openings in `created` and `removed` in `src/core/commands/registry.ts`, and export what the editor needs from `src/core/index.ts` (FR-028, FR-030)
-- [ ] T017 Read and write format 2 in `src/core/format.ts`, checking `data-model.md` limits for every field of `Opening`, and point `tests/e2e/files.spec.ts` to the example of this feature (FR-031, FR-032, FR-033)
-- [ ] T018 Add the four commands to `tests/core/random-actions.ts`, start some plans with openings, and check after each edit that openings follow FR-008 and FR-009 and that none disappears unless it, its wall or its plan was removed. Count accepted placements, moves and pushes, so that the test can't pass on refusals alone (SC-003, SC-004)
+- [X] T006 Add openings to the plan in `src/core/plan/model.ts`, following `data-model.md` for `Opening.id`, `Opening.wall`, `Opening.at`, `Opening.kind`, `Opening.width`, `Opening.height`, `Opening.aboveFloor`, `Opening.type`, `Opening.hinges` and `Opening.opensTo`, with the usual sizes, the limits, free ids and the comparison of two plans (FR-002, FR-009). Add a helper that puts an opening in a plan to `tests/core/build.ts`
+- [X] T007 Compute the free parts of a wall from its faces, the neighbours of an opening and the nearest place for a width in `src/core/plan/openings.ts` (FR-008, FR-010, `research.md` sections 2 and 7)
+- [X] T008 Check openings after walls in `src/core/plan/rules.ts`, with a reason for each kind, and name the opening in refusals in `src/core/commands/command.ts` (FR-008, FR-025)
+- [X] T009 Carry openings along and push them aside in `src/core/plan/openings.ts`, and do it after every command that changes walls or corners in `src/core/commands/registry.ts`. Keep connecting walls that hold an opening in `src/core/commands/settle.ts` (FR-022, FR-023, FR-024, `research.md` sections 3 and 4)
+- [X] T010 [P] Add `place-opening` in `src/core/commands/place-opening.ts`, checking its inputs against `data-model.md` for `Opening.at`, `Opening.kind`, `Opening.width`, `Opening.height`, `Opening.aboveFloor`, `Opening.type`, `Opening.hinges` and `Opening.opensTo` (FR-001, FR-002, FR-004)
+- [X] T011 [P] Add `move-opening` in `src/core/commands/move-opening.ts`, following `data-model.md` for `Opening.wall`, `Opening.at` and `Opening.opensTo` (FR-011, FR-012)
+- [X] T012 [P] Add `set-opening` in `src/core/commands/set-opening.ts`, following `data-model.md` for `Opening.width`, `Opening.height`, `Opening.aboveFloor`, `Opening.type`, `Opening.hinges` and `Opening.opensTo` (FR-014, FR-018, FR-019, FR-020)
+- [X] T013 [P] Add `delete-openings` in `src/core/commands/delete-openings.ts` (FR-007)
+- [X] T014 [P] Share openings between the halves and refuse a cut inside one in `src/core/commands/split-wall.ts`, and delete the openings of deleted walls in `src/core/commands/delete-walls.ts` (FR-026, FR-027)
+- [X] T015 [P] List openings, their distances to their neighbours and the free stretches of each wall in `src/core/commands/describe-plan.ts` (FR-030)
+- [X] T016 Put the four commands in the list and openings in `created` and `removed` in `src/core/commands/registry.ts`, and export what the editor needs from `src/core/index.ts` (FR-028, FR-030)
+- [X] T017 Read and write format 2 in `src/core/format.ts`, checking `data-model.md` limits for every field of `Opening`, and point `tests/e2e/files.spec.ts` to the example of this feature (FR-031, FR-032, FR-033)
+- [X] T018 Add the four commands to `tests/core/random-actions.ts`, start some plans with openings, and check after each edit that openings follow FR-008 and FR-009 and that none disappears unless it, its wall or its plan was removed. Count accepted placements, moves and pushes, so that the test can't pass on refusals alone (SC-003, SC-004)
 
 **Checkpoint**: An agent can put doors and windows in a home through the registry. On screen, Archi looks and behaves as
 before.

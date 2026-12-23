@@ -22,6 +22,37 @@ export interface Wall {
   readonly locked: boolean;
 }
 
+export type DoorType = "single" | "double" | "sliding";
+
+interface OpeningBase {
+  readonly id: string;
+  readonly wall: string;
+  /** From the start corner of the wall to the middle of the opening. */
+  readonly at: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface Door extends OpeningBase {
+  readonly kind: "door";
+  readonly type: DoorType;
+  /** An end of the wall. A sliding door slides towards it, and a double door only keeps it for later. */
+  readonly hinges: "start" | "end";
+  /** A side of the wall, seen when facing its end. */
+  readonly opensTo: "left" | "right";
+}
+
+export interface Window extends OpeningBase {
+  readonly kind: "window";
+  readonly aboveFloor: number;
+}
+
+export interface PlainOpening extends OpeningBase {
+  readonly kind: "plain";
+}
+
+export type Opening = Door | Window | PlainOpening;
+
 export interface NamedRoom extends Point {
   readonly name: string;
 }
@@ -29,6 +60,7 @@ export interface NamedRoom extends Point {
 export interface Plan {
   readonly corners: ReadonlyMap<string, Corner>;
   readonly walls: ReadonlyMap<string, Wall>;
+  readonly openings: ReadonlyMap<string, Opening>;
   readonly rooms: readonly NamedRoom[];
 }
 
@@ -36,6 +68,8 @@ export const LIMITS = {
   wallLength: { min: 80 },
   thickness: { min: 10, max: 2_000 },
   size: { max: 100_000 },
+  opening: { min: 300, max: 10_000 },
+  aboveFloor: { min: 0, max: 10_000 },
   roomName: { max: 60 },
   position: { max: 10_000_000 },
 } as const;
@@ -44,6 +78,15 @@ export const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 
 /** Of a new wall, unless another one is asked for. */
 export const THICKNESS: Readonly<Record<WallKind, number>> = { wall: 300, partition: 70 };
+
+/** Of a new opening. A double door is wider: see `usualWidth`. */
+export const USUAL_SIZES = {
+  door: { width: 900, height: 2_100 },
+  window: { width: 1_200, height: 1_200, aboveFloor: 900 },
+  plain: { width: 900, height: 2_100 },
+} as const;
+
+export const usualWidth = (type: DoorType): number => (type === "double" ? 1_400 : USUAL_SIZES.door.width);
 
 const SHAPES: Record<Shape, readonly (readonly [number, number])[]> = {
   rectangle: [[0, 0], [10_000, 0], [10_000, 8_000], [0, 8_000]],
@@ -70,6 +113,7 @@ export function startingPlan(shape: Shape): Plan {
         return [wall.id, wall];
       }),
     ),
+    openings: new Map(),
     rooms: [],
   };
 }
@@ -87,9 +131,9 @@ export function wallOf(plan: Plan, id: string): Wall {
 }
 
 /** The next unused id, such as "w5". A number is used again only when nothing after it is left. */
-export function freeId(plan: Plan, letter: "c" | "w"): string {
-  const ids = [...(letter === "c" ? plan.corners : plan.walls).keys()];
-  const numbers = ids.map((id) => Number(/^[cw](\d{1,9})$/.exec(id)?.[1] ?? 0));
+export function freeId(plan: Plan, letter: "c" | "w" | "o"): string {
+  const ids = [...{ c: plan.corners, w: plan.walls, o: plan.openings }[letter].keys()];
+  const numbers = ids.map((id) => Number(/^[cwo](\d{1,9})$/.exec(id)?.[1] ?? 0));
   return `${letter}${Math.max(0, ...numbers) + 1}`;
 }
 
@@ -134,6 +178,7 @@ export function samePlan(a: Plan, b: Plan): boolean {
   return (
     sameItems([...a.corners.values()], [...b.corners.values()]) &&
     sameItems([...a.walls.values()], [...b.walls.values()]) &&
+    sameItems([...a.openings.values()], [...b.openings.values()]) &&
     sameItems(a.rooms, b.rooms)
   );
 }

@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 import { openRoom } from "./plan-on-screen";
 
-const EXAMPLE = resolve(import.meta.dirname, "../../specs/001-draw-and-reshape/contracts/example.archi");
+const EXAMPLE = resolve(import.meta.dirname, "../../specs/002-doors-and-windows/contracts/example.archi");
 const example = readFileSync(EXAMPLE, "utf8");
 
 /** What the page's stand-in for the file windows uses. */
@@ -109,7 +109,7 @@ test.describe("with file access", () => {
     await expect(room.unsaved).toHaveCount(0);
     await expect(room.name).toHaveText("House");
     const first = await room.read("House.archi");
-    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 1, unit: "mm" });
+    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 2, unit: "mm" });
 
     await room.pull(1, 2);
     await expect(room.unsaved).toHaveCount(1);
@@ -205,7 +205,7 @@ test.describe("with file access", () => {
     const before = await room.walls();
     for (const [text, reason] of [
       ["Dear diary", "This file isn't an Archi project."],
-      [example.replace('"version": 1', '"version": 99'), "This project uses format 99. This version of Archi opens format 1."],
+      [example.replace('"version": 2', '"version": 99'), "This project uses format 99. This version of Archi opens format 2."],
       [example.replace('"end": "c2"', '"end": "c9"'), "This project is damaged and can't be opened."],
     ] as const) {
       await room.put("Bad.archi", text);

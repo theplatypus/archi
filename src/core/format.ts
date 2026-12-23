@@ -1,10 +1,12 @@
 // The content of a project file. See contracts/project-file.md.
 import { z } from "zod";
-import { id, position } from "./commands/command";
-import { type Corner, LIMITS, type Plan, type Wall } from "./plan/model";
+import { aboveFloor, alongWall, doorType, hinges, id, openingSize, opensTo, position } from "./commands/command";
+import { type Corner, LIMITS, type Opening, type Plan, type Wall } from "./plan/model";
 import { problemIn } from "./plan/rules";
 
-const VERSION = 1;
+const VERSION = 2;
+
+const openingFields = { id, wall: id, at: alongWall, width: openingSize, height: openingSize };
 
 const projectFile = z.strictObject({
   format: z.literal("archi"),
@@ -22,10 +24,17 @@ const projectFile = z.strictObject({
       locked: z.boolean(),
     }),
   ),
+  openings: z.array(
+    z.discriminatedUnion("kind", [
+      z.strictObject({ ...openingFields, kind: z.literal("door"), type: doorType, hinges, opensTo }),
+      z.strictObject({ ...openingFields, kind: z.literal("window"), aboveFloor }),
+      z.strictObject({ ...openingFields, kind: z.literal("plain") }),
+    ]),
+  ),
   rooms: z.array(z.strictObject({ name: z.string().min(1).max(LIMITS.roomName.max), x: position, y: position })),
 });
 
-/** One line for each corner, wall and room, so that two versions of a project are easy to compare. */
+/** One line for each corner, wall, opening and room, so that two versions of a project are easy to compare. */
 export function writeProject(plan: Plan): string {
   const list = (name: string, items: readonly object[]) =>
     items.length === 0 ? `  "${name}": []` : `  "${name}": [\n${items.map((item) => `    ${oneLine(item)}`).join(",\n")}\n  ]`;
@@ -40,8 +49,29 @@ export function writeProject(plan: Plan): string {
     locked,
   }));
   const rooms = plan.rooms.map(({ name, x, y }) => ({ name, x, y }));
-  const parts = ['  "format": "archi"', `  "version": ${VERSION}`, '  "unit": "mm"', list("corners", corners), list("walls", walls), list("rooms", rooms)];
+  const openings = [...plan.openings.values()].map(writeOpening);
+  const parts = [
+    '  "format": "archi"',
+    `  "version": ${VERSION}`,
+    '  "unit": "mm"',
+    list("corners", corners),
+    list("walls", walls),
+    list("openings", openings),
+    list("rooms", rooms),
+  ];
   return `{\n${parts.join(",\n")}\n}\n`;
+}
+
+function writeOpening(opening: Opening): Opening {
+  const { id, wall, at, width, height } = opening;
+  switch (opening.kind) {
+    case "door":
+      return { id, wall, at, kind: opening.kind, width, height, type: opening.type, hinges: opening.hinges, opensTo: opening.opensTo };
+    case "window":
+      return { id, wall, at, kind: opening.kind, width, height, aboveFloor: opening.aboveFloor };
+    case "plain":
+      return { id, wall, at, kind: opening.kind, width, height };
+  }
 }
 
 // Line breaks inside a text are written as \n, so the ones removed here only come from the layout.
@@ -71,9 +101,10 @@ function parse(text: string): unknown {
   }
 }
 
-function planOf({ corners, walls, rooms }: z.infer<typeof projectFile>): Plan | undefined {
-  const plan: Plan = { corners: byId<Corner>(corners), walls: byId<Wall>(walls), rooms };
-  const isWhole = plan.corners.size === corners.length && plan.walls.size === walls.length && isConnected(plan);
+function planOf({ corners, walls, openings, rooms }: z.infer<typeof projectFile>): Plan | undefined {
+  const plan: Plan = { corners: byId<Corner>(corners), walls: byId<Wall>(walls), openings: byId<Opening>(openings), rooms };
+  const isWhole =
+    plan.corners.size === corners.length && plan.walls.size === walls.length && plan.openings.size === openings.length && isConnected(plan);
   return isWhole && !problemIn(plan) ? plan : undefined;
 }
 
@@ -81,7 +112,8 @@ const byId = <T extends { readonly id: string }>(items: readonly T[]): ReadonlyM
   new Map(items.map((item) => [item.id, item]));
 
 /** Everything that is mentioned exists, and every corner is the end of a wall. */
-function isConnected({ corners, walls }: Plan): boolean {
+function isConnected({ corners, walls, openings }: Plan): boolean {
+  if ([...openings.values()].some((opening) => !walls.has(opening.wall))) return false;
   const used = new Set<string>();
   for (const { start, end } of walls.values()) {
     if (start === end || !corners.has(start) || !corners.has(end)) return false;

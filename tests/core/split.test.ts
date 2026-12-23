@@ -52,6 +52,8 @@ describe("split-wall", () => {
 
   test.each([
     ["too close to an end", split(TOP, 79), rectangle, { reason: "too-short" }],
+    ["a millimetre from the start", split(TOP, 1), rectangle, { reason: "too-short" }],
+    ["a millimetre from the end", split(TOP, 9_999), rectangle, { reason: "too-short" }],
     ["past its end", split(TOP, 10_100), rectangle, { code: "impossible" }],
     ["on a partition", split(TOP, 4_000), partitioned(4_000), { code: "impossible" }],
     ["a locked wall", split(TOP, 4_000), withLock(rectangle, TOP), { reason: "locked", wall: TOP }],

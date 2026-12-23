@@ -2,16 +2,21 @@
 import { z } from "zod";
 import { type Plan, samePlan } from "../plan/model";
 import { keepNames } from "../plan/names";
+import { followWalls } from "../plan/openings";
 import { lockBroken, problemIn, turnedOver } from "../plan/rules";
 import { type Capability, type Command, type Refusal, impossible } from "./command";
 import { addWall } from "./add-wall";
 import { attachEnd } from "./attach-end";
+import { deleteOpenings } from "./delete-openings";
 import { deleteWalls } from "./delete-walls";
 import { describePlan } from "./describe-plan";
 import { moveCorner } from "./move-corner";
+import { moveOpening } from "./move-opening";
 import { moveWall } from "./move-wall";
 import { nameRoom } from "./name-room";
+import { placeOpening } from "./place-opening";
 import { setLocked } from "./set-locked";
+import { setOpening } from "./set-opening";
 import { setSize } from "./set-size";
 import { setThickness } from "./set-thickness";
 import { settle } from "./settle";
@@ -30,6 +35,10 @@ const COMMANDS = [
   setThickness,
   setLocked,
   deleteWalls,
+  placeOpening,
+  moveOpening,
+  setOpening,
+  deleteOpenings,
   nameRoom,
 ] as const;
 
@@ -89,7 +98,7 @@ export function runCommand(before: Plan, { name, input = {} }: Call): Ran {
   }
   const outcome = command.run(before, parsed.data);
   if ("refusal" in outcome) return outcome;
-  const after = settle(before, outcome.plan, outcome.placed);
+  const after = followWalls(before, settle(before, outcome.plan, outcome.placed));
   if (after === before || samePlan(before, after)) {
     return { plan: before, result: { created: [], removed: [], ...(outcome.data === undefined ? {} : { data: outcome.data }) } };
   }
@@ -97,12 +106,12 @@ export function runCommand(before: Plan, { name, input = {} }: Call): Ran {
     (command.capability === "replace" ? undefined : lockBroken(before, after)) ??
     problemIn(after) ??
     (command.moves ? turnedOver(before, after) : undefined);
-  if (problem) return impossible(problem.reason, problem.wall);
+  if (problem) return impossible(problem.reason, problem.wall, problem.opening);
   return { plan: keepNames(before, after), result: changes(before, after) };
 }
 
 function changes(before: Plan, after: Plan): CommandResult {
-  const ids = (plan: Plan) => [...plan.corners.keys(), ...plan.walls.keys()];
-  const [was, now] = [new Set(ids(before)), new Set(ids(after))];
-  return { created: ids(after).filter((id) => !was.has(id)), removed: ids(before).filter((id) => !now.has(id)) };
+  const onlyIn = (a: Plan, b: Plan) =>
+    (["corners", "walls", "openings"] as const).flatMap((list) => [...a[list].keys()].filter((id) => !b[list].has(id)));
+  return { created: onlyIn(after, before), removed: onlyIn(before, after) };
 }

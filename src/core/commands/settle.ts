@@ -1,12 +1,12 @@
 // What follows every command: attached corners follow their wall, and connecting walls of zero length disappear.
-import { type Corner, type Plan, type Wall, cornerOf, directionOf, endsOf, otherEnd, wallOf, wallsAt } from "../plan/model";
+import { type Corner, type Plan, type Wall, attachedTo, cornerOf, directionOf, endsOf, otherEnd, wallOf, wallsAt } from "../plan/model";
 import { add, areInLine, cross, distance, dot, meet, scale, subtract, unit } from "../plan/vector";
 
 const ON_THE_LINE = 0.001;
 const GONE = 1;
 
 export function settle(before: Plan, after: Plan, placed: ReadonlySet<string> = new Set()): Plan {
-  if (after === before) return after;
+  if (after.walls === before.walls && after.corners === before.corners) return after;
   return dropEmptyWalls(followHosts(before, after, placed));
 }
 
@@ -47,6 +47,9 @@ function slideAlongOwnWall(before: Plan, plan: Plan, id: string, host: Wall) {
 
 const withCorner = (plan: Plan, corner: Corner): Plan => ({ ...plan, corners: new Map(plan.corners).set(corner.id, corner) });
 
+const holdsSomething = (plan: Plan, wall: string) =>
+  attachedTo(plan, wall).length > 0 || [...plan.openings.values()].some((opening) => opening.wall === wall);
+
 /**
  * Only a wall that connects two walls in line disappears. Any other wall that gets this short is refused as too short,
  * because a move must not delete it.
@@ -56,7 +59,7 @@ function dropEmptyWalls(plan: Plan): Plan {
   for (const { id } of plan.walls.values()) {
     const wall = wallOf(result, id);
     const [start, end] = endsOf(result, wall);
-    if (distance(start, end) > GONE || [...result.corners.values()].some((corner) => corner.attachedTo === id)) continue;
+    if (distance(start, end) > GONE || holdsSomething(result, id)) continue;
     const directions = (corner: string) => wallsAt(result, corner).filter((other) => other.id !== id).map((other) => directionOf(result, other));
     const after = directions(end.id);
     if (!directions(start.id).some((a) => after.some((b) => areInLine(a, b)))) continue;

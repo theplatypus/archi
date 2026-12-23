@@ -12,13 +12,18 @@ test("random edits keep the plan possible, respect locks and add none, reopen id
       for (const action of actions) act(session, action, seen);
       expectAllUndone(session, start);
     }),
-    { numRuns: 1_000 },
+    { numRuns: 1_500 },
   );
   // Guards against a test that only ever sees refusals, or none.
   expect(seen.changed).toBeGreaterThan(4_000);
   expect(seen.refused).toBeGreaterThan(200);
   expect(seen.joined).toBeGreaterThan(100);
   expect(seen.deleted).toBeGreaterThan(200);
+  expect(seen.placed).toBeGreaterThan(500);
+  expect(seen.slid).toBeGreaterThan(100);
+  expect(seen.resized).toBeGreaterThan(75);
+  expect(seen.kept).toBeGreaterThan(1_500);
+  expect(seen.pushed).toBeGreaterThan(50);
   // Only when another wall ends inside the joint that loses a wall, about once in a thousand.
   expect(seen.stuck).toBeLessThan(10);
 });

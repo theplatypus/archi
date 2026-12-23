@@ -73,7 +73,8 @@ After a command that changed walls or corners, for each opening that the command
 | Turned, and only its start moved | Keeps its distance to the end |
 | Turned otherwise | Keeps its distance to the start |
 
-Then, in each part of the wall, the openings whose middle is there are pushed by the least that makes them fit, in their
+Two parts of a wall meet at the middle of the space that the attached wall takes between them. Then, in each part, the
+openings whose middle is there are pushed by the least that makes them fit, in their
 order. When they don't fit, the rules above refuse the edit. Places are rounded to a millionth of a millimetre.
 
 `split-wall` gives the openings beyond the cut to the second half. A connecting wall with an opening doesn't disappear
