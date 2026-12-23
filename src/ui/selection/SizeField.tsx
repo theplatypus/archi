@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef } from "react";
 import { type Sizing, farEnd } from "../../editor/modes";
 import { toScreen } from "../../editor/view";
 import { useEditor, useEditorState } from "../useEditor";
+import { useLeftEdge } from "./useLeftEdge";
 
 export function SizeField() {
   const mode = useEditorState((state) => state.mode);
@@ -16,19 +17,20 @@ const WIDTH = 256;
 /** With a reason, so that the field covers nothing when one appears. */
 const HEIGHT = 212;
 const AWAY = 18;
-/** Kept clear for the rail, the top bar and the edges of the window. */
-const EDGE = { left: 106, top: 70, others: 12 };
+/** Kept clear for the top bar and the edges of the window. */
+const EDGE = { top: 70, others: 12 };
 
 function OpenField({ mode }: { mode: Sizing }) {
   const editor = useEditor();
   const view = useEditorState((state) => state.view);
   const { width, height } = useEditorState((state) => state.size);
+  const leftEdge = useLeftEdge();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.select(), []);
 
   const at = toScreen(view, mode.at);
   const isBelow = at.y + AWAY + HEIGHT < height - EDGE.others;
-  const left = Math.max(EDGE.left, Math.min(width - WIDTH - EDGE.others, at.x - WIDTH / 2));
+  const left = Math.max(leftEdge, Math.min(width - WIDTH - EDGE.others, at.x - WIDTH / 2));
   const top = Math.max(EDGE.top, Math.min(height - HEIGHT - EDGE.others, isBelow ? at.y + AWAY : at.y - AWAY - HEIGHT));
 
   const isLevel = Math.abs(mode.direction.x) >= Math.abs(mode.direction.y);

@@ -4,12 +4,14 @@ import { type Plan, type Point, add, computed, directionOf, distance, endsOf, ri
 import { type Size, type View, toScreen } from "../../editor/view";
 import { Icon } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
+import { useLeftEdge } from "./useLeftEdge";
 
 export function WallToolbar() {
   const editor = useEditor();
   const plan = useEditorState((state) => state.plan);
   const view = useEditorState((state) => state.view);
   const size = useEditorState((state) => state.size);
+  const leftEdge = useLeftEdge();
   const selection = useEditorState((state) => state.selection);
   const panel = useEditorState((state) => state.panel);
   const refused = useEditorState((state) => state.refused);
@@ -17,7 +19,7 @@ export function WallToolbar() {
   const [first] = selection;
   if (first === undefined || !isShown) return null;
   const isLocked = selection.every((wall) => plan.walls.get(wall)?.locked);
-  const { x, y } = placeBy(plan, first, view, size);
+  const { x, y } = placeBy(plan, first, view, size, leftEdge);
   return (
     <Toolbar.Root className="card wall-toolbar" aria-label="Selected wall" style={{ left: x, top: y }}>
       <Toolbar.Button
@@ -59,10 +61,10 @@ const HEIGHT = 44;
 /** Far enough from the wall to leave its size readable. */
 const AWAY = 38;
 const LONG = 240;
-const EDGE = { left: 106, top: 70, right: 12, bottom: 72 };
+const EDGE = { top: 70, right: 12, bottom: 72 };
 
 /** Beside the middle of the wall, on its inside. By a long upright wall, higher up, to keep off the room's name. */
-function placeBy(plan: Plan, id: string, view: View, window: Size): Point {
+function placeBy(plan: Plan, id: string, view: View, window: Size, leftEdge: number): Point {
   const wall = wallOf(plan, id);
   const [start, end] = endsOf(plan, wall);
   const direction = directionOf(plan, wall);
@@ -78,7 +80,7 @@ function placeBy(plan: Plan, id: string, view: View, window: Size): Point {
   const x = isUpright ? at.x - (inwards.x > 0 ? 0 : WIDTH) : at.x - WIDTH / 2;
   const y = isUpright ? at.y - HEIGHT / 2 : at.y - (inwards.y > 0 ? 0 : HEIGHT);
   return {
-    x: Math.max(EDGE.left, Math.min(window.width - WIDTH - EDGE.right, x)),
+    x: Math.max(leftEdge, Math.min(window.width - WIDTH - EDGE.right, x)),
     y: Math.max(EDGE.top, Math.min(window.height - HEIGHT - EDGE.bottom, y)),
   };
 }

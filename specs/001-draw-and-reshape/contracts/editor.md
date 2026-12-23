@@ -22,7 +22,8 @@ What each control and gesture does. The look and the zones come from the
 
 Furnish, Decorate, Networks, 2D and 3D aren't shown yet.
 
-In windows of 1,100 pixels or less, the left panel is hidden while drawing and returns afterwards.
+In windows of 1,100 pixels or less, the left panel is hidden while drawing and returns afterwards. The toolbar and
+the size field by the selection stay to the right of an open panel.
 
 ## Pointer
 
@@ -70,6 +71,9 @@ On a Mac, ⌘ replaces Ctrl.
 | Digits, comma or point, Backspace, Enter while drawing | Type a length, correct it, place the wall. The pointer gives the direction. On a French keyboard, digits work without Shift |
 
 New has no shortcut because the browser keeps Ctrl+N for itself.
+
+Tab reaches every bar, panel and field, and arrows move inside a bar. Each control has a name for screen readers.
+Selecting, dragging and drawing on the plan itself need a mouse or trackpad.
 
 ## Messages
 

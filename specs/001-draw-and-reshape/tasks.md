@@ -248,10 +248,10 @@ The look and gestures come from the approved mockup in `design/`. Its code isn't
 
 ## Phase 10: Polish and final checks
 
-- [ ] T084 [P] Write `tests/core/agent.test.ts`: every point of "Check the shared layer" in `quickstart.md`, using only what the registry describes
-- [ ] T085 [P] Run 10,000 random edits with all commands in `tests/core/random-edits.test.ts` (SC-003, SC-006)
-- [ ] T086 [P] Check in `tests/e2e/screen.spec.ts` that no zone moves when the selection changes, that a window of 760 pixels is usable, and that every control works with the keyboard and has a name for screen readers (FR-029, FR-037)
-- [ ] T087 [P] Write `README.md`: what Archi is, how to build it, open it and test it
+- [X] T084 [P] Write `tests/core/agent.test.ts`: every point of "Check the shared layer" in `quickstart.md`, using only what the registry describes
+- [X] T085 [P] Run 10,000 random edits with all commands in `tests/core/random-edits.test.ts` (SC-003, SC-006)
+- [X] T086 [P] Check in `tests/e2e/screen.spec.ts` that no zone moves when the selection changes, that a window of 760 pixels is usable, and that every control works with the keyboard and has a name for screen readers (FR-029, FR-037)
+- [X] T087 [P] Write `README.md`: what Archi is, how to build it, open it and test it
 - [ ] T088 Follow all of `quickstart.md` by hand on `dist/archi.html`, offline, and record the results in `specs/001-draw-and-reshape/validation.md`
 - [ ] T089 (project owner) Compare with the mockup, all 11 points of `design/README.md`, and note the answer in `specs/001-draw-and-reshape/validation.md` (SC-008)
 - [ ] T090 (project owner) Time two people new to Archi on SC-001 and SC-002 and note the results in `specs/001-draw-and-reshape/validation.md`

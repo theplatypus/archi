@@ -81,7 +81,9 @@ specs/001-draw-and-reshape/
 │   ├── project-file.schema.json
 │   └── example.archi
 ├── checklists/requirements.md
-└── tasks.md             # Ordered task list
+├── tasks.md             # Ordered task list
+├── feel-review.md       # The project owner's try after the first stories
+└── validation.md        # Results of the quickstart
 ```
 
 ### Source Code (repository root)
@@ -125,10 +127,12 @@ src/
 
 tests/
 ├── core/                # Rules, commands, session, project file, random edits
-│   └── agent.test.ts    # Builds a home through the registry, with no screen
-├── editor/              # Modes, snapping, files
+│   ├── agent.test.ts    # Builds a home through the registry, with no screen
+│   └── random-actions.ts # Random edits with every command, and what they must respect
+├── editor/              # Modes, snapping, files, an agent beside the screen
 └── e2e/                 # Real gestures on the built file
 
+README.md
 index.html
 package.json
 vite.config.ts
