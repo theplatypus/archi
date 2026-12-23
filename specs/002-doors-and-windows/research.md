@@ -36,8 +36,12 @@ which are the inside sizes shown on screen.
 the wall it is attached to, not at its face, so that case needs a second calculation.
 
 **Limit**: in very sharp corners, under about 20°, faces stop square at the corner. An opening may then touch the
-other wall by a little. The same goes for a corner where three or more walls meet at small angles, and for two walls of
-different thickness that are almost in line, because their shapes overlap each other there.
+other wall by a little. The same goes for a corner where three or more walls meet with less than about 60° between two of
+them, or between one and the line of another, and for two walls of different thickness that are almost in line, because
+their shapes overlap each other there. Measured on three walls of 30, 30 and 7 cm: 6 mm, inside the joint.
+
+**Added in phase 5**: a face can go past a corner where two walls are almost in line. Free space stops at the corner. Without
+that, an opening could be placed before the start of its wall, and the saved project couldn't be opened.
 
 ## 3. How openings follow walls
 
@@ -85,7 +89,12 @@ the pointer.
 for another reason first. The mockup had this problem too: it said "Past the end of the wall" when a window was in the
 way.
 
-**Consequence**: walls without openings may also show a more precise reason than before.
+**Consequence**: walls without openings may also show a more precise reason than before. Two did, in the existing tests:
+
+| Drag | Before | Now | Why |
+| --- | --- | --- | --- |
+| A wall onto the opposite one | No space left | Too short | The walls between them can't be shorter than 8 cm |
+| The end of a partition onto another partition | Walls can't cross | Walls overlap | They touch before they cross |
 
 ## 6. Commands
 

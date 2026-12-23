@@ -108,12 +108,14 @@ export function drag(session: Session, mode: Dragging, pointer: Point, reach: { 
 
   let good = mode.position;
   let bad = wanted.position;
+  // Where the drag stops, and not under a pointer that is far beyond, where the plan may be impossible in other ways.
+  let { refused } = direct;
   let closest: Extract<ReturnType<typeof attempt>, { ok: true }> | undefined;
   while (distance(good, bad) > PRECISION) {
     const middle = scale(add(good, bad), 0.5);
     const tried = attempt(middle);
     if (tried.ok) [good, closest] = [middle, tried];
-    else bad = middle;
+    else [bad, refused] = [middle, tried.refused];
   }
   // Stops on a whole centimetre when there is a possible one next to the limit.
   for (const position of closest ? wholeSteps(closest.position, bad) : []) {
@@ -123,7 +125,7 @@ export function drag(session: Session, mode: Dragging, pointer: Point, reach: { 
       break;
     }
   }
-  return { ...(closest ? settled(held, closest) : held), guides: [], ...direct.refused };
+  return { ...(closest ? settled(held, closest) : held), guides: [], ...refused };
 }
 
 function settled(mode: Dragging, { position, transaction, preview }: Pick<Dragging, "position" | "preview" | "transaction">): Dragging {

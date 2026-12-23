@@ -46,7 +46,7 @@ test("4. an impossible place stops the plan, says why, and the drag goes on", as
   const room = await openRoom(page);
   await room.grab(-150, 3_000);
   await room.move(10_500, 3_000);
-  await expect(room.reason).toHaveText("No space left");
+  await expect(room.reason).toHaveText("Too short");
   const stopped = await room.walls();
   await room.move(11_000, 5_000);
   expect(await room.walls()).toEqual(stopped);

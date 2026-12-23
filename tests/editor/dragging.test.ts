@@ -5,7 +5,7 @@ import type { Grip } from "../../src/editor/modes";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, withWall } from "../core/build";
 
 /** At this scale, snapping reaches 80 mm. */
 function open(plan: Plan = rectangle) {
@@ -52,7 +52,8 @@ describe("dragging", () => {
     editor.grab(wall(LEFT), { x: 0, y: 4_000 });
     editor.dragTo({ x: 5_000, y: 4_000 });
     editor.dragTo({ x: 13_000, y: 4_000 });
-    expect(mode(editor).reason).toBe("No space left");
+    // The walls between it and the opposite one.
+    expect(mode(editor).reason).toBe("Too short");
     const [x = 0] = shown(editor, "c1");
     expect(x).toBeGreaterThan(9_800);
     expect(x).toBeLessThan(10_000);
@@ -232,9 +233,139 @@ describe("dragging a free end", () => {
     const editor = open(withWall(partitioned(), "s", [0, 5_000, LEFT], [2_000, 5_000], { kind: "partition", thickness: 70 }));
     editor.grab(corner("s-b"), { x: 2_000, y: 5_000 });
     editor.dragTo({ x: 10_050, y: 5_000 });
-    expect(mode(editor).reason).toBe("Walls can't cross");
+    // It touches the partition before it crosses it.
+    expect(mode(editor).reason).toBe("Walls overlap");
     const [x = 0] = shown(editor, "s-b");
     expect(x).toBeGreaterThan(3_900);
     expect(x).toBeLessThan(4_000);
+  });
+});
+
+describe("why a drag stops", () => {
+  test("is what is in the way there, not what would be wrong under a pointer far beyond", () => {
+    const editor = open(partitioned(4_000));
+    editor.grab(wall("p"), { x: 4_000, y: 3_000 });
+    // Under the pointer, the partition would be past the end of the walls it is attached to.
+    editor.dragTo({ x: 30_000, y: 3_000 });
+    expect(mode(editor).reason).toBe("No space left");
+    expect(shown(editor, "p-a")[0]).toBeLessThan(10_000);
+    // Up to its thickness and a centimetre from the wall.
+    expect(shown(editor, "p-a")[0]).toBeGreaterThan(9_940);
+  });
+
+  test("doesn't change while the pointer goes further", () => {
+    const editor = open(withOpening(rectangle, "o", TOP, 7_000));
+    editor.grab(wall(RIGHT), { x: 10_000, y: 3_000 });
+    const reasons = [1_100, 900, 300, 50, -100, -3_000, -50_000].map((x) => {
+      editor.dragTo({ x, y: 3_000 });
+      return mode(editor).reason;
+    });
+    expect(new Set(reasons)).toEqual(new Set(["No space for the window"]));
+  });
+});
+
+describe("dragging walls with openings", () => {
+  const plan = withOpening(rectangle, "o", TOP, 7_000);
+  const at = (editor: Editor, id = "o") => shownPlan(editor.getState()).openings.get(id)?.at;
+
+  test("a window is pushed, and comes back in the same gesture", () => {
+    const editor = open(plan);
+    editor.grab(wall(RIGHT), { x: 10_000, y: 3_000 });
+    editor.dragTo({ x: 7_000, y: 3_000 });
+    expect(at(editor)).toBe(6_400);
+    editor.dragTo({ x: 3_000, y: 3_000 });
+    expect(at(editor)).toBe(2_400);
+    editor.dragTo({ x: 9_000, y: 3_000 });
+    expect(at(editor)).toBe(7_000);
+    editor.dragTo({ x: 10_000, y: 3_000 });
+    editor.drop();
+    expect(editor.getState().plan).toBe(plan);
+    expect(editor.session.history.done).toEqual([]);
+  });
+
+  test.each([
+    ["window", "No space for the window", 1_200],
+    ["door", "No space for the door", 900],
+    ["plain", "No space for the opening", 900],
+  ] as const)("a %s without space stops the wall and is named, and the drag goes on from there", (kind, reason, width) => {
+    const editor = open(withOpening(rectangle, "o", TOP, 7_000, kind));
+    editor.grab(wall(RIGHT), { x: 10_000, y: 3_000 });
+    editor.dragTo({ x: -4_000, y: 3_000 });
+    expect(mode(editor).reason).toBe(reason);
+    expect(mode(editor).lock).toBeUndefined();
+    expect(shown(editor, "c2")).toEqual([width, 0]);
+    expect(at(editor)).toBe(width / 2);
+    editor.dragTo({ x: 8_000, y: 3_000 });
+    expect(mode(editor).reason).toBeUndefined();
+    expect(at(editor)).toBe(7_000);
+  });
+
+  test("a corner that turns the wall leaves the window at its distance to the other end, until it has to give way", () => {
+    const editor = open(plan);
+    editor.grab(corner("c2"), { x: 10_000, y: 0 });
+    editor.dragTo({ x: 10_000, y: -2_000 });
+    expect(at(editor)).toBe(7_000);
+    editor.dragTo({ x: 5_000, y: -2_000 });
+    expect(at(editor)).toBeLessThan(5_000);
+    editor.dragTo({ x: 10_000, y: 0 });
+    expect(at(editor)).toBe(7_000);
+  });
+
+  test("a partition goes past a window, which is then in the other room", () => {
+    const divided = withOpening(partitioned(4_000), "o", TOP, 7_000);
+    const editor = open(divided);
+    editor.grab(wall("p"), { x: 4_000, y: 3_000 });
+    editor.dragTo({ x: 6_800, y: 3_000 });
+    expect(at(editor)).toBe(7_435);
+    editor.dragTo({ x: 7_200, y: 3_000 });
+    expect(at(editor)).toBe(6_565);
+    editor.dragTo({ x: 9_000, y: 3_000 });
+    expect(at(editor)).toBe(7_000);
+    expect(mode(editor).reason).toBeUndefined();
+    editor.drop();
+    expect(editor.session.history.done).toHaveLength(1);
+    editor.undo();
+    expect(editor.getState().plan).toBe(divided);
+  });
+
+  test("a new partition that ends on a window pushes it, or says that it can't", () => {
+    const editor = open(plan);
+    editor.toggleDrawing("partition");
+    const click = (x: number, y: number) => {
+      editor.aimWall({ x, y }, { freely: true });
+      editor.placeEnd();
+    };
+    click(7_200, 8_000);
+    editor.aimWall({ x: 7_200, y: 0 }, { freely: true });
+    expect(at(editor)).toBe(6_565);
+    editor.placeEnd();
+    expect(editor.getState().plan.openings.get("o")?.at).toBe(6_565);
+    editor.undo();
+    expect(editor.getState().plan).toBe(plan);
+
+    const wide = open(withOpening(rectangle, "o", TOP, 5_000, "window", 9_000));
+    wide.toggleDrawing("partition");
+    wide.aimWall({ x: 5_200, y: 8_000 }, { freely: true });
+    wide.placeEnd();
+    wide.aimWall({ x: 5_200, y: 0 }, { freely: true });
+    expect(wide.getState().mode).toMatchObject({ kind: "drawing", reason: "No space for the window" });
+  });
+
+  test("a typed size and a thickness push it too, or name it", () => {
+    const sized = open(plan);
+    sized.openSize({ wall: BOTTOM, side: "right", from: "c3", to: "c4" }, { x: 5_000, y: 7_900 });
+    sized.typeSize({ text: "700", moves: "from" });
+    expect(at(sized)).toBe(6_400);
+    sized.typeSize({ text: "100" });
+    expect(sized.getState().mode).toMatchObject({ kind: "sizing", reason: "No space for the window" });
+
+    const thick = open(withOpening(partitioned(6_000), "o", TOP, 7_000));
+    thick.select(["p"]);
+    thick.typeThickness("100");
+    expect(at(thick)).toBe(7_100);
+    const tight = open(withOpening(partitioned(8_700), "o", TOP, 9_400));
+    tight.select(["p"]);
+    tight.typeThickness("30");
+    expect(tight.getState().mode).toMatchObject({ kind: "thickness", reason: "No space for the window" });
   });
 });
