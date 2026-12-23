@@ -77,7 +77,7 @@ export function Sizes({ plan, view, selection, all, except, replaced }: SizesPro
       from={toScreen(view, face.start)}
       to={toScreen(view, face.end)}
       away={away}
-      name={face}
+      attributes={sizeAttributes(face)}
       length={face.length}
       look={selection.includes(face.wall) ? "selected" : "plain"}
     />
@@ -89,8 +89,8 @@ interface SizeLineProps {
   readonly to: Point;
   /** Pixels between the wall and the line. */
   readonly away: number;
-  /** Without one, it can't be clicked. */
-  readonly name?: SizeName;
+  /** What a click finds. Without them, it can't be clicked. */
+  readonly attributes?: Readonly<Record<`data-${string}`, string>>;
   readonly length: number;
   /** `chip` stands out on a coloured background. */
   readonly look: "plain" | "selected" | "chip";
@@ -101,7 +101,7 @@ interface SizeLineProps {
 const TICK = 4;
 const write = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
 
-export function SizeLine({ from, to, away, name, length, look, labelOff }: SizeLineProps) {
+export function SizeLine({ from, to, away, attributes, length, look, labelOff }: SizeLineProps) {
   const space = distance(from, to);
   const text = formatLength(length);
   const half = (text.length * 7.6 + 34) / 2;
@@ -121,7 +121,7 @@ export function SizeLine({ from, to, away, name, length, look, labelOff }: SizeL
   // Never upside down.
   if (degrees > 90.01 || degrees <= -89.99) degrees += 180;
   return (
-    <g className={look === "plain" ? "size" : `size ${look}`} {...(name && sizeAttributes(name))}>
+    <g className={["size", look, attributes ? "" : "still"].join(" ")} {...attributes}>
       <path d={line + tick(start) + tick(end)} />
       <g transform={`translate(${write(label)}) rotate(${degrees.toFixed(2)})`}>
         <rect x={-half} y={-11} width={half * 2} height={22} rx={4} />

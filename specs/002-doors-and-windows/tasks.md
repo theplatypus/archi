@@ -162,18 +162,20 @@ before.
 
 **Goal**: Type the width of an opening or its distance to a neighbour.
 
+**Done before Phase 6**, because the project owner missed it when trying Phase 5 (T038).
+
 **Independent Test**: Type the width of a window and its distance to a corner, and check both on the plan.
 
 ### Tests
 
-- [ ] T041 [P] [US5] Write tests in `tests/editor/opening-sizes.test.ts`: each side, both distances, "1 250,5", nothing typed, out of range, no space and how much there is, Enter and Escape
-- [ ] T042 [P] [US5] Add the four acceptance scenarios to `tests/e2e/openings.spec.ts`
+- [X] T041 [P] [US5] Write tests in `tests/editor/opening-sizes.test.ts`: each side, both distances, "1 250,5", nothing typed, out of range, no space and how much there is, Enter and Escape
+- [X] T042 [P] [US5] Add the four acceptance scenarios to `tests/e2e/openings.spec.ts`
 
 ### Implementation
 
-- [ ] T043 [US5] Implement the Typing an opening size mode in `src/editor/openings.ts` and `src/editor/store.ts`, with a dry run at each change (FR-015, FR-016, FR-017)
-- [ ] T044 [US5] Share the frame of the field of `src/ui/selection/SizeField.tsx` with a new `src/ui/selection/OpeningSizeField.tsx`: sides for a width, none for a distance, no "Keep the angles" (FR-015, FR-016, FR-017)
-- [ ] T045 [US5] Make the sizes of the selected opening clickable in `src/ui/canvas/OpeningMarks.tsx` and `src/ui/canvas/useGestures.ts` (FR-015, FR-016)
+- [X] T043 [US5] Implement the Typing an opening size mode in `src/editor/openings.ts` and `src/editor/store.ts`, with a dry run at each change (FR-015, FR-016, FR-017)
+- [X] T044 [US5] Share the frame of the field of `src/ui/selection/SizeField.tsx` with a new `src/ui/selection/OpeningSizeField.tsx`: sides for a width, none for a distance, no "Keep the angles" (FR-015, FR-016, FR-017)
+- [X] T045 [US5] Make the sizes of the selected opening clickable in `src/ui/canvas/OpeningMarks.tsx` and `src/ui/canvas/useGestures.ts` (FR-015, FR-016)
 
 **Checkpoint**: Openings match the measured home.
 

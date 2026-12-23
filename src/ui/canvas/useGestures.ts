@@ -2,9 +2,11 @@
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Point, distance } from "../../core";
 import type { SizeName } from "../../editor/modes";
+import type { OpeningPart } from "../../editor/openings";
 import type { Held } from "../../editor/store";
 import { pan, toPlan } from "../../editor/view";
 import { useEditor } from "../useEditor";
+import { openingSizeAt } from "./OpeningMarks";
 import { nameAt } from "./RoomLabel";
 import { sizeAt } from "./Sizes";
 
@@ -19,6 +21,8 @@ interface Press {
   readonly grip: Held | undefined;
   /** Size under the pointer. A click opens it. */
   readonly size: SizeName | undefined;
+  /** The same for a size of the selected opening. */
+  readonly openingSize: OpeningPart | undefined;
   /** Room name under the pointer, by its place in the plan. A click opens it. */
   readonly name: Point | undefined;
   readonly cursor: string;
@@ -85,7 +89,7 @@ export function useGestures() {
         }
         event.currentTarget.setPointerCapture(event.pointerId);
         // Clicking elsewhere closes an open field without applying it.
-        if (mode.kind === "sizing") editor.cancel();
+        if (mode.kind === "sizing" || mode.kind === "opening-size") editor.cancel();
         editor.finishTyping();
         const held = event.button === 0 ? gripAt(event.target) : undefined;
         if (held?.grip.kind === "wall") editor.select([held.grip.id]);
@@ -96,6 +100,7 @@ export function useGestures() {
           last: at(event),
           grip: held?.grip,
           size: event.button === 0 ? sizeAt(event.target) : undefined,
+          openingSize: event.button === 0 ? openingSizeAt(event.target) : undefined,
           name: event.button === 0 ? nameAt(event.target) : undefined,
           cursor: held?.cursor ?? "grabbing",
           moving: false,
@@ -124,6 +129,7 @@ export function useGestures() {
         end();
         if (current.moving) editor.drop();
         else if (current.size) editor.openSize(current.size, toPlan(editor.getState().view, current.start));
+        else if (current.openingSize) editor.openOpeningSize(current.openingSize, toPlan(editor.getState().view, current.start));
         else if (current.name) editor.openName(current.name);
         else if (!current.grip && event.button === 0) editor.select([]);
       },

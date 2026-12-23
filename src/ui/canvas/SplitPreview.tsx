@@ -21,7 +21,6 @@ export function SplitPreview({ cut, view }: { cut: Cut; view: View }) {
           from={toScreen(view, face.start)}
           to={toScreen(view, face.end)}
           away={away}
-          name={face}
           length={face.length}
           look="chip"
         />

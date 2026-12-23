@@ -627,9 +627,11 @@ input:focus-visible {
   fill: #fff;
 }
 
-.size.chip,
-.size.chip rect,
-.opening-size rect,
+.size.chip:hover rect {
+  fill: #a83311;
+}
+
+.size.still rect,
 .cut {
   pointer-events: none;
 }

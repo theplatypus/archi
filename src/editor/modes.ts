@@ -228,6 +228,7 @@ export interface Sizing extends Choices, Partial<Refused> {
   readonly transaction?: Transaction;
 }
 
+export const NO_LENGTH = "Enter a length in centimetres";
 export const TOO_LONG = `The longest size is ${formatLength(LIMITS.size.max)} cm`;
 
 /** As typed in a field, to the millimetre. */
@@ -252,7 +253,7 @@ export function typeSize(session: Session, mode: Sizing, choices: Partial<Choice
   const { kind, size, length: was, direction, at, text, moves, keepAngles } = { ...mode, ...choices };
   const open = { kind, size, length: was, direction, at, text, moves, keepAngles, preview: session.plan };
   const length = readLength(text);
-  if (length === undefined || length === 0) return { ...open, reason: "Enter a length in centimetres" };
+  if (length === undefined || length === 0) return { ...open, reason: NO_LENGTH };
   if (length > LIMITS.size.max) return { ...open, reason: TOO_LONG };
   // What the field already said. Without this, opening and applying could move a wall by a fraction of a millimetre.
   if (length === Math.round(was)) return open;

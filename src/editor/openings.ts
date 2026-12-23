@@ -1,5 +1,5 @@
-// Placing, sliding and widening doors, windows and plain openings, and where their sizes go. As in modes.ts, each preview is a dry run of the
-// session.
+// Placing, sliding and widening doors, windows and plain openings, typing their sizes, and where these go. As in modes.ts,
+// each preview is a dry run of the session.
 import {
   type Face,
   LIMITS,
@@ -16,13 +16,15 @@ import {
   directionOf,
   distanceAlong,
   edgesOf,
+  formatLength,
   reach,
+  readLength,
   rightOf,
   scale,
   spaceOf,
   wallOf,
 } from "../core";
-import { type Refused, tryOut } from "./modes";
+import { NO_LENGTH, type Refused, toCentimetres, tryOut } from "./modes";
 import { type Guide, type PlaceByWall, landOpening, seenFrom, toStep, wallNear } from "./snapping";
 
 export type OpeningKind = Opening["kind"];
@@ -156,6 +158,68 @@ export function widen(session: Session, mode: Widening, pointer: Point): Widenin
   const width = Math.max(min, Math.min(toStep(wanted), most, max));
   const tried = tryOut(session, call("set-opening", { opening: opening.id, width, keeps: mode.edge === "start" ? "end" : "start" }));
   return tried.ok ? { ...mode, preview: tried.preview, transaction: tried.transaction } : mode;
+}
+
+/** A size of an opening: its width, or its distance to the neighbour towards the start or the end of its wall. */
+export type OpeningPart = "before" | "width" | "after";
+
+export interface OpeningChoices {
+  readonly text: string;
+  /** For the width, the edge that moves. */
+  readonly moves: "start" | "both" | "end";
+}
+
+export interface OpeningSizing extends OpeningChoices, Partial<Refused> {
+  readonly kind: "opening-size";
+  readonly opening: string;
+  readonly part: OpeningPart;
+  /** Where the size was clicked, in the plan. */
+  readonly at: Point;
+  readonly preview: Plan;
+  /** Gives the preview when it is sent for real. Missing when there is nothing to change. */
+  readonly transaction?: Transaction;
+}
+
+function sizesOf(plan: Plan, id: string) {
+  const opening = plan.openings.get(id);
+  const space = spaceOf(plan, id);
+  if (!opening || !space) return undefined;
+  const { from, to } = edgesOf(opening);
+  const lengths: Record<OpeningPart, number> = { before: from - space.from, width: opening.width, after: space.to - to };
+  return { opening, space, lengths };
+}
+
+export function openOpeningSize(plan: Plan, opening: string, part: OpeningPart, at: Point): OpeningSizing | undefined {
+  const sizes = sizesOf(plan, opening);
+  return sizes && { kind: "opening-size", opening, part, at, text: toCentimetres(sizes.lengths[part]), moves: "both", preview: plan };
+}
+
+export function typeOpeningSize(session: Session, mode: OpeningSizing, choices: Partial<OpeningChoices>): OpeningSizing {
+  const { plan } = session;
+  const { kind, opening: id, part, at, text, moves } = { ...mode, ...choices };
+  const open: OpeningSizing = { kind, opening: id, part, at, text, moves, preview: plan };
+  const sizes = sizesOf(plan, id);
+  if (!sizes) return open;
+  const { opening, space, lengths } = sizes;
+  const { min, max } = LIMITS.opening;
+  const length = readLength(text);
+  if (length === undefined || (part === "width" && length === 0)) return { ...open, reason: NO_LENGTH };
+  // What the field already said, as for a wall.
+  if (length === Math.round(lengths[part])) return open;
+  if (part === "width" && (length < min || length > max)) return { ...open, reason: `From ${formatLength(min)} to ${formatLength(max)} cm` };
+
+  const { before, width, after } = lengths;
+  const widest = { start: before + width, both: 2 * Math.min(before, after) + width, end: width + after }[moves];
+  // In whole millimetres, as typed.
+  const most = Math.floor((part === "width" ? widest : before + after) + 0.01);
+  if (length > most) return { ...open, reason: `No space. At most ${toCentimetres(most)} cm` };
+
+  const command =
+    part === "width"
+      ? call("set-opening", { opening: id, width: length, keeps: ({ start: "end", both: "middle", end: "start" } as const)[moves] })
+      : call("move-opening", { opening: id, at: part === "before" ? space.from + length + opening.width / 2 : space.to - length - opening.width / 2 });
+  const tried = tryOut(session, command);
+  return tried.ok ? { ...open, preview: tried.preview, transaction: tried.transaction } : { ...open, ...tried.refused };
 }
 
 export type Side = "left" | "right";

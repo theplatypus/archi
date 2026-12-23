@@ -1,6 +1,6 @@
 // The width of the selected or placed opening, its distance to what is on each side, and its handles.
 import { type Opening, type Plan, edgesOf, formatLength, spaceOf } from "../../core";
-import { placesOn, sizesSide } from "../../editor/openings";
+import { type OpeningPart, placesOn, sizesSide } from "../../editor/openings";
 import { type View, toScreen } from "../../editor/view";
 import { cursorAlong } from "./Openings";
 import { SizeLine } from "./Sizes";
@@ -20,11 +20,12 @@ function stretchesOf(plan: Plan, opening: Opening, view: View) {
   const space = spaceOf(plan, opening.id);
   if (!space) return [];
   const { from, to } = edgesOf(opening);
-  return [
+  const stretches: { name: OpeningPart; start: number; end: number }[] = [
     { name: "before", start: space.from, end: from },
     { name: "width", start: from, end: to },
     { name: "after", start: to, end: space.to },
-  ]
+  ];
+  return stretches
     .filter(({ start, end }) => end - start >= LEAST)
     .map((stretch) => {
       const length = stretch.end - stretch.start;
@@ -36,7 +37,23 @@ function stretchesOf(plan: Plan, opening: Opening, view: View) {
 export const marksEnd = (plan: Plan, opening: Opening, view: View): number =>
   AWAY + 12 + (stretchesOf(plan, opening, view).some(({ isShort }) => isShort) ? NEXT_ROW : 0);
 
-export function OpeningMarks({ plan, opening, view }: { plan: Plan; opening: Opening; view: View }) {
+const PARTS: readonly string[] = ["before", "width", "after"] satisfies OpeningPart[];
+
+export function openingSizeAt(target: EventTarget): OpeningPart | undefined {
+  const element = target instanceof Element ? target.closest<SVGElement>("[data-opening-size]") : null;
+  const part = element?.dataset.openingSize;
+  return part !== undefined && PARTS.includes(part) ? (part as OpeningPart) : undefined;
+}
+
+interface OpeningMarksProps {
+  readonly plan: Plan;
+  readonly opening: Opening;
+  readonly view: View;
+  /** Whether a click on a size opens its field. */
+  readonly canType: boolean;
+}
+
+export function OpeningMarks({ plan, opening, view, canType }: OpeningMarksProps) {
   const side = sizesSide(plan, opening);
   const { on, faces } = placesOn(plan, opening.wall);
   return (
@@ -56,6 +73,7 @@ export function OpeningMarks({ plan, opening, view }: { plan: Plan; opening: Ope
             away={AWAY}
             length={length}
             look={name === "width" ? "chip" : "selected"}
+            {...(canType ? { attributes: { "data-opening-size": name } } : {})}
             {...(isShort ? { labelOff: { x: along, y: NEXT_ROW } } : {})}
           />
         );

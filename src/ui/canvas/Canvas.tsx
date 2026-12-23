@@ -64,7 +64,7 @@ export function Canvas() {
         except={cut?.wall ?? drawn}
         replaced={opening && replacedFace(plan, opening)}
       />
-      {opening && <OpeningMarks plan={plan} opening={opening} view={view} />}
+      {opening && <OpeningMarks plan={plan} opening={opening} view={view} canType={mode.kind !== "placing"} />}
       <Locks plan={plan} view={view} lit={lit} />
       {cut && <SplitPreview cut={cut} view={view} />}
       <GestureMarks view={view} />

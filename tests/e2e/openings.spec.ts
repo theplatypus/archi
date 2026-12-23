@@ -400,3 +400,114 @@ test("in a small window, the panel makes room while placing, and comes back", as
   await expect(room.openings).toHaveCount(1);
   await expect(page.locator(".panel")).toHaveCount(1);
 });
+
+/** The field of a size of the selected opening: 0 and 2 for its distances, 1 for its width. */
+async function withField(page: Page) {
+  const room = await open(page);
+  const field = page.getByRole("form", { name: "Size" });
+  return {
+    ...room,
+    field,
+    value: field.getByRole("textbox"),
+    side: (name: string) => field.getByRole("radio", { name }),
+    error: field.getByRole("alert"),
+    apply: field.getByRole("button", { name: "Apply" }),
+    clickSize: async (which: 0 | 1 | 2) => {
+      const { x, y } = await centreOf(page.locator(".opening-size text").nth(which));
+      await page.mouse.click(x, y);
+      await expect(field).toBeVisible();
+    },
+    hole: async () => {
+      const box = await page.locator(".opening.selected .hole").boundingBox();
+      if (!box) throw new Error("There is no opening.");
+      return box;
+    },
+  };
+}
+
+test("typing 1 and 2. clicking the width and typing 140 changes it while typing, on the chosen side", async ({ page }) => {
+  const room = await withField(page);
+  await room.place("Window", 3_000, IN_TOP);
+  const [before = 0, , after = 0] = await room.marks();
+  const was = await room.hole();
+  await room.clickSize(1);
+  await expect(room.value).toBeFocused();
+  await expect(room.value).toHaveValue("120");
+  await expect(room.side("Both")).toBeChecked();
+  await expect(room.field.getByRole("checkbox")).toHaveCount(0);
+  await page.keyboard.type("140");
+  expect(await room.marks()).toEqual([before - 10, 140, after - 10]);
+  await room.side("Right").click();
+  expect(await room.marks()).toEqual([before, 140, after - 20]);
+  expect((await room.hole()).x).toBeCloseTo(was.x, 1);
+  await room.side("Left").click();
+  expect(await room.marks()).toEqual([before - 20, 140, after]);
+  await room.apply.click();
+  await expect(room.field).toHaveCount(0);
+  await expect(room.chosen).toHaveCount(1);
+  expect(await room.marks()).toEqual([before - 20, 140, after]);
+  await room.undo.click();
+  expect(await room.marks()).toEqual([before, 120, after]);
+  room.expectNoSurprise();
+});
+
+test("typing 3. clicking a distance and typing 50 moves the opening there, on every wall", async ({ page }) => {
+  const room = await withField(page);
+  for (const [x, y] of [[3_000, IN_TOP], [10_150, 3_000], [3_000, 8_150], [-150, 3_000]] as const) {
+    await room.place("Door", x, y);
+    for (const which of [0, 2] as const) {
+      await room.clickSize(which);
+      await expect(room.field.getByRole("radio")).toHaveCount(0);
+      await page.keyboard.type("50");
+      await page.keyboard.press("Enter");
+      const marks = await room.marks();
+      expect(marks[which]).toBe(50);
+      expect(marks[1]).toBe(90);
+    }
+    await page.keyboard.press("Delete");
+  }
+});
+
+test("typing 4. a value that doesn't fit says how much there is, and can't be applied", async ({ page }) => {
+  const room = await withField(page);
+  await room.place("Window", 5_000, IN_TOP);
+  const marks = await room.marks();
+  await room.clickSize(0);
+  await page.keyboard.type("900");
+  await expect(room.error).toHaveText("No space. At most 880 cm.");
+  expect(await room.marks()).toEqual(marks);
+  await expect(room.apply).toBeDisabled();
+  await page.keyboard.press("Enter");
+  await expect(room.field).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(room.field).toHaveCount(0);
+  await expect(room.chosen).toHaveCount(1);
+  // Clicking elsewhere closes it too, without applying.
+  await room.clickSize(1);
+  await page.keyboard.type("200");
+  await room.click(5_000, 4_000);
+  await expect(room.field).toHaveCount(0);
+  await room.click(5_000, IN_TOP);
+  expect(await room.marks()).toEqual(marks);
+});
+
+test("the size field covers neither the opening nor its sizes", async ({ page }) => {
+  const room = await withField(page);
+  for (const name of ["Door", "Window"] as const) {
+    for (const [x, y] of [[5_000, 100], [5_000, -200], [5_000, 7_900], [5_000, 8_200], [100, 4_000], [-200, 4_000], [9_900, 4_000], [10_200, 4_000]] as const) {
+      await room.place(name, x, y);
+      for (const which of [0, 1, 2] as const) {
+        await room.clickSize(which);
+        const card = await room.field.boundingBox();
+        for (const other of [page.locator(".opening.selected .hole"), ...(await page.locator(".opening-size text").all())]) {
+          const box = await other.boundingBox();
+          if (!box || !card) throw new Error("Not on screen.");
+          const apart = box.x >= card.x + card.width || card.x >= box.x + box.width || box.y >= card.y + card.height || card.y >= box.y + box.height;
+          expect(apart, `${name} at ${x}, ${y}, size ${which}`).toBe(true);
+        }
+        await page.keyboard.press("Escape");
+      }
+      await page.keyboard.press("Delete");
+    }
+  }
+});

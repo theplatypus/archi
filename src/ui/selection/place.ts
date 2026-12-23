@@ -1,5 +1,8 @@
-import type { Point } from "../../core";
-import type { Size } from "../../editor/view";
+// Where what follows the selection goes on screen.
+import { type Opening, type Plan, type Point, add, scale } from "../../core";
+import { type Side, placesOn, sizesSide } from "../../editor/openings";
+import { type Size, type View, toScreen } from "../../editor/view";
+import { marksEnd } from "../canvas/OpeningMarks";
 
 /** Of a toolbar that follows the selection. */
 export const HEIGHT = 44;
@@ -7,7 +10,42 @@ export const HEIGHT = 44;
 const EDGE = { top: 70, right: 12, bottom: 72 };
 
 /** The place nearest to the wanted one that covers neither the bars nor an open panel. */
-export const keepInside = ({ x, y }: Point, width: number, window: Size, leftEdge: number): Point => ({
+export const keepInside = ({ x, y }: Point, width: number, window: Size, leftEdge: number, height = HEIGHT): Point => ({
   x: Math.max(leftEdge, Math.min(window.width - width - EDGE.right, x)),
-  y: Math.max(EDGE.top, Math.min(window.height - HEIGHT - EDGE.bottom, y)),
+  y: Math.max(EDGE.top, Math.min(window.height - height - EDGE.bottom, y)),
 });
+
+const PAST_SIZES = 10;
+/** From a wall whose own sizes are on that side. */
+const AWAY = 42;
+const PAST_SWING = 14;
+/** Pixels the window can push it before the other side of the wall is better. */
+const PUSHED = 4;
+
+interface Box extends Size {
+  /** Distance along the wall of its middle. */
+  readonly along: number;
+}
+
+/** Past the swing of a door, otherwise beside the sizes. Where the window ends too soon, on the other side of the wall. */
+export function besideOpening(plan: Plan, opening: Opening, view: View, window: Size, leftEdge: number, { along, width, height }: Box): Point {
+  const { on, faces, direction, across } = placesOn(plan, opening.wall);
+  const isUpright = Math.abs(direction.y) > Math.abs(direction.x);
+  const spot = (side: Side, away: number) => {
+    const outwards = scale(across, side === "right" ? 1 : -1);
+    const at = add(toScreen(view, on(along, faces[side])), scale(outwards, away));
+    const wanted = isUpright
+      ? { x: at.x - (outwards.x > 0 ? 0 : width), y: at.y - height / 2 }
+      : { x: at.x - width / 2, y: at.y - (outwards.y > 0 ? 0 : height) };
+    const place = keepInside(wanted, width, window, leftEdge, height);
+    return { place, pushed: isUpright ? Math.abs(place.x - wanted.x) : Math.abs(place.y - wanted.y) };
+  };
+  const sizes = sizesSide(plan, opening);
+  const away = marksEnd(plan, opening, view) + PAST_SIZES;
+  const other = sizes === "right" ? "left" : "right";
+  const [first, second] =
+    opening.kind === "door"
+      ? [spot(other, opening.width * view.scale + PAST_SWING), spot(sizes, away)]
+      : [spot(sizes, away), spot(other, AWAY)];
+  return first.pushed > PUSHED && second.pushed < first.pushed ? second.place : first.place;
+}

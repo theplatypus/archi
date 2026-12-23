@@ -55,6 +55,8 @@ a point and spaces are understood, and values are accepted to the millimetre.
   the wall on that side. A distance too short for its label shows it on a second line, further from the wall, so that it
   can still be read next to a corner.
 - **Handles**: one at each edge of the selected opening. They are smaller on a narrow one, to leave space between them. None while placing or typing a size.
+- **Size field**: opens by the size that was clicked, past the swing of a door or past the sizes, so that it covers neither the
+  opening nor its sizes. It stays there while typing. For a width, both edges move unless the user chooses a side.
 - **Guide**: a dashed line across the wall when the opening is attracted to the middle.
 - **Toolbar**: past the swing of a door, otherwise beside the sizes. When there is no room for it in the window, it goes
   to the other side of the wall. It never covers an open panel.
@@ -77,7 +79,7 @@ a point and spaces are understood, and values are accepted to the millimetre.
 | Placing, on a possible place | Click to place. Esc to cancel |
 | An opening stops a drag of a wall, a typed size or a thickness | No space for the door (or window, or opening) |
 | Splitting inside an opening | There is an opening here |
-| A typed size of an opening doesn't fit | No space. There is *n* cm in all |
+| A typed size of an opening doesn't fit | No space. At most *n* cm. For a width, with the side that moves |
 | A typed size is out of range | From 30 to 1 000 cm, or from 0 to 1 000 cm above the floor |
 
 While placing, the label by the pointer goes where it covers none of the sizes of the opening.

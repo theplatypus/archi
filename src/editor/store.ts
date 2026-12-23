@@ -4,7 +4,7 @@ import { type Call, type Plan, type Point, Session, type Shape, REASONS, type Wa
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, grab, isNamed, openSize, refusedBy, typeSize, typeThickness } from "./modes";
-import { type OpeningGrip, type OpeningKind, type Placing, type Sliding, type Widening, aimOpening, grabOpening, slide, startPlacing, widen } from "./openings";
+import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSizing, type Placing, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, widen } from "./openings";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
@@ -23,7 +23,7 @@ const REFUSED_FOR = 1_500;
 export type Panel = "build" | "wall";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing;
 
 /** What can be dragged. */
 export type Held = Grip | OpeningGrip;
@@ -361,10 +361,22 @@ export class Editor {
     if (mode.kind === "sizing") this.#set({ mode: typeSize(this.session, mode, choices) });
   }
 
+  /** Opens the field of a size of the selected opening, from a point of the plan. */
+  openOpeningSize(part: OpeningPart, at: Point): void {
+    const { plan, opening } = this.#state;
+    const mode = opening === undefined ? undefined : openOpeningSize(plan, opening, part, at);
+    if (mode) this.#set({ mode });
+  }
+
+  typeOpeningSize(choices: Partial<OpeningChoices>): void {
+    const { mode } = this.#state;
+    if (mode.kind === "opening-size") this.#set({ mode: typeOpeningSize(this.session, mode, choices) });
+  }
+
   /** Applies the typed size as one step to undo. Does nothing while the length isn't possible. */
   applySize(): void {
     const { mode } = this.#state;
-    if (mode.kind !== "sizing" || mode.reason) return;
+    if ((mode.kind !== "sizing" && mode.kind !== "opening-size") || mode.reason) return;
     this.cancel();
     if (mode.transaction) this.session.run(mode.transaction);
   }
