@@ -1,0 +1,147 @@
+// The plan: a graph of corners and straight walls. See data-model.md. A plan is never changed in place.
+import { type Point, dot, rightOf, scale, subtract, unit } from "./vector";
+
+export type WallKind = "wall" | "partition";
+/** The part of the wall that lies on the line from start to end, seen when facing the end. */
+export type Reference = "left" | "right" | "middle";
+export type Shape = "rectangle" | "l-shape" | "blank";
+
+export interface Corner extends Point {
+  readonly id: string;
+  /** The wall this corner is attached along. That wall stays whole. */
+  readonly attachedTo?: string;
+}
+
+export interface Wall {
+  readonly id: string;
+  readonly start: string;
+  readonly end: string;
+  readonly kind: WallKind;
+  readonly thickness: number;
+  readonly reference: Reference;
+  readonly locked: boolean;
+}
+
+export interface NamedRoom extends Point {
+  readonly name: string;
+}
+
+export interface Plan {
+  readonly corners: ReadonlyMap<string, Corner>;
+  readonly walls: ReadonlyMap<string, Wall>;
+  readonly rooms: readonly NamedRoom[];
+}
+
+export const LIMITS = {
+  wallLength: { min: 80 },
+  thickness: { min: 10, max: 2_000 },
+  size: { max: 100_000 },
+  roomName: { max: 60 },
+  position: { max: 10_000_000 },
+} as const;
+
+export const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
+
+const OUTLINE_THICKNESS = 300;
+
+const SHAPES: Record<Shape, readonly (readonly [number, number])[]> = {
+  rectangle: [[0, 0], [10_000, 0], [10_000, 8_000], [0, 8_000]],
+  "l-shape": [[0, 0], [10_000, 0], [10_000, 4_000], [5_000, 4_000], [5_000, 9_000], [0, 9_000]],
+  blank: [],
+};
+
+/** Starting outlines turn right, so their inside is on the right of every wall. */
+export function startingPlan(shape: Shape): Plan {
+  const points = SHAPES[shape];
+  return {
+    corners: new Map(points.map(([x, y], i) => [`c${i + 1}`, { id: `c${i + 1}`, x, y }])),
+    walls: new Map(
+      points.map((_, i) => {
+        const wall: Wall = {
+          id: `w${i + 1}`,
+          start: `c${i + 1}`,
+          end: `c${((i + 1) % points.length) + 1}`,
+          kind: "wall",
+          thickness: OUTLINE_THICKNESS,
+          reference: "right",
+          locked: false,
+        };
+        return [wall.id, wall];
+      }),
+    ),
+    rooms: [],
+  };
+}
+
+export function cornerOf(plan: Plan, id: string): Corner {
+  const corner = plan.corners.get(id);
+  if (!corner) throw new Error(`The plan has no corner ${id}.`);
+  return corner;
+}
+
+export function wallOf(plan: Plan, id: string): Wall {
+  const wall = plan.walls.get(id);
+  if (!wall) throw new Error(`The plan has no wall ${id}.`);
+  return wall;
+}
+
+/** The next unused id, such as "w5". A number is used again only when nothing after it is left. */
+export function freeId(plan: Plan, letter: "c" | "w"): string {
+  const ids = [...(letter === "c" ? plan.corners : plan.walls).keys()];
+  const numbers = ids.map((id) => Number(/^[cw](\d{1,9})$/.exec(id)?.[1] ?? 0));
+  return `${letter}${Math.max(0, ...numbers) + 1}`;
+}
+
+export const endsOf = (plan: Plan, wall: Wall): readonly [Corner, Corner] => [
+  cornerOf(plan, wall.start),
+  cornerOf(plan, wall.end),
+];
+
+export function directionOf(plan: Plan, wall: Wall): Point {
+  const [start, end] = endsOf(plan, wall);
+  return unit(subtract(end, start));
+}
+
+/** Distance from the start of the wall to the point of its line that is nearest to `p`. */
+export const distanceAlong = (plan: Plan, wall: Wall, p: Point): number =>
+  dot(subtract(p, cornerOf(plan, wall.start)), directionOf(plan, wall));
+
+/** How far the wall reaches on each side of its line from start to end. */
+export function reach(wall: Wall): { readonly left: number; readonly right: number } {
+  if (wall.reference === "right") return { left: wall.thickness, right: 0 };
+  if (wall.reference === "left") return { left: 0, right: wall.thickness };
+  return { left: wall.thickness / 2, right: wall.thickness / 2 };
+}
+
+export const otherEnd = (wall: Wall, corner: string): string => (wall.start === corner ? wall.end : wall.start);
+
+export const wallsAt = (plan: Plan, corner: string): Wall[] =>
+  [...plan.walls.values()].filter((wall) => wall.start === corner || wall.end === corner);
+
+export const attachedTo = (plan: Plan, wall: string): Corner[] =>
+  [...plan.corners.values()].filter((corner) => corner.attachedTo === wall);
+
+export const sideways = (plan: Plan, wall: Wall, by: number): Point =>
+  scale(rightOf(directionOf(plan, wall)), by);
+
+export function samePlan(a: Plan, b: Plan): boolean {
+  if (a === b) return true;
+  return (
+    sameItems([...a.corners.values()], [...b.corners.values()]) &&
+    sameItems([...a.walls.values()], [...b.walls.values()]) &&
+    sameItems(a.rooms, b.rooms)
+  );
+}
+
+function sameItems<T extends object>(a: readonly T[], b: readonly T[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((item, i) => {
+      const other = b[i];
+      if (!other) return false;
+      if (item === other) return true;
+      const keys = new Set([...Object.keys(item), ...Object.keys(other)]) as Set<keyof T>;
+      return [...keys].every((key) => item[key] === other[key]);
+    })
+  );
+}

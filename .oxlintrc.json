@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "oxc", "unicorn"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["design/**", "dist/**"],
+  "overrides": [
+    {
+      "files": ["src/editor/**", "src/ui/**", "src/main.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": ["react", "react-dom", "radix-ui"],
+            "patterns": [
+              { "group": ["**/editor/**", "**/ui/**"], "message": "The core doesn't know the editor or the screen." }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

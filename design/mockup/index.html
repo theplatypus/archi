@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Archi mockup</title>
+<style>
+  :root {
+    --paper: #e5eaf0; --grid: #f3f6f9; --sheet: #ffffff; --ink: #26324a; --muted: #66728a; --line: #d5dce5;
+    --mark: #c8401a; --mark-soft: #fbe9e2; --guide: #0b8080;
+    --font: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 500 14px/1.4 var(--font); color: var(--ink); background: var(--paper); overflow: hidden; user-select: none; -webkit-user-select: none; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--guide); outline-offset: 2px; }
+  svg.icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  #plan { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .card { position: absolute; background: var(--sheet); border-radius: 12px; box-shadow: 0 1px 2px #26324a26, 0 6px 18px #26324a1a; }
+
+  /* Zone 1: top bar */
+  #top { top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; height: 48px; padding: 0 6px; white-space: nowrap; }
+  #top > * + * { margin-left: 2px; }
+  #top .sep, #view .sep { width: 1px; height: 24px; background: var(--line); margin: 0 6px; }
+  #top .name { padding: 0 10px; font-weight: 600; }
+  #top .total { padding: 0 10px; font-variant-numeric: tabular-nums; }
+  .tool { height: 36px; min-width: 36px; padding: 0 7px; border: 0; border-radius: 8px; background: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+  .tool:hover:not(:disabled) { background: var(--paper); }
+  .tool:disabled { opacity: .32; cursor: default; }
+  .tool[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+  /* Zone 2: left rail, Zone 3: left panel */
+  #rail { top: 76px; left: 12px; width: 84px; padding: 6px; display: grid; gap: 4px; }
+  #rail button { border: 0; background: none; border-radius: 8px; padding: 9px 0 7px; display: grid; justify-items: center; gap: 4px; font-size: 12px; }
+  #rail button:hover { background: var(--paper); }
+  #rail button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  #panel { top: 76px; left: 106px; width: 228px; padding: 14px; }
+  #panel[hidden] { display: none; }
+  #panel h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  #panel header { display: flex; justify-content: space-between; align-items: center; margin: -4px -6px 10px 0; }
+  #panel h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 6px; }
+  #panel p { margin: 0; color: var(--muted); }
+  .choice { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: none; text-align: left; margin-bottom: 6px; }
+  .choice:hover { border-color: var(--ink); }
+  .choice[aria-pressed="true"] { border-color: var(--mark); background: var(--mark-soft); }
+  .choice small { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .starts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .starts button { border: 1px solid var(--line); border-radius: 8px; background: none; padding: 8px 0 6px; display: grid; justify-items: center; gap: 4px; font-size: 12px; }
+  .starts button:hover { border-color: var(--ink); }
+  .field { display: flex; align-items: center; border: 1px solid #aab4c3; border-radius: 8px; padding: 0 10px; height: 38px; }
+  .field:focus-within { border-color: var(--ink); }
+  .field input { border: 0; outline: 0; width: 100%; min-width: 0; background: none; font-weight: 600; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+  .field span { color: var(--muted); }
+
+  /* Zone 4: view bar */
+  #view { bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; height: 48px; padding: 0 8px; }
+  #zoom { width: 150px; accent-color: var(--ink); margin: 0 4px; }
+  #scale { position: absolute; left: 22px; bottom: 22px; font-size: 12px; color: var(--muted); text-align: center; pointer-events: none; }
+  #scale i { display: block; height: 6px; border: 1.5px solid var(--muted); border-top: 0; margin-bottom: 3px; }
+
+  /* Follow the selection */
+  #actions { display: flex; padding: 4px; z-index: 2; }
+  #actions[hidden], #size[hidden], #hint[hidden], #rename[hidden] { display: none; }
+  #actions .danger:hover { color: var(--mark); }
+  #size { width: 256px; padding: 12px; z-index: 3; }
+  #size .seg { display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  #size .seg button { border: 0; background: none; height: 32px; }
+  #size .seg button + button { border-left: 1px solid var(--line); }
+  #size .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  #size label.check { display: flex; gap: 8px; align-items: center; }
+  #size label.check input { accent-color: var(--ink); width: 16px; height: 16px; margin: 0; }
+  #size .row { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+  #size .error { color: var(--mark); margin: 8px 0 0; font-size: 13px; }
+  #size .error:empty { display: none; }
+  .primary { background: var(--ink); color: #fff; padding: 0 14px; }
+  .primary:hover:not(:disabled) { background: #3a4a69 !important; }
+  #hint { position: absolute; z-index: 4; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+  #hint.bad { background: var(--mark); }
+  #rename { position: absolute; z-index: 3; width: 130px; transform: translate(-50%, -50%); text-align: center; font-weight: 600; border: 1px solid var(--ink); border-radius: 8px; height: 32px; user-select: text; -webkit-user-select: text; }
+
+  #plan text { font-family: var(--font); font-variant-numeric: tabular-nums; }
+  .wall { fill: var(--ink); stroke: var(--ink); stroke-width: .6; }
+  .wall.on { fill: var(--mark); stroke: var(--mark); }
+  .wall.bad { fill: var(--mark); stroke: var(--mark); opacity: .45; }
+  .floor { fill: var(--sheet); }
+  .hit { fill: transparent; stroke: transparent; stroke-width: 10; cursor: pointer; }
+  .hit.move-x { cursor: ew-resize; } .hit.move-y { cursor: ns-resize; } .hit.move { cursor: move; }
+  .dim path { stroke: #97a2b4; stroke-width: 1; fill: none; }
+  .dim text { font-size: 13px; font-weight: 600; fill: #55617a; text-anchor: middle; dominant-baseline: central; }
+  .dim .u { font-weight: 400; }
+  .dim rect { fill: transparent; cursor: text; }
+  .dim:hover text, .dim.on text { fill: var(--mark); } .dim:hover path, .dim.on path { stroke: var(--mark); }
+  .dim.chip rect { fill: var(--mark); } .dim.chip text { fill: #fff; } .dim.chip path { stroke: var(--mark); stroke-width: 1.5; }
+  .room text { text-anchor: middle; fill: var(--ink); font-size: 14px; } .room .area { fill: var(--muted); font-size: 13px; }
+  .room rect { fill: transparent; cursor: text; }
+  .handle { fill: #fff; stroke: var(--mark); stroke-width: 3; cursor: grab; }
+  .guide { stroke: var(--guide); stroke-width: 1; stroke-dasharray: 5 4; }
+  .angle path { fill: none; stroke: var(--guide); stroke-width: 1.5; } .angle circle { fill: var(--guide); }
+  .angle text { fill: #fff; font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+  .lock { color: #fff; } .lock circle { fill: var(--ink); stroke: #fff; stroke-width: 1.5; } .lock path { stroke: #fff; stroke-width: 1.5; fill: none; }
+  .lock.flash circle { fill: var(--mark); animation: pop .35s; transform-box: fill-box; transform-origin: center; }
+  @keyframes pop { 40% { transform: scale(1.5); } }
+  @media (prefers-reduced-motion: reduce) { .lock.flash circle { animation: none; } }
+</style>
+</head>
+<body>
+<svg id="plan" aria-label="Floor plan"></svg>
+
+<div id="top" class="card" role="toolbar" aria-label="Project">
+  <span class="name">Ground floor</span><span class="sep"></span>
+  <button class="tool" id="undo" title="Undo (⌘Z)" aria-label="Undo"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button class="tool" id="redo" title="Redo (⇧⌘Z)" aria-label="Redo"><svg class="icon" viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <span class="sep"></span>
+  <button class="tool" id="magnet" aria-pressed="true" title="Snap to alignments and right angles. Hold Alt to turn it off for one gesture.">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4"/></svg>Snap</button>
+  <button class="tool" id="ruler" aria-pressed="true" title="Show all measurements, or only those of the selected wall">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg>Sizes</button>
+  <span class="sep"></span><span class="total" id="total"></span>
+</div>
+
+<nav id="rail" class="card" aria-label="Categories">
+  <button data-cat="build"><svg class="icon" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/></svg>Build</button>
+  <button data-cat="furnish"><svg class="icon" viewBox="0 0 24 24"><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v6H3zM5 18v2M19 18v2"/></svg>Furnish</button>
+  <button data-cat="decorate"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h13v5H4zM17 6h3v6h-8v3M10.500 15h3v6h-3z"/></svg>Decorate</button>
+  <button data-cat="networks"><svg class="icon" viewBox="0 0 24 24"><path d="M13 3 6 13h5l-1 8 8-11h-6z"/></svg>Networks</button>
+</nav>
+<aside id="panel" class="card" hidden></aside>
+
+<div id="view" class="card" role="toolbar" aria-label="View">
+  <button class="tool" id="out" aria-label="Zoom out">−</button>
+  <input type="range" id="zoom" min="-3" max="1.4" step="0.01" aria-label="Zoom">
+  <button class="tool" id="in" aria-label="Zoom in">+</button>
+  <button class="tool" id="fit" title="Fit the plan on screen">Fit</button>
+  <span class="sep"></span>
+  <button class="tool" aria-pressed="true">2D</button>
+  <button class="tool" disabled title="The 3D view comes in a later slice">3D</button>
+</div>
+<div id="scale"><i></i>1 m</div>
+
+<div id="actions" class="card" role="toolbar" aria-label="Selected wall" hidden></div>
+<form id="size" class="card" hidden></form>
+<input id="rename" aria-label="Room name" hidden>
+<div id="hint" role="status" hidden></div>
+
+<script id="geometry">
+/* Throwaway geometry for the mockup. Lengths in cm, y points down.
+   A plan is a graph: nodes (points) joined by walls. A node may sit `on` another wall (a T-join).
+   A wall runs a → b with thickness split between its + side (p) and its − side (m).
+   Outer walls have p = 0: their reference line is the inside face, so inside sizes stay put. */
+(function (root) {
+  const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y });
+  const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+  const mul = (a, k) => ({ x: a.x * k, y: a.y * k });
+  const dot = (a, b) => a.x * b.x + a.y * b.y;
+  const cross = (a, b) => a.x * b.y - a.y * b.x;
+  const len = a => Math.hypot(a.x, a.y);
+  const dist = (a, b) => len(sub(a, b));
+  const unit = a => mul(a, 1 / (len(a) || 1));
+  const normal = d => ({ x: -d.y, y: d.x });
+  const clone = P => JSON.parse(JSON.stringify(P));
+  const meet = (p, d, q, e) => {
+    const k = cross(d, e);
+    return Math.abs(k) < 1e-6 ? null : add(p, mul(d, cross(sub(q, p), e) / k));
+  };
+
+  const newId = (P, prefix) => prefix + (++P.seq);
+  const pos = (P, id) => ({ x: P.nodes[id].x, y: P.nodes[id].y });
+  const ends = (P, w) => [pos(P, P.walls[w].a), pos(P, P.walls[w].b)];
+  const dirOf = (P, w) => { const [a, b] = ends(P, w); return unit(sub(b, a)); };
+  const wallsAt = (P, n) => Object.keys(P.walls).filter(w => P.walls[w].a === n || P.walls[w].b === n);
+  const nodesOn = (P, w) => Object.keys(P.nodes).filter(n => P.nodes[n].on === w);
+  const along = (P, w, pt) => { const [a] = ends(P, w); return dot(sub(pt, a), dirOf(P, w)); };
+  const other = (P, w, n) => (P.walls[w].a === n ? P.walls[w].b : P.walls[w].a);
+
+  function fromRing(points, t = 30) {
+    const P = { seq: 0, nodes: {}, walls: {}, names: [] };
+    const ids = points.map(([x, y]) => { const id = newId(P, "n"); P.nodes[id] = { x, y, on: null }; return id; });
+    ids.forEach((a, i) => {
+      P.walls[newId(P, "w")] = { a, b: ids[(i + 1) % ids.length], p: 0, m: t, kind: "wall", locked: false };
+    });
+    return P;
+  }
+
+  /* Outgoing directions around a node, sorted by angle, with thickness on each side. */
+  function spokes(P, n) {
+    const N = pos(P, n);
+    return wallsAt(P, n).map(w => {
+      const W = P.walls[w], out = W.a === n;
+      return { w, d: unit(sub(pos(P, other(P, w, n)), N)), plus: out ? W.p : W.m, minus: out ? W.m : W.p };
+    }).sort((s, t) => Math.atan2(s.d.y, s.d.x) - Math.atan2(t.d.y, t.d.x));
+  }
+  function corner(N, d1, ext1, d2, ext2) {
+    const p = add(N, mul(normal(d1), ext1)), q = add(N, mul(normal(d2), ext2));
+    const c = Math.abs(cross(d1, d2)) < 0.03 ? null : meet(p, d1, q, d2);
+    return c && dist(c, N) < 6 * Math.max(ext1, ext2, -ext1, -ext2, 5) ? [c, c] : [p, q];
+  }
+  function shapes(P) {
+    const at = {}, joints = [];
+    for (const n in P.nodes) {
+      const S = spokes(P, n), N = pos(P, n);
+      if (!S.length) continue;
+      S.forEach((s, i) => {
+        const t = S[(i + 1) % S.length];
+        let [p, q] = S.length === 1 ? [add(N, mul(normal(s.d), s.plus)), add(N, mul(normal(s.d), -s.minus))]
+          : corner(N, s.d, s.plus, t.d, -t.minus);
+        if (S.length === 1 && P.nodes[n].on) {
+          const slant = Math.abs(dot(s.d, dirOf(P, P.nodes[n].on))), k = Math.min(12, 1 + 30 * slant);
+          p = add(p, mul(s.d, -k)); q = add(q, mul(s.d, -k));
+        }
+        (at[s.w + n] ||= {}).plus = p;
+        (at[t.w + n] ||= {}).minus = q;
+      });
+      joints.push({ n, pts: S.flatMap(s => [at[s.w + n].minus, at[s.w + n].plus]) });
+    }
+    const walls = Object.keys(P.walls).map(w => {
+      const { a, b } = P.walls[w];
+      return { w, pts: [at[w + a].minus, at[w + a].plus, at[w + b].minus, at[w + b].plus] };
+    });
+    const centre = {};
+    for (const j of joints) centre[j.n] = mul(j.pts.reduce(add), 1 / j.pts.length);
+    return { walls, joints, centre };
+  }
+
+  /* Trace every face of the graph. The face is always on the + side of its half-edges. */
+  function faces(P) {
+    const out = {};
+    const link = (u, v, w, fwd) => (out[u] ||= []).push({ u, v, w, fwd, d: unit(sub(pos(P, v), pos(P, u))) });
+    for (const w in P.walls) {
+      const W = P.walls[w];
+      const stops = [W.a, ...nodesOn(P, w).sort((x, y) => along(P, w, pos(P, x)) - along(P, w, pos(P, y))), W.b];
+      for (let i = 1; i < stops.length; i++) { link(stops[i - 1], stops[i], w, true); link(stops[i], stops[i - 1], w, false); }
+    }
+    for (const u in out) out[u].sort((s, t) => Math.atan2(s.d.y, s.d.x) - Math.atan2(t.d.y, t.d.x));
+    const result = [], seen = new Set();
+    for (const u in out) for (const start of out[u]) {
+      if (seen.has(start)) continue;
+      const loop = [];
+      let h = start;
+      while (!seen.has(h)) {
+        seen.add(h); loop.push(h);
+        const list = out[h.v], k = list.findIndex(e => e.v === h.u && e.w === h.w);
+        h = list[(k - 1 + list.length) % list.length];
+      }
+      const area = loop.reduce((s, e) => s + cross(pos(P, e.u), pos(P, e.v)), 0) / 2;
+      result.push(outline(P, loop, area > 1));
+    }
+    return result;
+  }
+  function outline(P, loop, inner) {
+    const same = (e, f) => e.w === f.w && e.fwd === f.fwd;
+    let k = loop.findIndex((e, i) => !same(e, loop[(i - 1 + loop.length) % loop.length]));
+    if (k < 0) k = 0;
+    const sides = [];
+    for (const e of [...loop.slice(k), ...loop.slice(0, k)]) {
+      const last = sides.at(-1);
+      if (last && same(last, e)) last.v = e.v;
+      else sides.push({ ...e, inner, ext: e.fwd ? P.walls[e.w].p : P.walls[e.w].m });
+    }
+    const poly = [];
+    sides.forEach((s, i) => {
+      const t = sides[(i + 1) % sides.length], V = pos(P, s.v);
+      const [p, q] = corner(V, s.d, s.ext, t.d, t.ext);
+      s.end = p; t.start = q;
+      poly.push(p); if (dist(p, q) > 0.01) poly.push(q);
+    });
+    for (const s of sides) {
+      s.length = dot(sub(s.end, s.start), s.d);
+      s.key = [s.w, s.fwd, inner].join();
+      s.alone = sides.some(t => t.w === s.w && t.fwd !== s.fwd);
+    }
+    return { inner, sides, poly, area: Math.abs(shoelace(poly)) };
+  }
+  const shoelace = pts => pts.reduce((s, p, i) => s + cross(p, pts[(i + 1) % pts.length]), 0) / 2;
+  function contains(poly, p) {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) hit = !hit;
+    }
+    return hit;
+  }
+  const segDist = (p, a, b) => {
+    const d = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), d) / (dot(d, d) || 1)));
+    return dist(p, add(a, mul(d, t)));
+  };
+  function labelPoint(poly) {
+    const room = p => contains(poly, p) ? Math.min(...poly.map((a, i) => segDist(p, a, poly[(i + 1) % poly.length]))) : -1;
+    const xs = poly.map(p => p.x), ys = poly.map(p => p.y);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const A = shoelace(poly);
+    let c = { x: 0, y: 0 };
+    poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; c = add(c, mul(add(p, q), cross(p, q) / (6 * A))); });
+    let best = c, score = room(c);
+    const own = score;
+    for (let i = 1; i < 14; i++) for (let j = 1; j < 14; j++) {
+      const p = { x: x0 + (x1 - x0) * i / 14, y: y0 + (y1 - y0) * j / 14 }, r = room(p);
+      if (r > score) { best = p; score = r; }
+    }
+    return own > score * 0.45 ? c : best;
+  }
+
+  /* Returns null when the plan is fine, otherwise { reason, wall }. */
+  function problem(P, before) {
+    const ids = Object.keys(P.walls);
+    if (before) for (const w in before.walls) {
+      if (!before.walls[w].locked) continue;
+      if (!P.walls[w]) return { reason: "Locked wall", wall: w };
+      const [a, b] = ends(P, w), [c, d] = ends(before, w);
+      if (dist(a, c) > 0.01 || dist(b, d) > 0.01) return { reason: "Locked wall", wall: w };
+    }
+    for (const w of ids) { const [a, b] = ends(P, w); if (!(dist(a, b) >= 8)) return { reason: "Too short", wall: w }; }
+    for (const n in P.nodes) {
+      const h = P.nodes[n].on;
+      if (!h) continue;
+      const t = along(P, h, pos(P, n)), [a, b] = ends(P, h);
+      if (t < 1 || t > dist(a, b) - 1) return { reason: "Past the end of the wall", wall: h };
+    }
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const v = P.walls[ids[i]], w = P.walls[ids[j]];
+      const shared = [v.a, v.b].find(n => n === w.a || n === w.b);
+      if (shared) {
+        const d1 = unit(sub(pos(P, other(P, ids[i], shared)), pos(P, shared)));
+        const d2 = unit(sub(pos(P, other(P, ids[j], shared)), pos(P, shared)));
+        if (dot(d1, d2) > 0.996) return { reason: "Walls overlap", wall: ids[i] };
+        continue;
+      }
+      if ([v.a, v.b].some(n => P.nodes[n].on === ids[j]) || [w.a, w.b].some(n => P.nodes[n].on === ids[i])) continue;
+      const [a, b] = ends(P, ids[i]), [c, d] = ends(P, ids[j]);
+      const s1 = cross(sub(b, a), sub(c, a)), s2 = cross(sub(b, a), sub(d, a));
+      const s3 = cross(sub(d, c), sub(a, c)), s4 = cross(sub(d, c), sub(b, c));
+      if (s1 * s2 < -1e-3 && s3 * s4 < -1e-3) return { reason: "Walls can't cross", wall: ids[i] };
+    }
+    const now = faces(P);
+    for (const f of now) if (f.inner) for (const s of f.sides) if (s.length < 1) return { reason: "No space left", wall: s.w };
+    if (before) {
+      // A room must not turn inside out: a side that faced a room still has to face one.
+      const facing = roomSides(now);
+      for (const k of roomSides(faces(before))) { const w = k.split(",")[0]; if (P.walls[w] && !facing.has(k)) return { reason: "No space left", wall: w }; }
+    }
+    return null;
+  }
+  const roomSides = list => new Set(list.filter(f => f.inner).flatMap(f => f.sides.map(s => s.w + "," + s.fwd)));
+
+  /* T-joins follow their host wall while keeping the direction of the wall that ends there. */
+  function settle(P, P0, moved) {
+    for (let pass = 0; pass < 3; pass++) for (const n in P.nodes) {
+      const h = P.nodes[n].on;
+      if (!h || moved.has(n)) continue;
+      const [a] = ends(P, h), d = dirOf(P, h), N = pos(P, n);
+      if (Math.abs(cross(sub(N, a), d)) < 0.005) continue;
+      const w = wallsAt(P, n)[0];
+      let hit = null;
+      if (w && P0.walls[w] && P0.nodes[n]) {
+        const o = other(P, w, n);
+        if (P0.nodes[o]) hit = meet(pos(P, o), unit(sub(pos(P0, n), pos(P0, o))), a, d);
+      }
+      Object.assign(P.nodes[n], hit || add(a, mul(d, dot(sub(N, a), d))));
+    }
+    return P;
+  }
+  function collapse(P) {
+    for (const w of Object.keys(P.walls)) {
+      const W = P.walls[w];
+      if (dist(pos(P, W.a), pos(P, W.b)) > 0.5 || nodesOn(P, w).length) continue;
+      const { a, b } = W;
+      if (P.nodes[b].on && !P.nodes[a].on) P.nodes[a].on = P.nodes[b].on;
+      delete P.walls[w];
+      for (const x of wallsAt(P, b)) { if (P.walls[x].a === b) P.walls[x].a = a; else P.walls[x].b = a; }
+      delete P.nodes[b];
+    }
+    return P;
+  }
+
+  /* Move a wall sideways by s. Its neighbours keep their direction and stretch.
+     Where a neighbour is in line with it, a short connecting wall appears. */
+  function offsetWall(P0, w, s) {
+    const P = clone(P0), W = P.walls[w], d = dirOf(P0, w), n = normal(d), moved = new Set();
+    if (Math.abs(s) < 0.01) return P;
+    const origin = add(pos(P0, W.a), mul(n, s));
+    for (const end of ["a", "b"]) {
+      const id = W[end], N = pos(P0, id), host = P0.nodes[id].on;
+      let to = add(N, mul(n, s));
+      const near = wallsAt(P0, id).filter(x => x !== w).map(x => ({ x, d: dirOf(P0, x) }))
+        .sort((p, q) => Math.abs(cross(d, q.d)) - Math.abs(cross(d, p.d)));
+      if (host) to = meet(origin, d, pos(P0, P0.walls[host].a), dirOf(P0, host)) || to;
+      else if (near.length && Math.abs(cross(d, near[0].d)) > 0.17) to = meet(origin, d, N, near[0].d) || to;
+      else if (near.length) {
+        const n2 = newId(P, "n");
+        P.nodes[n2] = { ...to, on: null };
+        P.walls[newId(P, "w")] = { ...W, a: end === "a" ? id : n2, b: end === "a" ? n2 : id, locked: false };
+        W[end] = n2; moved.add(n2);
+        continue;
+      }
+      Object.assign(P.nodes[id], to); moved.add(id);
+    }
+    return collapse(settle(P, P0, moved));
+  }
+  function moveNode(P0, id, to) {
+    const P = clone(P0), h = P.nodes[id].on;
+    if (h) {
+      const [a, b] = ends(P, h), d = dirOf(P, h);
+      to = add(a, mul(d, Math.max(1, Math.min(dist(a, b) - 1, dot(sub(to, a), d)))));
+    }
+    Object.assign(P.nodes[id], { x: to.x, y: to.y });
+    return settle(P, P0, new Set([id]));
+  }
+
+  function findSide(P, key, near) {
+    const all = faces(P).flatMap(f => f.sides).filter(s => s.key === key);
+    return all.sort((s, t) => (t.u === near.u) + (t.v === near.v) - (s.u === near.u) - (s.v === near.v))[0];
+  }
+  /* toward: "end" | "start" | "both". square: neighbours keep their angle. */
+  function setLength(P0, side, target, toward, square) {
+    const shift = (P, node, w, vec) => {
+      if (square) {
+        const host = P.nodes[node].on;
+        const push = x => offsetWall(P, x, dot(vec, normal(dirOf(P, x))));
+        if (host === w) return push(wallsAt(P, node)[0]);
+        if (host) return push(host);
+        const d = dirOf(P, w);
+        const near = wallsAt(P, node).filter(x => x !== w && Math.abs(cross(d, dirOf(P, x))) > 0.17);
+        if (near.length) return push(near[0]);
+      }
+      return moveNode(P, node, add(pos(P, node), vec));
+    };
+    let P = P0, s = side;
+    for (let i = 0; i < 12 && s && Math.abs(target - s.length) > 0.005; i++) {
+      const gap = target - s.length, half = toward === "both" ? 0.5 : 1;
+      if (toward !== "start") P = shift(P, s.v, s.w, mul(s.d, gap * half));
+      if (toward !== "end") P = shift(P, s.u, s.w, mul(s.d, -gap * half));
+      s = findSide(P, side.key, side);
+    }
+    return s && Math.abs(target - s.length) < 0.5 ? P : null;
+  }
+
+  function splitWall(P0, w, at) {
+    const P = clone(P0), W = P.walls[w], [a] = ends(P, w), d = dirOf(P, w);
+    const on = nodesOn(P, w).map(n => [n, along(P, w, pos(P, n))]);
+    const n = newId(P, "n"), w2 = newId(P, "w");
+    P.nodes[n] = { ...add(a, mul(d, at)), on: null };
+    P.walls[w2] = { ...W, a: n, locked: false };
+    W.b = n;
+    for (const [id, t] of on) if (t > at) P.nodes[id].on = w2;
+    return { plan: P, node: n, walls: [w, w2] };
+  }
+  function deleteWall(P0, w) {
+    const P = clone(P0), { a, b } = P.walls[w];
+    delete P.walls[w];
+    for (const n in P.nodes) if (P.nodes[n].on === w) P.nodes[n].on = null;
+    for (const n of [a, b]) if (!wallsAt(P, n).length) delete P.nodes[n];
+    return P;
+  }
+  /* A target is { node }, { wall, at } or { at }. */
+  function addWall(P0, from, to, kind, t) {
+    const P = clone(P0);
+    const node = g => {
+      if (g.node) return g.node;
+      const id = newId(P, "n");
+      P.nodes[id] = { x: g.at.x, y: g.at.y, on: g.wall || null };
+      return id;
+    };
+    const a = node(from), b = node(to), id = newId(P, "w");
+    P.walls[id] = { a, b, p: t / 2, m: t / 2, kind, locked: false };
+    return { plan: P, wall: id, end: b };
+  }
+  function joinEnd(P0, n, target) {
+    const P = clone(P0);
+    if (target.wall) { P.nodes[n].on = target.wall; Object.assign(P.nodes[n], target.at); return P; }
+    for (const w of wallsAt(P, n)) { if (P.walls[w].a === n) P.walls[w].a = target.node; else P.walls[w].b = target.node; }
+    delete P.nodes[n];
+    return P;
+  }
+  function setThickness(P0, w, t) {
+    const P = clone(P0), W = P.walls[w];
+    if (W.p === 0) W.m = t; else if (W.m === 0) W.p = t; else W.p = W.m = t / 2;
+    return P;
+  }
+
+  const Geo = { add, sub, mul, dot, cross, len, dist, unit, normal, meet, clone, pos, ends, dirOf, wallsAt, nodesOn, along,
+    other, fromRing, shapes, faces, contains, segDist, labelPoint, problem, offsetWall, moveNode, setLength, findSide,
+    splitWall, deleteWall, addWall, joinEnd, setThickness, spokes };
+  if (typeof module !== "undefined") module.exports = Geo; else root.Geo = Geo;
+})(this);
+</script>
+<script>
+const G = Geo, $ = id => document.getElementById(id), svg = $("plan");
+const RECT = [[0, 0], [1000, 0], [1000, 800], [0, 800]];
+const ELL = [[0, 0], [1000, 0], [1000, 400], [500, 400], [500, 900], [0, 900]];
+const LOCK = '<path d="M-3.500 -.5v-2a3.500 3.500 0 0 1 7 0v2M-5 -.5h10v6h-10z"/>';
+const icon = d => `<svg class="icon" viewBox="0 0 24 24">${d}</svg>`;
+
+let plan = G.fromRing(RECT), shown = plan;             // `shown` is the live preview during a gesture
+let past = [], future = [];
+let sel = [], cam = { x: 0, y: 0 }, z = 0.6;
+let mode = "select", draw = null, split = null, drag = null, size = null;
+let snapOn = true, allSizes = true, panel = null, guides = [], angleAt = null, flash = null, pointer = { x: 0, y: 0 };
+const thick = { wall: 30, partition: 7 };
+
+const toS = p => ({ x: (p.x - cam.x) * z, y: (p.y - cam.y) * z });
+const toW = p => ({ x: p.x / z + cam.x, y: p.y / z + cam.y });
+const fmt = v => Math.round(v).toString().replace(/\B(?=(\d{3})+$)/g, "\u202f");
+const m2 = v => (v / 1e4).toFixed(1);
+const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
+const path = pts => "M" + pts.map(p => { const s = toS(p); return s.x.toFixed(1) + " " + s.y.toFixed(1); }).join("L") + "Z";
+const snapping = e => snapOn && !e.altKey;
+
+/* ---------- history ---------- */
+function commit(next) {
+  if (next === plan || JSON.stringify(next) === JSON.stringify(plan)) { shown = plan; return; }
+  past.push(plan); future = [];
+  const rooms = G.faces(next).filter(f => f.inner);
+  next.names = next.names.map(n => {
+    const f = rooms.find(r => G.contains(r.poly, n));
+    return f ? { ...G.labelPoint(f.poly), name: n.name } : n;
+  });
+  plan = shown = next;
+}
+function travel(from, to) {
+  if (!from.length) return;
+  while (size || drag || draw?.from || !$("rename").hidden) cancel();
+  if (draw) draw.to = null;
+  split = null;
+  to.push(plan); plan = shown = from.pop();
+  sel = sel.filter(w => plan.walls[w]); render();
+}
+/* Escape works outwards: field, then gesture, then tool, then selection. */
+function cancel() {
+  if (!$("rename").hidden) { $("rename").hidden = true; return true; }
+  if (size) { size = null; shown = plan; return true; }
+  if (drag) { drag = null; shown = plan; guides = []; angleAt = null; return true; }
+  if (draw?.from) { Object.assign(draw, { from: null, next: null, bad: null, typed: "" }); guides = []; return true; }
+  if (mode !== "select") { mode = "select"; draw = split = null; guides = []; return true; }
+  return false;
+}
+
+/* ---------- moving walls and corners ---------- */
+function attempt(make) {
+  const next = make();
+  const p = G.problem(next, drag.base);
+  if (p) { drag.blocked = p; return null; }
+  return next;
+}
+/* Follow the pointer; at an invalid place, stay as close as possible to it. */
+function follow(goal, make, mix) {
+  drag.blocked = null;
+  let next = attempt(() => make(goal));
+  if (next) drag.good = goal;
+  else {
+    let lo = drag.good, hi = goal; const why = drag.blocked;
+    for (let i = 0; i < 9; i++) { const mid = mix(lo, hi); if (attempt(() => make(mid))) lo = mid; else hi = mid; }
+    drag.good = lo; drag.blocked = why; next = make(lo); guides = [];
+  }
+  shown = next;
+}
+function dragWall(e, at) {
+  const { base, wall } = drag, d = G.dirOf(base, wall), n = G.normal(d), A = G.pos(base, base.walls[wall].a);
+  const raw = G.dot(G.sub(at, drag.start), n);
+  let s = Math.round(raw); guides = [];
+  if (snapping(e)) {
+    let best = 8 / z;
+    for (const id in base.nodes) {
+      if (id === base.walls[wall].a || id === base.walls[wall].b || base.nodes[id].on === wall) continue;
+      const k = G.dot(G.sub(G.pos(base, id), A), n);
+      if (Math.abs(k - raw) < best) { best = Math.abs(k - raw); s = k; guides = [{ p: G.pos(base, id), d }]; }
+    }
+  }
+  follow(s, k => G.offsetWall(base, wall, k), (a, b) => (a + b) / 2);
+}
+function dragNode(e, at) {
+  const { base, node } = drag, N = G.pos(base, node);
+  let to = G.add(N, G.sub(at, drag.start)); guides = []; drag.join = null;
+  to = { x: Math.round(to.x), y: Math.round(to.y) };
+  if (snapping(e) && !base.nodes[node].on) {
+    const loose = G.wallsAt(base, node).length === 1;
+    const hit = loose && target(to, G.wallsAt(base, node));
+    if (hit) { drag.join = hit; to = hit.node ? G.pos(base, hit.node) : hit.at; }
+    else for (const axis of ["x", "y"]) {
+      let best = 8 / z, v = to[axis];
+      for (const id in base.nodes) if (id !== node && Math.abs(base.nodes[id][axis] - v) < best) {
+        best = Math.abs(base.nodes[id][axis] - v); to[axis] = base.nodes[id][axis];
+        guides = guides.filter(g => g.axis !== axis).concat({ axis, p: G.pos(base, id), d: axis === "x" ? { x: 0, y: 1 } : { x: 1, y: 0 } });
+      }
+    }
+  }
+  const join = drag.join;
+  follow(to, p => join && p === to ? G.joinEnd(base, node, join) : G.moveNode(base, node, p), (a, b) => G.mul(G.add(a, b), 0.5));
+  angleAt = shown.nodes[node] ? node : null;
+}
+
+/* What a drawn point would connect to: an existing corner, a wall, or nothing. */
+function target(at, skip = []) {
+  const centre = G.shapes(plan).centre;
+  for (const id in plan.nodes) {
+    if (skip.length && G.wallsAt(plan, id).some(w => skip.includes(w))) continue;
+    if (Math.min(G.dist(at, centre[id] || at), G.dist(at, G.pos(plan, id))) < 11 / z) return { node: id };
+  }
+  for (const w in plan.walls) {
+    if (skip.includes(w)) continue;
+    const W = plan.walls[w], [a, b] = G.ends(plan, w), d = G.dirOf(plan, w), n = G.normal(d), t = G.dot(G.sub(at, a), d), k = G.dot(G.sub(at, a), n);
+    if (t > 4 && t < G.dist(a, b) - 4 && k < W.p + 7 / z && k > -W.m - 7 / z) return { wall: w, at: G.add(a, G.mul(d, Math.round(t))) };
+  }
+  return null;
+}
+const place = g => g.node ? G.pos(plan, g.node) : g.at;
+
+function aim(e, at) {
+  const from = draw.from && place(draw.from); guides = [];
+  let g = target(at) || { at: { x: Math.round(at.x), y: Math.round(at.y) } };
+  if (from && snapping(e) && !g.node) {
+    const dirs = [0, 45, 90, 135].map(a => ({ x: Math.cos(a * Math.PI / 180), y: Math.sin(a * Math.PI / 180) }));
+    const ref = draw.from.node && G.wallsAt(plan, draw.from.node)[0] || draw.from.wall;
+    if (ref) { const d = G.dirOf(plan, ref); dirs.unshift(d, G.normal(d)); }
+    const v = G.sub(at, from);
+    const d = dirs.find(d => Math.abs(G.cross(v, d)) < Math.max(5 / z, G.len(v) * 0.05));
+    if (d) {
+      if (g.wall) { const hit = G.meet(from, d, G.pos(plan, plan.walls[g.wall].a), G.dirOf(plan, g.wall)); if (hit) g = { ...g, at: hit }; }
+      else {
+        let k = Math.round(G.dot(v, d)), best = 8 / z;
+        for (const id in plan.nodes) for (const axis of ["x", "y"]) if (Math.abs(d[axis]) > 0.3) {
+          const q = (plan.nodes[id][axis] - from[axis]) / d[axis];
+          if (Math.abs(q - G.dot(v, d)) < best && Math.abs(q) > 8) { best = Math.abs(q - G.dot(v, d)); k = q; guides = [{ p: G.pos(plan, id), d: axis === "x" ? { x: 0, y: 1 } : { x: 1, y: 0 } }]; }
+        }
+        g = { at: G.add(from, G.mul(d, k)) };
+      }
+      guides.push({ p: from, d });
+    }
+  }
+  if (from && draw.typed) {
+    const d = G.unit(G.sub(place(g), from));
+    g = { at: G.add(from, G.mul(d, +draw.typed)) };
+  }
+  draw.to = g; draw.bad = null; draw.next = null;
+  if (from && G.dist(from, place(g)) >= 8) {
+    draw.next = G.addWall(plan, draw.from, g, draw.kind, thick[draw.kind]);
+    draw.bad = G.problem(draw.next.plan, plan)?.reason;
+  }
+}
+function drop() {
+  if (!draw.from) { draw.from = draw.to; return; }
+  if (!draw.next || draw.bad) return;
+  const joined = draw.to.node || draw.to.wall;
+  commit(draw.next.plan);
+  draw.from = joined ? null : { node: draw.next.end };
+  draw.typed = ""; draw.next = null; guides = [];
+}
+function aimSplit(e, at) {
+  split = null;
+  const w = sel.length === 1 && target(at)?.wall === sel[0] ? sel[0] : target(at)?.wall;
+  if (!w || plan.walls[w].locked) return;
+  const [a, b] = G.ends(plan, w), L = G.dist(a, b);
+  let t = Math.round(G.along(plan, w, at));
+  if (snapping(e) && Math.abs(t - L / 2) < 8 / z) t = L / 2;
+  if (t < 8 || t > L - 8 || G.nodesOn(plan, w).some(n => Math.abs(G.along(plan, w, G.pos(plan, n)) - t) < 5)) return;
+  split = { w, t, ...G.splitWall(plan, w, t) };
+}
+
+/* ---------- pointer ---------- */
+svg.addEventListener("pointerdown", e => {
+  if (e.button > 1) return;
+  if (size) { size = null; shown = plan; render(); return; }
+  if (!$("rename").hidden) $("rename").blur();
+  svg.setPointerCapture(e.pointerId);
+  const at = toW({ x: e.clientX, y: e.clientY }), hit = e.target.closest("[data-hit]")?.dataset.hit?.split(":") || [];
+  const screen = { x: e.clientX, y: e.clientY };
+  if (e.button === 1) { drag = { kind: "pan", screen, cam: { ...cam } }; return; }
+  if (mode === "draw") { aim(e, at); drop(); aim(e, at); render(); return; }
+  if (mode === "split") {
+    aimSplit(e, at);
+    if (split) { commit(split.plan); sel = split.walls; }
+    mode = "select"; split = null; render(); return;
+  }
+  const base = plan, common = { screen, start: at, base, live: false };
+  if (hit[0] === "node") drag = { ...common, kind: "node", node: hit[1], good: G.pos(plan, hit[1]) };
+  else if (hit[0] === "wall") { drag = { ...common, kind: "wall", wall: hit[1], good: 0 }; if (!sel.includes(hit[1])) sel = [hit[1]]; if (panel === "wall") sel = [hit[1]]; }
+  else if (hit[0] === "dim") { drag = null; openSize(+hit[1]); }
+  else if (hit[0] === "room") { drag = null; openRename(+hit[1]); }
+  else drag = { kind: "pan", screen, cam: { ...cam }, clear: true };
+  render();
+});
+svg.addEventListener("pointermove", e => {
+  pointer = { x: e.clientX, y: e.clientY };
+  const at = toW(pointer);
+  if (drag) {
+    if (!drag.live && G.dist(pointer, drag.screen) < 3) return;
+    drag.live = true;
+    if (drag.kind === "pan") cam = { x: drag.cam.x - (pointer.x - drag.screen.x) / z, y: drag.cam.y - (pointer.y - drag.screen.y) / z };
+    else {
+      if (drag.kind === "wall") { sel = [drag.wall]; dragWall(e, at); } else dragNode(e, at);
+      flash = drag.blocked?.reason === "Locked wall" ? drag.blocked.wall : null;
+    }
+    render();
+  } else if (mode === "draw") { aim(e, at); render(); }
+  else if (mode === "split") { aimSplit(e, at); render(); }
+});
+function release() {
+  if (!drag) return;
+  const d = drag; drag = null; guides = []; angleAt = null; flash = null;
+  if (d.kind === "pan") { if (d.clear && !d.live) { sel = []; if (panel === "wall") panel = null; } }
+  else if (d.live) { commit(shown); sel = sel.filter(w => plan.walls[w]); }
+  render();
+}
+svg.addEventListener("pointerup", release);
+svg.addEventListener("pointercancel", () => { if (drag) { cancel(); render(); } });
+svg.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) >= 40 && !e.deltaX) zoomTo(z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), { x: e.clientX, y: e.clientY });
+  else { cam.x += e.deltaX / z; cam.y += e.deltaY / z; render(); }
+}, { passive: false });
+addEventListener("keydown", e => {
+  const typing = e.target.matches("input:not([type=range]):not([type=checkbox])");
+  if (e.key === "Escape") { if (!cancel()) { if (panel) panel = null; else sel = []; } render(); return; }
+  if (typing) return;
+  const cmd = e.metaKey || e.ctrlKey;
+  if (cmd && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? travel(future, past) : travel(past, future); return; }
+  if (cmd && e.key.toLowerCase() === "y") { e.preventDefault(); travel(future, past); return; }
+  if (cmd) return;
+  if (mode === "draw" && draw.from) {
+    if (/^\d$/.test(e.key)) draw.typed = (draw.typed + e.key).slice(0, 5);
+    else if (e.key === "Backspace") draw.typed = draw.typed.slice(0, -1);
+    else if (e.key === "Enter") { aim(e, toW(pointer)); drop(); }
+    else return;
+    e.preventDefault(); aim(e, toW(pointer)); render(); return;
+  }
+  if ((e.key === "Delete" || e.key === "Backspace") && sel.length && mode === "select" && !drag) removeWalls();
+});
+
+/* ---------- actions ---------- */
+function removeWalls() {
+  if (sel.some(w => plan.walls[w].locked)) { blink(sel.find(w => plan.walls[w].locked)); return; }
+  commit(sel.reduce(G.deleteWall, plan)); sel = []; if (panel === "wall") panel = null; render();
+}
+function blink(w) { flash = w; render(); setTimeout(() => { flash = null; render(); }, 900); }
+function setMode(next, kind) { cancelAll(); mode = next; if (next === "draw") { draw = { kind, from: null, to: null, typed: "" }; sel = []; } render(); }
+function cancelAll() { while (cancel()); }
+function zoomTo(next, about = { x: innerWidth / 2, y: innerHeight / 2 }) {
+  const w = toW(about); z = Math.min(4, Math.max(0.05, next));
+  cam = { x: w.x - about.x / z, y: w.y - about.y / z }; render();
+}
+function fit() {
+  const pts = Object.values(plan.nodes);
+  const xs = pts.length ? pts.map(p => p.x) : [0, 1000], ys = pts.length ? pts.map(p => p.y) : [0, 800];
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const box = { l: innerWidth > 1100 ? 400 : 170, r: 90, t: 130, b: 130 };   // clear of the left panel when there is room
+  z = Math.min(2, (innerWidth - box.l - box.r) / Math.max(200, x1 - x0), (innerHeight - box.t - box.b) / Math.max(200, y1 - y0));
+  cam = { x: (x0 + x1) / 2 - (innerWidth + box.l - box.r) / 2 / z, y: (y0 + y1) / 2 - (innerHeight + box.t - box.b) / 2 / z };
+  render();
+}
+
+/* ---------- typing a size ---------- */
+let dims = [];
+function openSize(i) {
+  const s = dims[i];
+  if (!s) return;
+  const flat = Math.abs(s.d.x) >= Math.abs(s.d.y), forward = flat ? s.d.x > 0 : s.d.y > 0;
+  size = { side: s, value: String(Math.round(s.length)), toward: "end", square: true, at: { x: s.label.x, y: s.label.y },
+    names: flat ? ["Left", "Both", "Right"] : ["Up", "Both", "Down"], keys: forward ? ["start", "both", "end"] : ["end", "both", "start"] };
+  size.toward = size.keys[2];
+  sel = [s.w];
+  $("size").innerHTML = `
+    <div class="field"><input id="len" inputmode="numeric" aria-label="Length in centimetres" autocomplete="off" value="${size.value}"><span>cm</span></div>
+    <div class="seg" role="group" aria-label="Side that moves">${size.names.map((n, k) => `<button type="button" data-k="${size.keys[k]}">${n}</button>`).join("")}</div>
+    <label class="check"><input type="checkbox" id="square" checked> Keep the angles</label>
+    <p class="error" role="alert"></p>
+    <div class="row"><button type="button" class="tool" id="no">Cancel</button><button class="tool primary" id="ok">Apply</button></div>`;
+  $("size").hidden = false;
+  $("len").oninput = e => { size.value = e.target.value; preview(); };
+  $("square").onchange = e => { size.square = e.target.checked; preview(); };
+  $("size").querySelectorAll("[data-k]").forEach(b => b.onclick = () => { size.toward = b.dataset.k; preview(); });
+  $("no").onclick = () => { cancel(); render(); };
+  preview();
+  requestAnimationFrame(() => { $("len")?.focus(); $("len")?.select(); });
+}
+function preview() {
+  const v = parseFloat(size.value.replace(",", ".").replace(/\s/g, ""));
+  size.error = ""; shown = plan; flash = null;
+  if (!(v > 0)) size.error = "Enter a length in centimetres.";
+  else if (v > 10000) size.error = "The longest wall is 10\u202f000 cm.";
+  else if (Math.abs(v - size.side.length) >= 0.5) {
+    const next = G.setLength(plan, size.side, v, size.toward, size.square), p = next ? G.problem(next, plan) : { reason: "That length doesn't fit here" };
+    if (p) { size.error = p.reason === "Locked wall" ? "A locked wall is in the way." : p.reason + "."; if (p.reason === "Locked wall") flash = p.wall; }
+    else shown = next;
+  }
+  $("size").querySelector(".error").textContent = size.error;
+  $("ok").disabled = !!size.error;
+  $("size").querySelectorAll("[data-k]").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === size.toward));
+  render();
+}
+$("size").onsubmit = e => { e.preventDefault(); if (size && !size.error) { const next = shown; size = null; commit(next); sel = sel.filter(w => plan.walls[w]); render(); } };
+
+/* ---------- room names ---------- */
+function openRename(i) {
+  const f = G.faces(plan).filter(f => f.inner)[i], at = G.labelPoint(f.poly), box = $("rename"), s = toS(at);
+  const old = plan.names.find(n => G.contains(f.poly, n));
+  box.hidden = false; box.style.left = s.x + "px"; box.style.top = s.y + "px"; box.value = old?.name || ""; box.placeholder = "Room name";
+  const save = () => {
+    if (box.hidden) return;
+    box.hidden = true;
+    const next = G.clone(plan), name = box.value.trim();
+    next.names = next.names.filter(n => !G.contains(f.poly, n));
+    if (name) next.names.push({ ...at, name });
+    commit(next); render();
+  };
+  box.onblur = save; box.onkeydown = e => { if (e.key === "Enter") save(); };
+  requestAnimationFrame(() => box.focus());
+}
+
+/* ---------- drawing the screen ---------- */
+function dimension(a, b, off, value, o = {}) {
+  const A = toS(a), B = toS(b), L = G.dist(A, B);
+  if (L < 3) return "";
+  const d = G.unit(G.sub(B, A)), n = G.mul(G.normal(d), off), p = G.add(A, n), q = G.add(B, n), c = G.mul(G.add(p, q), 0.5);
+  const text = fmt(value), half = (text.length * 7.6 + 24) / 2 + 5;
+  let deg = Math.atan2(d.y, d.x) * 180 / Math.PI;
+  if (deg > 90.01 || deg <= -89.99) deg += 180;
+  const f = v => v.x.toFixed(1) + " " + v.y.toFixed(1), tick = G.mul(G.normal(d), 4);
+  const gap = o.chip ? half + 2 : half;
+  let line = "";
+  if (L > half * 2 + 8) line = `M${f(p)}L${f(G.sub(c, G.mul(d, gap)))}M${f(G.add(c, G.mul(d, gap)))}L${f(q)}`;
+  else if (!o.on && !o.chip && L < half * 2 - 12) return "";
+  line += `M${f(G.sub(p, tick))}L${f(G.add(p, tick))}M${f(G.sub(q, tick))}L${f(G.add(q, tick))}`;
+  if (o.side) o.side.label = c;
+  return `<g class="dim ${o.on ? "on" : ""} ${o.chip ? "chip" : ""}" ${o.hit != null ? `data-hit="dim:${o.hit}"` : 'pointer-events="none"'}>
+    <path d="${line}"/><g transform="translate(${f(c)}) rotate(${deg.toFixed(2)})"><rect x="${-half}" y="-11" width="${half * 2}" height="22" rx="4"/>
+    <text>${text}<tspan class="u"> cm</tspan></text></g></g>`;
+}
+function angleMark(P, n) {
+  const S = G.spokes(P, n);
+  if (S.length !== 2) return "";
+  let [a, b] = S;
+  const gap = (s, t) => ((Math.atan2(t.d.y, t.d.x) - Math.atan2(s.d.y, s.d.x)) + 2 * Math.PI) % (2 * Math.PI);
+  if (gap(a, b) > Math.PI) [a, b] = [b, a];
+  const g = gap(a, b), c = toS(G.shapes(P).centre[n]), r = 40, at = (th, k) => ({ x: c.x + Math.cos(th) * k, y: c.y + Math.sin(th) * k });
+  const t0 = Math.atan2(a.d.y, a.d.x), p = at(t0, r), q = at(t0 + g, r), m = at(t0 + g / 2, r + 4);
+  return `<g class="angle" pointer-events="none"><path d="M${p.x} ${p.y}A${r} ${r} 0 0 1 ${q.x} ${q.y}"/><circle cx="${m.x}" cy="${m.y}" r="18"/><text x="${m.x}" y="${m.y}">${Math.round(g * 180 / Math.PI)}°</text></g>`;
+}
+function render() {
+  const P = mode === "split" && split ? plan : shown;
+  const S = G.shapes(P), F = G.faces(P), rooms = F.filter(f => f.inner), busy = !!drag?.live;
+  sel = sel.filter(w => P.walls[w]);
+  const out = [], step = 100 * z * (z < 0.12 ? 10 : 1), o = toS({ x: 0, y: 0 });
+  out.push(`<defs><pattern id="g" width="${step}" height="${step}" patternUnits="userSpaceOnUse" x="${o.x}" y="${o.y}"><path d="M0 0H${step}M0 0V${step}" stroke="#f3f6f9" stroke-width="3"/></pattern></defs><rect width="100%" height="100%" fill="url(#g)"/>`);
+  for (const f of rooms) out.push(`<path class="floor" d="${path(f.poly)}"/>`);
+
+  const order = S.walls.sort((a, b) => sel.includes(a.w) - sel.includes(b.w));
+  for (const w of order) out.push(`<path class="wall ${sel.includes(w.w) ? "on" : ""}" d="${path(w.pts)}"/>`);
+  for (const j of S.joints) if (j.pts.length > 4 || !G.wallsAt(P, j.n).some(w => sel.includes(w))) out.push(`<path class="wall" pointer-events="none" d="${path(j.pts)}"/>`);
+  if (mode === "select") for (const w of order) {
+    const d = G.dirOf(P, w.w), free = P.walls[w.w].locked ? "" : Math.abs(d.y) > 0.92 ? "move-x" : Math.abs(d.x) > 0.92 ? "move-y" : "move";
+    out.push(`<path class="hit ${free}" data-hit="wall:${w.w}" d="${path(w.pts)}"/>`);
+  }
+
+  rooms.forEach((f, i) => {
+    const s = toS(G.labelPoint(f.poly)), name = P.names.find(n => G.contains(f.poly, n))?.name || "Room";
+    if (f.area * z * z < 3500) return;
+    out.push(`<g class="room" ${mode === "select" && !busy ? `data-hit="room:${i}"` : ""}><rect x="${s.x - 50}" y="${s.y - 22}" width="100" height="42"/>
+      <text x="${s.x}" y="${s.y - 3}" font-weight="600">${esc(name)}</text><text class="area" x="${s.x}" y="${s.y + 15}">${m2(f.area)} m²</text></g>`);
+  });
+
+  /* Every wall side has its size. Equal opposite inside sizes are shown once unless selected. */
+  dims = [];
+  for (const f of F) for (const s of f.sides) {
+    const on = sel.includes(s.w);
+    if (split?.w === s.w || (!allSizes && !on) || (s.alone && !s.fwd)) continue;
+    if (!on && f.inner && f.sides.some(t => t !== s && !sel.includes(t.w) && Math.round(t.length) === Math.round(s.length) && G.dot(t.d, s.d) < -0.999 && (Math.abs(s.d.x) > 0.7 ? s.d.x > 0 : s.d.y < 0))) continue;
+    dims.push(s);
+    out.push(dimension(s.start, s.end, f.inner ? 18 : 22, s.length, { on, side: s, hit: mode === "select" && !busy ? dims.length - 1 : null }));
+  }
+
+  if (mode === "split" && split) {
+    const Q = split.plan, [a, b] = split.walls, c = toS(G.shapes(Q).centre[split.node]);
+    for (const f of G.faces(Q)) for (const s of f.sides) if (s.w === a || s.w === b) out.push(dimension(s.start, s.end, f.inner ? 20 : 24, s.length, { chip: true }));
+    out.push(`<circle class="handle" cx="${c.x}" cy="${c.y}" r="8" pointer-events="none"/><path d="M${c.x - 3.5} ${c.y}h7M${c.x} ${c.y - 3.5}v7" stroke="#c8401a" stroke-width="1.6" pointer-events="none"/>`);
+  }
+  if (mode === "draw" && draw.to) {
+    const c = toS(place(draw.to));
+    if (draw.next) {
+      const Q = draw.next.plan, w = draw.next.wall, shape = G.shapes(Q).walls.find(s => s.w === w), [a, b] = G.ends(Q, w);
+      out.push(`<path class="wall ${draw.bad ? "bad" : "on"}" d="${path(shape.pts)}"/>`);
+      out.push(dimension(a, b, 20 + thick[draw.kind] / 2 * z, G.dist(a, b), { chip: true }));
+      if (draw.from.node && !draw.bad) out.push(angleMark(Q, draw.from.node));
+    } else if (draw.from) { const s = toS(place(draw.from)); out.push(`<circle class="handle" cx="${s.x}" cy="${s.y}" r="6"/>`); }
+    out.push(`<circle class="handle" cx="${c.x}" cy="${c.y}" r="${draw.to.node || draw.to.wall ? 9 : 6}" pointer-events="none"/>`);
+  }
+  for (const g of guides) { const s = toS(g.p), a = G.sub(s, G.mul(g.d, 4000)), b = G.add(s, G.mul(g.d, 4000)); out.push(`<line class="guide" pointer-events="none" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`); }
+  if (angleAt) out.push(angleMark(P, angleAt));
+  for (const w in P.walls) if (P.walls[w].locked) {
+    const [a, b] = G.ends(P, w), W = P.walls[w], c = toS(G.add(G.mul(G.add(a, b), 0.5), G.mul(G.normal(G.dirOf(P, w)), (W.p - W.m) / 2)));
+    out.push(`<g class="lock ${flash === w ? "flash" : ""}" pointer-events="none" transform="translate(${c.x} ${c.y})"><circle r="10"/>${LOCK}</g>`);
+  }
+  if (mode === "select" && !size) for (const n of new Set(sel.flatMap(w => [P.walls[w].a, P.walls[w].b]))) {
+    const c = toS(S.centre[n]);
+    out.push(`<circle class="handle" data-hit="node:${n}" cx="${c.x}" cy="${c.y}" r="7"/>`);
+  }
+  svg.innerHTML = out.join("");
+  svg.style.cursor = mode === "draw" || mode === "split" ? "crosshair" : drag?.kind === "pan" && drag.live ? "grabbing" : "default";
+  controls(P, rooms);
+}
+function controls(P, rooms) {
+  $("undo").disabled = !past.length; $("redo").disabled = !future.length;
+  $("magnet").setAttribute("aria-pressed", snapOn); $("ruler").setAttribute("aria-pressed", allSizes);
+  $("total").textContent = m2(rooms.reduce((s, f) => s + f.area, 0)) + " m²";
+  $("zoom").value = Math.log(z); $("scale").firstElementChild.style.width = 100 * z + "px";
+  document.querySelectorAll("#rail button").forEach(b => b.setAttribute("aria-pressed", b.dataset.cat === panel));
+  drawPanel(P);
+
+  const bar = $("actions"), show = sel.length && mode === "select" && !drag?.live && !size;
+  bar.hidden = !show;
+  if (show) {
+    const w = sel[0], locked = sel.every(x => P.walls[x].locked);
+    const btn = (id, title, body, extra = "") => `<button class="tool ${extra}" data-act="${id}" title="${title}" aria-label="${title}">${icon(body)}</button>`;
+    const html = btn("settings", "Wall settings", '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>')
+      + btn("split", "Split this wall", '<path d="M2 12h5M17 12h5M12 9v6M9 12h6"/><circle cx="12" cy="12" r="5"/>')
+      + btn("lock", locked ? "Unlock" : "Lock in place", locked ? '<path d="M8 11V8a4 4 0 0 1 8 0v3M6 11h12v9H6z"/>' : '<path d="M8 11V7a4 4 0 0 1 7.700-1.500M6 11h12v9H6z"/>')
+      + btn("delete", "Delete", '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', "danger");
+    if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
+    const [a, b] = G.ends(P, w), d = G.dirOf(P, w), upright = Math.abs(d.y) > Math.abs(d.x);
+    let n = G.normal(d); const inside = P.walls[w].p <= P.walls[w].m; if (!inside) n = G.mul(n, -1);
+    const [top, low] = a.y < b.y ? [a, b] : [b, a], tall = upright && G.dist(a, b) * z > 240;   // keep off the room name
+    const c = toS(tall ? G.add(top, G.mul(G.sub(low, top), 0.24)) : G.mul(G.add(a, b), 0.5)), k = 38 + Math.min(P.walls[w].p, P.walls[w].m) * z;
+    let x = c.x + n.x * k, y = c.y + n.y * k;
+    x = upright ? (n.x > 0 ? x : x - 156) : x - 78; y = upright ? y - 22 : (n.y > 0 ? y : y - 44);
+    bar.style.left = Math.max(106, Math.min(innerWidth - 168, x)) + "px"; bar.style.top = Math.max(70, Math.min(innerHeight - 116, y)) + "px";
+  }
+  $("size").hidden = !size;
+  if (size) {
+    const h = $("size").offsetHeight, below = size.at.y + 18 + h < innerHeight - 12;
+    $("size").style.left = Math.max(106, Math.min(innerWidth - 268, size.at.x - 128)) + "px";
+    $("size").style.top = Math.max(70, below ? size.at.y + 18 : size.at.y - 18 - h) + "px";
+  }
+  let text = "", bad = false;
+  if (drag?.live && drag.blocked) { text = drag.blocked.reason; bad = true; }
+  else if (mode === "draw") { text = draw.bad || (!draw.from ? "Click to start" : draw.typed ? `${draw.typed} cm, press Enter` : "Click, or type a length. Esc to stop"); bad = !!draw.bad; }
+  else if (mode === "split") text = split ? "Click to split. Esc to cancel" : "Point at a wall to split it";
+  const hint = $("hint"); hint.hidden = !text; hint.className = bad ? "bad" : "";
+  if (hint.textContent !== text) hint.textContent = text;
+  hint.style.left = Math.min(innerWidth - 220, pointer.x + 16) + "px"; hint.style.top = pointer.y + 20 + "px";
+}
+function drawPanel(P) {
+  const box = $("panel"), w = sel[0];
+  if (panel === "wall" && !w) panel = null;
+  box.hidden = !panel || (mode === "draw" && innerWidth <= 1100);   // out of the way while drawing in a small window
+  const head = t => `<header><h2>${t}</h2><button class="tool" data-act="close" aria-label="Close">${icon('<path d="m7 7 10 10M17 7 7 17"/>')}</button></header>`;
+  let html = "";
+  if (panel === "build") html = head("Build")
+    + ["wall", "partition"].map(k => `<button class="choice" data-draw="${k}" aria-pressed="${mode === "draw" && draw.kind === k}">${icon(k === "wall" ? '<path d="M3 6h18v12H3zM3 12h18M9 6v6M15 12v6"/>' : '<path d="M3 10h18v4H3z"/>')}${k === "wall" ? "Wall" : "Partition"}<small>${thick[k]} cm</small></button>`).join("")
+    + `<h3>Start again from</h3><div class="starts"><button data-start="rect">${icon('<path d="M4 6h16v12H4z"/>')}Rectangle</button><button data-start="ell">${icon('<path d="M5 4h7v8h7v8H5z"/>')}L-shape</button><button data-start="blank">${icon('<path d="M4 6h16v12H4z" stroke-dasharray="2 3"/>')}Blank</button></div>`;
+  else if (panel === "wall") html = head(P.walls[w].kind === "wall" ? "Wall" : "Partition") + `<h3 style="margin-top:0">Thickness</h3><div class="field"><input id="thick" inputmode="numeric" aria-label="Thickness in centimetres"><span>cm</span></div>`;
+  else if (panel) html = head(panel[0].toUpperCase() + panel.slice(1)) + `<p>${panel === "networks" ? "Switch the plan to electricity or plumbing. Planned for later." : "Not in this mockup. Its content will open in this same panel."}</p>`;
+  if (box.dataset.html !== html + w) {
+    box.dataset.html = html + w; box.innerHTML = html;
+  }
+  const t = $("thick");
+  if (t && document.activeElement !== t) t.value = P.walls[w].p + P.walls[w].m;
+  if (t) t.onchange = () => {
+    const v = Math.round(parseFloat(t.value));
+    const next = v >= 1 && v <= 200 ? G.setThickness(plan, w, v) : null;
+    if (next && !G.problem(next, plan)) commit(next);
+    t.blur(); render();
+  };
+}
+$("panel").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.act === "close") { cancelAll(); panel = null; render(); }
+  if (b.dataset.draw) draw?.kind === b.dataset.draw ? (cancelAll(), render()) : setMode("draw", b.dataset.draw);
+  if (b.dataset.start) { cancelAll(); sel = []; commit(b.dataset.start === "blank" ? { seq: 0, nodes: {}, walls: {}, names: [] } : G.fromRing(b.dataset.start === "rect" ? RECT : ELL)); fit(); }
+};
+$("rail").onclick = e => { const c = e.target.closest("button")?.dataset.cat; if (c) { cancelAll(); panel = panel === c ? null : c; render(); } };
+$("actions").onclick = e => {
+  const act = e.target.closest("button")?.dataset.act;
+  if (act === "settings") { panel = panel === "wall" ? null : "wall"; render(); }
+  if (act === "split") { sel.some(w => plan.walls[w].locked) ? blink(sel[0]) : setMode("split"); }
+  if (act === "lock") { const next = G.clone(plan), on = !sel.every(w => plan.walls[w].locked); sel.forEach(w => next.walls[w].locked = on); commit(next); render(); }
+  if (act === "delete") removeWalls();
+};
+$("undo").onclick = () => travel(past, future); $("redo").onclick = () => travel(future, past);
+$("magnet").onclick = () => { snapOn = !snapOn; render(); }; $("ruler").onclick = () => { allSizes = !allSizes; render(); };
+$("zoom").oninput = e => zoomTo(Math.exp(+e.target.value)); $("in").onclick = () => zoomTo(z * 1.25); $("out").onclick = () => zoomTo(z / 1.25); $("fit").onclick = fit;
+addEventListener("resize", fit);
+fit();
+</script>
+</body>
+</html>

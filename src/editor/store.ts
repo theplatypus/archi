@@ -1,0 +1,312 @@
+// What the screen shows, besides the plan itself: view, selection, open panel and current mode.
+// The plan changes only through the session, and the store follows it.
+import { type Plan, type Point, Session, computed, readProject, samePlan, writeProject } from "../core";
+import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
+import { type Choices, type Dragging, type Grip, type SizeName, type Sizing, type Splitting, aimCut, drag, grab, isNamed, openSize, typeSize } from "./modes";
+import { type Size, type View, fit } from "./view";
+
+/** Pixels within which something attracts. */
+const SNAP_REACH = 8;
+
+/** The open category of the rail, or the settings of the selected wall. */
+export type Panel = "build" | "wall";
+
+/** What the user is in the middle of. Each gesture adds its own mode. */
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting;
+
+const IDLE: Mode = { kind: "idle" };
+
+/** A dialog about the project. Never opens during a gesture. */
+export type Notice =
+  /** Unsaved changes would be lost by going on. */
+  | { readonly kind: "unsaved"; readonly next: Next }
+  | { readonly kind: "failed"; readonly title: string; readonly reason: string };
+
+/** What replaces the current project: a new one, or the file that was chosen. */
+type Next = "new" | ChosenFile;
+
+export interface EditorState {
+  readonly plan: Plan;
+  readonly size: Size;
+  readonly view: View;
+  /** True until the view is moved or zoomed. A fitted plan stays fitted when the window changes. */
+  readonly fitted: boolean;
+  readonly selection: readonly string[];
+  readonly panel: Panel | undefined;
+  readonly snap: boolean;
+  /** Whether every size is shown, or only those of the selected wall. */
+  readonly allSizes: boolean;
+  readonly mode: Mode;
+  /** Missing until the project is saved or opened. */
+  readonly file: ProjectFile | undefined;
+  /** The plan as last saved, opened or created. */
+  readonly saved: Plan;
+  readonly notice: Notice | undefined;
+}
+
+/** The plan to draw: the one of the gesture or size in progress, or the real one. */
+export const shownPlan = ({ mode, plan }: EditorState): Plan =>
+  mode.kind === "dragging" || mode.kind === "sizing" ? mode.preview : plan;
+
+/** False again when undoing goes back to what was saved. */
+export const hasUnsavedChanges = ({ plan, saved }: EditorState): boolean => !samePlan(plan, saved);
+
+export const projectName = ({ file }: EditorState): string => file?.name.replace(/\.archi$/i, "") ?? "Untitled";
+
+export class Editor {
+  #session: Session;
+  #stopFollowing: () => void;
+  readonly #files: Files;
+  /** True while a file window is open or a file is being written. */
+  #isBusy = false;
+  #state: EditorState;
+  readonly #listeners = new Set<() => void>();
+
+  constructor(session: Session = new Session(), size: Size = { width: 1_280, height: 800 }, files: Files = browserFiles) {
+    this.#session = session;
+    this.#files = files;
+    const { plan } = session;
+    this.#state = {
+      plan,
+      size,
+      view: fit(plan, size),
+      fitted: true,
+      selection: [],
+      panel: undefined,
+      snap: true,
+      allSizes: true,
+      mode: IDLE,
+      file: undefined,
+      saved: plan,
+      notice: undefined,
+    };
+    this.#stopFollowing = session.subscribe(() => this.#followSession());
+  }
+
+  /** Another one after opening or creating a project. */
+  get session(): Session {
+    return this.#session;
+  }
+
+  // Arrow functions, because React keeps and calls these two on their own.
+  readonly getState = (): EditorState => this.#state;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  };
+
+  resize(size: Size): void {
+    const { plan, fitted, size: was } = this.#state;
+    if (size.width === was.width && size.height === was.height) return;
+    this.#set({ size, ...(fitted ? { view: fit(plan, size) } : {}) });
+  }
+
+  look(change: (view: View) => View): void {
+    this.#set({ view: change(this.#state.view), fitted: false });
+  }
+
+  fit(): void {
+    this.#set({ view: fit(this.#state.plan, this.#state.size), fitted: true });
+  }
+
+  select(selection: readonly string[]): void {
+    this.#set({ selection });
+  }
+
+  toggleSnap(): void {
+    this.#set({ snap: !this.#state.snap });
+  }
+
+  toggleSizes(): void {
+    this.#set({ allSizes: !this.#state.allSizes });
+  }
+
+  /** Starts dragging a wall or corner, from a point of the plan. */
+  grab(grip: Grip, at: Point): void {
+    this.#set({ mode: grab(this.#state.plan, grip, at) });
+  }
+
+  /** Follows the pointer. `freely` suspends snapping. */
+  dragTo(at: Point, { freely = false } = {}): void {
+    const { mode } = this.#state;
+    if (mode.kind === "dragging") this.#set({ mode: drag(this.session, mode, at, this.#reach(freely)) });
+  }
+
+  /** Ends the drag. The whole gesture is one step to undo. */
+  drop(): void {
+    const { mode } = this.#state;
+    if (mode.kind !== "dragging") return;
+    this.cancel();
+    if (mode.transaction) this.session.run(mode.transaction);
+  }
+
+  startSplitting(): void {
+    this.#set({ mode: { kind: "splitting", guides: [] } });
+  }
+
+  /** Shows where a click would cut. `wall` is the one under the pointer, if any. */
+  aimCut(wall: string | undefined, at: Point, { freely = false } = {}): void {
+    if (this.#state.mode.kind === "splitting") this.#set({ mode: aimCut(this.session, wall, at, this.#reach(freely)) });
+  }
+
+  /** Cuts the wall where the pointer aims, and selects both halves. Away from any wall, it leaves the tool. */
+  cut(): void {
+    const { mode } = this.#state;
+    if (mode.kind !== "splitting" || mode.reason) return;
+    this.cancel();
+    if (!mode.cut) return;
+    this.session.run(mode.cut.transaction);
+    this.select([mode.cut.wall, mode.cut.newWall]);
+  }
+
+  /** Opens the field of a size, from a point of the plan. */
+  openSize(size: SizeName, at: Point): void {
+    const { plan } = this.#state;
+    const { rooms, outside } = computed(plan);
+    const face = [...rooms.map((room) => room.faces), ...outside].flat().find((other) => isNamed(other, size));
+    if (face) this.#set({ mode: openSize(plan, face, at), selection: [face.wall] });
+  }
+
+  typeSize(choices: Partial<Choices>): void {
+    const { mode } = this.#state;
+    if (mode.kind === "sizing") this.#set({ mode: typeSize(this.session, mode, choices) });
+  }
+
+  /** Applies the typed size as one step to undo. Does nothing while the length isn't possible. */
+  applySize(): void {
+    const { mode } = this.#state;
+    if (mode.kind !== "sizing" || mode.reason) return;
+    this.cancel();
+    if (mode.transaction) this.session.run(mode.transaction);
+  }
+
+  /** Drops the gesture, tool or size in progress, and tells whether there was one. */
+  cancel(): boolean {
+    if (this.#state.mode.kind === "idle") return false;
+    this.#set({ mode: IDLE });
+    return true;
+  }
+
+  /** Escape works outwards: the field, gesture or tool, then the panel, then the selection. */
+  escape(): void {
+    if (this.cancel()) return;
+    if (this.#state.panel) this.#set({ panel: undefined });
+    else this.select([]);
+  }
+
+  // Undoing in the middle of a gesture drops the gesture too, because the session then has another plan.
+  undo(): void {
+    this.session.undo();
+  }
+
+  redo(): void {
+    this.session.redo();
+  }
+
+  newProject(): Promise<void> {
+    return this.#leaveFor("new");
+  }
+
+  /** Lets the user choose a project. The current one stays when that project can't be opened. */
+  async open(): Promise<void> {
+    let next: ChosenFile | undefined;
+    await this.#withFiles("The project couldn't be opened", async () => {
+      const chosen = await this.#files.choose();
+      if (chosen && (await this.#read(chosen))) next = chosen;
+    });
+    if (next) await this.#leaveFor(next);
+  }
+
+  /** Writes to the project's file, or asks where when there is none. */
+  async save(): Promise<void> {
+    await this.#save(this.#state.file);
+  }
+
+  async saveAs(): Promise<void> {
+    await this.#save(undefined);
+  }
+
+  /** Answers the notice. Only "save" and "discard" go on with what it warns about. */
+  async answer(choice: "save" | "discard" | "cancel"): Promise<void> {
+    const { notice, file } = this.#state;
+    this.#set({ notice: undefined });
+    if (notice?.kind !== "unsaved" || choice === "cancel") return;
+    if (choice === "discard" || (await this.#save(file))) await this.#replaceBy(notice.next);
+  }
+
+  async #leaveFor(next: Next): Promise<void> {
+    if (hasUnsavedChanges(this.#state)) this.#set({ mode: IDLE, notice: { kind: "unsaved", next } });
+    else await this.#replaceBy(next);
+  }
+
+  async #replaceBy(next: Next): Promise<void> {
+    if (next === "new") {
+      this.#start(new Session());
+      return;
+    }
+    await this.#withFiles("The project couldn't be opened", async () => {
+      // Read again, because the user may just have saved to the same file.
+      const plan = await this.#read(next);
+      if (plan) this.#start(new Session(plan), next.file);
+    });
+  }
+
+  async #read(chosen: ChosenFile): Promise<Plan | undefined> {
+    const reading = readProject(await chosen.read());
+    if ("plan" in reading) return reading.plan;
+    this.#set({ notice: { kind: "failed", title: "The project couldn't be opened", reason: reading.problem } });
+    return undefined;
+  }
+
+  /** Tells whether the plan was saved. */
+  async #save(to: ProjectFile | undefined): Promise<boolean> {
+    let isSaved = false;
+    await this.#withFiles("The project couldn't be saved", async () => {
+      const { plan } = this.#state;
+      const file = await this.#files.save(writeProject(plan), `${projectName(this.#state)}.archi`, to);
+      if (!file) return;
+      this.#set({ file, saved: plan });
+      isSaved = true;
+    });
+    return isSaved;
+  }
+
+  /** One file window at a time. A failure is shown with the system's reason, and changes nothing. */
+  async #withFiles(title: string, work: () => Promise<void>): Promise<void> {
+    if (this.#isBusy) return;
+    this.#isBusy = true;
+    try {
+      await work();
+    } catch (error) {
+      this.#set({ notice: { kind: "failed", title, reason: error instanceof Error ? error.message : String(error) } });
+    } finally {
+      this.#isBusy = false;
+    }
+  }
+
+  #start(session: Session, file?: ProjectFile): void {
+    this.#stopFollowing();
+    this.#session = session;
+    this.#stopFollowing = session.subscribe(() => this.#followSession());
+    const { plan } = session;
+    const view = fit(plan, this.#state.size);
+    this.#set({ mode: IDLE, plan, saved: plan, file, selection: [], panel: undefined, notice: undefined, view, fitted: true });
+  }
+
+  /** How far snapping reaches, in millimetres. */
+  #reach(freely: boolean): number {
+    const { snap, view } = this.#state;
+    return snap && !freely ? SNAP_REACH / view.scale : 0;
+  }
+
+  #followSession(): void {
+    const { plan } = this.session;
+    this.#set({ mode: IDLE, plan, selection: this.#state.selection.filter((wall) => plan.walls.has(wall)) });
+  }
+
+  #set(change: Partial<EditorState>): void {
+    this.#state = { ...this.#state, ...change };
+    for (const listener of this.#listeners) listener();
+  }
+}

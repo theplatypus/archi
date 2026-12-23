@@ -1,0 +1,121 @@
+// Pressing, dragging and letting go on the canvas. Decides what is held, and leaves the rest to the editor.
+import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type Point, distance } from "../../core";
+import type { Grip, SizeName } from "../../editor/modes";
+import { pan, toPlan } from "../../editor/view";
+import { useEditor } from "../useEditor";
+import { sizeAt } from "./Sizes";
+
+/** Below this many pixels, a press is a click. */
+const DRAG_STARTS = 3;
+
+interface Press {
+  readonly pointer: number;
+  readonly start: Point;
+  readonly last: Point;
+  /** Wall or corner under the pointer. Without one, the drag moves the view. */
+  readonly grip: Grip | undefined;
+  /** Size under the pointer. A click opens it. */
+  readonly size: SizeName | undefined;
+  readonly cursor: string;
+  readonly moving: boolean;
+}
+
+/** Attributes for an element that can be dragged. */
+export const gripAttributes = ({ kind, id }: Grip) => ({ "data-grip": kind, "data-id": id });
+
+function gripAt(target: EventTarget): { grip: Grip; cursor: string } | undefined {
+  const element = target instanceof Element ? target.closest<SVGElement>("[data-grip]") : null;
+  const { grip: kind, id } = element?.dataset ?? {};
+  if (!element || !id || (kind !== "wall" && kind !== "corner")) return undefined;
+  return { grip: { kind, id }, cursor: kind === "corner" ? "grabbing" : getComputedStyle(element).cursor };
+}
+
+const at = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
+
+const isInsideWindow = ({ x, y }: Point) => x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+
+export function useGestures() {
+  const editor = useEditor();
+  const press = useRef<Press>(undefined);
+  const [cursor, setCursor] = useState<string>();
+
+  const handlers = useMemo(() => {
+    const end = () => {
+      press.current = undefined;
+      setCursor(undefined);
+    };
+    const interrupt = () => {
+      if (!press.current) return;
+      end();
+      editor.cancel();
+    };
+    /** Only matters while splitting. */
+    const aimCut = (event: PointerEvent) => {
+      const under = gripAt(event.target)?.grip;
+      const wall = under?.kind === "wall" ? under.id : undefined;
+      editor.aimCut(wall, toPlan(editor.getState().view, at(event)), { freely: event.altKey });
+    };
+    return {
+      interrupt,
+      onPointerDown(event: PointerEvent<SVGSVGElement>) {
+        if (press.current || event.button > 1) return;
+        const { mode } = editor.getState();
+        if (mode.kind === "splitting" && event.button === 0) {
+          aimCut(event);
+          editor.cut();
+          return;
+        }
+        event.currentTarget.setPointerCapture(event.pointerId);
+        // Clicking elsewhere closes an open field without applying it.
+        if (mode.kind === "sizing") editor.cancel();
+        const held = event.button === 0 ? gripAt(event.target) : undefined;
+        if (held?.grip.kind === "wall") editor.select([held.grip.id]);
+        press.current = {
+          pointer: event.pointerId,
+          start: at(event),
+          last: at(event),
+          grip: held?.grip,
+          size: event.button === 0 ? sizeAt(event.target) : undefined,
+          cursor: held?.cursor ?? "grabbing",
+          moving: false,
+        };
+      },
+      onPointerMove(event: PointerEvent<SVGSVGElement>) {
+        const current = press.current;
+        if (!current) return aimCut(event);
+        if (current.pointer !== event.pointerId) return;
+        const { grip, start, last } = current;
+        const now = at(event);
+        const { view } = editor.getState();
+        if (!current.moving) {
+          if (distance(now, start) < DRAG_STARTS) return;
+          if (grip) editor.grab(grip, toPlan(view, start));
+          setCursor(current.cursor);
+        }
+        press.current = { ...current, last: now, moving: true };
+        if (grip) editor.dragTo(toPlan(view, now), { freely: event.altKey });
+        else editor.look((from) => pan(from, { x: now.x - last.x, y: now.y - last.y }));
+      },
+      onPointerUp(event: PointerEvent<SVGSVGElement>) {
+        const current = press.current;
+        if (current?.pointer !== event.pointerId) return;
+        if (current.grip && !isInsideWindow(at(event))) return interrupt();
+        end();
+        if (current.moving) editor.drop();
+        else if (current.size) editor.openSize(current.size, toPlan(editor.getState().view, current.start));
+        else if (!current.grip && event.button === 0) editor.select([]);
+      },
+      // Also follows a normal release, when nothing is held any more.
+      onLostPointerCapture: interrupt,
+    };
+  }, [editor]);
+
+  const { interrupt, ...pointerHandlers } = handlers;
+  useEffect(() => {
+    window.addEventListener("blur", interrupt);
+    return () => window.removeEventListener("blur", interrupt);
+  }, [interrupt]);
+
+  return { cursor, handlers: pointerHandlers };
+}

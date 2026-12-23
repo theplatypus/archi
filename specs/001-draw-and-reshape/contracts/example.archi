@@ -1,0 +1,24 @@
+{
+  "format": "archi",
+  "version": 1,
+  "unit": "mm",
+  "corners": [
+    { "id": "c1", "x": 0, "y": 0 },
+    { "id": "c2", "x": 10000, "y": 0 },
+    { "id": "c3", "x": 10000, "y": 8000 },
+    { "id": "c4", "x": 0, "y": 8000 },
+    { "id": "c5", "x": 4000, "y": 0, "attachedTo": "w1" },
+    { "id": "c6", "x": 4000, "y": 8000, "attachedTo": "w3" }
+  ],
+  "walls": [
+    { "id": "w1", "start": "c1", "end": "c2", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+    { "id": "w2", "start": "c2", "end": "c3", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+    { "id": "w3", "start": "c3", "end": "c4", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+    { "id": "w4", "start": "c4", "end": "c1", "kind": "wall", "thickness": 300, "reference": "right", "locked": true },
+    { "id": "w5", "start": "c5", "end": "c6", "kind": "partition", "thickness": 70, "reference": "middle", "locked": false }
+  ],
+  "rooms": [
+    { "name": "Kitchen", "x": 1982.5, "y": 4000 },
+    { "name": "Living room", "x": 7017.5, "y": 4000 }
+  ]
+}

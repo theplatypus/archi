@@ -1,0 +1,45 @@
+// The fixed zones of design/README.md. The left rail and panel arrive with their first working control.
+import { useEffect } from "react";
+import { isForFiles, press } from "../editor/shortcuts";
+import type { Editor } from "../editor/store";
+import { Canvas } from "./canvas/Canvas";
+import { PointerHint } from "./canvas/GestureHints";
+import { SizeField } from "./selection/SizeField";
+import { WallToolbar } from "./selection/WallToolbar";
+import { ProjectDialogs } from "./top-bar/ProjectDialogs";
+import { TopBar } from "./top-bar/TopBar";
+import { EditorContext } from "./useEditor";
+import { Scale } from "./view-bar/Scale";
+import { ViewBar } from "./view-bar/ViewBar";
+import "./theme.css";
+
+export function App({ editor }: { editor: Editor }) {
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      // Already used, for example by Escape closing a menu.
+      if (event.defaultPrevented) return;
+      if (editor.getState().notice) {
+        if (isForFiles(event)) event.preventDefault();
+        return;
+      }
+      // In a text field, everything but Escape and the file keys belongs to the field, undo included.
+      const isTyping = event.target instanceof HTMLInputElement && event.target.type === "text";
+      if (isTyping && event.key !== "Escape" && !isForFiles(event)) return;
+      if (press(editor, event)) event.preventDefault();
+    };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [editor]);
+  return (
+    <EditorContext value={editor}>
+      <Canvas />
+      <TopBar />
+      <ViewBar />
+      <Scale />
+      <WallToolbar />
+      <SizeField />
+      <PointerHint />
+      <ProjectDialogs />
+    </EditorContext>
+  );
+}

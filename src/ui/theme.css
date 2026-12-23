@@ -1,0 +1,538 @@
+/* Colours, sizes and zones of the approved mockup, design/mockup/index.html. */
+:root {
+  --paper: #e5eaf0;
+  --grid: #f3f6f9;
+  --sheet: #ffffff;
+  --ink: #26324a;
+  --muted: #66728a;
+  --line: #d5dce5;
+  --mark: #c8401a;
+  --field: #aab4c3;
+  --guide: #0b8080;
+  --font: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 14px/1.4 var(--font);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--guide);
+  outline-offset: 2px;
+}
+
+.card {
+  position: absolute;
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow:
+    0 1px 2px #26324a26,
+    0 6px 18px #26324a1a;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+.tool:hover:not(:disabled) {
+  background: var(--paper);
+}
+
+.tool[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.tool:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Top bar */
+.top-bar {
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 6px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.top-bar > * + * {
+  margin-left: 2px;
+}
+
+.top-bar .separator {
+  width: 1px;
+  height: 24px;
+  margin: 0 6px;
+  background: var(--line);
+}
+
+.project-name {
+  gap: 6px;
+  padding: 0 4px 0 10px;
+}
+
+.project-name .name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-name .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Keeps its place when everything is saved, so that nothing moves. */
+.project-name .unsaved {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.project-name .unsaved[role] {
+  background: var(--mark);
+}
+
+.menu {
+  position: static;
+  min-width: 200px;
+  padding: 6px;
+}
+
+.menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+}
+
+.menu [data-highlighted] {
+  background: var(--paper);
+}
+
+.menu kbd {
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+}
+
+.veil {
+  position: fixed;
+  inset: 0;
+  background: #26324a59;
+}
+
+.dialog {
+  top: 50%;
+  left: 50%;
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  transform: translate(-50%, -50%);
+}
+
+.dialog h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.dialog p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.dialog .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 18px;
+}
+
+.dialog .tool {
+  padding: 0 12px;
+}
+
+/* Wide enough for 1 000 m², so that the buttons stay in place while the area changes. */
+.top-bar .total {
+  min-width: 88px;
+  padding: 0 10px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* View bar */
+.view-bar {
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 8px;
+  transform: translateX(-50%);
+}
+
+.view-bar input {
+  width: 150px;
+  margin: 0 4px;
+  accent-color: var(--ink);
+}
+
+.scale {
+  position: absolute;
+  bottom: 22px;
+  left: 22px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.scale i {
+  display: block;
+  height: 6px;
+  margin: 0 auto 3px;
+  border: 1.5px solid var(--muted);
+  border-top: 0;
+}
+
+/* Canvas */
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.grid-line {
+  stroke: var(--grid);
+  stroke-width: 3;
+}
+
+.floor {
+  fill: var(--sheet);
+}
+
+.wall {
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.wall.selected {
+  fill: var(--mark);
+  stroke: var(--mark);
+}
+
+/* Easier to catch than the wall alone */
+.wall-grip {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 10;
+  vector-effect: non-scaling-stroke;
+}
+
+.handle circle {
+  fill: transparent;
+  cursor: grab;
+}
+
+.handle .knob {
+  fill: #fff;
+  stroke: var(--mark);
+  stroke-width: 3;
+}
+
+.size {
+  pointer-events: none;
+}
+
+.size rect {
+  fill: transparent;
+  cursor: text;
+  pointer-events: all;
+}
+
+.size:hover path {
+  stroke: var(--mark);
+}
+
+.size:hover text {
+  fill: var(--mark);
+}
+
+.size path {
+  fill: none;
+  stroke: #97a2b4;
+  stroke-width: 1;
+}
+
+.size text {
+  fill: #55617a;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.size .unit {
+  font-weight: 400;
+}
+
+.size.selected path {
+  stroke: var(--mark);
+}
+
+.size.selected text {
+  fill: var(--mark);
+}
+
+.size-field {
+  width: 256px;
+  padding: 12px;
+}
+
+.size-field .length {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.size-field .length:focus-within {
+  border-color: var(--ink);
+}
+
+.size-field .length input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.size-field .sides {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.size-field .sides button {
+  height: 32px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+}
+
+.size-field .sides button[aria-checked="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.size-field .keep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.size-field .keep input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.size-field .error {
+  margin: 8px 0 0;
+  color: var(--mark);
+  font-size: 13px;
+}
+
+.size-field .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.tool.primary {
+  padding: 0 14px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.tool.primary:hover:not(:disabled) {
+  background: #3a4a69;
+}
+
+.size.chip path {
+  stroke: var(--mark);
+  stroke-width: 1.5;
+}
+
+.size.chip rect {
+  fill: var(--mark);
+}
+
+.size.chip text {
+  fill: #fff;
+}
+
+.size.chip,
+.size.chip rect,
+.cut {
+  pointer-events: none;
+}
+
+.cut circle {
+  fill: #fff;
+  stroke: var(--mark);
+  stroke-width: 3;
+}
+
+.cut path {
+  stroke: var(--mark);
+  stroke-width: 1.6;
+}
+
+/* Over the cursor of everything on the plan */
+.canvas.aiming,
+.canvas.aiming * {
+  cursor: crosshair !important;
+}
+
+.wall-toolbar {
+  display: flex;
+  padding: 4px;
+}
+
+.guide {
+  stroke: var(--guide);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
+.angle {
+  pointer-events: none;
+}
+
+.angle path {
+  fill: none;
+  stroke: var(--guide);
+  stroke-width: 1.5;
+}
+
+.angle circle {
+  fill: var(--guide);
+}
+
+.angle text {
+  fill: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.hint {
+  position: absolute;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hint.reason {
+  background: var(--mark);
+}
+
+.room {
+  pointer-events: none;
+}
+
+.room text {
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+}
+
+.room .area {
+  fill: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}

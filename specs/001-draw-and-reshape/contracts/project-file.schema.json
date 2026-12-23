@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Archi project, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "unit", "corners", "walls", "rooms"],
+  "properties": {
+    "format": { "const": "archi" },
+    "version": { "const": 1 },
+    "unit": { "const": "mm" },
+    "corners": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "x", "y"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "x": { "$ref": "#/$defs/position" },
+          "y": { "$ref": "#/$defs/position" },
+          "attachedTo": { "$ref": "#/$defs/id", "description": "Wall this corner is attached along" }
+        }
+      }
+    },
+    "walls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "start", "end", "kind", "thickness", "reference", "locked"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "start": { "$ref": "#/$defs/id" },
+          "end": { "$ref": "#/$defs/id" },
+          "kind": { "enum": ["wall", "partition"] },
+          "thickness": { "type": "number", "minimum": 10, "maximum": 2000 },
+          "reference": {
+            "enum": ["left", "right", "middle"],
+            "description": "Part of the wall that lies on the line from start to end, seen when facing end"
+          },
+          "locked": { "type": "boolean" }
+        }
+      }
+    },
+    "rooms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "x", "y"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "x": { "$ref": "#/$defs/position" },
+          "y": { "$ref": "#/$defs/position" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "position": { "type": "number", "minimum": -10000000, "maximum": 10000000 }
+  }
+}

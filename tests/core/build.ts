@@ -1,0 +1,52 @@
+// Small helpers to describe plans in tests. Lengths in millimetres.
+import { type Corner, type Plan, type Wall, startingPlan } from "../../src/core/plan/model";
+
+export const rectangle = startingPlan("rectangle");
+/** Walls of the starting rectangle. */
+export const [TOP, RIGHT, BOTTOM, LEFT] = ["w1", "w2", "w3", "w4"] as const;
+
+type End = readonly [x: number, y: number, attachedTo?: string] | string;
+
+export function withWall(plan: Plan, id: string, from: End, to: End, options: Partial<Wall> = {}): Plan {
+  const corners = new Map(plan.corners);
+  const end = (value: End, name: string) => {
+    if (typeof value === "string") return value;
+    const [x, y, attachedTo] = value;
+    const corner: Corner = { id: `${id}-${name}`, x, y, ...(attachedTo === undefined ? {} : { attachedTo }) };
+    corners.set(corner.id, corner);
+    return corner.id;
+  };
+  const wall: Wall = {
+    id,
+    start: end(from, "a"),
+    end: end(to, "b"),
+    kind: "wall",
+    thickness: 300,
+    reference: "middle",
+    locked: false,
+    ...options,
+  };
+  return { ...plan, corners, walls: new Map(plan.walls).set(id, wall) };
+}
+
+/** The rectangle cut from top to bottom by a partition of 7 cm. */
+export const partitioned = (x = 4_000): Plan =>
+  withWall(rectangle, "p", [x, 0, TOP], [x, 8_000, BOTTOM], { kind: "partition", thickness: 70 });
+
+export function without(plan: Plan, wall: string): Plan {
+  const walls = new Map(plan.walls);
+  walls.delete(wall);
+  return { ...plan, walls };
+}
+
+export function withCorner(plan: Plan, id: string, x: number, y: number): Plan {
+  const corner = plan.corners.get(id);
+  if (!corner) throw new Error(id);
+  return { ...plan, corners: new Map(plan.corners).set(id, { ...corner, x, y }) };
+}
+
+export function withLock(plan: Plan, id: string): Plan {
+  const wall = plan.walls.get(id);
+  if (!wall) throw new Error(id);
+  return { ...plan, walls: new Map(plan.walls).set(id, { ...wall, locked: true }) };
+}
