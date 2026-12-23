@@ -1,7 +1,8 @@
 // Pressing, dragging and letting go on the canvas. Decides what is held, and leaves the rest to the editor.
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Point, distance } from "../../core";
-import type { Grip, SizeName } from "../../editor/modes";
+import type { SizeName } from "../../editor/modes";
+import type { Held } from "../../editor/store";
 import { pan, toPlan } from "../../editor/view";
 import { useEditor } from "../useEditor";
 import { nameAt } from "./RoomLabel";
@@ -14,10 +15,8 @@ interface Press {
   readonly pointer: number;
   readonly start: Point;
   readonly last: Point;
-  /** Wall or corner under the pointer. Without one, the drag moves the view. */
-  readonly grip: Grip | undefined;
-  /** Door, window or plain opening under the pointer. Pressing selects it. */
-  readonly opening: string | undefined;
+  /** What is under the pointer and can be dragged. Without it, the drag moves the view. */
+  readonly grip: Held | undefined;
   /** Size under the pointer. A click opens it. */
   readonly size: SizeName | undefined;
   /** Room name under the pointer, by its place in the plan. A click opens it. */
@@ -27,20 +26,19 @@ interface Press {
 }
 
 /** Attributes for an element that can be dragged. */
-export const gripAttributes = ({ kind, id }: Grip) => ({ "data-grip": kind, "data-id": id });
+export const gripAttributes = ({ kind, id }: Held) => ({ "data-grip": kind, "data-id": id });
 
-function gripAt(target: EventTarget): { grip: Grip; cursor: string } | undefined {
+const KINDS: readonly string[] = ["wall", "corner", "opening", "start-edge", "end-edge"] satisfies Held["kind"][];
+const isKind = (kind: string | undefined): kind is Held["kind"] => kind !== undefined && KINDS.includes(kind);
+
+function gripAt(target: EventTarget): { grip: Held; cursor: string } | undefined {
   const element = target instanceof Element ? target.closest<SVGElement>("[data-grip]") : null;
   const { grip: kind, id } = element?.dataset ?? {};
-  if (!element || !id || (kind !== "wall" && kind !== "corner")) return undefined;
-  return { grip: { kind, id }, cursor: kind === "corner" ? "grabbing" : getComputedStyle(element).cursor };
+  if (!element || !id || !isKind(kind)) return undefined;
+  // These two can go anywhere.
+  const isFree = kind === "corner" || kind === "opening";
+  return { grip: { kind, id }, cursor: isFree ? "grabbing" : getComputedStyle(element).cursor };
 }
-
-/** Attributes for a door, a window or a plain opening, which can be selected. */
-export const openingAttributes = (id: string) => ({ "data-opening": id });
-
-const openingAt = (target: EventTarget): string | undefined =>
-  target instanceof Element ? target.closest<SVGElement>("[data-opening]")?.dataset.opening : undefined;
 
 const at = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
 
@@ -90,15 +88,13 @@ export function useGestures() {
         if (mode.kind === "sizing") editor.cancel();
         editor.finishTyping();
         const held = event.button === 0 ? gripAt(event.target) : undefined;
-        const opening = event.button === 0 ? openingAt(event.target) : undefined;
         if (held?.grip.kind === "wall") editor.select([held.grip.id]);
-        if (opening !== undefined) editor.selectOpening(opening);
+        if (held?.grip.kind === "opening") editor.selectOpening(held.grip.id);
         press.current = {
           pointer: event.pointerId,
           start: at(event),
           last: at(event),
           grip: held?.grip,
-          opening,
           size: event.button === 0 ? sizeAt(event.target) : undefined,
           name: event.button === 0 ? nameAt(event.target) : undefined,
           cursor: held?.cursor ?? "grabbing",
@@ -108,7 +104,7 @@ export function useGestures() {
       onPointerMove(event: PointerEvent<SVGSVGElement>) {
         const current = press.current;
         if (!current) return aim(event);
-        if (current.pointer !== event.pointerId || current.opening !== undefined) return;
+        if (current.pointer !== event.pointerId) return;
         const { grip, start, last } = current;
         const now = at(event);
         const { view } = editor.getState();
@@ -129,7 +125,7 @@ export function useGestures() {
         if (current.moving) editor.drop();
         else if (current.size) editor.openSize(current.size, toPlan(editor.getState().view, current.start));
         else if (current.name) editor.openName(current.name);
-        else if (!current.grip && current.opening === undefined && event.button === 0) editor.select([]);
+        else if (!current.grip && event.button === 0) editor.select([]);
       },
       // Also follows a normal release, when nothing is held any more.
       onLostPointerCapture: interrupt,

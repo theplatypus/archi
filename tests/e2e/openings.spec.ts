@@ -1,6 +1,6 @@
 // The acceptance scenarios of doors and windows, with real pointer gestures.
 import { type Page, expect, test } from "@playwright/test";
-import { openRoom } from "./plan-on-screen";
+import { centreOf, openRoom } from "./plan-on-screen";
 
 async function open(page: Page) {
   const room = await openRoom(page);
@@ -158,6 +158,136 @@ for (const [way, remove] of [
     room.expectNoSurprise();
   });
 }
+
+test("moving 1 and 2. dragging a door slides it, updates its distances, and stops it at the middle and the corner", async ({ page }) => {
+  const room = await open(page);
+  await room.place("Door", 2_000, INSIDE_TOP);
+  const walls = await room.walls();
+  await room.grab(2_000, IN_TOP);
+  await room.move(3_500, IN_TOP);
+  const [before = 0, width, after = 0] = await room.marks();
+  expect(width).toBe(90);
+  expect(before + after).toBe(910);
+  expect(Math.abs(before - 305)).toBeLessThan(4);
+  // Only its sizes while it moves.
+  await expect(room.toolbar).toHaveCount(0);
+  await room.move(5_050, IN_TOP);
+  expect(await room.marks()).toEqual([455, 90, 455]);
+  await expect(room.guides).toHaveCount(1);
+  // Far beyond the corner, and still in the wall.
+  await room.move(10_200, IN_TOP);
+  expect(await room.marks()).toEqual([910, 90]);
+  await room.drop();
+  await expect(room.toolbar).toBeVisible();
+  await expect(room.guides).toHaveCount(0);
+  expect(await room.walls()).toEqual(walls);
+  await room.undo.click();
+  expect((await room.marks())[1]).toBe(90);
+  room.expectNoSurprise();
+});
+
+test("moving 3. a door moves to another wall, and opens towards the pointer", async ({ page }) => {
+  const room = await open(page);
+  await room.place("Door", 3_000, -400);
+  await room.grab(3_000, IN_TOP);
+  await room.move(6_000, 4_000);
+  // Away from every wall, it stays in its own.
+  expect((await room.marks()).reduce((sum, size) => sum + size, 0)).toBe(1_000);
+  await room.move(9_900, 4_000);
+  expect((await room.marks()).reduce((sum, size) => sum + size, 0)).toBe(800);
+  const [leaf, floor] = [await room.leaf.boundingBox(), await page.locator(".floor").boundingBox()];
+  expect(leaf && floor && leaf.x + leaf.width <= floor.x + floor.width + 3).toBe(true);
+  await room.drop();
+  await expect(room.openings).toHaveCount(1);
+  await room.undo.click();
+  await room.undo.click();
+  await expect(room.undo).toBeDisabled();
+});
+
+test("moving 4. a door goes past a window", async ({ page }) => {
+  const room = await open(page);
+  await room.place("Window", 5_000, IN_TOP);
+  await room.place("Door", 3_000, INSIDE_TOP);
+  await room.grab(3_000, IN_TOP);
+  await room.move(4_800, IN_TOP);
+  expect(await room.marks()).toEqual([350, 90]);
+  await room.move(5_300, IN_TOP);
+  expect(await room.marks()).toEqual([90, 350]);
+  await room.move(7_000, IN_TOP);
+  expect((await room.marks())[0]).toBeGreaterThan(80);
+  await room.drop();
+  await expect(room.openings).toHaveCount(2);
+  room.expectNoSurprise();
+});
+
+test("moving 5. each handle changes the width, leaves the other edge, and stops at 30 cm and at the neighbour", async ({ page }) => {
+  const room = await open(page);
+  await room.place("Window", 3_000, INSIDE_TOP);
+  await expect(room.handles).toHaveCount(2);
+  const [before = 0] = await room.marks();
+  const drag = async (handle: number, x: number) => {
+    const { x: left, y } = await centreOf(room.handles.nth(handle));
+    await page.mouse.move(left, y);
+    await page.mouse.down();
+    await room.move(x, IN_TOP);
+    const marks = await room.marks();
+    await room.drop();
+    return marks;
+  };
+  const [stays, width = 0] = await drag(1, 5_000);
+  expect(stays).toBe(before);
+  expect(Math.abs(before + width - 500)).toBeLessThan(4);
+  expect((await drag(1, 500)).slice(0, 2)).toEqual([before, 30]);
+  expect(await drag(0, -3_000)).toEqual([before + 30, 1_000 - before - 30]);
+  for (let i = 0; i < 3; i++) await room.undo.click();
+  expect((await room.marks()).slice(0, 2)).toEqual([before, 120]);
+  room.expectNoSurprise();
+});
+
+test("moving 6. Escape, or letting go outside the window, puts everything back", async ({ page }) => {
+  const room = await open(page);
+  await room.place("Door", 3_000, INSIDE_TOP);
+  const before = await room.marks();
+  await room.grab(3_000, IN_TOP);
+  await room.move(9_900, 4_000);
+  await page.keyboard.press("Escape");
+  expect(await room.marks()).toEqual(before);
+  await room.drop();
+  const { x, y } = await centreOf(room.handles.first());
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await room.move(1_000, IN_TOP);
+  await page.keyboard.press("Escape");
+  await room.drop();
+  expect(await room.marks()).toEqual(before);
+  await room.grab(3_000, IN_TOP);
+  await page.mouse.move(-50, 400, { steps: 5 });
+  await room.drop();
+  expect(await room.marks()).toEqual(before);
+  // Only the placement.
+  await room.undo.click();
+  await expect(room.undo).toBeDisabled();
+});
+
+test("a narrow opening can still be held between its handles", async ({ page }) => {
+  const room = await open(page);
+  await room.place("Door", 3_000, INSIDE_TOP);
+  const { x, y } = await centreOf(room.handles.last());
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await room.move(1_000, IN_TOP);
+  await room.drop();
+  const [before = 0, width] = await room.marks();
+  expect(width).toBe(30);
+  const hole = await centreOf(page.locator(".opening .hole"));
+  await page.mouse.move(hole.x, hole.y);
+  await page.mouse.down();
+  await page.mouse.move(hole.x + 100, hole.y, { steps: 5 });
+  await room.drop();
+  const [after = 0, same] = await room.marks();
+  expect(same).toBe(30);
+  expect(after - before).toBeGreaterThan(100);
+});
 
 test("the selected opening shows its sizes without the others, and they replace that of the wall on that side", async ({ page }) => {
   const room = await open(page);

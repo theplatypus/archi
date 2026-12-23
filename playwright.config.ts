@@ -11,8 +11,8 @@ export default defineConfig({
   use: { baseURL: address, viewport: { width: 1280, height: 800 } },
   webServer: [
     { command: "npx vite preview --port 4179 --strictPort", url: `${address}/archi.html` },
-    // Serves the page of speed.spec.ts, which isn't part of the build.
-    { command: "npx vite --port 4180 --strictPort", url: "http://localhost:4180/tests/e2e/speed.html" },
+    // Serves the page of speed.spec.ts, which isn't part of the build. Also starts while `npm run dev` is running.
+    { command: "npx vite --port 4180 --strictPort --bypass-lock", url: "http://localhost:4180/tests/e2e/speed.html" },
   ],
   projects: [
     { name: "chrome", testIgnore: "speed.spec.ts", use: { channel: "chrome" } },

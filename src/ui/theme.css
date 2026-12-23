@@ -462,7 +462,6 @@ input:focus-visible {
   fill: transparent;
   stroke: transparent;
   stroke-width: 8;
-  cursor: pointer;
   pointer-events: all;
 }
 

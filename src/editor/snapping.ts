@@ -133,10 +133,11 @@ function landAlong(plan: Plan, host: string, others: readonly Point[], to: Point
 
 /**
  * Where the middle of an opening goes, from the start of a wall: the middle of a free space within reach, or whole
- * centimetres from a neighbour. Missing when there is no space on that wall.
+ * centimetres from a neighbour. Missing when there is no space on that wall. `itself` is the opening when it is already
+ * in the plan.
  */
-export function landOpening(plan: Plan, id: string, width: number, wanted: number, within: number): Landing<number> | undefined {
-  const place = nearestPlace(plan, id, width, wanted);
+export function landOpening(plan: Plan, id: string, width: number, wanted: number, within: number, itself?: string): Landing<number> | undefined {
+  const place = nearestPlace(plan, id, width, wanted, itself);
   if (!place) return undefined;
   const { at, space } = place;
   const middle = (space.from + space.to) / 2;
@@ -150,19 +151,40 @@ export function landOpening(plan: Plan, id: string, width: number, wanted: numbe
   return { position: Math.min(first + toStep(at - first), space.to - width / 2), guides: [] };
 }
 
+export interface PlaceByWall {
+  readonly wall: string;
+  /** From the start of the wall. */
+  readonly along: number;
+  readonly side: "left" | "right";
+  /** How far it is outside the faces of the wall, and past its ends. */
+  readonly beside: number;
+  readonly past: number;
+}
+
+/** Where a point is, seen from a wall. */
+export function seenFrom(plan: Plan, id: string, at: Point): PlaceByWall {
+  const wall = wallOf(plan, id);
+  const [start, end] = endsOf(plan, wall);
+  const along = distanceAlong(plan, wall, at);
+  const sideways = dot(subtract(at, start), rightOf(directionOf(plan, wall)));
+  const { left, right } = reach(wall);
+  return {
+    wall: id,
+    along,
+    side: sideways > (right - left) / 2 ? "right" : "left",
+    beside: Math.max(0, sideways - right, -left - sideways),
+    past: Math.max(0, -along, along - distance(start, end)),
+  };
+}
+
 /** The wall under a point, thickness included, or the nearest one within reach. */
-export function wallNear(plan: Plan, at: Point, within: number): { readonly wall: string; readonly along: number; readonly side: "left" | "right" } | undefined {
-  let best: ReturnType<typeof wallNear>;
+export function wallNear(plan: Plan, at: Point, within: number): PlaceByWall | undefined {
+  let best: PlaceByWall | undefined;
   let least = within;
-  for (const wall of plan.walls.values()) {
-    const [start, end] = endsOf(plan, wall);
-    const along = distanceAlong(plan, wall, at);
-    const sideways = dot(subtract(at, start), rightOf(directionOf(plan, wall)));
-    const { left, right } = reach(wall);
-    const away = Math.max(0, sideways - right, -left - sideways, -along, along - distance(start, end));
-    if (away >= least) continue;
-    least = away;
-    best = { wall: wall.id, along, side: sideways > (right - left) / 2 ? "right" : "left" };
+  for (const id of plan.walls.keys()) {
+    const place = seenFrom(plan, id, at);
+    const away = Math.max(place.beside, place.past);
+    if (away < least) [best, least] = [place, away];
   }
   return best;
 }

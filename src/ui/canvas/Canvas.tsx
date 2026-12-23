@@ -9,7 +9,7 @@ import { DrawingPreview } from "./DrawingPreview";
 import { GestureMarks } from "./GestureHints";
 import { Handles } from "./Handles";
 import { Locks } from "./Locks";
-import { OpeningMarks } from "./OpeningMarks";
+import { OpeningHandles, OpeningMarks } from "./OpeningMarks";
 import { Openings } from "./Openings";
 import { RoomLabel } from "./RoomLabel";
 import { Sizes } from "./Sizes";
@@ -32,6 +32,7 @@ export function Canvas() {
   const opening = plan.openings.get((mode.kind === "placing" ? mode.place?.opening : selectedOpening) ?? "");
   const isAiming = mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing";
   const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness";
+  const hasOpeningHandles = mode.kind === "idle" || mode.kind === "sliding" || mode.kind === "widening";
   const { rooms } = computed(plan);
   const { cursor, handlers } = useGestures();
   useView(canvas);
@@ -69,6 +70,7 @@ export function Canvas() {
       <GestureMarks view={view} />
       {mode.kind === "drawing" && <DrawingPreview drawing={mode} view={view} />}
       {hasHandles && <Handles plan={plan} view={view} selection={selection} />}
+      {hasOpeningHandles && opening && <OpeningHandles plan={plan} opening={opening} view={view} />}
     </svg>
   );
 }

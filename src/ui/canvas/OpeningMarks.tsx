@@ -1,8 +1,10 @@
-// The width of the selected or placed opening, and its distance to what is on each side.
+// The width of the selected or placed opening, its distance to what is on each side, and its handles.
 import { type Opening, type Plan, edgesOf, formatLength, spaceOf } from "../../core";
 import { placesOn, sizesSide } from "../../editor/openings";
 import { type View, toScreen } from "../../editor/view";
+import { cursorAlong } from "./Openings";
 import { SizeLine } from "./Sizes";
+import { gripAttributes } from "./useGestures";
 
 /** Pixels between the wall and the line. */
 const AWAY = 20;
@@ -60,4 +62,21 @@ export function OpeningMarks({ plan, opening, view }: { plan: Plan; opening: Ope
       })}
     </g>
   );
+}
+
+/** One on each edge. They get smaller on a narrow opening, so that it can still be held between them. */
+export function OpeningHandles({ plan, opening, view }: { plan: Plan; opening: Opening; view: View }) {
+  const { on, faces, direction } = placesOn(plan, opening.wall);
+  const { from, to } = edgesOf(opening);
+  const width = opening.width * view.scale;
+  const radius = Math.max(3, Math.min(6, width / 5));
+  return ([["start-edge", from], ["end-edge", to]] as const).map(([kind, along]) => {
+    const { x, y } = toScreen(view, on(along, (faces.left + faces.right) / 2));
+    return (
+      <g key={kind} className="handle" {...gripAttributes({ kind, id: opening.id })}>
+        <circle style={{ cursor: cursorAlong(direction) }} cx={x} cy={y} r={Math.max(radius, Math.min(13, width / 4))} />
+        <circle className="knob" style={{ cursor: cursorAlong(direction) }} cx={x} cy={y} r={radius} />
+      </g>
+    );
+  });
 }

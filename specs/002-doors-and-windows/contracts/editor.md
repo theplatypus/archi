@@ -38,6 +38,9 @@ hidden while placing, as it is while drawing.
 | From that other wall at which it moves there | 14 |
 | Attraction to the middle of the free space, with Snap | 8 |
 
+Past the end of its wall, an opening only moves to a wall that is right under the pointer, so that dragging too far
+doesn't send it around the corner. On another wall, a door opens to the side the pointer comes from.
+
 While placing and sliding, an opening lands on whole centimetres from a neighbour (FR-013). While widening, its width does.
 
 Typed sizes and settings follow the rules of the first feature (FR-017): the plan shows the result while typing, a comma,
@@ -51,7 +54,7 @@ a point and spaces are understood, and values are accepted to the millimetre.
   They go on the side a door doesn't open to, and inside the room for the others. They take the place of the size of
   the wall on that side. A distance too short for its label shows it on a second line, further from the wall, so that it
   can still be read next to a corner.
-- **Handles**: one at each edge of the selected opening. None while placing or typing a size.
+- **Handles**: one at each edge of the selected opening. They are smaller on a narrow one, to leave space between them. None while placing or typing a size.
 - **Guide**: a dashed line across the wall when the opening is attracted to the middle.
 - **Toolbar**: past the swing of a door, otherwise beside the sizes. When there is no room for it in the window, it goes
   to the other side of the wall. It never covers an open panel.

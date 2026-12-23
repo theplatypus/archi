@@ -2,11 +2,19 @@
 import { memo } from "react";
 import { type Door, type Opening, type Plan, type Point, edgesOf } from "../../core";
 import { placesOn } from "../../editor/openings";
-import { openingAttributes } from "./useGestures";
+import { gripAttributes } from "./useGestures";
 import { pathOf } from "./Walls";
 
 /** Half the thickness of the glass, in millimetres. */
 const GLASS = 25;
+
+const NEARLY_STRAIGHT = 0.92;
+
+/** For what moves along a wall. */
+export function cursorAlong({ x, y }: Point) {
+  if (Math.abs(x) > NEARLY_STRAIGHT) return "ew-resize";
+  return Math.abs(y) > NEARLY_STRAIGHT ? "ns-resize" : "move";
+}
 
 /** Drawn in millimetres like walls, over them. */
 export const Openings = memo(function Openings({ plan, selected }: { plan: Plan; selected: string | undefined }) {
@@ -16,7 +24,7 @@ export const Openings = memo(function Openings({ plan, selected }: { plan: Plan;
 });
 
 function Sign({ plan, opening, isSelected }: { plan: Plan; opening: Opening; isSelected: boolean }) {
-  const { on, faces } = placesOn(plan, opening.wall);
+  const { on, faces, direction } = placesOn(plan, opening.wall);
   const { left, right } = faces;
   const { from, to } = edgesOf(opening);
   const across = (first: number, last: number) => pathOf([on(from, first), on(to, first), on(to, last), on(from, last)]);
@@ -31,7 +39,7 @@ function Sign({ plan, opening, isSelected }: { plan: Plan; opening: Opening; isS
       {opening.kind === "window" && <path className="glass" d={whole + across(middle - GLASS, middle + GLASS)} />}
       {opening.kind === "plain" && <path className="dashed" d={faceLines} />}
       {opening.kind === "door" && opening.type === "single" && <Swing plan={plan} door={opening} />}
-      <path className="opening-grip" d={whole} {...openingAttributes(opening.id)} />
+      <path className="opening-grip" style={{ cursor: cursorAlong(direction) }} d={whole} {...gripAttributes({ kind: "opening", id: opening.id })} />
     </g>
   );
 }

@@ -14,7 +14,7 @@ const HINT_HEIGHT = 25;
 
 export function GestureMarks({ view }: { view: View }) {
   const mode = useEditorState((state) => state.mode);
-  if (mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing") return null;
+  if (!("guides" in mode)) return null;
   return (
     <>
       {mode.guides.map((guide, i) => (

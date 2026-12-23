@@ -4,7 +4,7 @@ import { type Call, type Plan, type Point, Session, type Shape, REASONS, type Wa
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, grab, isNamed, openSize, refusedBy, typeSize, typeThickness } from "./modes";
-import { type OpeningKind, type Placing, aimOpening, startPlacing } from "./openings";
+import { type OpeningGrip, type OpeningKind, type Placing, type Sliding, type Widening, aimOpening, grabOpening, slide, startPlacing, widen } from "./openings";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
@@ -13,6 +13,9 @@ const SNAP_REACH = 8;
 const JOIN_REACH = 10;
 /** Pixels from a wall within which a door or a window shows in it. */
 const PLACE_REACH = 26;
+/** Pixels outside its wall before a dragged opening looks for another one, and from that one to move there. */
+const LEAVE_REACH = 24;
+const CHANGE_REACH = 14;
 /** Milliseconds during which a refused click says why. */
 const REFUSED_FOR = 1_500;
 
@@ -20,7 +23,10 @@ const REFUSED_FOR = 1_500;
 export type Panel = "build" | "wall";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening;
+
+/** What can be dragged. */
+export type Held = Grip | OpeningGrip;
 
 const IDLE: Mode = { kind: "idle" };
 
@@ -65,7 +71,7 @@ export interface EditorState {
 
 /** The plan to draw: the one of the gesture or size in progress, or the real one. */
 export function shownPlan({ mode, plan }: EditorState): Plan {
-  if (mode.kind === "dragging" || mode.kind === "sizing" || mode.kind === "thickness") return mode.preview;
+  if ("preview" in mode) return mode.preview;
   if (mode.kind === "placing") return mode.place?.preview ?? plan;
   return (mode.kind === "drawing" && mode.next?.preview) || plan;
 }
@@ -292,23 +298,30 @@ export class Editor {
     if (this.#state.mode.kind === "thickness") this.cancel();
   }
 
-  /** Starts dragging a wall or corner, from a point of the plan. */
-  grab(grip: Grip, at: Point): void {
+  /** Starts dragging a wall, a corner, an opening or one of its edges, from a point of the plan. */
+  grab({ kind, id }: Held, at: Point): void {
     const { plan } = this.#state;
+    let mode: Mode | undefined;
     // It may have been deleted since it was pressed.
-    if ((grip.kind === "wall" ? plan.walls : plan.corners).has(grip.id)) this.#set({ mode: grab(plan, grip, at) });
+    if (kind === "wall" || kind === "corner") mode = (kind === "wall" ? plan.walls : plan.corners).has(id) ? grab(plan, { kind, id }, at) : undefined;
+    else mode = grabOpening(plan, { kind, id }, at);
+    if (mode) this.#set({ mode });
   }
 
   /** Follows the pointer. `freely` suspends snapping. */
   dragTo(at: Point, { freely = false } = {}): void {
-    const { mode } = this.#state;
+    const { mode, view } = this.#state;
     if (mode.kind === "dragging") this.#set({ mode: drag(this.session, mode, at, this.#reaches(freely)) });
+    if (mode.kind === "widening") this.#set({ mode: widen(this.session, mode, at) });
+    if (mode.kind !== "sliding") return;
+    const reach = { within: this.#reach(freely), leaving: LEAVE_REACH / view.scale, joining: CHANGE_REACH / view.scale };
+    this.#set({ mode: slide(this.session, mode, at, reach) });
   }
 
   /** Ends the drag. The whole gesture is one step to undo. */
   drop(): void {
     const { mode } = this.#state;
-    if (mode.kind !== "dragging") return;
+    if (mode.kind !== "dragging" && mode.kind !== "sliding" && mode.kind !== "widening") return;
     this.cancel();
     if (mode.transaction) this.session.run(mode.transaction);
   }

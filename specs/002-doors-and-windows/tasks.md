@@ -104,14 +104,14 @@ before.
 
 ### Tests
 
-- [ ] T029 [P] [US2] Write tests in `tests/editor/sliding.test.ts`: past a neighbour, stops at a corner, the middle, another wall with and without space, the opening side after changing wall, both handles, the least and greatest width, Escape and interruption, and nothing changed by a click
-- [ ] T030 [P] [US2] Add the six acceptance scenarios to `tests/e2e/openings.spec.ts`
+- [X] T029 [P] [US2] Write tests in `tests/editor/sliding.test.ts`: past a neighbour, stops at a corner, the middle, another wall with and without space, the opening side after changing wall, both handles, the least and greatest width, Escape and interruption, and nothing changed by a click
+- [X] T030 [P] [US2] Add the six acceptance scenarios to `tests/e2e/openings.spec.ts`
 
 ### Implementation
 
-- [ ] T031 [US2] Implement the Sliding mode in `src/editor/openings.ts` and `src/editor/store.ts`: a dry run per movement, one transaction on release (FR-011, FR-012, FR-013, FR-029)
-- [ ] T032 [US2] Implement the Widening mode in `src/editor/openings.ts` and `src/editor/store.ts` (FR-014)
-- [ ] T033 [US2] Show a handle on each edge in `src/ui/canvas/OpeningMarks.tsx`, and drag openings and handles in `src/ui/canvas/useGestures.ts` (FR-011, FR-014)
+- [X] T031 [US2] Implement the Sliding mode in `src/editor/openings.ts` and `src/editor/store.ts`: a dry run per movement, one transaction on release (FR-011, FR-012, FR-013, FR-029)
+- [X] T032 [US2] Implement the Widening mode in `src/editor/openings.ts` and `src/editor/store.ts` (FR-014)
+- [X] T033 [US2] Show a handle on each edge in `src/ui/canvas/OpeningMarks.tsx`, and drag openings and handles in `src/ui/canvas/useGestures.ts` (FR-011, FR-014)
 
 **Checkpoint**: Stories 1 and 2 work, together and alone.
 
