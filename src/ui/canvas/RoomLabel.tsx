@@ -78,7 +78,7 @@ export function NameField() {
       value={mode.text}
       onChange={(event) => editor.typeName(event.target.value)}
       onKeyDown={onKeyDown}
-      onBlur={() => editor.applyName()}
+      onBlur={() => editor.finishTyping()}
     />
   );
 }

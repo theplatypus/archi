@@ -22,6 +22,20 @@ const reopened = (plan: Plan) => {
   return "plan" in reading && samePlan(reading.plan, plan);
 };
 
+/** Locked walls are the same ones as before, in the same place and with the same thickness. */
+function expectSameLocks(before: Plan, after: Plan) {
+  const lockedIn = (plan: Plan) => [...plan.walls.values()].filter((wall) => wall.locked);
+  const known = lockedIn(before);
+  expect(lockedIn(after)).toEqual(known.map((wall) => after.walls.get(wall.id)));
+  for (const wall of known) {
+    const now = after.walls.get(wall.id) ?? wall;
+    expect(now.thickness).toBe(wall.thickness);
+    for (const [i, corner] of endsOf(before, wall).entries()) {
+      expect(distanceBetween(corner, endsOf(after, now)[i] ?? corner)).toBeLessThan(0.01);
+    }
+  }
+}
+
 type Action = "undo" | "redo" | ((plan: Plan) => Call);
 
 const anyDistance = fc.oneof(fc.integer({ min: -1_500, max: 1_500 }), fc.double({ min: -15_000, max: 15_000, noNaN: true }));
@@ -89,6 +103,16 @@ const attachAny = fc
     if (part === null || !wall) return call("attach-end", { corner, to: { corner: [...plan.corners.keys()][onto % plan.corners.size] ?? "none" } });
     return call("attach-end", { corner, to: { wall: wall.id, distance: Math.max(1, distanceBetween(...endsOf(plan, wall)) * part) } });
   });
+const wallsOf = (plan: Plan, picks: readonly number[]) => picks.map((pick) => [...plan.walls.keys()][pick % plan.walls.size] ?? "none");
+const thicknessAny = fc
+  .record({ pick: fc.nat(), thickness: fc.oneof(fc.constantFrom(70, 200, 300), fc.integer({ min: 10, max: 2_000 })) })
+  .map(({ pick, thickness }) => (plan: Plan) => call("set-thickness", { wall: wallsOf(plan, [pick])[0] ?? "none", thickness }));
+const lockAny = fc
+  .record({ picks: fc.array(fc.nat(), { minLength: 1, maxLength: 3 }), locked: fc.boolean() })
+  .map(({ picks, locked }) => (plan: Plan) => call("set-locked", { walls: wallsOf(plan, picks), locked }));
+const deleteAny = fc
+  .array(fc.noBias(fc.nat()), { minLength: 1, maxLength: 2 })
+  .map((picks) => (plan: Plan) => call("delete-walls", { walls: wallsOf(plan, picks) }));
 const nameAny = fc
   .record({ pick: fc.nat(), name: fc.constantFrom("Kitchen", "Living room", "Office", "") })
   .map(({ pick, name }) => (plan: Plan) => {
@@ -98,17 +122,19 @@ const nameAny = fc
 const startAny = fc
   .constantFrom("rectangle" as const, "l-shape" as const, "blank" as const)
   .map((shape) => () => call("start-plan", { shape }));
-const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 5, arbitrary: attachAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny });
+const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 5, arbitrary: attachAny }, { weight: 3, arbitrary: thicknessAny }, { weight: 1, arbitrary: lockAny }, { weight: 2, arbitrary: deleteAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny });
 const anyAction: fc.Arbitrary<Action> = fc.oneof(
   { weight: 8, arbitrary: anyCall },
   { weight: 1, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
 );
 
-test("random edits keep the plan possible, lock nothing, reopen identical, and can all be undone", { timeout: 20_000 }, async () => {
+test("random edits keep the plan possible, respect locks and add none, reopen identical, and can all be undone", { timeout: 20_000 }, async () => {
   let asked = 0;
   let changed = 0;
   let refused = 0;
   let joined = 0;
+  let deleted = 0;
+  let stuck = 0;
   await fc.assert(
     fc.property(fc.constantFrom(...plans), fc.array(anyAction, { minLength: 5, maxLength: 40 }), (start, actions) => {
       const session = new Session(start);
@@ -119,6 +145,9 @@ test("random edits keep the plan possible, lock nothing, reopen identical, and c
         else {
           const command = action(plan);
           const answer = session.run({ commands: [command], origin: { kind: "user" } });
+          if (command.name === "delete-walls" && answer.status === "refused" && "reason" in answer.refusal && answer.refusal.reason !== "locked") stuck += 1;
+          if (command.name === "delete-walls" && answer.status === "accepted") deleted += 1;
+          if (command.name !== "set-locked" && command.name !== "start-plan") expectSameLocks(plan, session.plan);
           if (command.name === "attach-end" && answer.status === "accepted") joined += 1;
           if (answer.status !== "accepted") {
             refused += 1;
@@ -132,7 +161,6 @@ test("random edits keep the plan possible, lock nothing, reopen identical, and c
           for (const { outline } of computed(session.plan).rooms) {
             expect(session.plan.rooms.filter((named) => contains(outline, named)).length).toBeLessThanOrEqual(1);
           }
-          expect([...session.plan.walls.values()].some((wall) => wall.locked)).toBe(false);
         }
       }
       const last = session.plan;
@@ -150,4 +178,7 @@ test("random edits keep the plan possible, lock nothing, reopen identical, and c
   expect(changed).toBeGreaterThan(2_500);
   expect(refused).toBeGreaterThan(200);
   expect(joined).toBeGreaterThan(100);
+  expect(deleted).toBeGreaterThan(200);
+  // Only when another wall ends inside the joint that loses a wall, about once in a thousand.
+  expect(stuck).toBeLessThan(10);
 });

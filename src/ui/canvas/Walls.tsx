@@ -7,6 +7,7 @@ export const pathOf = (points: readonly Point[]) => `M${points.map((p) => `${p.x
 const NEARLY_STRAIGHT = 0.92;
 
 function cursorFor(plan: Plan, wall: Wall) {
+  if (wall.locked) return "default";
   const direction = directionOf(plan, wall);
   if (Math.abs(direction.y) > NEARLY_STRAIGHT) return "ew-resize";
   return Math.abs(direction.x) > NEARLY_STRAIGHT ? "ns-resize" : "move";

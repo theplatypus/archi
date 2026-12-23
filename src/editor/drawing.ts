@@ -17,10 +17,10 @@ import {
   unit,
   wallOf,
 } from "../core";
-import { TOO_LONG, tryOut } from "./modes";
+import { type Refused, TOO_LONG, tryOut } from "./modes";
 import { type Guide, type Landing, type Target, endAt, landEnd } from "./snapping";
 
-export interface Drawing {
+export interface Drawing extends Partial<Refused> {
   readonly kind: "drawing";
   readonly wallKind: WallKind;
   /** Where the wall starts, once it is placed. */
@@ -36,8 +36,6 @@ export interface Drawing {
   /** The wall that a click would add. */
   readonly next?: { readonly wall: string; readonly preview: Plan; readonly transaction: Transaction };
   readonly guides: readonly Guide[];
-  /** Why a click would add nothing. */
-  readonly reason?: string;
 }
 
 /** Up to 10,000 cm, to the millimetre. */
@@ -89,7 +87,7 @@ function lookAhead(session: Session, { wallKind, start, typed, pointer, landing 
   // Too close to the start to mean anything yet.
   if (!start || distance(start.at, aim.at) < LIMITS.wallLength.min - 1) return aiming;
   const tried = tryOut(session, call("add-wall", { from: start.end, to: aim.end, kind: wallKind }));
-  if (!tried.ok) return { ...aiming, reason: tried.reason };
+  if (!tried.ok) return { ...aiming, ...tried.refused };
   const { preview, transaction } = tried;
   const wall = [...preview.walls.keys()].find((id) => !session.plan.walls.has(id));
   return wall === undefined ? aiming : { ...aiming, next: { wall, preview, transaction } };

@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { type Face, type Plan, Session, angleAt, call, computed } from "../../src/core";
+import { startingPlan } from "../../src/core/plan/model";
 import { LEFT, RIGHT, TOP, partitioned, rectangle, withCorner, withLock, withWall } from "./build";
 
 const faces = (plan: Plan) => {
@@ -140,4 +141,23 @@ test("whenever a length is accepted, the size reads it to within 0.01 mm", async
   expect(accepted).toBeGreaterThan(600);
   // Nearly every refusal gives a better reason.
   expect(noFit).toBeLessThan(75);
+});
+
+test("a size so short that a wall disappears on the way is refused, not an error", () => {
+  const open = withWall(withWall(startingPlan("blank"), "q", [0, 0], [4_000, 0]), "r", "q-b", [4_000, 3_000]);
+  const triangle = withWall(open, "s", "r-b", "q-a");
+  const outcomes = new Set<string>();
+  for (const plan of [open, triangle, rectangle, partitioned()]) {
+    for (const face of faces(plan)) {
+      for (const length of [1, 50, 100, 468]) {
+        for (const moves of ["from", "to", "both"] as const) {
+          for (const keepAngles of [true, false]) {
+            const { refusal } = set(plan, face, length, { moves, keepAngles });
+            outcomes.add(refusal?.code ?? "accepted");
+          }
+        }
+      }
+    }
+  }
+  expect([...outcomes].sort((a, b) => a.localeCompare(b))).toEqual(["accepted", "impossible"]);
 });

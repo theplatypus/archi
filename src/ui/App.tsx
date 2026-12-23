@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { isForFiles, press } from "../editor/shortcuts";
 import type { Editor } from "../editor/store";
 import { BuildPanel } from "./panel/BuildPanel";
+import { WallPanel } from "./panel/WallPanel";
 import { Rail } from "./rail/Rail";
 import { Canvas } from "./canvas/Canvas";
 import { PointerHint } from "./canvas/GestureHints";
@@ -39,6 +40,7 @@ export function App({ editor }: { editor: Editor }) {
       <TopBar />
       <Rail />
       <BuildPanel />
+      <WallPanel />
       <ViewBar />
       <Scale />
       <WallToolbar />

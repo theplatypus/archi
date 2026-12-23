@@ -42,8 +42,10 @@ export const setSize = defineCommand({
       if (Math.abs(gap) < CLOSE_ENOUGH) return { plan };
       const by = moves === "both" ? gap / 2 : gap;
       if (moves !== "from") plan = pushEnd(plan, found.face, "to", found.next, by, keepAngles);
-      const { face, previous }: Neighbours = find(plan) ?? found;
-      if (moves !== "to") plan = pushEnd(plan, face, "from", previous, by, keepAngles);
+      const half = find(plan);
+      // Moving the first end made a wall disappear, and the size with it.
+      if (!half) break;
+      if (moves !== "to") plan = pushEnd(plan, half.face, "from", half.previous, by, keepAngles);
       found = find(plan);
     }
     return { refusal: { code: "impossible", message: "That length doesn't fit here.", reason: "no-fit", wall } };

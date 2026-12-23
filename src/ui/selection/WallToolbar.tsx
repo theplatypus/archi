@@ -10,20 +10,51 @@ export function WallToolbar() {
   const plan = useEditorState((state) => state.plan);
   const view = useEditorState((state) => state.view);
   const size = useEditorState((state) => state.size);
-  const [first] = useEditorState((state) => state.selection);
-  const isIdle = useEditorState((state) => state.mode.kind === "idle");
-  if (first === undefined || !isIdle) return null;
+  const selection = useEditorState((state) => state.selection);
+  const panel = useEditorState((state) => state.panel);
+  const refused = useEditorState((state) => state.refused);
+  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "thickness");
+  const [first] = selection;
+  if (first === undefined || !isShown) return null;
+  const isLocked = selection.every((wall) => plan.walls.get(wall)?.locked);
   const { x, y } = placeBy(plan, first, view, size);
   return (
     <Toolbar.Root className="card wall-toolbar" aria-label="Selected wall" style={{ left: x, top: y }}>
+      <Toolbar.Button
+        className="tool"
+        aria-label="Wall settings"
+        title="Wall settings"
+        aria-pressed={panel === "wall"}
+        disabled={selection.length > 1}
+        onClick={() => editor.toggleSettings()}
+      >
+        <Icon name="settings" />
+      </Toolbar.Button>
       <Toolbar.Button className="tool" aria-label="Split this wall" title="Split this wall" onClick={() => editor.startSplitting()}>
         <Icon name="split" />
       </Toolbar.Button>
+      <Lock isLocked={isLocked} onClick={() => editor.toggleLock()} />
+      <Toolbar.Button className="tool danger" aria-label="Delete" title="Delete" onClick={() => editor.deleteWalls()}>
+        <Icon name="delete" />
+      </Toolbar.Button>
+      <span className="refused-click" role="status">
+        {refused && <span className="hint reason">{refused.reason}</span>}
+      </span>
     </Toolbar.Root>
   );
 }
 
-const WIDTH = 46;
+/** The picture shows what the wall is now, and the name what a click does. */
+function Lock({ isLocked, onClick }: { isLocked: boolean; onClick: () => void }) {
+  const name = isLocked ? "Unlock" : "Lock in place";
+  return (
+    <Toolbar.Button className="tool" aria-label={name} title={name} onClick={onClick}>
+      <Icon name={isLocked ? "lock" : "unlock"} />
+    </Toolbar.Button>
+  );
+}
+
+const WIDTH = 154;
 const HEIGHT = 44;
 /** Far enough from the wall to leave its size readable. */
 const AWAY = 38;

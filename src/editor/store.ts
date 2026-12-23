@@ -1,21 +1,23 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Plan, type Point, Session, type Shape, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
+import { type Call, type Plan, type Point, Session, type Shape, REASONS, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
-import { type Choices, type Dragging, type Grip, type Naming, type SizeName, type Sizing, type Splitting, aimCut, drag, grab, isNamed, openSize, typeSize } from "./modes";
+import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, grab, isNamed, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
 const SNAP_REACH = 8;
 /** Pixels within which the end of a wall joins a corner or another wall. */
 const JOIN_REACH = 10;
+/** Milliseconds during which a refused click says why. */
+const REFUSED_FOR = 1_500;
 
 /** The open category of the rail, or the settings of the selected wall. */
 export type Panel = "build" | "wall";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening;
 
 const IDLE: Mode = { kind: "idle" };
 
@@ -45,13 +47,18 @@ export interface EditorState {
   /** The plan as last saved, opened or created. */
   readonly saved: Plan;
   readonly notice: Notice | undefined;
+  /** Why the last click on a button or shortcut did nothing. Goes away by itself. */
+  readonly refused: Refused | undefined;
 }
 
 /** The plan to draw: the one of the gesture or size in progress, or the real one. */
 export function shownPlan({ mode, plan }: EditorState): Plan {
-  if (mode.kind === "dragging" || mode.kind === "sizing") return mode.preview;
+  if (mode.kind === "dragging" || mode.kind === "sizing" || mode.kind === "thickness") return mode.preview;
   return (mode.kind === "drawing" && mode.next?.preview) || plan;
 }
+
+/** The locked wall that prevents what the user is trying to do. */
+export const lockInTheWay = ({ mode, refused }: EditorState): string | undefined => ("lock" in mode ? mode.lock : undefined) ?? refused?.lock;
 
 /** False again when undoing goes back to what was saved. */
 export const hasUnsavedChanges = ({ plan, saved }: EditorState): boolean => !samePlan(plan, saved);
@@ -64,6 +71,7 @@ export class Editor {
   readonly #files: Files;
   /** True while a file window is open or a file is being written. */
   #isBusy = false;
+  #refusedTimer: ReturnType<typeof setTimeout> | undefined;
   #state: EditorState;
   readonly #listeners = new Set<() => void>();
 
@@ -84,6 +92,7 @@ export class Editor {
       file: undefined,
       saved: plan,
       notice: undefined,
+      refused: undefined,
     };
     this.#stopFollowing = session.subscribe(() => this.#followSession());
   }
@@ -131,6 +140,38 @@ export class Editor {
   toggleBuild(): void {
     this.cancel();
     this.#set({ panel: this.#state.panel === "build" ? undefined : "build" });
+  }
+
+  /** Opens or closes the settings of the selected wall. */
+  toggleSettings(): void {
+    this.finishTyping();
+    this.#set({ panel: this.#state.panel === "wall" ? undefined : "wall" });
+  }
+
+  /** Shows the selected wall with the typed thickness. */
+  typeThickness(text: string): void {
+    const [wall] = this.#state.selection;
+    if (wall !== undefined) this.#set({ mode: typeThickness(this.session, wall, text) });
+  }
+
+  /** Applies the typed thickness as one step to undo. Does nothing while it isn't possible. */
+  applyThickness(): void {
+    const { mode } = this.#state;
+    if (mode.kind !== "thickness" || mode.reason) return;
+    this.cancel();
+    if (mode.transaction) this.session.run(mode.transaction);
+  }
+
+  /** Locks the selected walls in place, or unlocks them when they all are. */
+  toggleLock(): void {
+    const { plan, selection } = this.#state;
+    const locked = !selection.every((wall) => plan.walls.get(wall)?.locked);
+    if (selection.length > 0) this.#ask(call("set-locked", { walls: [...selection], locked }));
+  }
+
+  deleteWalls(): void {
+    const { selection } = this.#state;
+    if (selection.length > 0) this.#ask(call("delete-walls", { walls: [...selection] }));
   }
 
   /** Takes a drawing tool, or puts it back. */
@@ -197,9 +238,18 @@ export class Editor {
     this.session.run({ commands: [call("name-room", { ...mode.at, name: mode.text })], origin: { kind: "user" } });
   }
 
+  /** Keeps a name or thickness that is being typed, before doing something else. One that isn't possible is dropped. */
+  finishTyping(): void {
+    this.applyName();
+    this.applyThickness();
+    if (this.#state.mode.kind === "thickness") this.cancel();
+  }
+
   /** Starts dragging a wall or corner, from a point of the plan. */
   grab(grip: Grip, at: Point): void {
-    this.#set({ mode: grab(this.#state.plan, grip, at) });
+    const { plan } = this.#state;
+    // It may have been deleted since it was pressed.
+    if ((grip.kind === "wall" ? plan.walls : plan.corners).has(grip.id)) this.#set({ mode: grab(plan, grip, at) });
   }
 
   /** Follows the pointer. `freely` suspends snapping. */
@@ -217,7 +267,10 @@ export class Editor {
   }
 
   startSplitting(): void {
-    this.#set({ mode: { kind: "splitting", guides: [] } });
+    const { plan, selection } = this.#state;
+    const lock = selection.find((wall) => plan.walls.get(wall)?.locked);
+    if (lock === undefined) this.#set({ mode: { kind: "splitting", guides: [] } });
+    else this.#refuse({ reason: REASONS.locked, lock });
   }
 
   /** Shows where a click would cut. `wall` is the one under the pointer, if any. */
@@ -285,13 +338,13 @@ export class Editor {
   }
 
   newProject(): Promise<void> {
-    this.applyName();
+    this.finishTyping();
     return this.#leaveFor("new");
   }
 
   /** Lets the user choose a project. The current one stays when that project can't be opened. */
   async open(): Promise<void> {
-    this.applyName();
+    this.finishTyping();
     let next: ChosenFile | undefined;
     await this.#withFiles("The project couldn't be opened", async () => {
       const chosen = await this.#files.choose();
@@ -344,7 +397,7 @@ export class Editor {
   /** Tells whether the plan was saved. */
   async #save(to: ProjectFile | undefined): Promise<boolean> {
     // Not lost by saving in the middle of it.
-    this.applyName();
+    this.finishTyping();
     let isSaved = false;
     await this.#withFiles("The project couldn't be saved", async () => {
       const { plan } = this.#state;
@@ -378,6 +431,18 @@ export class Editor {
     this.#set({ mode: IDLE, plan, saved: plan, file, selection: [], panel: undefined, notice: undefined, view, fitted: true });
   }
 
+  /** Runs a command from a button or a shortcut, and shows for a moment why it isn't possible. */
+  #ask(command: Call): void {
+    const refused = refusedBy(this.session.run({ commands: [command], origin: { kind: "user" } }));
+    if (refused) this.#refuse(refused);
+  }
+
+  #refuse(refused: Refused): void {
+    clearTimeout(this.#refusedTimer);
+    this.#set({ refused });
+    this.#refusedTimer = setTimeout(() => this.#set({ refused: undefined }), REFUSED_FOR);
+  }
+
   /** How far snapping reaches, in millimetres. */
   #reach(freely: boolean): number {
     const { snap, view } = this.#state;
@@ -397,7 +462,9 @@ export class Editor {
   }
 
   #set(change: Partial<EditorState>): void {
-    this.#state = { ...this.#state, ...change };
+    const next = { ...this.#state, ...change };
+    // The settings are those of a single wall.
+    this.#state = next.panel === "wall" && next.selection.length !== 1 ? { ...next, panel: undefined } : next;
     for (const listener of this.#listeners) listener();
   }
 }

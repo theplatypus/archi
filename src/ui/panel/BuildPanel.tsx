@@ -1,6 +1,7 @@
 import { THICKNESS, formatLength } from "../../core";
 import { Icon } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
+import { Panel } from "./Panel";
 
 const TOOLS = [
   { kind: "wall", name: "Wall" },
@@ -23,13 +24,7 @@ export function BuildPanel() {
   const isNarrow = useEditorState((state) => state.size.width <= NARROW);
   if (!isOpen || (drawn && isNarrow)) return null;
   return (
-    <aside className="card panel" aria-label="Build">
-      <header>
-        <h2>Build</h2>
-        <button type="button" className="tool" aria-label="Close" onClick={() => editor.toggleBuild()}>
-          <Icon name="close" />
-        </button>
-      </header>
+    <Panel title="Build" onClose={() => editor.toggleBuild()}>
       {TOOLS.map(({ kind, name }) => (
         <button key={kind} type="button" className="choice" aria-pressed={drawn === kind} onClick={() => editor.toggleDrawing(kind)}>
           <Icon name={kind} />
@@ -46,6 +41,6 @@ export function BuildPanel() {
           </button>
         ))}
       </div>
-    </aside>
+    </Panel>
   );
 }

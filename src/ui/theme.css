@@ -79,6 +79,10 @@ input:focus-visible {
   color: #fff;
 }
 
+.tool[aria-pressed="true"]:hover:not(:disabled) {
+  background: #3a4a69;
+}
+
 .tool:disabled {
   opacity: 0.32;
   cursor: default;
@@ -303,6 +307,19 @@ input:focus-visible {
   font-weight: 600;
 }
 
+.panel .thickness {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.panel .field {
+  font-size: 14px;
+  font-weight: 400;
+}
+
 .shapes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -458,7 +475,7 @@ input:focus-visible {
   padding: 12px;
 }
 
-.size-field .length {
+.field {
   display: flex;
   align-items: center;
   height: 38px;
@@ -468,11 +485,11 @@ input:focus-visible {
   color: var(--muted);
 }
 
-.size-field .length:focus-within {
+.field:focus-within {
   border-color: var(--ink);
 }
 
-.size-field .length input {
+.field input {
   width: 100%;
   min-width: 0;
   border: 0;
@@ -518,7 +535,8 @@ input:focus-visible {
   accent-color: var(--ink);
 }
 
-.size-field .error {
+.size-field .error,
+.panel .error {
   margin: 8px 0 0;
   color: var(--mark);
   font-size: 13px;
@@ -580,6 +598,55 @@ input:focus-visible {
 .wall-toolbar {
   display: flex;
   padding: 4px;
+}
+
+.tool.danger:hover:not(:disabled) {
+  color: var(--mark);
+}
+
+.refused-click .hint {
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.lock {
+  pointer-events: none;
+}
+
+.lock circle {
+  fill: var(--ink);
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.lock path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+/* White, to stand out on a selected wall too. */
+.lock.lit circle {
+  fill: #fff;
+  stroke: var(--mark);
+  animation: pop 0.35s;
+}
+
+.lock.lit path {
+  stroke: var(--mark);
+}
+
+@keyframes pop {
+  40% {
+    transform: scale(1.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lock.lit circle {
+    animation: none;
+  }
 }
 
 .guide {

@@ -6,16 +6,32 @@ import { lockBroken, problemIn, turnedOver } from "../plan/rules";
 import { type Capability, type Command, type Refusal, impossible } from "./command";
 import { addWall } from "./add-wall";
 import { attachEnd } from "./attach-end";
+import { deleteWalls } from "./delete-walls";
 import { describePlan } from "./describe-plan";
 import { moveCorner } from "./move-corner";
 import { moveWall } from "./move-wall";
 import { nameRoom } from "./name-room";
+import { setLocked } from "./set-locked";
 import { setSize } from "./set-size";
+import { setThickness } from "./set-thickness";
 import { settle } from "./settle";
 import { splitWall } from "./split-wall";
 import { startPlan } from "./start-plan";
 
-const COMMANDS = [describePlan, startPlan, addWall, moveWall, moveCorner, attachEnd, setSize, splitWall, nameRoom] as const;
+const COMMANDS = [
+  describePlan,
+  startPlan,
+  addWall,
+  moveWall,
+  moveCorner,
+  attachEnd,
+  setSize,
+  splitWall,
+  setThickness,
+  setLocked,
+  deleteWalls,
+  nameRoom,
+] as const;
 
 type Known = (typeof COMMANDS)[number];
 export type CommandName = Known["name"];

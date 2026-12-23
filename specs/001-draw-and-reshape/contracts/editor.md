@@ -75,6 +75,7 @@ New has no shortcut because the browser keeps Ctrl+N for itself.
 
 - A refused drag or drawing shows its reason by the pointer. Nothing else opens.
 - A refused size or thickness shows its reason next to its field.
-- A lock that refuses an edit is highlighted for about a second.
+- A lock that refuses an edit is highlighted as long as the drag or the typed value is refused. When a button or a
+  shortcut is refused, it is highlighted for a second and a half, with the reason under the toolbar.
 - Opening, saving and unsaved work may use a dialog, because they never happen during a gesture. When
   the page is closed with unsaved changes, the browser shows its own warning.

@@ -1,12 +1,13 @@
 // The plan, seen from above.
 import { useRef } from "react";
 import { computed } from "../../core";
-import { shownPlan } from "../../editor/store";
+import { lockInTheWay, shownPlan } from "../../editor/store";
 import type { View } from "../../editor/view";
 import { useEditorState } from "../useEditor";
 import { DrawingPreview } from "./DrawingPreview";
 import { GestureMarks } from "./GestureHints";
 import { Handles } from "./Handles";
+import { Locks } from "./Locks";
 import { RoomLabel } from "./RoomLabel";
 import { Sizes } from "./Sizes";
 import { SplitPreview } from "./SplitPreview";
@@ -21,10 +22,11 @@ export function Canvas() {
   const selection = useEditorState((state) => state.selection);
   const allSizes = useEditorState((state) => state.allSizes);
   const mode = useEditorState((state) => state.mode);
+  const lit = useEditorState(lockInTheWay);
   const cut = mode.kind === "splitting" ? mode.cut : undefined;
   const drawn = mode.kind === "drawing" ? mode.next?.wall : undefined;
   const isAiming = mode.kind === "splitting" || mode.kind === "drawing";
-  const hasHandles = mode.kind === "idle" || mode.kind === "dragging";
+  const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness";
   const { rooms } = computed(plan);
   const { cursor, handlers } = useGestures();
   useView(canvas);
@@ -48,6 +50,7 @@ export function Canvas() {
         <RoomLabel key={i} room={room} view={view} naming={mode.kind === "naming" ? mode.at : undefined} />
       ))}
       <Sizes plan={plan} view={view} selection={selection} all={allSizes} except={cut?.wall ?? drawn} />
+      <Locks plan={plan} view={view} lit={lit} />
       {cut && <SplitPreview cut={cut} view={view} />}
       <GestureMarks view={view} />
       {mode.kind === "drawing" && <DrawingPreview drawing={mode} view={view} />}

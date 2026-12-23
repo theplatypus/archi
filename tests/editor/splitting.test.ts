@@ -3,13 +3,13 @@ import { type Plan, Session } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { TOP, partitioned, rectangle, withLock } from "../core/build";
+import { LEFT, TOP, partitioned, rectangle, withLock } from "../core/build";
 
 /** At this scale, snapping reaches 80 mm. */
-function open(plan: Plan = rectangle) {
+function open(plan: Plan = rectangle, selected: string = TOP) {
   const editor = new Editor(new Session(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
-  editor.select([TOP]);
+  editor.select([selected]);
   editor.startSplitting();
   return editor;
 }
@@ -61,7 +61,7 @@ describe("splitting", () => {
     ["before its start", rectangle, -200, "Too short"],
     ["on a locked wall", withLock(rectangle, TOP), 3_000, "Locked wall"],
   ])("%s it says why, and a click keeps the tool", (_name, plan, x, reason) => {
-    const editor = open(plan);
+    const editor = open(plan, LEFT);
     editor.aimCut(TOP, { x, y: 0 });
     expect(tool(editor)).toMatchObject({ reason });
     editor.cut();

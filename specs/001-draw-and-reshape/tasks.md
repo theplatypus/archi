@@ -230,17 +230,17 @@ The look and gestures come from the approved mockup in `design/`. Its code isn't
 
 ### Tests
 
-- [ ] T076 [P] [US7] Write tests in `tests/core/wall-settings.test.ts`: the face that stays in place, every command against a locked wall, walls that slide along a locked wall, deleting a host and an outer wall
-- [ ] T077 [P] [US7] Write `tests/e2e/wall-settings.spec.ts` for the four acceptance scenarios
+- [X] T076 [P] [US7] Write tests in `tests/core/wall-settings.test.ts`: the face that stays in place, every command against a locked wall, walls that slide along a locked wall, deleting a host and an outer wall
+- [X] T077 [P] [US7] Write `tests/e2e/wall-settings.spec.ts` for the four acceptance scenarios
 
 ### Implementation
 
-- [ ] T078 [P] [US7] Add `set-thickness` in `src/core/commands/set-thickness.ts`, following `data-model.md` for `Wall.thickness` and `Wall.reference` (FR-024)
-- [ ] T079 [P] [US7] Add `set-locked` in `src/core/commands/set-locked.ts`, following `data-model.md` for `Wall.locked` (FR-017)
-- [ ] T080 [P] [US7] Add `delete-walls` in `src/core/commands/delete-walls.ts` (FR-025)
-- [ ] T081 [US7] Add Settings, Lock and Delete to `src/ui/selection/WallToolbar.tsx`, and the Delete key to `src/editor/shortcuts.ts` (FR-017, FR-025, FR-031)
-- [ ] T082 [US7] Build the thickness field in `src/ui/panel/WallPanel.tsx` (FR-024)
-- [ ] T083 [US7] Show padlocks, and highlight the one that prevents an edit, in `src/ui/canvas/Locks.tsx` (FR-018)
+- [X] T078 [P] [US7] Add `set-thickness` in `src/core/commands/set-thickness.ts`, following `data-model.md` for `Wall.thickness` and `Wall.reference` (FR-024)
+- [X] T079 [P] [US7] Add `set-locked` in `src/core/commands/set-locked.ts`, following `data-model.md` for `Wall.locked` (FR-017)
+- [X] T080 [P] [US7] Add `delete-walls` in `src/core/commands/delete-walls.ts` (FR-025)
+- [X] T081 [US7] Add Settings, Lock and Delete to `src/ui/selection/WallToolbar.tsx`, and the Delete key to `src/editor/shortcuts.ts` (FR-017, FR-025, FR-031)
+- [X] T082 [US7] Build the thickness field in `src/ui/panel/WallPanel.tsx` (FR-024)
+- [X] T083 [US7] Show padlocks, and highlight the one that prevents an edit, in `src/ui/canvas/Locks.tsx` (FR-018)
 
 **Checkpoint**: All stories work.
 

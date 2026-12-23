@@ -16,7 +16,13 @@ export function press(editor: Editor, pressed: Key): boolean {
     editor.escape();
     return true;
   }
-  if (!metaKey && !ctrlKey) return editor.isTypingLength && pressLength(editor, pressed);
+  if (!metaKey && !ctrlKey) {
+    if (editor.isTypingLength) return pressLength(editor, pressed);
+    const { mode, selection } = editor.getState();
+    if ((key !== "Delete" && key !== "Backspace") || mode.kind !== "idle" || selection.length === 0) return false;
+    editor.deleteWalls();
+    return true;
+  }
   switch (key.toLowerCase()) {
     case "s":
       void (shiftKey ? editor.saveAs() : editor.save());

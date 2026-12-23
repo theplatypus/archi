@@ -78,7 +78,7 @@ export function useGestures() {
         event.currentTarget.setPointerCapture(event.pointerId);
         // Clicking elsewhere closes an open field without applying it.
         if (mode.kind === "sizing") editor.cancel();
-        editor.applyName();
+        editor.finishTyping();
         const held = event.button === 0 ? gripAt(event.target) : undefined;
         if (held?.grip.kind === "wall") editor.select([held.grip.id]);
         press.current = {

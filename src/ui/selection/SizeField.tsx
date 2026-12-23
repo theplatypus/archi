@@ -45,7 +45,7 @@ function OpenField({ mode }: { mode: Sizing }) {
   };
   return (
     <form className="card size-field" aria-label="Size" style={{ left, top }} onSubmit={submit}>
-      <label className="length">
+      <label className="field">
         <input
           ref={input}
           type="text"

@@ -1,6 +1,7 @@
-// Dragging, splitting, typing a size, and naming a room. Each preview is a dry run of the session from the current
+// Dragging, splitting, typing a size or a thickness, and naming a room. Each preview is a dry run of the session from the current
 // plan, so no error builds up during a drag, and letting go or applying sends the last accepted transaction for real.
 import {
+  type Answer,
   type Call,
   type Face,
   type InputOf,
@@ -31,7 +32,7 @@ export interface Grip {
   readonly id: string;
 }
 
-export interface Dragging {
+export interface Dragging extends Partial<Refused> {
   readonly kind: "dragging";
   readonly grip: Grip;
   /** Where the drag began, and where the pointer is, in the plan. */
@@ -45,8 +46,20 @@ export interface Dragging {
   /** Gives the preview when it is sent for real. */
   readonly transaction?: Transaction;
   readonly guides: readonly Guide[];
-  /** Why the plan doesn't follow the pointer any further. */
-  readonly reason?: string;
+}
+
+/** Why something isn't possible. In a mode, why it goes no further. */
+export interface Refused {
+  readonly reason: string;
+  /** The locked wall that prevents it. */
+  readonly lock?: string;
+}
+
+export function refusedBy(answer: Answer): Refused | undefined {
+  if (answer.status === "accepted") return undefined;
+  if (answer.status === "outdated" || answer.refusal.code !== "impossible") return { reason: "Not possible" };
+  const { reason, wall } = answer.refusal;
+  return { reason: REASONS[reason], ...(reason === "locked" ? { lock: wall } : {}) };
 }
 
 /** Asks the session what a command would give, without changing anything. */
@@ -54,8 +67,7 @@ export function tryOut(session: Session, command: Call) {
   const transaction: Transaction = { commands: [command], origin: { kind: "user" } };
   const answer = session.run({ ...transaction, dryRun: true });
   if (answer.status === "accepted") return { ok: true, transaction, preview: answer.plan } as const;
-  const refusal = answer.status === "refused" ? answer.refusal : undefined;
-  return { ok: false, reason: refusal?.code === "impossible" ? REASONS[refusal.reason] : "Not possible" } as const;
+  return { ok: false, refused: refusedBy(answer) ?? { reason: "Not possible" } } as const;
 }
 
 /** The search by halves stops this close to the limit, before settling on a whole centimetre. */
@@ -82,7 +94,8 @@ export function drag(session: Session, mode: Dragging, pointer: Point, reach: { 
     const tried = tryOut(session, commandFor(mode.grip, position));
     return tried.ok ? { ...tried, position } : tried;
   };
-  const held = { ...mode, pointer };
+  const { reason: _reason, lock: _lock, ...rest } = mode;
+  const held: Dragging = { ...rest, pointer };
 
   if (wanted.join) {
     const { join, position, guides } = wanted;
@@ -110,7 +123,7 @@ export function drag(session: Session, mode: Dragging, pointer: Point, reach: { 
       break;
     }
   }
-  return { ...(closest ? settled(held, closest) : held), guides: [], reason: direct.reason };
+  return { ...(closest ? settled(held, closest) : held), guides: [], ...direct.refused };
 }
 
 function settled(mode: Dragging, { position, transaction, preview }: Pick<Dragging, "position" | "preview" | "transaction">): Dragging {
@@ -153,14 +166,12 @@ export interface Cut {
   readonly transaction: Transaction;
 }
 
-export interface Splitting {
+export interface Splitting extends Partial<Refused> {
   readonly kind: "splitting";
   /** Missing until the pointer moves over the plan. */
   readonly pointer?: Point;
   readonly cut?: Cut;
   readonly guides: readonly Guide[];
-  /** Why the wall under the pointer can't be cut there. */
-  readonly reason?: string;
 }
 
 /** Shows what a click would cut. `wall` is the one under the pointer, if any. */
@@ -171,7 +182,7 @@ export function aimCut(session: Session, wall: string | undefined, pointer: Poin
   // Ends of walls reach a little further than their corners.
   if (position <= 0) return { ...aiming, reason: REASONS["too-short"] };
   const tried = tryOut(session, call("split-wall", { wall, distance: position }));
-  if (!tried.ok) return { ...aiming, reason: tried.reason };
+  if (!tried.ok) return { ...aiming, ...tried.refused };
   const { preview, transaction } = tried;
   const isNew = (known: ReadonlyMap<string, unknown>) => (id: string) => !known.has(id);
   const newWall = [...preview.walls.keys()].find(isNew(session.plan.walls));
@@ -202,7 +213,7 @@ export interface Choices {
   readonly keepAngles: boolean;
 }
 
-export interface Sizing extends Choices {
+export interface Sizing extends Choices, Partial<Refused> {
   readonly kind: "sizing";
   readonly size: SizeName;
   /** Before typing. */
@@ -213,14 +224,12 @@ export interface Sizing extends Choices {
   readonly preview: Plan;
   /** Gives the preview when it is sent for real. Missing when there is nothing to change. */
   readonly transaction?: Transaction;
-  /** Why the length can't be applied. */
-  readonly reason?: string;
 }
 
 export const TOO_LONG = `The longest size is ${formatLength(LIMITS.size.max)} cm`;
 
-/** Centimetres, to the millimetre. */
-const toText = (length: number) => String(Math.round(length) / 10);
+/** As typed in a field, to the millimetre. */
+export const toCentimetres = (length: number) => String(Math.round(length) / 10);
 
 /** The right or lower end of a size, which moves unless the user chooses otherwise. */
 export const farEnd = ({ x, y }: Point): "from" | "to" => ((Math.abs(x) >= Math.abs(y) ? x > 0 : y > 0) ? "to" : "from");
@@ -231,7 +240,7 @@ export const openSize = (plan: Plan, { wall, side, from, to, length, direction }
   length,
   direction,
   at,
-  text: toText(length),
+  text: toCentimetres(length),
   moves: farEnd(direction),
   keepAngles: true,
   preview: plan,
@@ -246,5 +255,25 @@ export function typeSize(session: Session, mode: Sizing, choices: Partial<Choice
   // What the field already said. Without this, opening and applying could move a wall by a fraction of a millimetre.
   if (length === Math.round(was)) return open;
   const tried = tryOut(session, call("set-size", { ...size, length, moves, keepAngles }));
-  return tried.ok ? { ...open, preview: tried.preview, transaction: tried.transaction } : { ...open, reason: tried.reason };
+  return tried.ok ? { ...open, preview: tried.preview, transaction: tried.transaction } : { ...open, ...tried.refused };
+}
+
+/** Typing the thickness of a wall. */
+export interface Thickening extends Partial<Refused> {
+  readonly kind: "thickness";
+  readonly wall: string;
+  readonly text: string;
+  readonly preview: Plan;
+  /** Gives the preview when it is sent for real. */
+  readonly transaction?: Transaction;
+}
+
+export function typeThickness(session: Session, wall: string, text: string): Thickening {
+  const open = { kind: "thickness", wall, text, preview: session.plan } as const;
+  const { min, max } = LIMITS.thickness;
+  const thickness = readLength(text);
+  if (thickness === undefined) return { ...open, reason: "Enter a thickness in centimetres" };
+  if (thickness < min || thickness > max) return { ...open, reason: `From ${formatLength(min)} to ${formatLength(max)} cm` };
+  const tried = tryOut(session, call("set-thickness", { wall, thickness }));
+  return tried.ok ? { ...open, preview: tried.preview, transaction: tried.transaction } : { ...open, ...tried.refused };
 }
