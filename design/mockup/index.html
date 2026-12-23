@@ -99,8 +99,15 @@
   .guide { stroke: var(--guide); stroke-width: 1; stroke-dasharray: 5 4; }
   .angle path { fill: none; stroke: var(--guide); stroke-width: 1.5; } .angle circle { fill: var(--guide); }
   .angle text { fill: #fff; font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+  .op .hole { fill: var(--sheet); } .op path, .op line { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+  .op .leaf { stroke-width: 3; } .op .arc { stroke-width: 1; } .op .glass { stroke-width: 1.2; } .op .dash { stroke-dasharray: 4 3; stroke-width: 1; }
+  .op.on path, .op.on line { stroke: var(--mark); } .op .hole { stroke: none !important; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: none; height: 32px; font-size: 13px; } .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  #panel .error { color: var(--mark); font-size: 13px; margin-top: 8px; } #panel .error:empty { display: none; }
   .lock { color: #fff; } .lock circle { fill: var(--ink); stroke: #fff; stroke-width: 1.5; } .lock path { stroke: #fff; stroke-width: 1.5; fill: none; }
-  .lock.flash circle { fill: var(--mark); animation: pop .35s; transform-box: fill-box; transform-origin: center; }
+  .lock.flash path { stroke: var(--mark); } .lock.flash circle { fill: #fff; stroke: var(--mark); animation: pop .35s; transform-box: fill-box; transform-origin: center; }
   @keyframes pop { 40% { transform: scale(1.5); } }
   @media (prefers-reduced-motion: reduce) { .lock.flash circle { animation: none; } }
 </style>
@@ -175,7 +182,7 @@
   const other = (P, w, n) => (P.walls[w].a === n ? P.walls[w].b : P.walls[w].a);
 
   function fromRing(points, t = 30) {
-    const P = { seq: 0, nodes: {}, walls: {}, names: [] };
+    const P = { seq: 0, nodes: {}, walls: {}, names: [], openings: {} };
     const ids = points.map(([x, y]) => { const id = newId(P, "n"); P.nodes[id] = { x, y, on: null }; return id; });
     ids.forEach((a, i) => {
       P.walls[newId(P, "w")] = { a, b: ids[(i + 1) % ids.length], p: 0, m: t, kind: "wall", locked: false };
@@ -332,6 +339,8 @@
       const s3 = cross(sub(d, c), sub(a, c)), s4 = cross(sub(d, c), sub(b, c));
       if (s1 * s2 < -1e-3 && s3 * s4 < -1e-3) return { reason: "Walls can't cross", wall: ids[i] };
     }
+    const tight = crowded(P);
+    if (tight) return tight;
     const now = faces(P);
     for (const f of now) if (f.inner) for (const s of f.sides) if (s.length < 1) return { reason: "No space left", wall: s.w };
     if (before) {
@@ -363,7 +372,7 @@
   function collapse(P) {
     for (const w of Object.keys(P.walls)) {
       const W = P.walls[w];
-      if (dist(pos(P, W.a), pos(P, W.b)) > 0.5 || nodesOn(P, w).length) continue;
+      if (dist(pos(P, W.a), pos(P, W.b)) > 0.5 || nodesOn(P, w).length || onWall(P, w).length) continue;
       const { a, b } = W;
       if (P.nodes[b].on && !P.nodes[a].on) P.nodes[a].on = P.nodes[b].on;
       delete P.walls[w];
@@ -442,12 +451,14 @@
     P.nodes[n] = { ...add(a, mul(d, at)), on: null };
     P.walls[w2] = { ...W, a: n, locked: false };
     W.b = n;
+    for (const o of Object.values(P.openings)) if (o.wall === w && o.at > at) { o.wall = w2; o.at -= at; }
     for (const [id, t] of on) if (t > at) P.nodes[id].on = w2;
     return { plan: P, node: n, walls: [w, w2] };
   }
   function deleteWall(P0, w) {
     const P = clone(P0), { a, b } = P.walls[w];
     delete P.walls[w];
+    for (const id in P.openings) if (P.openings[id].wall === w) delete P.openings[id];
     for (const n in P.nodes) if (P.nodes[n].on === w) P.nodes[n].on = null;
     for (const n of [a, b]) if (!wallsAt(P, n).length) delete P.nodes[n];
     return P;
@@ -478,7 +489,81 @@
     return P;
   }
 
-  const Geo = { add, sub, mul, dot, cross, len, dist, unit, normal, meet, clone, pos, ends, dirOf, wallsAt, nodesOn, along,
+  /* ---------- doors, windows and openings ----------
+     An opening sits in a wall: `at` is its middle, measured along the wall from a. */
+  const onWall = (P, w, skip) => Object.keys(P.openings).filter(id => id !== skip && P.openings[id].wall === w).sort((x, y) => P.openings[x].at - P.openings[y].at);
+  /* The straight part of a wall, between the walls at its ends, and what already takes space on it. */
+  function room(P, w) {
+    const { pts } = shapes(P).walls.find(s => s.w === w), W = P.walls[w], d = dirOf(P, w), L = dist(...ends(P, w));
+    const [a1, a2, b1, b2] = pts.map(q => along(P, w, q));
+    const past = (n, way) => { const h = P.nodes[n].on, k = cross(dirOf(P, h), d) * way, H = P.walls[h]; return (k > 0 ? H.p : H.m) / Math.max(0.2, Math.abs(k)); };
+    const lo = P.nodes[W.a].on ? past(W.a, 1) : Math.max(a1, a2), hi = P.nodes[W.b].on ? L - past(W.b, -1) : Math.min(b1, b2);
+    const blocks = nodesOn(P, w).flatMap(n => wallsAt(P, n).map(x => {
+      const X = P.walls[x], h = Math.max(X.p, X.m) / Math.max(0.2, Math.abs(cross(d, dirOf(P, x)))), t = along(P, w, pos(P, n));
+      return [t - h, t + h];
+    }));
+    return { lo, hi, blocks };
+  }
+  /* Free stretches of a wall. */
+  function gaps(P, w, skip) {
+    const { lo, hi, blocks } = room(P, w);
+    const taken = [...blocks, ...onWall(P, w, skip).map(id => { const o = P.openings[id]; return [o.at - o.width / 2, o.at + o.width / 2]; })].sort((a, b) => a[0] - b[0]);
+    const out = []; let from = lo;
+    for (const [x, y] of taken) { if (x > from) out.push([from, x]); from = Math.max(from, y); }
+    if (hi > from) out.push([from, hi]);
+    return out;
+  }
+  /* The place nearest to t where something this wide fits. */
+  function nearest(P, w, width, t, skip) {
+    let best = null;
+    for (const gap of gaps(P, w, skip)) {
+      if (gap[1] - gap[0] < width - 0.01) continue;
+      const at = Math.max(gap[0] + width / 2, Math.min(gap[1] - width / 2, t));
+      if (!best || Math.abs(at - t) < Math.abs(best.at - t)) best = { at, gap };
+    }
+    return best;
+  }
+  const gapOf = (P, id) => { const o = P.openings[id]; return gaps(P, o.wall, id).find(([x, y]) => o.at > x - 0.1 && o.at < y + 0.1); };
+  /* After the walls changed: openings stay where they were in the home, and move aside only for what pushes them. */
+  function carry(P, P0) {
+    const walls = new Set();
+    for (const id in P.openings) {
+      const o = P.openings[id], b = P0.openings[id];
+      if (!P.walls[o.wall]) continue;
+      walls.add(o.wall);
+      if (!b || b.wall !== o.wall || b.at !== o.at || !P0.walls[o.wall]) continue;
+      const [a0, b0] = ends(P0, o.wall), [a1, b1] = ends(P, o.wall), d0 = dirOf(P0, o.wall), d = dirOf(P, o.wall);
+      if (Math.abs(cross(d0, d)) < 1e-4) o.at = dot(sub(add(a0, mul(d0, b.at)), a1), d);
+      else if (dist(a0, a1) > 0.01 && dist(b0, b1) < 0.01) o.at = dist(a1, b1) - (dist(a0, b0) - b.at);
+    }
+    for (const w of walls) {
+      const { lo, hi, blocks } = room(P, w), list = onWall(P, w).map(id => P.openings[id]);
+      for (const o of list) {
+        const was = o.at;   // it never crosses into the next room to find space
+        o.at = Math.max(lo + o.width / 2, Math.min(hi - o.width / 2, o.at));
+        for (const [x, y] of blocks) {
+          if (was < (x + y) / 2) { if (o.at + o.width / 2 > x) o.at = x - o.width / 2; }
+          else if (o.at - o.width / 2 < y) o.at = y + o.width / 2;
+        }
+      }
+      for (let i = 1; i < list.length; i++) list[i].at = Math.max(list[i].at, list[i - 1].at + (list[i - 1].width + list[i].width) / 2);
+      let edge = hi;
+      for (const o of [...list].reverse()) { o.at = Math.min(o.at, edge - o.width / 2); edge = o.at - o.width / 2; }
+    }
+    return P;
+  }
+  const called = { door: "door", window: "window", gap: "opening" };
+  function crowded(P) {
+    for (const id in P.openings) {
+      const o = P.openings[id], reason = "No space for the " + called[o.kind];
+      if (!P.walls[o.wall]) return { reason, opening: id };
+      const g = gapOf(P, id);
+      if (!g || o.at - o.width / 2 < g[0] - 0.1 || o.at + o.width / 2 > g[1] + 0.1) return { reason, wall: o.wall, opening: id };
+    }
+    return null;
+  }
+
+  const Geo = { carry, nearest, gapOf, onWall, add, sub, mul, dot, cross, len, dist, unit, normal, meet, clone, pos, ends, dirOf, wallsAt, nodesOn, along,
     other, fromRing, shapes, faces, contains, segDist, labelPoint, problem, offsetWall, moveNode, setLength, findSide,
     splitWall, deleteWall, addWall, joinEnd, setThickness, spokes };
   if (typeof module !== "undefined") module.exports = Geo; else root.Geo = Geo;
@@ -495,8 +580,15 @@ let plan = G.fromRing(RECT), shown = plan;             // `shown` is the live pr
 let past = [], future = [];
 let sel = [], cam = { x: 0, y: 0 }, z = 0.6;
 let mode = "select", draw = null, split = null, drag = null, size = null;
+let op = null, put = null;                            // selected opening, and the one being placed
 let snapOn = true, allSizes = true, panel = null, guides = [], angleAt = null, flash = null, pointer = { x: 0, y: 0 };
 const thick = { wall: 30, partition: 7 };
+const OPS = {
+  door: { name: "Door", width: 90, height: 210, sill: 0, type: "single", icon: '<path d="M2 20h3M19 20h3M5 20V6"/><path d="M5 6a14 14 0 0 1 14 14" stroke-width="1"/>' },
+  window: { name: "Window", width: 120, height: 120, sill: 90, icon: '<path d="M3 9h18v6H3zM3 12h18"/>' },
+  gap: { name: "Opening", width: 90, height: 210, sill: 0, icon: '<path d="M3 9h4v6H3zM17 9h4v6h-4M9 9h1.500M13.500 9H15M9 15h1.500M13.500 15H15"/>' },
+};
+const NARROWEST = 30;
 
 const toS = p => ({ x: (p.x - cam.x) * z, y: (p.y - cam.y) * z });
 const toW = p => ({ x: p.x / z + cam.x, y: p.y / z + cam.y });
@@ -523,7 +615,7 @@ function travel(from, to) {
   if (draw) draw.to = null;
   split = null;
   to.push(plan); plan = shown = from.pop();
-  sel = sel.filter(w => plan.walls[w]); render();
+  sel = sel.filter(w => plan.walls[w]); if (!plan.openings[op]) op = null; render();
 }
 /* Escape works outwards: field, then gesture, then tool, then selection. */
 function cancel() {
@@ -531,13 +623,13 @@ function cancel() {
   if (size) { size = null; shown = plan; return true; }
   if (drag) { drag = null; shown = plan; guides = []; angleAt = null; return true; }
   if (draw?.from) { Object.assign(draw, { from: null, next: null, bad: null, typed: "" }); guides = []; return true; }
-  if (mode !== "select") { mode = "select"; draw = split = null; guides = []; return true; }
+  if (mode !== "select") { mode = "select"; draw = split = put = null; guides = []; return true; }
   return false;
 }
 
 /* ---------- moving walls and corners ---------- */
 function attempt(make) {
-  const next = make();
+  const next = G.carry(make(), drag.base);
   const p = G.problem(next, drag.base);
   if (p) { drag.blocked = p; return null; }
   return next;
@@ -548,9 +640,9 @@ function follow(goal, make, mix) {
   let next = attempt(() => make(goal));
   if (next) drag.good = goal;
   else {
-    let lo = drag.good, hi = goal; const why = drag.blocked;
-    for (let i = 0; i < 9; i++) { const mid = mix(lo, hi); if (attempt(() => make(mid))) lo = mid; else hi = mid; }
-    drag.good = lo; drag.blocked = why; next = make(lo); guides = [];
+    let lo = drag.good, hi = goal, why = drag.blocked;
+    for (let i = 0; i < 9; i++) { const mid = mix(lo, hi); if (attempt(() => make(mid))) lo = mid; else { hi = mid; why = drag.blocked; } }
+    drag.good = lo; drag.blocked = why; next = G.carry(make(lo), drag.base); guides = [];
   }
   shown = next;
 }
@@ -634,6 +726,7 @@ function aim(e, at) {
   draw.to = g; draw.bad = null; draw.next = null;
   if (from && G.dist(from, place(g)) >= 8) {
     draw.next = G.addWall(plan, draw.from, g, draw.kind, thick[draw.kind]);
+    G.carry(draw.next.plan, plan);
     draw.bad = G.problem(draw.next.plan, plan)?.reason;
   }
 }
@@ -652,9 +745,64 @@ function aimSplit(e, at) {
   const [a, b] = G.ends(plan, w), L = G.dist(a, b);
   let t = Math.round(G.along(plan, w, at));
   if (snapping(e) && Math.abs(t - L / 2) < 8 / z) t = L / 2;
-  if (t < 8 || t > L - 8 || G.nodesOn(plan, w).some(n => Math.abs(G.along(plan, w, G.pos(plan, n)) - t) < 5)) return;
+  if (t < 8 || t > L - 8 || G.onWall(plan, w).some(id => Math.abs(plan.openings[id].at - t) < plan.openings[id].width / 2 + 1) || G.nodesOn(plan, w).some(n => Math.abs(G.along(plan, w, G.pos(plan, n)) - t) < 5)) return;
   split = { w, t, ...G.splitWall(plan, w, t) };
 }
+
+/* ---------- doors, windows and openings ---------- */
+function wallNear(at, reach) {
+  let best = null, least = reach / z;
+  for (const w in plan.walls) {
+    const W = plan.walls[w], [a, b] = G.ends(plan, w), d = G.dirOf(plan, w), t = G.along(plan, w, at), k = G.dot(G.sub(at, a), G.normal(d));
+    const far = Math.max(0, k - W.p, -W.m - k, -t, t - G.dist(a, b));
+    if (far < least) { least = far; best = { w, t, side: k > (W.p - W.m) / 2 ? 1 : -1 }; }
+  }
+  return best;
+}
+/* Where an opening lands: whole centimetres from what is beside it, or the middle of the free space. */
+function land(e, w, width, t, skip) {
+  const r = G.nearest(plan, w, width, t, skip);
+  if (!r) return null;
+  const [x, y] = r.gap, middle = (x + y) / 2; guides = [];
+  if (snapping(e) && Math.abs(r.at - middle) < 8 / z) {
+    const d = G.dirOf(plan, w); guides = [{ p: G.add(G.pos(plan, plan.walls[w].a), G.mul(d, middle)), d: G.normal(d) }];
+    return middle;
+  }
+  return Math.min(y - width / 2, x + width / 2 + Math.round(r.at - width / 2 - x));
+}
+function aimPut(e, at) {
+  Object.assign(put, { plan: null, id: null, bad: "" }); guides = [];
+  const hit = wallNear(at, 26); if (!hit) return;
+  const k = OPS[put.kind], where = land(e, hit.w, k.width, hit.t);
+  if (where == null) { put.bad = `No space for ${put.kind === "gap" ? "an opening" : "a " + put.kind} here`; return; }
+  const next = G.clone(plan), id = "o" + (++next.seq), [x, y] = G.nearest(plan, hit.w, k.width, where).gap;
+  // Hinged on the side of the nearest corner, and opening towards the pointer.
+  next.openings[id] = { wall: hit.w, at: where, kind: put.kind, type: k.type, width: k.width, height: k.height, sill: k.sill, side: hit.side, hinge: where - x <= y - where ? "a" : "b" };
+  put.plan = next; put.id = id;
+}
+function dragOp(e, at) {
+  const { base, id } = drag, o = base.openings[id], next = G.clone(base), n = next.openings[id];
+  const here = shown.openings[id].wall, H = plan.walls[here], off = G.dot(G.sub(at, G.pos(plan, H.a)), G.normal(G.dirOf(plan, here)));
+  // Another wall takes it only once the pointer has clearly left this one.
+  const near = Math.max(off - H.p, -H.m - off) > 24 / z && wallNear(at, 14);
+  let w = here, t = G.along(plan, here, at) - (here === o.wall ? drag.grip : 0), side = shown.openings[id].side;
+  if (near && near.w !== here) { const moved = G.nearest(plan, near.w, o.width, near.t, id); if (moved) { w = near.w; t = near.t; side = near.side; } }
+  const where = land(e, w, o.width, t, id);
+  if (where != null) { Object.assign(n, { wall: w, at: where, side: w === o.wall ? o.side : side }); shown = next; }
+}
+function dragJamb(e, at) {
+  const { base, id, end } = drag, o = base.openings[id], next = G.clone(base), n = next.openings[id], [x, y] = G.gapOf(base, id);
+  const still = end === "a" ? o.at + o.width / 2 : o.at - o.width / 2, t = G.along(base, o.wall, at);
+  const most = end === "a" ? still - x : y - still, width = Math.max(NARROWEST, Math.min(most, Math.round(end === "a" ? still - t : t - still)));
+  n.width = width; n.at = end === "a" ? still - width / 2 : still + width / 2; shown = next;
+}
+function changeOp(id, change) {
+  const next = G.clone(plan); Object.assign(next.openings[id], change);
+  const p = G.problem(next, plan);
+  if (!p) commit(next);
+  return p;
+}
+function removeOp() { const next = G.clone(plan); delete next.openings[op]; op = null; commit(next); render(); }
 
 /* ---------- pointer ---------- */
 svg.addEventListener("pointerdown", e => {
@@ -666,6 +814,11 @@ svg.addEventListener("pointerdown", e => {
   const screen = { x: e.clientX, y: e.clientY };
   if (e.button === 1) { drag = { kind: "pan", screen, cam: { ...cam } }; return; }
   if (mode === "draw") { aim(e, at); drop(); aim(e, at); render(); return; }
+  if (mode === "put") {
+    aimPut(e, at);
+    if (put.plan) { const id = put.id; commit(put.plan); mode = "select"; put = null; guides = []; op = id; sel = []; }
+    render(); return;
+  }
   if (mode === "split") {
     aimSplit(e, at);
     if (split) { commit(split.plan); sel = split.walls; }
@@ -673,7 +826,9 @@ svg.addEventListener("pointerdown", e => {
   }
   const base = plan, common = { screen, start: at, base, live: false };
   if (hit[0] === "node") drag = { ...common, kind: "node", node: hit[1], good: G.pos(plan, hit[1]) };
-  else if (hit[0] === "wall") { drag = { ...common, kind: "wall", wall: hit[1], good: 0 }; if (!sel.includes(hit[1])) sel = [hit[1]]; if (panel === "wall") sel = [hit[1]]; }
+  else if (hit[0] === "op") { op = hit[1]; sel = []; drag = { ...common, kind: "op", id: op, grip: G.along(plan, plan.openings[op].wall, at) - plan.openings[op].at }; }
+  else if (hit[0] === "jamb") drag = { ...common, kind: "jamb", id: op, end: hit[1] };
+  else if (hit[0] === "wall") { op = null; drag = { ...common, kind: "wall", wall: hit[1], good: 0 }; if (!sel.includes(hit[1])) sel = [hit[1]]; if (panel === "wall") sel = [hit[1]]; }
   else if (hit[0] === "dim") { drag = null; openSize(+hit[1]); }
   else if (hit[0] === "room") { drag = null; openRename(+hit[1]); }
   else drag = { kind: "pan", screen, cam: { ...cam }, clear: true };
@@ -687,17 +842,18 @@ svg.addEventListener("pointermove", e => {
     drag.live = true;
     if (drag.kind === "pan") cam = { x: drag.cam.x - (pointer.x - drag.screen.x) / z, y: drag.cam.y - (pointer.y - drag.screen.y) / z };
     else {
-      if (drag.kind === "wall") { sel = [drag.wall]; dragWall(e, at); } else dragNode(e, at);
+      if (drag.kind === "wall") { sel = [drag.wall]; dragWall(e, at); } else if (drag.kind === "op") dragOp(e, at); else if (drag.kind === "jamb") dragJamb(e, at); else dragNode(e, at);
       flash = drag.blocked?.reason === "Locked wall" ? drag.blocked.wall : null;
     }
     render();
   } else if (mode === "draw") { aim(e, at); render(); }
   else if (mode === "split") { aimSplit(e, at); render(); }
+  else if (mode === "put") { aimPut(e, at); render(); }
 });
 function release() {
   if (!drag) return;
   const d = drag; drag = null; guides = []; angleAt = null; flash = null;
-  if (d.kind === "pan") { if (d.clear && !d.live) { sel = []; if (panel === "wall") panel = null; } }
+  if (d.kind === "pan") { if (d.clear && !d.live) { sel = []; op = null; if (panel === "wall") panel = null; } }
   else if (d.live) { commit(shown); sel = sel.filter(w => plan.walls[w]); }
   render();
 }
@@ -710,7 +866,7 @@ svg.addEventListener("wheel", e => {
 }, { passive: false });
 addEventListener("keydown", e => {
   const typing = e.target.matches("input:not([type=range]):not([type=checkbox])");
-  if (e.key === "Escape") { if (!cancel()) { if (panel) panel = null; else sel = []; } render(); return; }
+  if (e.key === "Escape") { if (!cancel()) { if (panel) panel = null; else { sel = []; op = null; } } render(); return; }
   if (typing) return;
   const cmd = e.metaKey || e.ctrlKey;
   if (cmd && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? travel(future, past) : travel(past, future); return; }
@@ -723,6 +879,7 @@ addEventListener("keydown", e => {
     else return;
     e.preventDefault(); aim(e, toW(pointer)); render(); return;
   }
+  if ((e.key === "Delete" || e.key === "Backspace") && op && mode === "select" && !drag) { removeOp(); return; }
   if ((e.key === "Delete" || e.key === "Backspace") && sel.length && mode === "select" && !drag) removeWalls();
 });
 
@@ -732,7 +889,7 @@ function removeWalls() {
   commit(sel.reduce(G.deleteWall, plan)); sel = []; if (panel === "wall") panel = null; render();
 }
 function blink(w) { flash = w; render(); setTimeout(() => { flash = null; render(); }, 900); }
-function setMode(next, kind) { cancelAll(); mode = next; if (next === "draw") { draw = { kind, from: null, to: null, typed: "" }; sel = []; } render(); }
+function setMode(next, kind) { cancelAll(); mode = next; if (next === "draw") { draw = { kind, from: null, to: null, typed: "" }; sel = []; op = null; } if (next === "put") { put = { kind }; sel = []; op = null; } render(); }
 function cancelAll() { while (cancel()); }
 function zoomTo(next, about = { x: innerWidth / 2, y: innerHeight / 2 }) {
   const w = toW(about); z = Math.min(4, Math.max(0.05, next));
@@ -753,6 +910,7 @@ let dims = [];
 function openSize(i) {
   const s = dims[i];
   if (!s) return;
+  if (s.part) return openOpSize(s);
   const flat = Math.abs(s.d.x) >= Math.abs(s.d.y), forward = flat ? s.d.x > 0 : s.d.y > 0;
   size = { side: s, value: String(Math.round(s.length)), toward: "end", square: true, at: { x: s.label.x, y: s.label.y },
     names: flat ? ["Left", "Both", "Right"] : ["Up", "Both", "Down"], keys: forward ? ["start", "both", "end"] : ["end", "both", "start"] };
@@ -772,13 +930,41 @@ function openSize(i) {
   preview();
   requestAnimationFrame(() => { $("len")?.focus(); $("len")?.select(); });
 }
+/* The width of an opening, or its distance to what is beside it. */
+function openOpSize(s) {
+  const d = G.dirOf(plan, plan.openings[op].wall), flat = Math.abs(d.x) >= Math.abs(d.y), forward = flat ? d.x > 0 : d.y > 0;
+  const names = flat ? ["Left", "Both", "Right"] : ["Up", "Both", "Down"], keys = forward ? ["start", "both", "end"] : ["end", "both", "start"];
+  size = { part: s.part, value: String(Math.round(s.length)), was: s.length, toward: "both", at: { x: s.label.x, y: s.label.y } };
+  $("size").innerHTML = `
+    <div class="field"><input id="len" inputmode="numeric" aria-label="${s.part === "width" ? "Width" : "Distance"} in centimetres" autocomplete="off" value="${size.value}"><span>cm</span></div>
+    ${s.part === "width" ? `<div class="seg" role="group" aria-label="Side that moves">${names.map((n, k) => `<button type="button" data-k="${keys[k]}">${n}</button>`).join("")}</div>` : ""}
+    <p class="error" role="alert"></p>
+    <div class="row"><button type="button" class="tool" id="no">Cancel</button><button class="tool primary" id="ok">Apply</button></div>`;
+  $("size").hidden = false;
+  $("len").oninput = e => { size.value = e.target.value; preview(); };
+  $("size").querySelectorAll("[data-k]").forEach(b => b.onclick = () => { size.toward = b.dataset.k; preview(); });
+  $("no").onclick = () => { cancel(); render(); };
+  preview();
+  requestAnimationFrame(() => { $("len")?.focus(); $("len")?.select(); });
+}
+function previewOp(v) {
+  const next = G.clone(plan), o = next.openings[op], [x, y] = G.gapOf(plan, op);
+  if (size.part === "width") {
+    if (v < NARROWEST) { size.error = `At least ${NARROWEST} cm.`; return; }
+    const by = v - o.width; o.width = v;
+    o.at += size.toward === "end" ? by / 2 : size.toward === "start" ? -by / 2 : 0;
+  } else o.at = size.part === "before" ? x + v + o.width / 2 : y - v - o.width / 2;
+  if (o.at - o.width / 2 < x - 0.1 || o.at + o.width / 2 > y + 0.1) size.error = `No space. There is ${fmt(size.part === "width" ? y - x : y - x - o.width)} cm in all.`;
+  else shown = next;
+}
 function preview() {
   const v = parseFloat(size.value.replace(",", ".").replace(/\s/g, ""));
   size.error = ""; shown = plan; flash = null;
-  if (!(v > 0)) size.error = "Enter a length in centimetres.";
+  if (size.part && v >= 0) { if (Math.abs(v - size.was) >= 0.5) previewOp(v); }
+  else if (!(v > 0)) size.error = "Enter a length in centimetres.";
   else if (v > 10000) size.error = "The longest wall is 10\u202f000 cm.";
   else if (Math.abs(v - size.side.length) >= 0.5) {
-    const next = G.setLength(plan, size.side, v, size.toward, size.square), p = next ? G.problem(next, plan) : { reason: "That length doesn't fit here" };
+    const next = G.setLength(plan, size.side, v, size.toward, size.square); if (next) G.carry(next, plan); const p = next ? G.problem(next, plan) : { reason: "That length doesn't fit here" };
     if (p) { size.error = p.reason === "Locked wall" ? "A locked wall is in the way." : p.reason + "."; if (p.reason === "Locked wall") flash = p.wall; }
     else shown = next;
   }
@@ -835,8 +1021,39 @@ function angleMark(P, n) {
   const t0 = Math.atan2(a.d.y, a.d.x), p = at(t0, r), q = at(t0 + g, r), m = at(t0 + g / 2, r + 4);
   return `<g class="angle" pointer-events="none"><path d="M${p.x} ${p.y}A${r} ${r} 0 0 1 ${q.x} ${q.y}"/><circle cx="${m.x}" cy="${m.y}" r="18"/><text x="${m.x}" y="${m.y}">${Math.round(g * 180 / Math.PI)}°</text></g>`;
 }
+/* An opening: a hole in the wall, and the usual signs of a floor plan. */
+function drawOp(P, id, on) {
+  const o = P.openings[id], W = P.walls[o.wall], d = G.dirOf(P, o.wall), n = G.normal(d), a = G.pos(P, W.a);
+  const at = (t, k) => toS(G.add(G.add(a, G.mul(d, t)), G.mul(n, k))), f = v => v.x.toFixed(1) + " " + v.y.toFixed(1);
+  const x = o.at - o.width / 2, y = o.at + o.width / 2, mid = (W.p - W.m) / 2, over = 0.6 / z;
+  const box = (p, q, k, l) => `M${f(at(p, k))}L${f(at(q, k))}L${f(at(q, l))}L${f(at(p, l))}Z`;
+  const out = [`<path class="hole" d="${box(x, y, W.p + over, -W.m - over)}"/>`, `<path d="M${f(at(x, W.p))}L${f(at(x, -W.m))}M${f(at(y, W.p))}L${f(at(y, -W.m))}"/>`];
+  const face = o.side > 0 ? W.p : -W.m;
+  const leaf = (hinge, tip, wide) => {   // from its hinge, open at a right angle, with the path of its edge
+    const H = at(hinge, face), T = at(hinge, face + o.side * wide), C = at(tip, face), turn = G.cross(G.sub(T, H), G.sub(C, H)) > 0 ? 1 : 0;
+    return `<path class="leaf" d="M${f(H)}L${f(T)}"/><path class="arc" d="M${f(T)}A${wide * z} ${wide * z} 0 0 ${turn} ${f(C)}"/>`;
+  };
+  if (o.kind === "window") out.push(`<path class="glass" d="${box(x, y, W.p, -W.m)}"/><path class="glass" d="${box(x, y, mid + 2.5, mid - 2.5)}"/>`);
+  else if (o.kind === "gap") out.push(`<path class="dash" d="M${f(at(x, W.p))}L${f(at(y, W.p))}M${f(at(x, -W.m))}L${f(at(y, -W.m))}"/>`);
+  else if (o.type === "single") out.push(o.hinge === "a" ? leaf(x, y, o.width) : leaf(y, x, o.width));
+  else if (o.type === "double") out.push(leaf(x, o.at, o.width / 2), leaf(y, o.at, o.width / 2));
+  else {
+    const k = face + o.side * 5, half = o.width / 2, way = o.hinge === "a" ? -1 : 1, c = o.at + way * half, tip = at(c + way * half * 0.7, k + o.side * 9), tail = at(c - way * half * 0.7, k + o.side * 9);
+    const v = G.mul(G.unit(G.sub(tip, tail)), 5), u = G.normal(v);
+    out.push(`<path class="leaf" d="M${f(at(c - half, k))}L${f(at(c + half, k))}"/><path class="arc" d="M${f(tail)}L${f(tip)}M${f(G.add(G.sub(tip, v), G.mul(u, 0.7)))}L${f(tip)}L${f(G.sub(G.sub(tip, v), G.mul(u, 0.7)))}"/><path class="dash" d="M${f(at(x, face))}L${f(at(y, face))}"/>`);
+  }
+  if (mode === "select") out.push(`<path class="hit ${Math.abs(d.y) > 0.92 ? "move-y" : Math.abs(d.x) > 0.92 ? "move-x" : "move"}" style="stroke:transparent;stroke-width:8;fill:transparent" data-hit="op:${id}" d="${box(x, y, W.p, -W.m)}"/>`);
+  return `<g class="op ${on ? "on" : ""}">${out.join("")}</g>`;
+}
+/* Its sizes go on the side a door doesn't open to, or inside the room for the others. */
+function sizesSide(P, id) {
+  const o = P.openings[id], W = P.walls[o.wall];
+  if (o.kind === "door") return -o.side;
+  return W.p < W.m ? 1 : W.m < W.p ? -1 : o.side;
+}
 function render() {
-  const P = mode === "split" && split ? plan : shown;
+  const P = mode === "split" && split ? plan : mode === "put" ? put.plan || plan : shown;
+  const lit = mode === "put" ? put.id : op, side = lit && sizesSide(P, lit);
   const S = G.shapes(P), F = G.faces(P), rooms = F.filter(f => f.inner), busy = !!drag?.live;
   sel = sel.filter(w => P.walls[w]);
   const out = [], step = 100 * z * (z < 0.12 ? 10 : 1), o = toS({ x: 0, y: 0 });
@@ -851,6 +1068,8 @@ function render() {
     out.push(`<path class="hit ${free}" data-hit="wall:${w.w}" d="${path(w.pts)}"/>`);
   }
 
+  for (const id in P.openings) out.push(drawOp(P, id, id === lit));
+
   rooms.forEach((f, i) => {
     const s = toS(G.labelPoint(f.poly)), name = P.names.find(n => G.contains(f.poly, n))?.name || "Room";
     if (f.area * z * z < 3500) return;
@@ -862,12 +1081,27 @@ function render() {
   dims = [];
   for (const f of F) for (const s of f.sides) {
     const on = sel.includes(s.w);
+    if (lit && P.openings[lit].wall === s.w && s.fwd === side > 0) continue;
     if (split?.w === s.w || (!allSizes && !on) || (s.alone && !s.fwd)) continue;
     if (!on && f.inner && f.sides.some(t => t !== s && !sel.includes(t.w) && Math.round(t.length) === Math.round(s.length) && G.dot(t.d, s.d) < -0.999 && (Math.abs(s.d.x) > 0.7 ? s.d.x > 0 : s.d.y < 0))) continue;
     dims.push(s);
     out.push(dimension(s.start, s.end, f.inner ? 18 : 22, s.length, { on, side: s, hit: mode === "select" && !busy ? dims.length - 1 : null }));
   }
 
+  if (lit) {
+    const o = P.openings[lit], W = P.walls[o.wall], [x, y] = G.gapOf(P, lit) || [0, 0], a = G.pos(P, W.a), d = G.dirOf(P, o.wall), n = G.normal(d);
+    const l = o.at - o.width / 2, r = o.at + o.width / 2, face = side > 0 ? W.p : -W.m, at = t => G.add(G.add(a, G.mul(d, t)), G.mul(n, face));
+    for (const [part, p, q] of [["before", x, l], ["width", l, r], ["after", r, y]]) {
+      if (q - p < 0.5) continue;
+      const S = { part, length: q - p }; dims.push(S);
+      out.push(side > 0 ? dimension(at(p), at(q), 20, q - p, { chip: part === "width", on: part !== "width", side: S, hit: mode === "select" && !busy ? dims.length - 1 : null })
+        : dimension(at(q), at(p), 20, q - p, { chip: part === "width", on: part !== "width", side: S, hit: mode === "select" && !busy ? dims.length - 1 : null }));
+    }
+    if (mode === "select" && !size) for (const [end, t] of [["a", l], ["b", r]]) {
+      const c = toS(G.add(G.add(a, G.mul(d, t)), G.mul(n, (W.p - W.m) / 2)));
+      out.push(`<circle class="handle" style="cursor:${Math.abs(d.x) > Math.abs(d.y) ? "ew" : "ns"}-resize" data-hit="jamb:${end}" cx="${c.x}" cy="${c.y}" r="6"/>`);
+    }
+  }
   if (mode === "split" && split) {
     const Q = split.plan, [a, b] = split.walls, c = toS(G.shapes(Q).centre[split.node]);
     for (const f of G.faces(Q)) for (const s of f.sides) if (s.w === a || s.w === b) out.push(dimension(s.start, s.end, f.inner ? 20 : 24, s.length, { chip: true }));
@@ -886,7 +1120,8 @@ function render() {
   for (const g of guides) { const s = toS(g.p), a = G.sub(s, G.mul(g.d, 4000)), b = G.add(s, G.mul(g.d, 4000)); out.push(`<line class="guide" pointer-events="none" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`); }
   if (angleAt) out.push(angleMark(P, angleAt));
   for (const w in P.walls) if (P.walls[w].locked) {
-    const [a, b] = G.ends(P, w), W = P.walls[w], c = toS(G.add(G.mul(G.add(a, b), 0.5), G.mul(G.normal(G.dirOf(P, w)), (W.p - W.m) / 2)));
+    const [a, b] = G.ends(P, w), W = P.walls[w], half = G.dist(a, b) / 2, free = G.nearest(P, w, 24 / z, half)?.at ?? half;   // beside its windows
+    const c = toS(G.add(G.add(a, G.mul(G.dirOf(P, w), free)), G.mul(G.normal(G.dirOf(P, w)), (W.p - W.m) / 2)));
     out.push(`<g class="lock ${flash === w ? "flash" : ""}" pointer-events="none" transform="translate(${c.x} ${c.y})"><circle r="10"/>${LOCK}</g>`);
   }
   if (mode === "select" && !size) for (const n of new Set(sel.flatMap(w => [P.walls[w].a, P.walls[w].b]))) {
@@ -894,7 +1129,7 @@ function render() {
     out.push(`<circle class="handle" data-hit="node:${n}" cx="${c.x}" cy="${c.y}" r="7"/>`);
   }
   svg.innerHTML = out.join("");
-  svg.style.cursor = mode === "draw" || mode === "split" ? "crosshair" : drag?.kind === "pan" && drag.live ? "grabbing" : "default";
+  svg.style.cursor = mode === "draw" || mode === "split" || mode === "put" ? "crosshair" : drag?.kind === "pan" && drag.live ? "grabbing" : "default";
   controls(P, rooms);
 }
 function controls(P, rooms) {
@@ -905,15 +1140,38 @@ function controls(P, rooms) {
   document.querySelectorAll("#rail button").forEach(b => b.setAttribute("aria-pressed", b.dataset.cat === panel));
   drawPanel(P);
 
-  const bar = $("actions"), show = sel.length && mode === "select" && !drag?.live && !size;
-  bar.hidden = !show;
-  if (show) {
+  const edge = panel ? 344 : 106;   // what follows the selection never covers the panel
+  const bar = $("actions"), forOp = op && mode === "select" && !drag?.live && !size, show = sel.length && mode === "select" && !drag?.live && !size;
+  bar.hidden = !show && !forOp;
+  bar.setAttribute("aria-label", forOp ? "Selected " + OPS[P.openings[op].kind].name.toLowerCase() : "Selected wall");
+  const btn = (id, title, body, extra = "") => `<button class="tool ${extra}" data-act="${id}" title="${title}" aria-label="${title}">${icon(body)}</button>`;
+  const SETTINGS = '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', BIN = '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>';
+  if (forOp) {
+    const o = P.openings[op], isDoor = o.kind === "door", name = OPS[o.kind].name, slides = o.type === "sliding";
+    const W = P.walls[o.wall], d = G.dirOf(P, o.wall), upright = Math.abs(d.y) > Math.abs(d.x);
+    const FLIP = ['<path d="M12 4v16" stroke-dasharray="2 3"/><path d="M9 8 4 12l5 4M15 8l5 4-5 4"/>', '<path d="M4 12h16" stroke-dasharray="2 3"/><path d="m8 9 4-5 4 5M8 15l4 5 4-5"/>'];
+    const html = btn("settings", name + " settings", SETTINGS)
+      + (isDoor && o.type !== "double" ? btn("hinge", slides ? "Slide the other way" : "Hinges on the other side", FLIP[+upright]) : "")
+      + (isDoor ? btn("side", slides ? "Put it on the other side" : "Open to the other side", FLIP[+!upright]) : "")
+      + btn("delete", "Delete", BIN, "danger");
+    if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
+    const wide = bar.offsetWidth, swing = isDoor ? o.side : sizesSide(P, op);
+    const spot = (way, reach) => {
+      const n = G.mul(G.normal(d), way), c = toS(G.add(G.add(G.pos(P, W.a), G.mul(d, o.at)), G.mul(n, way > 0 ? W.p : W.m))), x = c.x + n.x * reach, y = c.y + n.y * reach;
+      const at = { x: upright ? (n.x > 0 ? x : x - wide) : x - wide / 2, y: upright ? y - 22 : (n.y > 0 ? y : y - 44) };
+      const kept = { x: Math.max(edge, Math.min(innerWidth - wide - 12, at.x)), y: Math.max(70, Math.min(innerHeight - 116, at.y)) };
+      return { ...kept, off: upright ? Math.abs(kept.x - at.x) : Math.abs(kept.y - at.y) };
+    };
+    // Past the swing of a door. Where the window ends too soon, on its other side, past the sizes.
+    let place = spot(swing, isDoor ? (slides ? 14 : (o.type === "double" ? o.width / 2 : o.width)) * z + 14 : 42);
+    if (isDoor && place.off > 4) { const other = spot(-swing, 42); if (other.off < place.off) place = other; }
+    bar.style.left = place.x + "px"; bar.style.top = place.y + "px";
+  } else if (show) {
     const w = sel[0], locked = sel.every(x => P.walls[x].locked);
-    const btn = (id, title, body, extra = "") => `<button class="tool ${extra}" data-act="${id}" title="${title}" aria-label="${title}">${icon(body)}</button>`;
-    const html = btn("settings", "Wall settings", '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>')
+    const html = btn("settings", "Wall settings", SETTINGS)
       + btn("split", "Split this wall", '<path d="M2 12h5M17 12h5M12 9v6M9 12h6"/><circle cx="12" cy="12" r="5"/>')
       + btn("lock", locked ? "Unlock" : "Lock in place", locked ? '<path d="M8 11V8a4 4 0 0 1 8 0v3M6 11h12v9H6z"/>' : '<path d="M8 11V7a4 4 0 0 1 7.700-1.500M6 11h12v9H6z"/>')
-      + btn("delete", "Delete", '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', "danger");
+      + btn("delete", "Delete", BIN, "danger");
     if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
     const [a, b] = G.ends(P, w), d = G.dirOf(P, w), upright = Math.abs(d.y) > Math.abs(d.x);
     let n = G.normal(d); const inside = P.walls[w].p <= P.walls[w].m; if (!inside) n = G.mul(n, -1);
@@ -921,17 +1179,18 @@ function controls(P, rooms) {
     const c = toS(tall ? G.add(top, G.mul(G.sub(low, top), 0.24)) : G.mul(G.add(a, b), 0.5)), k = 38 + Math.min(P.walls[w].p, P.walls[w].m) * z;
     let x = c.x + n.x * k, y = c.y + n.y * k;
     x = upright ? (n.x > 0 ? x : x - 156) : x - 78; y = upright ? y - 22 : (n.y > 0 ? y : y - 44);
-    bar.style.left = Math.max(106, Math.min(innerWidth - 168, x)) + "px"; bar.style.top = Math.max(70, Math.min(innerHeight - 116, y)) + "px";
+    bar.style.left = Math.max(edge, Math.min(innerWidth - 168, x)) + "px"; bar.style.top = Math.max(70, Math.min(innerHeight - 116, y)) + "px";
   }
   $("size").hidden = !size;
   if (size) {
     const h = $("size").offsetHeight, below = size.at.y + 18 + h < innerHeight - 12;
-    $("size").style.left = Math.max(106, Math.min(innerWidth - 268, size.at.x - 128)) + "px";
+    $("size").style.left = Math.max(edge, Math.min(innerWidth - 268, size.at.x - 128)) + "px";
     $("size").style.top = Math.max(70, below ? size.at.y + 18 : size.at.y - 18 - h) + "px";
   }
   let text = "", bad = false;
   if (drag?.live && drag.blocked) { text = drag.blocked.reason; bad = true; }
   else if (mode === "draw") { text = draw.bad || (!draw.from ? "Click to start" : draw.typed ? `${draw.typed} cm, press Enter` : "Click, or type a length. Esc to stop"); bad = !!draw.bad; }
+  else if (mode === "put") { text = put.bad || (put.plan ? "Click to place. Esc to cancel" : "Point at a wall"); bad = !!put.bad; }
   else if (mode === "split") text = split ? "Click to split. Esc to cancel" : "Point at a wall to split it";
   const hint = $("hint"); hint.hidden = !text; hint.className = bad ? "bad" : "";
   if (hint.textContent !== text) hint.textContent = text;
@@ -939,23 +1198,40 @@ function controls(P, rooms) {
 }
 function drawPanel(P) {
   const box = $("panel"), w = sel[0];
-  if (panel === "wall" && !w) panel = null;
-  box.hidden = !panel || (mode === "draw" && innerWidth <= 1100);   // out of the way while drawing in a small window
+  if (panel === "wall" && !w && !op) panel = null;
+  box.hidden = !panel || ((mode === "draw" || mode === "put") && innerWidth <= 1100);   // out of the way while drawing in a small window
   const head = t => `<header><h2>${t}</h2><button class="tool" data-act="close" aria-label="Close">${icon('<path d="m7 7 10 10M17 7 7 17"/>')}</button></header>`;
   let html = "";
   if (panel === "build") html = head("Build")
     + ["wall", "partition"].map(k => `<button class="choice" data-draw="${k}" aria-pressed="${mode === "draw" && draw.kind === k}">${icon(k === "wall" ? '<path d="M3 6h18v12H3zM3 12h18M9 6v6M15 12v6"/>' : '<path d="M3 10h18v4H3z"/>')}${k === "wall" ? "Wall" : "Partition"}<small>${thick[k]} cm</small></button>`).join("")
+    + Object.entries(OPS).map(([k, o]) => `<button class="choice" data-put="${k}" aria-pressed="${mode === "put" && put.kind === k}">${icon(o.icon)}${o.name}<small>${o.width} cm</small></button>`).join("")
     + `<h3>Start again from</h3><div class="starts"><button data-start="rect">${icon('<path d="M4 6h16v12H4z"/>')}Rectangle</button><button data-start="ell">${icon('<path d="M5 4h7v8h7v8H5z"/>')}L-shape</button><button data-start="blank">${icon('<path d="M4 6h16v12H4z" stroke-dasharray="2 3"/>')}Blank</button></div>`;
+  else if (panel === "wall" && op) {
+    const o = P.openings[op], number = (key, name) => `<h3>${name}</h3><div class="field"><input data-size="${key}" inputmode="numeric" aria-label="${name} in centimetres"><span>cm</span></div>`;
+    html = head(OPS[o.kind].name)
+      + (o.kind === "door" ? `<div class="seg" role="group" aria-label="Type of door">${["single", "double", "sliding"].map(k => `<button data-type="${k}" aria-pressed="${o.type === k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>` : "")
+      + number("width", "Width") + number("height", "Height") + (o.kind === "window" ? number("sill", "Height above the floor") : "") + '<p class="error" role="alert"></p>';
+  }
   else if (panel === "wall") html = head(P.walls[w].kind === "wall" ? "Wall" : "Partition") + `<h3 style="margin-top:0">Thickness</h3><div class="field"><input id="thick" inputmode="numeric" aria-label="Thickness in centimetres"><span>cm</span></div>`;
   else if (panel) html = head(panel[0].toUpperCase() + panel.slice(1)) + `<p>${panel === "networks" ? "Switch the plan to electricity or plumbing. Planned for later." : "Not in this mockup. Its content will open in this same panel."}</p>`;
-  if (box.dataset.html !== html + w) {
-    box.dataset.html = html + w; box.innerHTML = html;
+  if (box.dataset.html !== html + w + op) {
+    box.dataset.html = html + w + op; box.innerHTML = html;
   }
+  box.querySelectorAll("[data-size]").forEach(field => {
+    const key = field.dataset.size;
+    if (document.activeElement !== field) field.value = Math.round(P.openings[op][key]);
+    field.onchange = () => {
+      const v = Math.round(parseFloat(field.value)), least = { width: NARROWEST, height: 30, sill: 0 }[key], error = box.querySelector(".error");
+      const p = v >= least && v <= 1000 ? changeOp(op, { [key]: v }) : { reason: `From ${least} to 1 000 cm` };
+      render(); if (error) error.textContent = p ? p.reason + "." : "";
+    };
+    field.onkeydown = e => { if (e.key === "Enter") field.blur(); };
+  });
   const t = $("thick");
   if (t && document.activeElement !== t) t.value = P.walls[w].p + P.walls[w].m;
   if (t) t.onchange = () => {
     const v = Math.round(parseFloat(t.value));
-    const next = v >= 1 && v <= 200 ? G.setThickness(plan, w, v) : null;
+    const next = v >= 1 && v <= 200 ? G.carry(G.setThickness(plan, w, v), plan) : null;
     if (next && !G.problem(next, plan)) commit(next);
     t.blur(); render();
   };
@@ -964,12 +1240,27 @@ $("panel").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.act === "close") { cancelAll(); panel = null; render(); }
   if (b.dataset.draw) draw?.kind === b.dataset.draw ? (cancelAll(), render()) : setMode("draw", b.dataset.draw);
-  if (b.dataset.start) { cancelAll(); sel = []; commit(b.dataset.start === "blank" ? { seq: 0, nodes: {}, walls: {}, names: [] } : G.fromRing(b.dataset.start === "rect" ? RECT : ELL)); fit(); }
+  if (b.dataset.put) put?.kind === b.dataset.put ? (cancelAll(), render()) : setMode("put", b.dataset.put);
+  if (b.dataset.type) {
+    // A door that still has the usual width takes the usual width of its new type.
+    const o = plan.openings[op], usual = { single: 90, double: 140, sliding: 90 }, change = { type: b.dataset.type };
+    if (o.width === usual[o.type]) change.width = usual[change.type];
+    if (changeOp(op, change)) changeOp(op, { type: change.type });
+    render();
+  }
+  if (b.dataset.start) { cancelAll(); sel = []; op = null; commit(b.dataset.start === "blank" ? { seq: 0, nodes: {}, walls: {}, names: [], openings: {} } : G.fromRing(b.dataset.start === "rect" ? RECT : ELL)); fit(); }
 };
 $("rail").onclick = e => { const c = e.target.closest("button")?.dataset.cat; if (c) { cancelAll(); panel = panel === c ? null : c; render(); } };
 $("actions").onclick = e => {
   const act = e.target.closest("button")?.dataset.act;
   if (act === "settings") { panel = panel === "wall" ? null : "wall"; render(); }
+  if (op) {
+    const o = plan.openings[op];
+    if (act === "hinge") { changeOp(op, { hinge: o.hinge === "a" ? "b" : "a" }); render(); }
+    if (act === "side") { changeOp(op, { side: -o.side }); render(); }
+    if (act === "delete") removeOp();
+    return;
+  }
   if (act === "split") { sel.some(w => plan.walls[w].locked) ? blink(sel[0]) : setMode("split"); }
   if (act === "lock") { const next = G.clone(plan), on = !sel.every(w => plan.walls[w].locked); sel.forEach(w => next.walls[w].locked = on); commit(next); render(); }
   if (act === "delete") removeWalls();

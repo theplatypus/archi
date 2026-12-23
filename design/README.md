@@ -1,6 +1,7 @@
 # Archi screen design
 
-Status: **approved on 2026-12-23**. This is the approved mockup that principle IX of the constitution
+Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows) approved the same day.
+This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
 
 Open [mockup/index.html](mockup/index.html) in any browser. It is one file and works offline. It is
@@ -17,8 +18,7 @@ Nothing is saved, so reloading starts again.
 | Canvas | The plan |
 | View bar (bottom) | Zoom, Fit, 2D, 3D |
 
-Two things follow the selection and may only hold actions on it: the wall toolbar (settings, split,
-lock, delete) and the size field.
+Two things follow the selection and may only hold actions on it: its toolbar and the size field.
 
 ## Behaviour to keep
 
@@ -36,6 +36,23 @@ lock, delete) and the size field.
 10. Escape cancels the gesture, then the tool, then the selection. One gesture is one undo step.
 11. A partition that ends on a wall doesn't cut that wall, and follows it when it moves.
 
+## Doors and windows
+
+No zone changes. Door, Window and Opening join the Build panel, and their settings use the left panel.
+
+12. Pick one in the Build panel and point at a wall: it shows there with its distances. A click places it and leaves it
+    selected. A door opens towards the pointer, with its hinges by the nearest corner.
+13. Dragging it slides it along its wall, and never out of it. It snaps to the middle of the free space. Pulled clearly
+    away, it moves to another wall.
+14. The handles change its width, and the other edge stays still. Clicking a size opens the same field as for walls.
+15. Doors are single, double or sliding. Buttons change the hinges and the side it opens to (a double door
+    only has the side).
+16. When walls move, it stays at the same place in the home. A corner or a partition pushes it aside if it has to. A
+    partition can be dragged past it: it stays in place, and is then in the other room. The drag stops only when there is
+    no space left, and says so.
+17. A wall can't be split through it. Deleting a wall deletes what is in it, and one undo brings both back.
+18. It has no lock of its own, and still slides in a locked wall.
+
 ## Planned for later
 
 **Networks** (low priority) switches the plan to a technical view, electricity or plumbing, drawn over
@@ -46,5 +63,5 @@ A quantities menu was considered and dropped: it isn't needed any time soon.
 
 ## Not in the mockup
 
-Doors, windows, 3D, furniture, saving, several levels, printing. Two separate walls can still overlap by
+3D, furniture, saving, several levels, printing. Two separate walls can still overlap by
 their thickness, because only their reference lines are checked for crossing.
