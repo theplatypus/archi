@@ -4,6 +4,7 @@ import { type Plan, type Point, add, computed, directionOf, distance, endsOf, ri
 import { type Size, type View, toScreen } from "../../editor/view";
 import { Icon } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
+import { HEIGHT, keepInside } from "./place";
 import { useLeftEdge } from "./useLeftEdge";
 
 export function WallToolbar() {
@@ -21,7 +22,7 @@ export function WallToolbar() {
   const isLocked = selection.every((wall) => plan.walls.get(wall)?.locked);
   const { x, y } = placeBy(plan, first, view, size, leftEdge);
   return (
-    <Toolbar.Root className="card wall-toolbar" aria-label="Selected wall" style={{ left: x, top: y }}>
+    <Toolbar.Root className="card selection-toolbar" aria-label="Selected wall" style={{ left: x, top: y }}>
       <Toolbar.Button
         className="tool"
         aria-label="Wall settings"
@@ -57,11 +58,9 @@ function Lock({ isLocked, onClick }: { isLocked: boolean; onClick: () => void })
 }
 
 const WIDTH = 154;
-const HEIGHT = 44;
 /** Far enough from the wall to leave its size readable. */
 const AWAY = 38;
 const LONG = 240;
-const EDGE = { top: 70, right: 12, bottom: 72 };
 
 /** Beside the middle of the wall, on its inside. By a long upright wall, higher up, to keep off the room's name. */
 function placeBy(plan: Plan, id: string, view: View, window: Size, leftEdge: number): Point {
@@ -79,8 +78,5 @@ function placeBy(plan: Plan, id: string, view: View, window: Size, leftEdge: num
   const at = add(toScreen(view, add(top, scale(subtract(bottom, top), part))), scale(inwards, AWAY + reach));
   const x = isUpright ? at.x - (inwards.x > 0 ? 0 : WIDTH) : at.x - WIDTH / 2;
   const y = isUpright ? at.y - HEIGHT / 2 : at.y - (inwards.y > 0 ? 0 : HEIGHT);
-  return {
-    x: Math.max(leftEdge, Math.min(window.width - WIDTH - EDGE.right, x)),
-    y: Math.max(EDGE.top, Math.min(window.height - HEIGHT - EDGE.bottom, y)),
-  };
+  return keepInside({ x, y }, WIDTH, window, leftEdge);
 }

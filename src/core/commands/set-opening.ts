@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withOpenings } from "../plan/computed";
 import { type DoorType, type Opening, type Plan, usualWidth } from "../plan/model";
 import { nearestPlace } from "../plan/openings";
 import { aboveFloor, defineCommand, doorType, hinges, id, onlyGiven, openingSize, opensTo, unknownElement } from "./command";
@@ -31,7 +32,7 @@ export const setOpening = defineCommand({
     const placed = (width: number) => ({ width, at: opening.at + towards[keeps] * (width - opening.width) });
     const width = given ?? widthOfType(plan, opening, settings.type, (value) => placed(value).at);
     const changed = { ...opening, ...onlyGiven(settings), ...placed(width) };
-    return { plan: { ...plan, openings: new Map(plan.openings).set(openingId, changed) } };
+    return { plan: withOpenings(plan, new Map(plan.openings).set(openingId, changed)) };
   },
 });
 

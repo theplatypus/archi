@@ -4,12 +4,15 @@ import { type Call, type Plan, type Point, Session, type Shape, REASONS, type Wa
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, grab, isNamed, openSize, refusedBy, typeSize, typeThickness } from "./modes";
+import { type OpeningKind, type Placing, aimOpening, startPlacing } from "./openings";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
 const SNAP_REACH = 8;
 /** Pixels within which the end of a wall joins a corner or another wall. */
 const JOIN_REACH = 10;
+/** Pixels from a wall within which a door or a window shows in it. */
+const PLACE_REACH = 26;
 /** Milliseconds during which a refused click says why. */
 const REFUSED_FOR = 1_500;
 
@@ -17,9 +20,15 @@ const REFUSED_FOR = 1_500;
 export type Panel = "build" | "wall";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing;
 
 const IDLE: Mode = { kind: "idle" };
+
+/** Undoing ends a chain of walls, and anything else in progress. A tool stays on. */
+function afterEdit(mode: Mode): Mode {
+  if (mode.kind === "drawing") return startDrawing(mode.wallKind);
+  return mode.kind === "placing" ? startPlacing(mode.openingKind) : IDLE;
+}
 
 /** A dialog about the project. Never opens during a gesture. */
 export type Notice =
@@ -36,7 +45,10 @@ export interface EditorState {
   readonly view: View;
   /** True until the view is moved or zoomed. A fitted plan stays fitted when the window changes. */
   readonly fitted: boolean;
+  /** The selected walls. */
   readonly selection: readonly string[];
+  /** The selected door, window or plain opening. Never together with walls. */
+  readonly opening: string | undefined;
   readonly panel: Panel | undefined;
   readonly snap: boolean;
   /** Whether every size is shown, or only those of the selected wall. */
@@ -54,6 +66,7 @@ export interface EditorState {
 /** The plan to draw: the one of the gesture or size in progress, or the real one. */
 export function shownPlan({ mode, plan }: EditorState): Plan {
   if (mode.kind === "dragging" || mode.kind === "sizing" || mode.kind === "thickness") return mode.preview;
+  if (mode.kind === "placing") return mode.place?.preview ?? plan;
   return (mode.kind === "drawing" && mode.next?.preview) || plan;
 }
 
@@ -85,6 +98,7 @@ export class Editor {
       view: fit(plan, size),
       fitted: true,
       selection: [],
+      opening: undefined,
       panel: undefined,
       snap: true,
       allSizes: true,
@@ -124,8 +138,13 @@ export class Editor {
     this.#set({ view: fit(this.#state.plan, this.#state.size), fitted: true });
   }
 
+  /** Selects walls, or nothing. */
   select(selection: readonly string[]): void {
     this.#set({ selection });
+  }
+
+  selectOpening(opening: string): void {
+    if (this.#state.plan.openings.has(opening)) this.#set({ selection: [], opening });
   }
 
   toggleSnap(): void {
@@ -172,6 +191,34 @@ export class Editor {
   deleteWalls(): void {
     const { selection } = this.#state;
     if (selection.length > 0) this.#ask(call("delete-walls", { walls: [...selection] }));
+  }
+
+  deleteOpening(): void {
+    const { opening } = this.#state;
+    if (opening !== undefined) this.#ask(call("delete-openings", { openings: [opening] }));
+  }
+
+  /** Takes the tool that places a door, a window or a plain opening, or puts it back. */
+  togglePlacing(kind: OpeningKind): void {
+    const { mode } = this.#state;
+    if (mode.kind === "placing" && mode.openingKind === kind) this.cancel();
+    else this.#set({ mode: startPlacing(kind), selection: [] });
+  }
+
+  /** Shows the opening that a click would add. `freely` suspends the attraction to the middle. */
+  aimOpening(at: Point, { freely = false } = {}): void {
+    const { mode, view } = this.#state;
+    if (mode.kind !== "placing") return;
+    this.#set({ mode: aimOpening(this.session, mode, at, { within: this.#reach(freely), touching: PLACE_REACH / view.scale }) });
+  }
+
+  /** Adds the opening that is shown, selects it and ends the tool. Without one, it keeps the tool. */
+  placeOpening(): void {
+    const { mode } = this.#state;
+    if (mode.kind !== "placing" || !mode.place) return;
+    this.cancel();
+    this.session.run(mode.place.transaction);
+    this.selectOpening(mode.place.opening);
   }
 
   /** Takes a drawing tool, or puts it back. */
@@ -455,14 +502,18 @@ export class Editor {
 
   #followSession(): void {
     const { plan } = this.session;
-    const { mode: was } = this.#state;
-    // Undoing ends a chain of walls. The tool stays on.
-    const mode = was.kind === "drawing" ? startDrawing(was.wallKind) : IDLE;
-    this.#set({ mode, plan, selection: this.#state.selection.filter((wall) => plan.walls.has(wall)) });
+    const { mode: was, selection, opening } = this.#state;
+    this.#set({
+      mode: afterEdit(was),
+      plan,
+      selection: selection.filter((wall) => plan.walls.has(wall)),
+      opening: opening !== undefined && plan.openings.has(opening) ? opening : undefined,
+    });
   }
 
   #set(change: Partial<EditorState>): void {
-    const next = { ...this.#state, ...change };
+    // Selecting walls, or nothing, leaves the opening.
+    const next = { ...this.#state, ...(change.selection ? { opening: undefined } : {}), ...change };
     // The settings are those of a single wall.
     this.#state = next.panel === "wall" && next.selection.length !== 1 ? { ...next, panel: undefined } : next;
     for (const listener of this.#listeners) listener();

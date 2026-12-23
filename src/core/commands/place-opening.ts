@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withOpenings } from "../plan/computed";
 import { type Opening, type Plan, USUAL_SIZES, freeId, usualWidth } from "../plan/model";
 import { edgesOf, freeSpaces } from "../plan/openings";
 import { type Refusal, aboveFloor, alongWall, defineCommand, doorType, hinges, id, idInUse, openingKind, openingSize, opensTo, unknownElement } from "./command";
@@ -42,7 +43,7 @@ export const placeOpening = defineCommand({
     } else {
       opening = { ...base, kind };
     }
-    return { plan: { ...plan, openings: new Map(plan.openings).set(newOpening, opening) } };
+    return { plan: withOpenings(plan, new Map(plan.openings).set(newOpening, opening)) };
   },
 });
 

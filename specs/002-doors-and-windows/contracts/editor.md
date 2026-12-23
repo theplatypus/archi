@@ -49,7 +49,8 @@ a point and spaces are understood, and values are accepted to the millimetre.
   arrow for a sliding door, two thin lines for a window, and dashed edges for a plain opening.
 - **Sizes**: the selected or placed opening shows its width and its distance to each neighbour, also when Sizes is off.
   They go on the side a door doesn't open to, and inside the room for the others. They take the place of the size of
-  the wall on that side.
+  the wall on that side. A distance too short for its label shows it on a second line, further from the wall, so that it
+  can still be read next to a corner.
 - **Handles**: one at each edge of the selected opening. None while placing or typing a size.
 - **Guide**: a dashed line across the wall when the opening is attracted to the middle.
 - **Toolbar**: past the swing of a door, otherwise beside the sizes. When there is no room for it in the window, it goes
@@ -75,6 +76,8 @@ a point and spaces are understood, and values are accepted to the millimetre.
 | Splitting inside an opening | There is an opening here |
 | A typed size of an opening doesn't fit | No space. There is *n* cm in all |
 | A typed size is out of range | From 30 to 1 000 cm, or from 0 to 1 000 cm above the floor |
+
+While placing, the label by the pointer goes where it covers none of the sizes of the opening.
 
 The first five are shown by the pointer, or in the field when the size or thickness of a wall is typed. The last two are
 shown in the field. Sliding and widening an opening show no label, because they always stay at a possible place.

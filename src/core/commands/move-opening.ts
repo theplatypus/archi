@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withOpenings } from "../plan/computed";
 import { alongWall, defineCommand, id, onlyGiven, opensTo, unknownElement } from "./command";
 import { wrongFor } from "./place-opening";
 
@@ -18,6 +19,6 @@ export const moveOpening = defineCommand({
     const wrong = wrongFor(opening.kind, side);
     if (wrong) return wrong;
     const moved = { ...opening, ...onlyGiven(side), at, wall: wall ?? opening.wall };
-    return { plan: { ...plan, openings: new Map(plan.openings).set(openingId, moved) } };
+    return { plan: withOpenings(plan, new Map(plan.openings).set(openingId, moved)) };
   },
 });

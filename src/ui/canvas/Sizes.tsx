@@ -11,8 +11,9 @@ interface Size {
 export const AWAY = { inside: 18, outside: 22 };
 
 /** Leaves out what would be read twice: both sides of a wall that stands free, and equal opposite sides of a room. */
-function sizesOf(plan: Plan, selection: readonly string[], all: boolean): Size[] {
+function sizesOf(plan: Plan, selection: readonly string[], all: boolean, replaced: Face | undefined): Size[] {
   const { rooms, outside } = computed(plan);
+  const shown = (faces: readonly Face[]) => faces.filter((face) => face !== replaced);
   const isSelected = (face: Face) => selection.includes(face.wall);
   const isSecondSide = (face: Face, faces: readonly Face[]) =>
     face.side === "left" && faces.some((other) => other.wall === face.wall && other.side === "right");
@@ -30,12 +31,12 @@ function sizesOf(plan: Plan, selection: readonly string[], all: boolean): Size[]
     );
   };
   const sizes = [
-    ...rooms.flatMap(({ faces }) =>
+    ...rooms.map((room) => shown(room.faces)).flatMap((faces) =>
       faces
         .filter((face) => !isSecondSide(face, faces) && (isSelected(face) || !hasEqualOpposite(face, faces)))
         .map((face) => ({ face, away: AWAY.inside })),
     ),
-    ...outside.flatMap((faces) =>
+    ...outside.map(shown).flatMap((faces) =>
       faces.filter((face) => !isSecondSide(face, faces)).map((face) => ({ face, away: AWAY.outside })),
     ),
   ];
@@ -64,10 +65,12 @@ interface SizesProps {
   readonly all: boolean;
   /** A wall whose sizes are shown in another way. */
   readonly except?: string | undefined;
+  /** The one that the sizes of an opening take the place of. */
+  readonly replaced?: Face | undefined;
 }
 
-export function Sizes({ plan, view, selection, all, except }: SizesProps) {
-  const sizes = sizesOf(plan, selection, all).filter(({ face }) => face.wall !== except);
+export function Sizes({ plan, view, selection, all, except, replaced }: SizesProps) {
+  const sizes = sizesOf(plan, selection, all, replaced).filter(({ face }) => face.wall !== except);
   return sizes.map(({ face, away }) => (
     <SizeLine
       key={[face.wall, face.side, face.from, face.to, away].join(" ")}
@@ -91,12 +94,14 @@ interface SizeLineProps {
   readonly length: number;
   /** `chip` stands out on a coloured background. */
   readonly look: "plain" | "selected" | "chip";
+  /** Pixels to move the label along the line and away from the wall. */
+  readonly labelOff?: Point;
 }
 
 const TICK = 4;
 const write = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
 
-export function SizeLine({ from, to, away, name, length, look }: SizeLineProps) {
+export function SizeLine({ from, to, away, name, length, look, labelOff }: SizeLineProps) {
   const space = distance(from, to);
   const text = formatLength(length);
   const half = (text.length * 7.6 + 34) / 2;
@@ -111,13 +116,14 @@ export function SizeLine({ from, to, away, name, length, look }: SizeLineProps) 
   const line = isTight
     ? ""
     : `M${write(start)}L${write(add(middle, scale(direction, -half)))}M${write(add(middle, scale(direction, half)))}L${write(end)}`;
+  const label = labelOff ? add(middle, add(scale(direction, labelOff.x), scale(right, labelOff.y))) : middle;
   let degrees = (Math.atan2(direction.y, direction.x) * 180) / Math.PI;
   // Never upside down.
   if (degrees > 90.01 || degrees <= -89.99) degrees += 180;
   return (
     <g className={look === "plain" ? "size" : `size ${look}`} {...(name && sizeAttributes(name))}>
       <path d={line + tick(start) + tick(end)} />
-      <g transform={`translate(${write(middle)}) rotate(${degrees.toFixed(2)})`}>
+      <g transform={`translate(${write(label)}) rotate(${degrees.toFixed(2)})`}>
         <rect x={-half} y={-11} width={half * 2} height={22} rx={4} />
         <text>
           {text}

@@ -414,6 +414,62 @@ input:focus-visible {
   vector-effect: non-scaling-stroke;
 }
 
+.opening path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.opening.selected path {
+  stroke: var(--mark);
+}
+
+.opening .hole,
+.opening.selected .hole {
+  fill: var(--sheet);
+  stroke: none;
+}
+
+/* Covers the edge of the wall, so that no line shows across the opening. */
+.opening .hole-edges,
+.opening.selected .hole-edges {
+  stroke: var(--sheet);
+  stroke-width: 2.6;
+}
+
+.opening .leaf {
+  stroke-width: 3;
+}
+
+.opening .arc,
+.opening .dashed {
+  stroke-width: 1;
+}
+
+.opening .glass {
+  stroke-width: 1.2;
+}
+
+.opening .dashed {
+  stroke-dasharray: 4 3;
+}
+
+/* Easier to catch than the opening alone. Tools work on the wall under it. */
+.opening .opening-grip,
+.opening.selected .opening-grip {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 8;
+  cursor: pointer;
+  pointer-events: all;
+}
+
+.canvas.aiming .opening .opening-grip {
+  pointer-events: none;
+}
+
 .handle circle {
   fill: transparent;
   cursor: grab;
@@ -574,6 +630,7 @@ input:focus-visible {
 
 .size.chip,
 .size.chip rect,
+.opening-size rect,
 .cut {
   pointer-events: none;
 }
@@ -595,7 +652,7 @@ input:focus-visible {
   cursor: crosshair !important;
 }
 
-.wall-toolbar {
+.selection-toolbar {
   display: flex;
   padding: 4px;
 }

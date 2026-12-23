@@ -78,19 +78,19 @@ before.
 
 ### Tests
 
-- [ ] T019 [P] [US1] Write tests in `tests/editor/placing.test.ts`: whole centimetres, attraction to the middle, Snap off and Alt, side and hinges, no wall, no space, a locked wall, Escape, and selection after the click
-- [ ] T020 [P] [US1] Write `tests/e2e/openings.spec.ts` with real pointer gestures for the seven acceptance scenarios, and check that no dialog opens (SC-003)
+- [X] T019 [P] [US1] Write tests in `tests/editor/placing.test.ts`: whole centimetres, attraction to the middle, Snap off and Alt, side and hinges, no wall, no space, a locked wall, Escape, and selection after the click
+- [X] T020 [P] [US1] Write `tests/e2e/openings.spec.ts` with real pointer gestures for the seven acceptance scenarios, and check that no dialog opens (SC-003)
 
 ### Implementation
 
-- [ ] T021 [US1] Find where an opening lands, and its guide, in `src/editor/snapping.ts` (FR-013)
-- [ ] T022 [US1] Implement the Placing mode in `src/editor/openings.ts`, with the distances in pixels of `contracts/editor.md` (FR-003, FR-004, FR-006)
-- [ ] T023 [US1] Hold one selected opening beside the selected walls in `src/editor/store.ts`, take and leave the tool, place, select and delete (FR-005, FR-007, FR-029, FR-035), and delete it with the keyboard in `src/editor/shortcuts.ts`
-- [ ] T024 [P] [US1] Draw a single door with its swing, a window and a plain opening over the walls in `src/ui/canvas/Openings.tsx` (FR-021)
-- [ ] T025 [P] [US1] Show the width and the distances of the selected or placed opening in `src/ui/canvas/OpeningMarks.tsx`, also when Sizes is off, and leave out the size they replace in `src/ui/canvas/Sizes.tsx` (FR-003)
-- [ ] T026 [US1] Add the openings and their sizes to `src/ui/canvas/Canvas.tsx`, follow the pointer with the tool and select an opening with a click in `src/ui/canvas/useGestures.ts`, and show the labels of `contracts/editor.md` and the guide in `src/ui/canvas/GestureHints.tsx` (FR-006, FR-013)
-- [ ] T027 [P] [US1] Add Door, Window and Opening with their icons to `src/ui/panel/BuildPanel.tsx` and `src/ui/Icon.tsx`, and hide the panel while placing in small windows (FR-034)
-- [ ] T028 [US1] Build the opening toolbar with Delete in `src/ui/selection/OpeningToolbar.tsx`, placed as in `contracts/editor.md`, and add it to `src/ui/App.tsx` (FR-007, FR-034)
+- [X] T021 [US1] Find where an opening lands, and its guide, in `src/editor/snapping.ts` (FR-013)
+- [X] T022 [US1] Implement the Placing mode in `src/editor/openings.ts`, with the distances in pixels of `contracts/editor.md` (FR-003, FR-004, FR-006)
+- [X] T023 [US1] Hold one selected opening beside the selected walls in `src/editor/store.ts`, take and leave the tool, place, select and delete (FR-005, FR-007, FR-029, FR-035), and delete it with the keyboard in `src/editor/shortcuts.ts`
+- [X] T024 [P] [US1] Draw a single door with its swing, a window and a plain opening over the walls in `src/ui/canvas/Openings.tsx` (FR-021)
+- [X] T025 [P] [US1] Show the width and the distances of the selected or placed opening in `src/ui/canvas/OpeningMarks.tsx`, also when Sizes is off, and leave out the size they replace in `src/ui/canvas/Sizes.tsx` (FR-003)
+- [X] T026 [US1] Add the openings and their sizes to `src/ui/canvas/Canvas.tsx`, follow the pointer with the tool and select an opening with a click in `src/ui/canvas/useGestures.ts`, and show the labels of `contracts/editor.md` and the guide in `src/ui/canvas/GestureHints.tsx` (FR-006, FR-013)
+- [X] T027 [P] [US1] Add Door, Window and Opening with their icons to `src/ui/panel/BuildPanel.tsx` and `src/ui/Icon.tsx`, and hide the panel while placing in small windows (FR-034)
+- [X] T028 [US1] Build the opening toolbar with Delete in `src/ui/selection/OpeningToolbar.tsx`, placed as in `contracts/editor.md`, and add it to `src/ui/App.tsx` (FR-007, FR-034)
 
 **Checkpoint**: Doors and windows can be placed and deleted. This is the smallest version worth trying.
 

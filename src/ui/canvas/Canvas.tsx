@@ -1,6 +1,7 @@
 // The plan, seen from above.
 import { useRef } from "react";
 import { computed } from "../../core";
+import { replacedFace } from "../../editor/openings";
 import { lockInTheWay, shownPlan } from "../../editor/store";
 import type { View } from "../../editor/view";
 import { useEditorState } from "../useEditor";
@@ -8,6 +9,8 @@ import { DrawingPreview } from "./DrawingPreview";
 import { GestureMarks } from "./GestureHints";
 import { Handles } from "./Handles";
 import { Locks } from "./Locks";
+import { OpeningMarks } from "./OpeningMarks";
+import { Openings } from "./Openings";
 import { RoomLabel } from "./RoomLabel";
 import { Sizes } from "./Sizes";
 import { SplitPreview } from "./SplitPreview";
@@ -25,7 +28,9 @@ export function Canvas() {
   const lit = useEditorState(lockInTheWay);
   const cut = mode.kind === "splitting" ? mode.cut : undefined;
   const drawn = mode.kind === "drawing" ? mode.next?.wall : undefined;
-  const isAiming = mode.kind === "splitting" || mode.kind === "drawing";
+  const selectedOpening = useEditorState((state) => state.opening);
+  const opening = plan.openings.get((mode.kind === "placing" ? mode.place?.opening : selectedOpening) ?? "");
+  const isAiming = mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing";
   const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness";
   const { rooms } = computed(plan);
   const { cursor, handlers } = useGestures();
@@ -45,11 +50,20 @@ export function Canvas() {
           <path key={i} className="floor" d={pathOf(room.outline)} />
         ))}
         <Walls plan={plan} selection={drawn === undefined ? selection : [drawn]} />
+        <Openings plan={plan} selected={opening?.id} />
       </g>
       {rooms.map((room, i) => (
         <RoomLabel key={i} room={room} view={view} naming={mode.kind === "naming" ? mode.at : undefined} />
       ))}
-      <Sizes plan={plan} view={view} selection={selection} all={allSizes} except={cut?.wall ?? drawn} />
+      <Sizes
+        plan={plan}
+        view={view}
+        selection={selection}
+        all={allSizes}
+        except={cut?.wall ?? drawn}
+        replaced={opening && replacedFace(plan, opening)}
+      />
+      {opening && <OpeningMarks plan={plan} opening={opening} view={view} />}
       <Locks plan={plan} view={view} lit={lit} />
       {cut && <SplitPreview cut={cut} view={view} />}
       <GestureMarks view={view} />

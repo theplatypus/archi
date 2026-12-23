@@ -1,0 +1,272 @@
+// The acceptance scenarios of doors and windows, with real pointer gestures.
+import { type Page, expect, test } from "@playwright/test";
+import { openRoom } from "./plan-on-screen";
+
+async function open(page: Page) {
+  const room = await openRoom(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const tool = (name: "Door" | "Window" | "Opening") => page.getByRole("button", { name: new RegExp(`^${name}`) });
+  const click = async (x: number, y: number) => {
+    await room.grab(x, y);
+    await room.drop();
+  };
+  const take = async (name: "Door" | "Window" | "Opening") => {
+    if ((await page.locator(".panel").count()) === 0) await button("Build").click();
+    await tool(name).click();
+  };
+  return {
+    ...room,
+    button,
+    tool,
+    click,
+    take,
+    place: async (name: "Door" | "Window" | "Opening", x: number, y: number) => {
+      await take(name);
+      await room.move(x, y);
+      await click(x, y);
+    },
+    openings: page.locator(".opening"),
+    chosen: page.locator(".opening.selected"),
+    leaf: page.locator(".opening .leaf"),
+    /** Its distance to one neighbour, its width, and its distance to the other, in centimetres. */
+    marks: async () => (await page.locator(".opening-size text").allTextContents()).map((text) => Number.parseFloat(text.replace("\u202f", ""))),
+    hint: page.locator(".hint"),
+    toolbar: page.getByRole("toolbar", { name: /^Selected (door|window|opening)$/ }),
+  };
+}
+
+const INSIDE_TOP = 100;
+const IN_TOP = -150;
+
+test("1. pointing at a wall shows a door of 90 cm, with its distance to each neighbour", async ({ page }) => {
+  const room = await open(page);
+  await room.take("Door");
+  await expect(room.tool("Door")).toHaveAttribute("aria-pressed", "true");
+  await room.move(3_000, INSIDE_TOP);
+  await expect(room.chosen).toHaveCount(1);
+  await expect(room.hint).toHaveText("Click to place. Esc to cancel");
+  const [before = 0, width, after = 0] = await room.marks();
+  expect(width).toBe(90);
+  expect(before + after).toBe(910);
+  // The pointer lands on a pixel, not exactly on 300 cm.
+  expect(Math.abs(before - 255)).toBeLessThan(3);
+  // Nothing has changed yet.
+  await expect(room.undo).toBeDisabled();
+});
+
+test("2. the door opens to the pointer, with its hinges by the nearest neighbour", async ({ page }) => {
+  const room = await open(page);
+  await room.take("Door");
+  const floor = await page.locator(".floor").boundingBox();
+  const topWall = floor?.y ?? 0;
+  /** Which side of the door's middle its leaf is on, and whether it is under the wall. */
+  const swing = async () => {
+    const [leaf, hole] = [await room.leaf.boundingBox(), await page.locator(".opening .hole").boundingBox()];
+    if (!leaf || !hole) throw new Error("There is no door.");
+    return { atLeft: leaf.x + leaf.width / 2 < hole.x + hole.width / 2, isInside: leaf.y + leaf.height / 2 > topWall };
+  };
+  await room.move(2_000, INSIDE_TOP);
+  expect(await swing()).toEqual({ atLeft: true, isInside: true });
+  await room.move(2_000, -400);
+  expect(await swing()).toEqual({ atLeft: true, isInside: false });
+  await room.move(8_000, -400);
+  expect(await swing()).toEqual({ atLeft: false, isInside: false });
+  await room.move(8_000, INSIDE_TOP);
+  expect(await swing()).toEqual({ atLeft: false, isInside: true });
+});
+
+test("3. a click places it, selects it and ends the tool, and one undo removes it", async ({ page }) => {
+  const room = await open(page);
+  for (const [name, x] of [["Door", 2_000], ["Window", 5_000], ["Opening", 8_000]] as const) {
+    await room.place(name, x, INSIDE_TOP);
+    await expect(room.tool(name)).toHaveAttribute("aria-pressed", "false");
+    await expect(room.hint).toHaveCount(0);
+    await expect(room.chosen).toHaveCount(1);
+    await expect(page.getByRole("toolbar", { name: `Selected ${name.toLowerCase()}` })).toBeVisible();
+  }
+  await expect(room.openings).toHaveCount(3);
+  await expect(room.total).toHaveText("80.0 m²");
+  for (const left of [2, 1, 0]) {
+    await room.undo.click();
+    await expect(room.openings).toHaveCount(left);
+  }
+  await expect(room.undo).toBeDisabled();
+  room.expectNoSurprise();
+});
+
+test("4. away from walls, it asks for a wall and a click adds nothing", async ({ page }) => {
+  const room = await open(page);
+  await room.take("Door");
+  await room.click(5_000, 4_000);
+  await expect(room.hint).toHaveText("Point at a wall");
+  await expect(room.openings).toHaveCount(0);
+  await expect(room.undo).toBeDisabled();
+  // Still there for the next try.
+  await expect(room.tool("Door")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("5. on a wall without space, it says so and a click adds nothing", async ({ page }) => {
+  const room = await open(page);
+  await room.button("Build").click();
+  await page.getByRole("button", { name: "Partition" }).click();
+  // Between two partitions, 60 cm of the first one's length.
+  await room.click(4_000, 4_000);
+  await room.click(4_600, 4_000);
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Escape");
+  for (const [name, reason] of [["Door", "a door"], ["Window", "a window"], ["Opening", "an opening"]] as const) {
+    await room.tool(name).click();
+    await room.move(4_300, 4_000);
+    await room.click(4_300, 4_000);
+    await expect(room.reason).toHaveText(`No space for ${reason} here`);
+    await expect(room.openings).toHaveCount(0);
+  }
+  room.expectNoSurprise();
+});
+
+test("6. Escape ends the tool and changes nothing", async ({ page }) => {
+  const room = await open(page);
+  const before = await room.walls();
+  await room.take("Window");
+  await room.move(3_000, IN_TOP);
+  await expect(room.openings).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(room.openings).toHaveCount(0);
+  await expect(room.hint).toHaveCount(0);
+  await expect(room.tool("Window")).toHaveAttribute("aria-pressed", "false");
+  expect(await room.walls()).toEqual(before);
+  await expect(room.undo).toBeDisabled();
+});
+
+for (const [way, remove] of [
+  ["the button", (page: Page) => page.getByRole("button", { name: "Delete", exact: true }).click()],
+  ["the keyboard", (page: Page) => page.keyboard.press("Delete")],
+] as const) {
+  test(`7. ${way} deletes the selected opening without a question, and one undo brings it back`, async ({ page }) => {
+    const room = await open(page);
+    await room.place("Window", 3_000, IN_TOP);
+    await room.click(5_000, 4_000);
+    await expect(room.chosen).toHaveCount(0);
+    await room.click(3_000, IN_TOP);
+    await expect(room.chosen).toHaveCount(1);
+    await expect(room.selected).toHaveCount(0);
+    await remove(page);
+    await expect(room.openings).toHaveCount(0);
+    await expect(room.toolbar).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await room.undo.click();
+    await expect(room.openings).toHaveCount(1);
+    room.expectNoSurprise();
+  });
+}
+
+test("the selected opening shows its sizes without the others, and they replace that of the wall on that side", async ({ page }) => {
+  const room = await open(page);
+  await room.place("Window", 3_000, INSIDE_TOP);
+  // The inside of the top wall gives way, and the equal one below stays.
+  const sizes = await room.sizes();
+  expect(sizes.filter((size) => size === "1000 cm")).toHaveLength(1);
+  expect(sizes.filter((size) => size === "1060 cm")).toHaveLength(2);
+  await room.button("Sizes").click();
+  await expect(page.locator(".size")).toHaveCount(3);
+  expect(await room.marks()).toHaveLength(3);
+  // On the bottom wall, the equal one above appears instead of the one that is replaced.
+  await room.button("Sizes").click();
+  await room.place("Window", 3_000, 7_900);
+  expect((await room.sizes()).filter((size) => size === "1000 cm")).toHaveLength(1);
+});
+
+test("walls and openings are never selected together", async ({ page }) => {
+  const room = await open(page);
+  await room.place("Door", 3_000, INSIDE_TOP);
+  await room.click(8_000, IN_TOP);
+  await expect(room.chosen).toHaveCount(0);
+  await expect(room.selected).toHaveCount(1);
+  await expect(page.getByRole("toolbar", { name: "Selected wall" })).toBeVisible();
+  await room.click(3_000, IN_TOP);
+  await expect(room.selected).toHaveCount(0);
+  await expect(room.toolbar).toBeVisible();
+});
+
+test("the toolbar stays clear of the opening, its sizes, the panel and the bars", async ({ page }) => {
+  const room = await open(page);
+  for (const [name, x, y] of [
+    ["Door", 5_000, 100], ["Door", 5_000, -400], ["Door", 5_000, 7_900], ["Door", 5_000, 8_400],
+    ["Door", 100, 4_000], ["Door", -400, 4_000], ["Door", 9_900, 4_000], ["Door", 10_400, 4_000],
+    ["Window", 5_000, -150], ["Window", 5_000, 8_150], ["Window", -150, 4_000], ["Window", 10_150, 4_000],
+  ] as const) {
+    await room.place(name, x, y);
+    const bar = await room.toolbar.boundingBox();
+    if (!bar) throw new Error("There is no toolbar.");
+    const others = page.locator(".opening .leaf, .opening .hole, .opening-size text, .panel, .top-bar, .view-bar, .rail");
+    for (const other of await others.all()) {
+      const box = await other.boundingBox();
+      if (!box) throw new Error("Not on screen.");
+      const apart = box.x >= bar.x + bar.width || bar.x >= box.x + box.width || box.y >= bar.y + bar.height || bar.y >= box.y + box.height;
+      expect(apart, `${name} at ${x}, ${y}: covers ${await other.getAttribute("class")} ${await other.textContent()}`).toBe(true);
+    }
+    await page.keyboard.press("Delete");
+  }
+});
+
+test("next to a corner or another opening, every size can be read", async ({ page }) => {
+  const room = await open(page);
+  for (const [name, x, y] of [
+    ["Door", 550, 100], ["Door", 9_450, 8_400], ["Door", 100, 600], ["Door", 10_400, 7_350],
+    ["Window", 700, 100], ["Window", 9_250, 7_900], ["Window", 100, 800], ["Window", 9_900, 7_200],
+  ] as const) {
+    await room.place(name, x, y);
+    const sizes = await page.locator(".opening-size text").all();
+    expect(sizes).toHaveLength(3);
+    const boxes = await Promise.all(sizes.map(async (size) => size.boundingBox()));
+    const floor = await page.locator(".floor").boundingBox();
+    if (!floor) throw new Error("There is no floor.");
+    boxes.forEach((a, i) => {
+      for (const b of boxes.slice(i + 1)) {
+        if (!a || !b) throw new Error("No size.");
+        const apart = a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
+        expect(apart, `sizes of a ${name} at ${x}, ${y}`).toBe(true);
+      }
+      // Inside the room, not over the wall at the corner.
+      if (!a || name === "Door") return;
+      expect(a.x).toBeGreaterThanOrEqual(floor.x - 1);
+      expect(a.y).toBeGreaterThanOrEqual(floor.y - 1);
+      expect(a.x + a.width).toBeLessThanOrEqual(floor.x + floor.width + 1);
+      expect(a.y + a.height).toBeLessThanOrEqual(floor.y + floor.height + 1);
+    });
+    const [bar, last] = [await room.toolbar.boundingBox(), boxes[2]];
+    if (!bar || !last) throw new Error("Not on screen.");
+    expect(bar.x >= last.x + last.width || last.x >= bar.x + bar.width || bar.y >= last.y + last.height || last.y >= bar.y + bar.height).toBe(true);
+    await page.keyboard.press("Delete");
+  }
+});
+
+test("the words by the pointer never cover a size", async ({ page }) => {
+  const room = await open(page);
+  for (const name of ["Door", "Window"] as const) {
+    await room.take(name);
+    for (const [x, y] of [[3_000, 100], [3_000, -200], [7_000, 8_200], [7_000, 7_900], [-200, 3_000], [100, 3_000], [10_200, 5_000], [9_900, 5_000], [700, 100], [100, 7_300]] as const) {
+      await room.move(x, y);
+      await expect(room.openings).toHaveCount(1);
+      const hint = await room.hint.boundingBox();
+      if (!hint) throw new Error("No words by the pointer.");
+      for (const size of await page.locator(".opening-size text").all()) {
+        const box = await size.boundingBox();
+        if (!box) throw new Error("No size.");
+        const apart = box.x >= hint.x + hint.width || hint.x >= box.x + box.width || box.y >= hint.y + hint.height || hint.y >= box.y + box.height;
+        expect(apart, `${name}: ${await size.textContent()} with the pointer at ${x}, ${y}`).toBe(true);
+      }
+    }
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("in a small window, the panel makes room while placing, and comes back", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 620 });
+  const room = await open(page);
+  await room.take("Door");
+  await expect(page.locator(".panel")).toHaveCount(0);
+  await room.move(5_000, IN_TOP);
+  await room.click(5_000, IN_TOP);
+  await expect(room.openings).toHaveCount(1);
+  await expect(page.locator(".panel")).toHaveCount(1);
+});

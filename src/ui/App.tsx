@@ -8,6 +8,7 @@ import { Rail } from "./rail/Rail";
 import { Canvas } from "./canvas/Canvas";
 import { PointerHint } from "./canvas/GestureHints";
 import { NameField } from "./canvas/RoomLabel";
+import { OpeningToolbar } from "./selection/OpeningToolbar";
 import { SizeField } from "./selection/SizeField";
 import { WallToolbar } from "./selection/WallToolbar";
 import { ProjectDialogs } from "./top-bar/ProjectDialogs";
@@ -44,6 +45,7 @@ export function App({ editor }: { editor: Editor }) {
       <ViewBar />
       <Scale />
       <WallToolbar />
+      <OpeningToolbar />
       <SizeField />
       <NameField />
       <PointerHint />

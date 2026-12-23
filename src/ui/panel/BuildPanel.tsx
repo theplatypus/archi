@@ -1,4 +1,4 @@
-import { THICKNESS, formatLength } from "../../core";
+import { THICKNESS, USUAL_SIZES, formatLength } from "../../core";
 import { Icon } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
 import { Panel } from "./Panel";
@@ -8,21 +8,28 @@ const TOOLS = [
   { kind: "partition", name: "Partition" },
 ] as const;
 
+const OPENINGS = [
+  { kind: "door", name: "Door" },
+  { kind: "window", name: "Window" },
+  { kind: "plain", name: "Opening" },
+] as const;
+
 const SHAPES = [
   { shape: "rectangle", name: "Rectangle" },
   { shape: "l-shape", name: "L-shape" },
   { shape: "blank", name: "Blank" },
 ] as const;
 
-/** Up to this width, the panel gives its place to the plan while drawing. */
+/** Up to this width, the panel gives its place to the plan while drawing or placing. */
 const NARROW = 1_100;
 
 export function BuildPanel() {
   const editor = useEditor();
   const isOpen = useEditorState((state) => state.panel === "build");
   const drawn = useEditorState((state) => (state.mode.kind === "drawing" ? state.mode.wallKind : undefined));
+  const placed = useEditorState((state) => (state.mode.kind === "placing" ? state.mode.openingKind : undefined));
   const isNarrow = useEditorState((state) => state.size.width <= NARROW);
-  if (!isOpen || (drawn && isNarrow)) return null;
+  if (!isOpen || ((drawn ?? placed) && isNarrow)) return null;
   return (
     <Panel title="Build" onClose={() => editor.toggleBuild()}>
       {TOOLS.map(({ kind, name }) => (
@@ -30,6 +37,13 @@ export function BuildPanel() {
           <Icon name={kind} />
           {name}
           <small>{formatLength(THICKNESS[kind])} cm</small>
+        </button>
+      ))}
+      {OPENINGS.map(({ kind, name }) => (
+        <button key={kind} type="button" className="choice" aria-pressed={placed === kind} onClick={() => editor.togglePlacing(kind)}>
+          <Icon name={kind} />
+          {name}
+          <small>{formatLength(USUAL_SIZES[kind].width)} cm</small>
         </button>
       ))}
       <h3 id="start-again">Start again from</h3>

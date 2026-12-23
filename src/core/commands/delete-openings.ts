@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withOpenings } from "../plan/computed";
 import { defineCommand, id, unknownElement } from "./command";
 
 export const deleteOpenings = defineCommand({
@@ -13,6 +14,6 @@ export const deleteOpenings = defineCommand({
       if (!plan.openings.has(openingId)) return unknownElement("opening", openingId);
       openings.delete(openingId);
     }
-    return { plan: { ...plan, openings } };
+    return { plan: withOpenings(plan, openings) };
   },
 });
