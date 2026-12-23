@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { type Plan, Session } from "../../src/core";
+import { type Plan, Session, computed } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
 import type { Grip } from "../../src/editor/modes";
 import { press } from "../../src/editor/shortcuts";
@@ -192,5 +192,49 @@ describe("keys", () => {
     editor.select([LEFT]);
     press(editor, key("Escape"));
     expect(editor.getState().selection).toEqual([]);
+  });
+});
+
+describe("dragging a free end", () => {
+  const hanging = withWall(rectangle, "q", [4_000, 0, TOP], [4_000, 5_000], { kind: "partition", thickness: 70 });
+
+  test("onto a wall attaches it, as one step to undo", () => {
+    const editor = open(hanging);
+    editor.grab(corner("q-b"), { x: 4_000, y: 5_000 });
+    editor.dragTo({ x: 4_030, y: 6_500 });
+    expect(shown(editor, "q-b")).toEqual([4_000, 6_500]);
+    editor.dragTo({ x: 4_030, y: 8_090 });
+    expect(shown(editor, "q-b")).toEqual([4_000, 8_000]);
+    expect(computed(shownPlan(editor.getState())).rooms).toHaveLength(2);
+    editor.drop();
+    expect(editor.getState().plan.corners.get("q-b")?.attachedTo).toBe("w3");
+    editor.undo();
+    expect(editor.getState().plan).toBe(hanging);
+  });
+
+  test("onto a corner joins it, and coming back lets it go", () => {
+    const editor = open(hanging);
+    editor.select(["q"]);
+    editor.grab(corner("q-b"), { x: 4_000, y: 5_000 });
+    editor.dragTo({ x: 9_950, y: 7_960 });
+    expect(mode(editor)).toMatchObject({ corner: "c3" });
+    expect(shownPlan(editor.getState()).corners.has("q-b")).toBe(false);
+    editor.dragTo({ x: 6_000, y: 5_000 });
+    expect(mode(editor)).toMatchObject({ corner: "q-b" });
+    expect(shown(editor, "q-b")).toEqual([6_000, 5_000]);
+    editor.dragTo({ x: 9_950, y: 7_960 });
+    editor.drop();
+    expect(editor.getState().plan.walls.get("q")).toMatchObject({ start: "q-a", end: "c3" });
+    expect(editor.getState().selection).toEqual(["q"]);
+  });
+
+  test("a join that isn't possible says why and stops before it", () => {
+    const editor = open(withWall(partitioned(), "s", [0, 5_000, LEFT], [2_000, 5_000], { kind: "partition", thickness: 70 }));
+    editor.grab(corner("s-b"), { x: 2_000, y: 5_000 });
+    editor.dragTo({ x: 10_050, y: 5_000 });
+    expect(mode(editor).reason).toBe("Walls can't cross");
+    const [x = 0] = shown(editor, "s-b");
+    expect(x).toBeGreaterThan(3_900);
+    expect(x).toBeLessThan(4_000);
   });
 });

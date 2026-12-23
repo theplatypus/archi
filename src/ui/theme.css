@@ -252,7 +252,7 @@ input:focus-visible {
   top: 76px;
   left: 106px;
   width: 228px;
-  padding: 14px 14px 8px;
+  padding: 14px;
 }
 
 .panel header {
@@ -294,6 +294,34 @@ input:focus-visible {
   margin-left: auto;
   color: var(--muted);
   font-size: 12px;
+}
+
+.panel h3 {
+  margin: 16px 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.shapes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.shapes button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  font-size: 12px;
+}
+
+.shapes button:hover {
+  border-color: var(--ink);
 }
 
 /* View bar */

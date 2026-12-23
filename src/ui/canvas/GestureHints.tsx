@@ -1,5 +1,5 @@
 // What helps during a gesture: the angle at the corner, the lines that attract, and a few words by the pointer.
-import { type Plan, type Point, add, angleAt, computed, scale } from "../../core";
+import { type Angle, type Plan, type Point, add, angleAt, computed, scale } from "../../core";
 import type { Drawing } from "../../editor/drawing";
 import type { Dragging, Splitting } from "../../editor/modes";
 import type { Guide } from "../../editor/snapping";
@@ -17,7 +17,9 @@ export function GestureMarks({ view }: { view: View }) {
       {mode.guides.map((guide, i) => (
         <GuideLine key={i} guide={guide} view={view} />
       ))}
-      {mode.kind === "dragging" && mode.grip.kind === "corner" && <AngleMark plan={mode.preview} corner={mode.grip.id} view={view} />}
+      {mode.kind === "dragging" && mode.corner !== undefined && (
+        <AngleMark plan={mode.preview} corner={mode.corner} angle={angleAt(mode.preview, mode.corner)} view={view} />
+      )}
     </>
   );
 }
@@ -30,8 +32,14 @@ function GuideLine({ guide: { through, direction }, view }: { guide: Guide; view
 
 const RADIUS = 40;
 
-function AngleMark({ plan, corner, view }: { plan: Plan; corner: string; view: View }) {
-  const angle = angleAt(plan, corner);
+interface AngleMarkProps {
+  readonly plan: Plan;
+  readonly corner: string;
+  readonly angle: Angle | undefined;
+  readonly view: View;
+}
+
+export function AngleMark({ plan, corner, angle, view }: AngleMarkProps) {
   const joint = computed(plan).joints.get(corner);
   if (!angle || !joint) return null;
   const centre = toScreen(view, joint.middle);
@@ -51,8 +59,10 @@ function AngleMark({ plan, corner, view }: { plan: Plan; corner: string; view: V
 
 function helpFor(mode: Dragging | Splitting | Drawing): string | undefined {
   if (mode.kind === "splitting") return mode.cut ? "Click to split. Esc to cancel" : "Point at a wall to split it";
-  if (mode.kind === "drawing") return mode.start ? "Click to finish. Esc to cancel" : "Click to start";
-  return undefined;
+  if (mode.kind === "dragging") return undefined;
+  if (!mode.start) return "Click to start";
+  if (mode.typed === "") return "Click, or type a length. Esc to stop";
+  return mode.next ? `${mode.typed} cm, press Enter` : `${mode.typed} cm. Point where the wall goes`;
 }
 
 /** A few words by the pointer: why the plan stops following, or what the tool expects. */
@@ -61,7 +71,8 @@ export function PointerHint() {
   const view = useEditorState((state) => state.view);
   const { width } = useEditorState((state) => state.size);
   if ((mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing") || !mode.pointer) return null;
-  const text = mode.reason ?? helpFor(mode);
+  const typed = mode.kind === "drawing" && mode.typed !== "" ? `${mode.typed} cm. ` : "";
+  const text = mode.reason ? typed + mode.reason : helpFor(mode);
   if (text === undefined) return null;
   const { x, y } = toScreen(view, mode.pointer);
   // Further away with a tool, to leave the lengths beside the wall readable.

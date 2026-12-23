@@ -1,7 +1,7 @@
 // What a command is. See contracts/commands.md.
 import { z } from "zod";
 import { ID_PATTERN, LIMITS, type Plan } from "../plan/model";
-import type { REASONS } from "../plan/rules";
+import { REASONS } from "../plan/rules";
 
 export type Capability = "read" | "edit" | "lock" | "delete" | "replace";
 
@@ -45,6 +45,10 @@ export const position = z.number().min(-LIMITS.position.max).max(LIMITS.position
 
 export const idInUse = (name: string): { readonly refusal: Refusal } => ({
   refusal: { code: "invalid-input", message: `The id ${name} is already in use.`, issues: [`${name} is already in use`] },
+});
+
+export const impossible = (reason: keyof typeof REASONS, wall: string): { readonly refusal: Refusal } => ({
+  refusal: { code: "impossible", message: `${REASONS[reason]}.`, reason, wall },
 });
 
 export const unknownElement = (kind: "wall" | "corner", name: string): { readonly refusal: Refusal } => ({

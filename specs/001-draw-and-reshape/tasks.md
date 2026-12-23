@@ -206,17 +206,17 @@ The look and gestures come from the approved mockup in `design/`. Its code isn't
 
 ### Tests
 
-- [ ] T068 [P] [US6] Write tests in `tests/core/attach-end.test.ts` for joining a free end to a corner and along a wall, and for refused joins
-- [ ] T069 [P] [US6] Write `tests/e2e/draw.spec.ts` for the six acceptance scenarios
+- [X] T068 [P] [US6] Write tests in `tests/core/attach-end.test.ts` for joining a free end to a corner and along a wall, and for refused joins
+- [X] T069 [P] [US6] Write `tests/e2e/draw.spec.ts` for the six acceptance scenarios
 
 ### Implementation
 
-- [ ] T070 [P] [US6] Add `attach-end` in `src/core/commands/attach-end.ts` (FR-008)
-- [ ] T071 [US6] Add right and 45° angles, corners and walls to `src/editor/snapping.ts` (FR-014)
-- [ ] T072 [US6] Extend the Drawing mode in `src/editor/drawing.ts` with chains, typed lengths, closing a room, undo and Escape (FR-003, FR-005, FR-029)
-- [ ] T073 [US6] Attach free ends when dragging in `src/editor/modes.ts` (FR-008)
-- [ ] T074 [US6] Show the length, the angle and the refusal while drawing in `src/ui/canvas/DrawingPreview.tsx` (FR-004)
-- [ ] T075 [US6] Add the Wall tool and Rectangle, L-shape and Blank to `src/ui/panel/BuildPanel.tsx`, and hide the panel while drawing in small windows (FR-002, FR-003)
+- [X] T070 [P] [US6] Add `attach-end` in `src/core/commands/attach-end.ts` (FR-008)
+- [X] T071 [US6] Add right and 45° angles, corners and walls to `src/editor/snapping.ts` (FR-014)
+- [X] T072 [US6] Extend the Drawing mode in `src/editor/drawing.ts` with chains, typed lengths, closing a room, undo and Escape (FR-003, FR-005, FR-029)
+- [X] T073 [US6] Attach free ends when dragging in `src/editor/modes.ts` (FR-008)
+- [X] T074 [US6] Show the length, the angle and the refusal while drawing in `src/ui/canvas/DrawingPreview.tsx` (FR-004)
+- [X] T075 [US6] Add the Wall tool and Rectangle, L-shape and Blank to `src/ui/panel/BuildPanel.tsx`, and hide the panel while drawing in small windows (FR-002, FR-003)
 
 **Checkpoint**: Any outline can be drawn from nothing.
 

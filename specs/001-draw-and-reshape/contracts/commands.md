@@ -27,7 +27,7 @@ millimetres.
 | `add-wall` | edit | Two ends, kind, thickness | One more wall | FR-003, FR-005, FR-006 |
 | `move-wall` | edit | Wall, distance sideways | Neighbours stretch. A neighbour in line gives a connecting wall | FR-007, FR-009, FR-011 |
 | `move-corner` | edit | Corner, position | An attached corner stays on its wall | FR-008, FR-009 |
-| `attach-end` | edit | Free corner, corner or place along a wall | The end is joined | FR-008 |
+| `attach-end` | edit | Free corner, corner or place along a wall | The end is joined. Joining a corner removes the free one. Refused when the corner has several walls or is attached already | FR-008 |
 | `set-size` | edit | Wall, side, from and to as `describe-plan` lists them, length, end that moves, keep the angles | The size reads the length to within 0.01 mm | FR-021 |
 | `split-wall` | edit | Wall, distance from its start | Two walls in line, unlocked | FR-010 |
 | `set-thickness` | edit | Wall, thickness | The reference line stays in place | FR-024 |

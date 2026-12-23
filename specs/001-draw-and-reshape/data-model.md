@@ -106,7 +106,7 @@ Only one mode is active at a time.
 | --- | --- | --- |
 | Idle | Nothing | Any of the others |
 | Dragging | Plan at the start, what is dragged, last accepted position, preview, blocking reason | Release commits the preview. Escape, or an interruption, drops it |
-| Drawing | Kind, start of the current wall, typed length, preview | Joining a corner or wall ends the chain. Escape ends the chain, then the tool |
+| Drawing | Kind, start of the current wall, typed length, preview | Joining a corner or wall ends the chain, and so does undoing. Escape ends the chain, then the tool |
 | Splitting | Wall and cut point under the pointer | A click commits. Escape leaves |
 | Typing a size | The size, typed text, side, "Keep the angles", preview or reason | Enter commits. Escape drops it |
 | Naming a room | The room and typed text | Enter or clicking elsewhere commits. Escape drops it |

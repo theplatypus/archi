@@ -78,6 +78,23 @@ export function angleAt(plan: Plan, corner: string): Angle | undefined {
   return b - a <= Math.PI ? { start: a, sweep: b - a } : { start: b, sweep: 2 * Math.PI - (b - a) };
 }
 
+/** The smallest angle at a corner between one of its walls and any other one there, a wall it is attached along included. */
+export function angleBeside(plan: Plan, corner: string, wall: string): Angle | undefined {
+  const spokes = spokesAt(plan, corner, wallsAt(plan, corner));
+  const own = spokes.find((spoke) => spoke.wall?.id === wall);
+  if (!own) return undefined;
+  const from = angleOf(own.direction);
+  let best: Angle | undefined;
+  for (const other of spokes) {
+    if (other === own) continue;
+    const to = angleOf(other.direction);
+    const turn = (to - from + 2 * Math.PI) % (2 * Math.PI);
+    const angle = turn <= Math.PI ? { start: from, sweep: turn } : { start: to, sweep: 2 * Math.PI - turn };
+    if (!best || angle.sweep < best.sweep) best = angle;
+  }
+  return best;
+}
+
 export function wallsByCorner(plan: Plan): Map<string, Wall[]> {
   const found = new Map<string, Wall[]>();
   for (const wall of plan.walls.values()) {

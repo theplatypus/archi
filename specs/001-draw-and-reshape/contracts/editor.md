@@ -38,7 +38,9 @@ In windows of 1,100 pixels or less, the left panel is hidden while drawing and r
 | Wheel or pinch | Zooms at the pointer |
 | Two-finger scroll | Moves the view |
 
-A drag starts after 3 pixels, so that a click never moves anything. Snapping attracts within 8 pixels.
+A drag starts after 3 pixels, so that a click never moves anything. Snapping attracts within 8 pixels,
+and right and 45° angles within about 3° while drawing, because a few pixels are hard to see at the end of a long
+wall. An end joins a corner or a wall within 10 pixels, also without Snap.
 
 ## Shown during a gesture
 
@@ -48,7 +50,7 @@ All sizes and areas stay up to date during every gesture (FR-019). In addition:
 | --- | --- | --- |
 | Dragging a wall | The wall highlighted | Alignment with other corners |
 | Dragging a corner | Its angle, when two walls meet there | Alignment with other corners. A free end also snaps to corners and walls |
-| Drawing | The wall, its length, its angle to the wall it starts from (FR-004) | Corners, walls, alignment with other corners, right and 45° angles |
+| Drawing | The wall, its length, its angle to the wall it starts from (FR-004) | Corners, walls, alignment with other corners, right and 45° angles with the screen and with the wall it starts from |
 | Splitting | The cut point and the length on each side (FR-010) | The middle of the wall |
 
 A dashed guide shows what attracts (FR-014). Snapping only chooses the position sent to the session, so
@@ -65,7 +67,7 @@ On a Mac, ⌘ replaces Ctrl.
 | Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y | Undo, redo, redo |
 | Ctrl+S, Ctrl+Shift+S, Ctrl+O | Save, save as, open |
 | Alt held | Suspends snapping |
-| Digits, Backspace, Enter while drawing | Type a length, correct it, place the wall |
+| Digits, comma or point, Backspace, Enter while drawing | Type a length, correct it, place the wall. The pointer gives the direction. On a French keyboard, digits work without Shift |
 
 New has no shortcut because the browser keeps Ctrl+N for itself.
 

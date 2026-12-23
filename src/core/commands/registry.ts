@@ -2,9 +2,10 @@
 import { z } from "zod";
 import { type Plan, samePlan } from "../plan/model";
 import { keepNames } from "../plan/names";
-import { REASONS, lockBroken, problemIn, turnedOver } from "../plan/rules";
-import type { Capability, Command, Refusal } from "./command";
+import { lockBroken, problemIn, turnedOver } from "../plan/rules";
+import { type Capability, type Command, type Refusal, impossible } from "./command";
 import { addWall } from "./add-wall";
+import { attachEnd } from "./attach-end";
 import { describePlan } from "./describe-plan";
 import { moveCorner } from "./move-corner";
 import { moveWall } from "./move-wall";
@@ -14,7 +15,7 @@ import { settle } from "./settle";
 import { splitWall } from "./split-wall";
 import { startPlan } from "./start-plan";
 
-const COMMANDS = [describePlan, startPlan, addWall, moveWall, moveCorner, setSize, splitWall, nameRoom] as const;
+const COMMANDS = [describePlan, startPlan, addWall, moveWall, moveCorner, attachEnd, setSize, splitWall, nameRoom] as const;
 
 type Known = (typeof COMMANDS)[number];
 export type CommandName = Known["name"];
@@ -80,7 +81,7 @@ export function runCommand(before: Plan, { name, input = {} }: Call): Ran {
     (command.capability === "replace" ? undefined : lockBroken(before, after)) ??
     problemIn(after) ??
     (command.moves ? turnedOver(before, after) : undefined);
-  if (problem) return { refusal: { code: "impossible", message: `${REASONS[problem.reason]}.`, ...problem } };
+  if (problem) return impossible(problem.reason, problem.wall);
   return { plan: keepNames(before, after), result: changes(before, after) };
 }
 

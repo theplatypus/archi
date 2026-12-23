@@ -119,6 +119,10 @@ export const otherEnd = (wall: Wall, corner: string): string => (wall.start === 
 export const wallsAt = (plan: Plan, corner: string): Wall[] =>
   [...plan.walls.values()].filter((wall) => wall.start === corner || wall.end === corner);
 
+/** Whether a corner is the end of a single wall, joined to nothing. */
+export const isFree = (plan: Plan, corner: string): boolean =>
+  cornerOf(plan, corner).attachedTo === undefined && wallsAt(plan, corner).length === 1;
+
 export const attachedTo = (plan: Plan, wall: string): Corner[] =>
   [...plan.corners.values()].filter((corner) => corner.attachedTo === wall);
 

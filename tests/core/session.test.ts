@@ -130,6 +130,7 @@ describe("commands", () => {
       ["add-wall", "edit"],
       ["move-wall", "edit"],
       ["move-corner", "edit"],
+      ["attach-end", "edit"],
       ["set-size", "edit"],
       ["split-wall", "edit"],
       ["name-room", "edit"],

@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { type Corner, LIMITS, type Plan, THICKNESS, type Wall, cornerOf, directionOf, freeId } from "../plan/model";
-import { REASONS } from "../plan/rules";
 import { add, scale } from "../plan/vector";
-import { type Refusal, defineCommand, id, idInUse, position, unknownElement } from "./command";
+import { type Refusal, defineCommand, id, idInUse, impossible, position, unknownElement } from "./command";
 
 const end = z.union([
   z.strictObject({ corner: id }),
@@ -32,10 +31,7 @@ export const addWall = defineCommand({
     if ("refusal" in start) return start;
     const stop = placeEnd(start.plan, to);
     if ("refusal" in stop) return stop;
-    if (start.corner === stop.corner) {
-      const reason = "too-short";
-      return { refusal: { code: "impossible", message: `${REASONS[reason]}.`, reason, wall: newWall } };
-    }
+    if (start.corner === stop.corner) return impossible("too-short", newWall);
     const wall: Wall = { id: newWall, start: start.corner, end: stop.corner, kind, thickness, reference: "middle", locked: false };
     return { plan: { ...stop.plan, walls: new Map(before.walls).set(newWall, wall) } };
   },

@@ -1,7 +1,7 @@
 // Whatever is asked, in any order, the plan stays possible. Each new command joins `anyCall`.
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { type Call, type Plan, Session, call, computed, distance as distanceBetween, endsOf, readProject, samePlan, writeProject } from "../../src/core";
+import { type Call, type Plan, Session, call, computed, distance as distanceBetween, endsOf, isFree, readProject, samePlan, writeProject } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
 import { contains } from "../../src/core/plan/vector";
 import { problemIn } from "../../src/core/plan/rules";
@@ -12,6 +12,9 @@ const plans: Plan[] = [
   startingPlan("l-shape"),
   partitioned(),
   withWall(partitioned(), "q", [0, 3_000, LEFT], [4_000, 3_000, "p"], { kind: "partition", thickness: 70 }),
+  // With free ends, inside a room and on their own.
+  withWall(withWall(partitioned(), "q", [0, 3_000, LEFT], [2_000, 3_000]), "r", [6_000, 2_000], [8_000, 5_000], { kind: "partition", thickness: 70 }),
+  withWall(withWall(withWall(startingPlan("blank"), "q", [0, 0], [4_000, 0]), "r", "q-b", [4_000, 3_000]), "s", "r-b", [500, 3_000]),
 ];
 
 const reopened = (plan: Plan) => {
@@ -76,6 +79,16 @@ const addAny = fc
     if (!from || !to) throw new Error("Two ends are missing.");
     return call("add-wall", { from, to, kind });
   });
+const attachAny = fc
+  // Without bias, because the smallest numbers mostly mean the first wall and its very end, which are refused.
+  .record({ pick: fc.noBias(fc.nat()), onto: fc.noBias(fc.nat()), part: fc.option(fc.noBias(fc.double({ min: 0, max: 1, noNaN: true })), { freq: 1 }) })
+  .map(({ pick, onto, part }) => (plan: Plan) => {
+    const free = [...plan.corners.keys()].filter((id) => isFree(plan, id));
+    const corner = free[pick % free.length] ?? "none";
+    const wall = [...plan.walls.values()][onto % plan.walls.size];
+    if (part === null || !wall) return call("attach-end", { corner, to: { corner: [...plan.corners.keys()][onto % plan.corners.size] ?? "none" } });
+    return call("attach-end", { corner, to: { wall: wall.id, distance: Math.max(1, distanceBetween(...endsOf(plan, wall)) * part) } });
+  });
 const nameAny = fc
   .record({ pick: fc.nat(), name: fc.constantFrom("Kitchen", "Living room", "Office", "") })
   .map(({ pick, name }) => (plan: Plan) => {
@@ -85,7 +98,7 @@ const nameAny = fc
 const startAny = fc
   .constantFrom("rectangle" as const, "l-shape" as const, "blank" as const)
   .map((shape) => () => call("start-plan", { shape }));
-const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny });
+const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 5, arbitrary: attachAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny });
 const anyAction: fc.Arbitrary<Action> = fc.oneof(
   { weight: 8, arbitrary: anyCall },
   { weight: 1, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
@@ -95,6 +108,7 @@ test("random edits keep the plan possible, lock nothing, reopen identical, and c
   let asked = 0;
   let changed = 0;
   let refused = 0;
+  let joined = 0;
   await fc.assert(
     fc.property(fc.constantFrom(...plans), fc.array(anyAction, { minLength: 5, maxLength: 40 }), (start, actions) => {
       const session = new Session(start);
@@ -103,7 +117,9 @@ test("random edits keep the plan possible, lock nothing, reopen identical, and c
         const { plan, revision } = session;
         if (typeof action === "string") session[action]();
         else {
-          const answer = session.run({ commands: [action(plan)], origin: { kind: "user" } });
+          const command = action(plan);
+          const answer = session.run({ commands: [command], origin: { kind: "user" } });
+          if (command.name === "attach-end" && answer.status === "accepted") joined += 1;
           if (answer.status !== "accepted") {
             refused += 1;
             expect(session.plan).toBe(plan);
@@ -133,4 +149,5 @@ test("random edits keep the plan possible, lock nothing, reopen identical, and c
   expect(asked).toBeGreaterThan(10_000);
   expect(changed).toBeGreaterThan(2_500);
   expect(refused).toBeGreaterThan(200);
+  expect(joined).toBeGreaterThan(100);
 });

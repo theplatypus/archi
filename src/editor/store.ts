@@ -1,14 +1,14 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Plan, type Point, Session, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
+import { type Plan, type Point, Session, type Shape, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
-import { type Drawing, aimWall, startDrawing } from "./drawing";
+import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
 import { type Choices, type Dragging, type Grip, type Naming, type SizeName, type Sizing, type Splitting, aimCut, drag, grab, isNamed, openSize, typeSize } from "./modes";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
 const SNAP_REACH = 8;
-/** Pixels within which a new wall joins a corner or a wall. */
+/** Pixels within which the end of a wall joins a corner or another wall. */
 const JOIN_REACH = 10;
 
 /** The open category of the rail, or the settings of the selected wall. */
@@ -140,19 +140,42 @@ export class Editor {
     else this.#set({ mode: startDrawing(kind), selection: [] });
   }
 
-  /** Shows where a click would put the end of a wall. `freely` suspends snapping, not joining corners and walls. */
-  aimWall(at: Point, { freely = false } = {}): void {
-    const { mode, view } = this.#state;
-    if (mode.kind !== "drawing") return;
-    this.#set({ mode: aimWall(this.session, mode, at, { within: this.#reach(freely), touching: JOIN_REACH / view.scale }) });
+  /** Replaces the plan by a starting shape, as one step to undo. */
+  startAgain(shape: Shape): void {
+    this.cancel();
+    this.session.run({ commands: [call("start-plan", { shape })], origin: { kind: "user" } });
+    this.select([]);
+    this.fit();
   }
 
-  /** Places the start of a wall, then its end. The tool stays on for the next one. */
+  /** Shows where a click would put the end of a wall. `freely` suspends snapping, not joining corners and walls. */
+  aimWall(at: Point, { freely = false } = {}): void {
+    const { mode } = this.#state;
+    if (mode.kind === "drawing") this.#set({ mode: aimWall(this.session, mode, at, this.#reaches(freely)) });
+  }
+
+  /** Places the start of a wall, then its end, where the next wall starts. Joining a corner or a wall ends the chain. */
   placeEnd(): void {
     const { mode } = this.#state;
     if (mode.kind !== "drawing") return;
-    if (mode.next) this.session.run(mode.next.transaction);
-    else if (!mode.start && mode.aim) this.#set({ mode: { ...startDrawing(mode.wallKind), start: mode.aim } });
+    if (mode.next) {
+      this.session.run(mode.next.transaction);
+      this.#set({ mode: continueDrawing(this.session.plan, mode) });
+    } else if (!mode.start && mode.aim) {
+      this.#set({ mode: { ...startDrawing(mode.wallKind), start: mode.aim, ...(mode.pointer ? { pointer: mode.pointer } : {}) } });
+    }
+  }
+
+  /** Whether a wall has its start, so that digits, Backspace and Enter are for its length. */
+  get isTypingLength(): boolean {
+    const { mode } = this.#state;
+    return mode.kind === "drawing" && mode.start !== undefined;
+  }
+
+  /** Changes the length typed for the wall being drawn. */
+  typeLength(change: (typed: string) => string): void {
+    const { mode } = this.#state;
+    if (mode.kind === "drawing") this.#set({ mode: typeLength(this.session, mode, change(mode.typed)) });
   }
 
   /** Opens the name of the room around a point of the plan. */
@@ -182,7 +205,7 @@ export class Editor {
   /** Follows the pointer. `freely` suspends snapping. */
   dragTo(at: Point, { freely = false } = {}): void {
     const { mode } = this.#state;
-    if (mode.kind === "dragging") this.#set({ mode: drag(this.session, mode, at, this.#reach(freely)) });
+    if (mode.kind === "dragging") this.#set({ mode: drag(this.session, mode, at, this.#reaches(freely)) });
   }
 
   /** Ends the drag. The whole gesture is one step to undo. */
@@ -361,10 +384,14 @@ export class Editor {
     return snap && !freely ? SNAP_REACH / view.scale : 0;
   }
 
+  #reaches(freely: boolean): { within: number; touching: number } {
+    return { within: this.#reach(freely), touching: JOIN_REACH / this.#state.view.scale };
+  }
+
   #followSession(): void {
     const { plan } = this.session;
     const { mode: was } = this.#state;
-    // A drawing tool stays on, ready for another wall.
+    // Undoing ends a chain of walls. The tool stays on.
     const mode = was.kind === "drawing" ? startDrawing(was.wallKind) : IDLE;
     this.#set({ mode, plan, selection: this.#state.selection.filter((wall) => plan.walls.has(wall)) });
   }
