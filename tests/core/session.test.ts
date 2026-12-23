@@ -127,10 +127,12 @@ describe("commands", () => {
     expect(list.map(({ name, capability }) => [name, capability])).toEqual([
       ["describe-plan", "read"],
       ["start-plan", "replace"],
+      ["add-wall", "edit"],
       ["move-wall", "edit"],
       ["move-corner", "edit"],
       ["set-size", "edit"],
       ["split-wall", "edit"],
+      ["name-room", "edit"],
     ]);
     for (const { title, description, inputSchema } of list) {
       expect(title && description).toBeTruthy();

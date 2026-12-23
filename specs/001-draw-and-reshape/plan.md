@@ -93,7 +93,8 @@ src/
 │   │   ├── model.ts     # Types, ids, starting shapes
 │   │   ├── vector.ts    # Points and directions
 │   │   ├── outlines.ts  # Wall outlines and joints
-│   │   ├── rooms.ts     # Rooms, areas, sizes, names that follow their room
+│   │   ├── rooms.ts     # Rooms, areas, sizes
+│   │   ├── names.ts     # Names that follow their room
 │   │   └── rules.ts     # Is this plan possible, and why not
 │   ├── commands/        # One file per command: schema, description, capability, run
 │   │   ├── registry.ts  # The list, and its JSON Schemas
@@ -107,7 +108,8 @@ src/
 ├── editor/              # What the user is doing. No drawing
 │   ├── store.ts         # Selection, view, panel, unsaved mark
 │   ├── view.ts          # Zoom, move and fit
-│   ├── modes.ts         # Idle, dragging, drawing, splitting, typing, naming
+│   ├── modes.ts         # Dragging, splitting, typing, naming
+│   ├── drawing.ts       # Drawing walls
 │   ├── snapping.ts      # Where a point lands
 │   ├── files.ts         # File access, or download where it is missing
 │   └── shortcuts.ts

@@ -1,14 +1,19 @@
-// Where a dragged wall or corner lands. Snapping only chooses a position, so nothing about it reaches the plan.
+// Where a dragged wall or corner, or the end of a new wall, lands. Snapping only chooses a position, so nothing
+// about it reaches the plan.
 import {
   type Corner,
+  type InputOf,
   type Plan,
   type Point,
   add,
+  computed,
   cornerOf,
   directionOf,
+  distance,
   distanceAlong,
   dot,
   endsOf,
+  reach,
   rightOf,
   scale,
   subtract,
@@ -97,20 +102,79 @@ export function landCut(plan: Plan, id: string, at: Point, within: number): Land
 }
 
 /** The same for a corner attached along a wall, which only slides. */
-function landAlong(plan: Plan, host: string, others: readonly Corner[], to: Point, within: number): Landing<Point> {
+function landAlong(plan: Plan, host: string, others: readonly Point[], to: Point, within: number): Landing<Point> {
   const wall = wallOf(plan, host);
   const start = cornerOf(plan, wall.start);
   const direction = directionOf(plan, wall);
   const along = distanceAlong(plan, wall, to);
+  // Not its ends, where nothing can be attached.
+  const isOnWall = ({ value }: Candidate) => value > STEP && value < distance(...endsOf(plan, wall)) - STEP;
   const candidates = AXES.filter(({ axis }) => Math.abs(direction[axis]) > NEARLY_PARALLEL).flatMap(({ axis, across }) =>
     others.map((other) => ({
       value: (other[axis] - start[axis]) / direction[axis],
       guide: { through: other, direction: across },
     })),
   );
-  const found = nearest(candidates, along, within);
+  const found = nearest(candidates.filter(isOnWall), along, within);
   return {
     position: add(start, scale(direction, found?.value ?? toStep(along))),
     guides: found ? [found.guide] : [],
   };
+}
+
+/** An end of a wall, as add-wall takes it. */
+type WallEnd = InputOf<"add-wall">["from"];
+
+export interface Target {
+  readonly end: WallEnd;
+  readonly at: Point;
+}
+
+interface Reach {
+  /** Where the wall starts. The other end can't join the same place. */
+  readonly from?: Target;
+  /** Reach of snapping, 0 for none. */
+  readonly within: number;
+  /** Reach of corners and walls. Joining them isn't snapping, so this also works without it. */
+  readonly touching: number;
+}
+
+/** Where to put the end of a new wall: a corner, along a wall, or a new point level with a corner or the start. */
+export function landEnd(plan: Plan, to: Point, { from, within, touching }: Reach): Landing<Target> {
+  const { joints } = computed(plan);
+  const start = from?.end;
+  const away = (corner: Corner) => Math.min(distance(to, corner), distance(to, joints.get(corner.id)?.middle ?? corner));
+  const [corner] = [...plan.corners.values()]
+    .filter((other) => away(other) < touching && !(start && "corner" in start && start.corner === other.id))
+    .sort((a, b) => away(a) - away(b));
+  if (corner) return { position: { end: { corner: corner.id }, at: corner }, guides: [] };
+
+  const others: readonly Point[] = [...(from ? [from.at] : []), ...plan.corners.values()];
+  const host = wallUnder(plan, to, touching, start && "wall" in start ? start.wall : undefined);
+  if (host !== undefined) {
+    const { position: at, guides } = landAlong(plan, host, others, to, within);
+    return { position: { end: { wall: host, distance: distanceAlong(plan, wallOf(plan, host), at) }, at }, guides };
+  }
+  const [x, y] = AXES.map(({ axis, across }) =>
+    nearest(others.map((other) => ({ value: other[axis], guide: { through: other, direction: across } })), to[axis], within),
+  );
+  const at = { x: x?.value ?? toStep(to.x), y: y?.value ?? toStep(to.y) };
+  return { position: { end: at, at }, guides: [x, y].flatMap((found) => (found ? [found.guide] : [])) };
+}
+
+/** The wall under a point, thickness included, or the nearest one within reach. */
+function wallUnder(plan: Plan, to: Point, touching: number, except: string | undefined): string | undefined {
+  let best: string | undefined;
+  let least = touching;
+  for (const wall of plan.walls.values()) {
+    if (wall.id === except) continue;
+    const [start, end] = endsOf(plan, wall);
+    const along = distanceAlong(plan, wall, to);
+    if (along < STEP || along > distance(start, end) - STEP) continue;
+    const { left, right } = reach(wall);
+    const side = dot(subtract(to, start), rightOf(directionOf(plan, wall)));
+    const away = Math.max(0, side - right, -left - side);
+    if (away < least) [best, least] = [wall.id, away];
+  }
+  return best;
 }

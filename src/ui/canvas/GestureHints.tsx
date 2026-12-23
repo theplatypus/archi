@@ -1,5 +1,7 @@
 // What helps during a gesture: the angle at the corner, the lines that attract, and a few words by the pointer.
 import { type Plan, type Point, add, angleAt, computed, scale } from "../../core";
+import type { Drawing } from "../../editor/drawing";
+import type { Dragging, Splitting } from "../../editor/modes";
 import type { Guide } from "../../editor/snapping";
 import { type View, toScreen } from "../../editor/view";
 import { useEditorState } from "../useEditor";
@@ -9,7 +11,7 @@ const HINT_WIDTH = 220;
 
 export function GestureMarks({ view }: { view: View }) {
   const mode = useEditorState((state) => state.mode);
-  if (mode.kind !== "dragging" && mode.kind !== "splitting") return null;
+  if (mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing") return null;
   return (
     <>
       {mode.guides.map((guide, i) => (
@@ -47,18 +49,23 @@ function AngleMark({ plan, corner, view }: { plan: Plan; corner: string; view: V
   );
 }
 
+function helpFor(mode: Dragging | Splitting | Drawing): string | undefined {
+  if (mode.kind === "splitting") return mode.cut ? "Click to split. Esc to cancel" : "Point at a wall to split it";
+  if (mode.kind === "drawing") return mode.start ? "Click to finish. Esc to cancel" : "Click to start";
+  return undefined;
+}
+
 /** A few words by the pointer: why the plan stops following, or what the tool expects. */
 export function PointerHint() {
   const mode = useEditorState((state) => state.mode);
   const view = useEditorState((state) => state.view);
   const { width } = useEditorState((state) => state.size);
-  if ((mode.kind !== "dragging" && mode.kind !== "splitting") || !mode.pointer) return null;
-  const help = mode.kind === "splitting" ? (mode.cut ? "Click to split. Esc to cancel" : "Point at a wall to split it") : undefined;
-  const text = mode.reason ?? help;
+  if ((mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing") || !mode.pointer) return null;
+  const text = mode.reason ?? helpFor(mode);
   if (text === undefined) return null;
   const { x, y } = toScreen(view, mode.pointer);
-  // Further away while splitting, to leave the lengths beside the wall readable.
-  const away = mode.kind === "splitting" ? { x: 44, y: 52 } : { x: 16, y: 20 };
+  // Further away with a tool, to leave the lengths beside the wall readable.
+  const away = mode.kind === "dragging" ? { x: 16, y: 20 } : { x: 44, y: 52 };
   // On the other side of the pointer when there is no room on its right.
   const side = x + away.x + HINT_WIDTH > width ? { right: width - x + away.x } : { left: x + away.x };
   return (

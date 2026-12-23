@@ -3,6 +3,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { type Call, type Plan, Session, call, computed, distance as distanceBetween, endsOf, readProject, samePlan, writeProject } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
+import { contains } from "../../src/core/plan/vector";
 import { problemIn } from "../../src/core/plan/rules";
 import { LEFT, partitioned, withWall } from "./build";
 
@@ -59,10 +60,32 @@ const splitAny = fc
     const distance = wall ? Math.max(1, Math.round(distanceBetween(...endsOf(plan, wall)) * part)) : 1;
     return call("split-wall", { wall: wall?.id ?? "none", distance });
   });
+const addAny = fc
+  .record({
+    ends: fc.tuple(...[0, 1].map(() => fc.record({ how: fc.nat({ max: 2 }), pick: fc.nat(), x: fc.integer({ min: 0, max: 100 }), y: fc.integer({ min: 0, max: 100 }) }))),
+    kind: fc.constantFrom("wall" as const, "partition" as const),
+  })
+  .map(({ ends, kind }) => (plan: Plan) => {
+    const [from, to] = ends.map(({ how, pick, x, y }) => {
+      const wall = [...plan.walls.values()][pick % plan.walls.size];
+      const corner = [...plan.corners.keys()][pick % plan.corners.size];
+      if (how === 0 && corner !== undefined) return { corner };
+      if (how === 1 && wall) return { wall: wall.id, distance: Math.max(1, (distanceBetween(...endsOf(plan, wall)) * x) / 100) };
+      return { x: x * 100, y: y * 80 };
+    });
+    if (!from || !to) throw new Error("Two ends are missing.");
+    return call("add-wall", { from, to, kind });
+  });
+const nameAny = fc
+  .record({ pick: fc.nat(), name: fc.constantFrom("Kitchen", "Living room", "Office", "") })
+  .map(({ pick, name }) => (plan: Plan) => {
+    const { rooms } = computed(plan);
+    return call("name-room", { ...(rooms[pick % rooms.length]?.labelAt ?? { x: 0, y: 0 }), name });
+  });
 const startAny = fc
   .constantFrom("rectangle" as const, "l-shape" as const, "blank" as const)
   .map((shape) => () => call("start-plan", { shape }));
-const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 1, arbitrary: startAny });
+const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny });
 const anyAction: fc.Arbitrary<Action> = fc.oneof(
   { weight: 8, arbitrary: anyCall },
   { weight: 1, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
@@ -90,6 +113,9 @@ test("random edits keep the plan possible, lock nothing, reopen identical, and c
           changed += 1;
           expect(session.revision).toBe(revision + 1);
           expect(problemIn(session.plan)).toBeUndefined();
+          for (const { outline } of computed(session.plan).rooms) {
+            expect(session.plan.rooms.filter((named) => contains(outline, named)).length).toBeLessThanOrEqual(1);
+          }
           expect([...session.plan.walls.values()].some((wall) => wall.locked)).toBe(false);
         }
       }

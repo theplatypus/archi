@@ -1,18 +1,21 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Plan, type Point, Session, computed, readProject, samePlan, writeProject } from "../core";
+import { type Plan, type Point, Session, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
-import { type Choices, type Dragging, type Grip, type SizeName, type Sizing, type Splitting, aimCut, drag, grab, isNamed, openSize, typeSize } from "./modes";
+import { type Drawing, aimWall, startDrawing } from "./drawing";
+import { type Choices, type Dragging, type Grip, type Naming, type SizeName, type Sizing, type Splitting, aimCut, drag, grab, isNamed, openSize, typeSize } from "./modes";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
 const SNAP_REACH = 8;
+/** Pixels within which a new wall joins a corner or a wall. */
+const JOIN_REACH = 10;
 
 /** The open category of the rail, or the settings of the selected wall. */
 export type Panel = "build" | "wall";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming;
 
 const IDLE: Mode = { kind: "idle" };
 
@@ -45,8 +48,10 @@ export interface EditorState {
 }
 
 /** The plan to draw: the one of the gesture or size in progress, or the real one. */
-export const shownPlan = ({ mode, plan }: EditorState): Plan =>
-  mode.kind === "dragging" || mode.kind === "sizing" ? mode.preview : plan;
+export function shownPlan({ mode, plan }: EditorState): Plan {
+  if (mode.kind === "dragging" || mode.kind === "sizing") return mode.preview;
+  return (mode.kind === "drawing" && mode.next?.preview) || plan;
+}
 
 /** False again when undoing goes back to what was saved. */
 export const hasUnsavedChanges = ({ plan, saved }: EditorState): boolean => !samePlan(plan, saved);
@@ -122,6 +127,53 @@ export class Editor {
     this.#set({ allSizes: !this.#state.allSizes });
   }
 
+  /** Opens or closes the Build panel. */
+  toggleBuild(): void {
+    this.cancel();
+    this.#set({ panel: this.#state.panel === "build" ? undefined : "build" });
+  }
+
+  /** Takes a drawing tool, or puts it back. */
+  toggleDrawing(kind: WallKind): void {
+    const { mode } = this.#state;
+    if (mode.kind === "drawing" && mode.wallKind === kind) this.cancel();
+    else this.#set({ mode: startDrawing(kind), selection: [] });
+  }
+
+  /** Shows where a click would put the end of a wall. `freely` suspends snapping, not joining corners and walls. */
+  aimWall(at: Point, { freely = false } = {}): void {
+    const { mode, view } = this.#state;
+    if (mode.kind !== "drawing") return;
+    this.#set({ mode: aimWall(this.session, mode, at, { within: this.#reach(freely), touching: JOIN_REACH / view.scale }) });
+  }
+
+  /** Places the start of a wall, then its end. The tool stays on for the next one. */
+  placeEnd(): void {
+    const { mode } = this.#state;
+    if (mode.kind !== "drawing") return;
+    if (mode.next) this.session.run(mode.next.transaction);
+    else if (!mode.start && mode.aim) this.#set({ mode: { ...startDrawing(mode.wallKind), start: mode.aim } });
+  }
+
+  /** Opens the name of the room around a point of the plan. */
+  openName(at: Point): void {
+    const room = computed(this.#state.plan).rooms.find(({ labelAt }) => labelAt.x === at.x && labelAt.y === at.y);
+    if (room) this.#set({ mode: { kind: "naming", at, text: room.name ?? "" }, selection: [] });
+  }
+
+  typeName(text: string): void {
+    const { mode } = this.#state;
+    if (mode.kind === "naming") this.#set({ mode: { ...mode, text } });
+  }
+
+  /** Gives the room its typed name. An empty one restores the default. */
+  applyName(): void {
+    const { mode } = this.#state;
+    if (mode.kind !== "naming") return;
+    this.cancel();
+    this.session.run({ commands: [call("name-room", { ...mode.at, name: mode.text })], origin: { kind: "user" } });
+  }
+
   /** Starts dragging a wall or corner, from a point of the plan. */
   grab(grip: Grip, at: Point): void {
     this.#set({ mode: grab(this.#state.plan, grip, at) });
@@ -190,6 +242,11 @@ export class Editor {
 
   /** Escape works outwards: the field, gesture or tool, then the panel, then the selection. */
   escape(): void {
+    const { mode } = this.#state;
+    if (mode.kind === "drawing" && mode.start) {
+      this.#set({ mode: startDrawing(mode.wallKind) });
+      return;
+    }
     if (this.cancel()) return;
     if (this.#state.panel) this.#set({ panel: undefined });
     else this.select([]);
@@ -205,11 +262,13 @@ export class Editor {
   }
 
   newProject(): Promise<void> {
+    this.applyName();
     return this.#leaveFor("new");
   }
 
   /** Lets the user choose a project. The current one stays when that project can't be opened. */
   async open(): Promise<void> {
+    this.applyName();
     let next: ChosenFile | undefined;
     await this.#withFiles("The project couldn't be opened", async () => {
       const chosen = await this.#files.choose();
@@ -261,6 +320,8 @@ export class Editor {
 
   /** Tells whether the plan was saved. */
   async #save(to: ProjectFile | undefined): Promise<boolean> {
+    // Not lost by saving in the middle of it.
+    this.applyName();
     let isSaved = false;
     await this.#withFiles("The project couldn't be saved", async () => {
       const { plan } = this.#state;
@@ -302,7 +363,10 @@ export class Editor {
 
   #followSession(): void {
     const { plan } = this.session;
-    this.#set({ mode: IDLE, plan, selection: this.#state.selection.filter((wall) => plan.walls.has(wall)) });
+    const { mode: was } = this.#state;
+    // A drawing tool stays on, ready for another wall.
+    const mode = was.kind === "drawing" ? startDrawing(was.wallKind) : IDLE;
+    this.#set({ mode, plan, selection: this.#state.selection.filter((wall) => plan.walls.has(wall)) });
   }
 
   #set(change: Partial<EditorState>): void {

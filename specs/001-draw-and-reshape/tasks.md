@@ -180,17 +180,17 @@ The look and gestures come from the approved mockup in `design/`. Its code isn't
 
 ### Tests
 
-- [ ] T060 [P] [US5] Write tests in `tests/core/rooms.test.ts`: `add-wall` along a host that stays whole, partitions that follow their host, and names that stay with their room after a large move, a split, a merge, an opening and a closing (`research.md` section 5)
-- [ ] T061 [P] [US5] Write `tests/e2e/rooms.spec.ts` for the five acceptance scenarios
+- [X] T060 [P] [US5] Write tests in `tests/core/rooms.test.ts`: `add-wall` along a host that stays whole, partitions that follow their host, and names that stay with their room after a large move, a split, a merge, an opening and a closing (`research.md` section 5)
+- [X] T061 [P] [US5] Write `tests/e2e/rooms.spec.ts` for the five acceptance scenarios
 
 ### Implementation
 
-- [ ] T062 [US5] Add `add-wall` with its three kinds of ends, and ids chosen by the caller, in `src/core/commands/add-wall.ts` (FR-003, FR-005, FR-006)
-- [ ] T063 [US5] Match rooms before and after each edit in `src/core/plan/rooms.ts` and update names in `src/core/commands/settle.ts` (FR-027)
-- [ ] T064 [P] [US5] Add `name-room` in `src/core/commands/name-room.ts`, following `data-model.md` for `Named room.name` (FR-027)
-- [ ] T065 [US5] Add the Drawing mode to `src/editor/modes.ts` for a single wall between two points, and Naming a room (FR-003, FR-005)
-- [ ] T066 [US5] Add Build to `src/ui/rail/Rail.tsx` and the Partition tool to `src/ui/panel/BuildPanel.tsx`
-- [ ] T067 [US5] Show the wall being drawn in `src/ui/canvas/DrawingPreview.tsx` and edit room names in `src/ui/canvas/RoomLabel.tsx` (FR-004, FR-027)
+- [X] T062 [US5] Add `add-wall` with its three kinds of ends, and ids chosen by the caller, in `src/core/commands/add-wall.ts` (FR-003, FR-005, FR-006)
+- [X] T063 [US5] Match rooms before and after each edit in `src/core/plan/names.ts`, and use it for every command in `src/core/commands/registry.ts` (FR-027)
+- [X] T064 [P] [US5] Add `name-room` in `src/core/commands/name-room.ts`, following `data-model.md` for `Named room.name` (FR-027)
+- [X] T065 [US5] Add the Drawing mode in `src/editor/drawing.ts` for a single wall between two points, and Naming a room to `src/editor/modes.ts` (FR-003, FR-005)
+- [X] T066 [US5] Add Build to `src/ui/rail/Rail.tsx` and the Partition tool to `src/ui/panel/BuildPanel.tsx`
+- [X] T067 [US5] Show the wall being drawn in `src/ui/canvas/DrawingPreview.tsx` and edit room names in `src/ui/canvas/RoomLabel.tsx` (FR-004, FR-027)
 
 **Checkpoint**: A real home with named rooms can be drawn and kept.
 
@@ -213,7 +213,7 @@ The look and gestures come from the approved mockup in `design/`. Its code isn't
 
 - [ ] T070 [P] [US6] Add `attach-end` in `src/core/commands/attach-end.ts` (FR-008)
 - [ ] T071 [US6] Add right and 45° angles, corners and walls to `src/editor/snapping.ts` (FR-014)
-- [ ] T072 [US6] Extend the Drawing mode in `src/editor/modes.ts` with chains, typed lengths, closing a room, undo and Escape (FR-003, FR-005, FR-029)
+- [ ] T072 [US6] Extend the Drawing mode in `src/editor/drawing.ts` with chains, typed lengths, closing a room, undo and Escape (FR-003, FR-005, FR-029)
 - [ ] T073 [US6] Attach free ends when dragging in `src/editor/modes.ts` (FR-008)
 - [ ] T074 [US6] Show the length, the angle and the refusal while drawing in `src/ui/canvas/DrawingPreview.tsx` (FR-004)
 - [ ] T075 [US6] Add the Wall tool and Rectangle, L-shape and Blank to `src/ui/panel/BuildPanel.tsx`, and hide the panel while drawing in small windows (FR-002, FR-003)

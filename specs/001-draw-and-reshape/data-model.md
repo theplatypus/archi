@@ -43,7 +43,7 @@ The line from `start` to `end` is the reference line. For an outline wall it is 
 | Field | Meaning |
 | --- | --- |
 | `name` | 1 to 60 characters |
-| `x`, `y` | A point inside the room, updated after every edit |
+| `x`, `y` | A point inside the room. An edit that leaves it outside moves it back in |
 
 A name whose room is open is kept but not shown, so that it returns when the room is closed again.
 

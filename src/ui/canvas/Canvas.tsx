@@ -1,11 +1,13 @@
 // The plan, seen from above.
 import { useRef } from "react";
-import { DEFAULT_ROOM_NAME, type Room, computed, formatArea } from "../../core";
+import { computed } from "../../core";
 import { shownPlan } from "../../editor/store";
-import { type View, toScreen } from "../../editor/view";
+import type { View } from "../../editor/view";
 import { useEditorState } from "../useEditor";
+import { DrawingPreview } from "./DrawingPreview";
 import { GestureMarks } from "./GestureHints";
 import { Handles } from "./Handles";
+import { RoomLabel } from "./RoomLabel";
 import { Sizes } from "./Sizes";
 import { SplitPreview } from "./SplitPreview";
 import { useGestures } from "./useGestures";
@@ -20,6 +22,8 @@ export function Canvas() {
   const allSizes = useEditorState((state) => state.allSizes);
   const mode = useEditorState((state) => state.mode);
   const cut = mode.kind === "splitting" ? mode.cut : undefined;
+  const drawn = mode.kind === "drawing" ? mode.next?.wall : undefined;
+  const isAiming = mode.kind === "splitting" || mode.kind === "drawing";
   const hasHandles = mode.kind === "idle" || mode.kind === "dragging";
   const { rooms } = computed(plan);
   const { cursor, handlers } = useGestures();
@@ -27,7 +31,7 @@ export function Canvas() {
   return (
     <svg
       ref={canvas}
-      className={mode.kind === "splitting" ? "canvas aiming" : "canvas"}
+      className={isAiming ? "canvas aiming" : "canvas"}
       style={{ cursor }}
       role="group"
       aria-label="Floor plan"
@@ -38,14 +42,15 @@ export function Canvas() {
         {rooms.map((room, i) => (
           <path key={i} className="floor" d={pathOf(room.outline)} />
         ))}
-        <Walls plan={plan} selection={selection} />
+        <Walls plan={plan} selection={drawn === undefined ? selection : [drawn]} />
       </g>
       {rooms.map((room, i) => (
-        <RoomLabel key={i} room={room} view={view} />
+        <RoomLabel key={i} room={room} view={view} naming={mode.kind === "naming" ? mode.at : undefined} />
       ))}
-      <Sizes plan={plan} view={view} selection={selection} all={allSizes} except={cut?.wall} />
+      <Sizes plan={plan} view={view} selection={selection} all={allSizes} except={cut?.wall ?? drawn} />
       {cut && <SplitPreview cut={cut} view={view} />}
       <GestureMarks view={view} />
+      {mode.kind === "drawing" && <DrawingPreview drawing={mode} view={view} />}
       {hasHandles && <Handles plan={plan} view={view} selection={selection} />}
     </svg>
   );
@@ -63,23 +68,5 @@ function Grid({ view }: { view: View }) {
       </defs>
       <rect width="100%" height="100%" fill="url(#grid)" />
     </>
-  );
-}
-
-/** Square pixels under which a room is too small on screen for its name. */
-const SMALLEST_NAMED = 3_500;
-
-function RoomLabel({ room, view }: { room: Room; view: View }) {
-  if (room.area * view.scale ** 2 < SMALLEST_NAMED) return null;
-  const { x, y } = toScreen(view, room.labelAt);
-  return (
-    <g className="room">
-      <text x={x} y={y - 3}>
-        {room.name ?? DEFAULT_ROOM_NAME}
-      </text>
-      <text className="area" x={x} y={y + 15}>
-        {formatArea(room.area)}
-      </text>
-    </g>
   );
 }

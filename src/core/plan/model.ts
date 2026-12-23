@@ -42,7 +42,8 @@ export const LIMITS = {
 
 export const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 
-const OUTLINE_THICKNESS = 300;
+/** Of a new wall, unless another one is asked for. */
+export const THICKNESS: Readonly<Record<WallKind, number>> = { wall: 300, partition: 70 };
 
 const SHAPES: Record<Shape, readonly (readonly [number, number])[]> = {
   rectangle: [[0, 0], [10_000, 0], [10_000, 8_000], [0, 8_000]],
@@ -62,7 +63,7 @@ export function startingPlan(shape: Shape): Plan {
           start: `c${i + 1}`,
           end: `c${((i + 1) % points.length) + 1}`,
           kind: "wall",
-          thickness: OUTLINE_THICKNESS,
+          thickness: THICKNESS.wall,
           reference: "right",
           locked: false,
         };

@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("Archi opens on a room of 80 m², fitted on screen", async ({ page }) => {
-  await expect(page.locator(".room")).toHaveText("Room80.0 m²");
+  await expect(page.locator(".room text")).toHaveText(["Room", "80.0 m²"]);
   await expect(page.getByTitle("Total area")).toHaveText("80.0 m²");
   await expect(page.locator(".floor")).toHaveCount(1);
   const { width, height } = await floor(page);

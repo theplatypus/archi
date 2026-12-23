@@ -1,9 +1,12 @@
-// The fixed zones of design/README.md. The left rail and panel arrive with their first working control.
+// The fixed zones of design/README.md.
 import { useEffect } from "react";
 import { isForFiles, press } from "../editor/shortcuts";
 import type { Editor } from "../editor/store";
+import { BuildPanel } from "./panel/BuildPanel";
+import { Rail } from "./rail/Rail";
 import { Canvas } from "./canvas/Canvas";
 import { PointerHint } from "./canvas/GestureHints";
+import { NameField } from "./canvas/RoomLabel";
 import { SizeField } from "./selection/SizeField";
 import { WallToolbar } from "./selection/WallToolbar";
 import { ProjectDialogs } from "./top-bar/ProjectDialogs";
@@ -34,10 +37,13 @@ export function App({ editor }: { editor: Editor }) {
     <EditorContext value={editor}>
       <Canvas />
       <TopBar />
+      <Rail />
+      <BuildPanel />
       <ViewBar />
       <Scale />
       <WallToolbar />
       <SizeField />
+      <NameField />
       <PointerHint />
       <ProjectDialogs />
     </EditorContext>

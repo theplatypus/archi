@@ -86,7 +86,8 @@ interface SizeLineProps {
   readonly to: Point;
   /** Pixels between the wall and the line. */
   readonly away: number;
-  readonly name: SizeName;
+  /** Without one, it can't be clicked. */
+  readonly name?: SizeName;
   readonly length: number;
   /** `chip` stands out on a coloured background. */
   readonly look: "plain" | "selected" | "chip";
@@ -114,7 +115,7 @@ export function SizeLine({ from, to, away, name, length, look }: SizeLineProps) 
   // Never upside down.
   if (degrees > 90.01 || degrees <= -89.99) degrees += 180;
   return (
-    <g className={look === "plain" ? "size" : `size ${look}`} {...sizeAttributes(name)}>
+    <g className={look === "plain" ? "size" : `size ${look}`} {...(name && sizeAttributes(name))}>
       <path d={line + tick(start) + tick(end)} />
       <g transform={`translate(${write(middle)}) rotate(${degrees.toFixed(2)})`}>
         <rect x={-half} y={-11} width={half * 2} height={22} rx={4} />

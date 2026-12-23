@@ -71,11 +71,14 @@ middle is 14 cm from another wall's face is refused, and at 16 cm it is accepted
 
 ## 5. Keeping a room's name
 
-**Decision**: After each edit, match old rooms to new rooms by the length of wall faces they share. If
-they share none, use a point stored inside the old room.
+**Decision**: After each edit, match old rooms to new rooms by the wall faces that still have the same two
+ends, then by the length of wall faces they share. If they share none, use a point stored inside the old room.
+Rooms without a name are matched too, so that a name doesn't go next door.
 
 **Rationale**: The mockup only uses the point. **Measured**: after moving a partition by 500 cm, the name
 jumped to the neighbouring room, which breaks FR-027. Matching by wall faces found the right room.
+**Measured** again while building it: with shared length alone, a random test found two rooms along one long wall
+that traded names after a large move. Faces with the same two ends can only belong to the same room.
 
 **Alternatives considered**: storing the list of walls of each room, which goes wrong when a wall is
 split or removed.

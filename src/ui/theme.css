@@ -7,6 +7,7 @@
   --muted: #66728a;
   --line: #d5dce5;
   --mark: #c8401a;
+  --mark-soft: #fbe9e2;
   --field: #aab4c3;
   --guide: #0b8080;
   --font: "Avenir Next", "Segoe UI", system-ui, sans-serif;
@@ -215,6 +216,84 @@ input:focus-visible {
   padding: 0 10px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* Left rail and panel */
+.rail {
+  top: 76px;
+  left: 12px;
+  display: grid;
+  gap: 4px;
+  width: 84px;
+  padding: 6px;
+}
+
+.rail button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 12px;
+}
+
+.rail button:hover {
+  background: var(--paper);
+}
+
+.rail button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.panel {
+  top: 76px;
+  left: 106px;
+  width: 228px;
+  padding: 14px 14px 8px;
+}
+
+.panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -6px 10px 0;
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.choice:hover {
+  border-color: var(--ink);
+}
+
+.choice[aria-pressed="true"] {
+  border-color: var(--mark);
+  background: var(--mark-soft);
+}
+
+.choice small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* View bar */
@@ -519,8 +598,43 @@ input:focus-visible {
   background: var(--mark);
 }
 
-.room {
+.wall.refused {
+  opacity: 0.45;
+}
+
+.anchor {
+  fill: #fff;
+  stroke: var(--mark);
+  stroke-width: 3;
   pointer-events: none;
+}
+
+.room text {
+  pointer-events: none;
+}
+
+.room rect {
+  fill: transparent;
+  cursor: text;
+}
+
+.room:hover rect {
+  fill: var(--paper);
+}
+
+.name-field {
+  position: absolute;
+  width: 170px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: var(--sheet);
+  font-weight: 600;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .room text {

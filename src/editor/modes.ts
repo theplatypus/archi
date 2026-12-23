@@ -1,4 +1,4 @@
-// Gestures, splitting, and typing a size. Each preview is a dry run of the session from the current plan, so no error builds up during a drag,
+// Dragging, splitting, typing a size, and naming a room. Each preview is a dry run of the session from the current plan, so no error builds up during a drag,
 // and letting go or applying sends the last accepted transaction for real.
 import {
   type Call,
@@ -47,7 +47,7 @@ export interface Dragging {
 }
 
 /** Asks the session what a command would give, without changing anything. */
-function tryOut(session: Session, command: Call) {
+export function tryOut(session: Session, command: Call) {
   const transaction: Transaction = { commands: [command], origin: { kind: "user" } };
   const answer = session.run({ ...transaction, dryRun: true });
   if (answer.status === "accepted") return { ok: true, transaction, preview: answer.plan } as const;
@@ -161,6 +161,14 @@ export function aimCut(session: Session, wall: string | undefined, pointer: Poin
   const corner = [...preview.corners.keys()].find(isNew(session.plan.corners));
   if (newWall === undefined || corner === undefined) return aiming;
   return { ...aiming, guides, cut: { wall, newWall, corner, preview, transaction } };
+}
+
+/** Typing the name of a room. */
+export interface Naming {
+  readonly kind: "naming";
+  /** Where the name is, in the plan. Always inside its room. */
+  readonly at: Point;
+  readonly text: string;
 }
 
 /** Names one size, as commands do. */
