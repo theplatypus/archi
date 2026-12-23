@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Archi project, version 2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "unit", "corners", "walls", "openings", "rooms"],
+  "properties": {
+    "format": { "const": "archi" },
+    "version": { "const": 2 },
+    "unit": { "const": "mm" },
+    "corners": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "x", "y"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "x": { "$ref": "#/$defs/position" },
+          "y": { "$ref": "#/$defs/position" },
+          "attachedTo": { "$ref": "#/$defs/id", "description": "Wall this corner is attached along" }
+        }
+      }
+    },
+    "walls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "start", "end", "kind", "thickness", "reference", "locked"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "start": { "$ref": "#/$defs/id" },
+          "end": { "$ref": "#/$defs/id" },
+          "kind": { "enum": ["wall", "partition"] },
+          "thickness": { "type": "number", "minimum": 10, "maximum": 2000 },
+          "reference": {
+            "enum": ["left", "right", "middle"],
+            "description": "Part of the wall that lies on the line from start to end, seen when facing end"
+          },
+          "locked": { "type": "boolean" }
+        }
+      }
+    },
+    "openings": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "wall", "at", "kind", "width", "height", "type", "hinges", "opensTo"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "wall": { "$ref": "#/$defs/id" },
+              "at": { "$ref": "#/$defs/along" },
+              "kind": { "const": "door" },
+              "width": { "$ref": "#/$defs/openingSize" },
+              "height": { "$ref": "#/$defs/openingSize" },
+              "type": { "enum": ["single", "double", "sliding"] },
+              "hinges": { "enum": ["start", "end"], "description": "End of the wall. For a sliding door, the end it slides towards. Not used by a double door" },
+              "opensTo": { "enum": ["left", "right"], "description": "Side of the wall, facing its end" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "wall", "at", "kind", "width", "height", "aboveFloor"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "wall": { "$ref": "#/$defs/id" },
+              "at": { "$ref": "#/$defs/along" },
+              "kind": { "const": "window" },
+              "width": { "$ref": "#/$defs/openingSize" },
+              "height": { "$ref": "#/$defs/openingSize" },
+              "aboveFloor": { "type": "number", "minimum": 0, "maximum": 10000 }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "wall", "at", "kind", "width", "height"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "wall": { "$ref": "#/$defs/id" },
+              "at": { "$ref": "#/$defs/along" },
+              "kind": { "const": "plain" },
+              "width": { "$ref": "#/$defs/openingSize" },
+              "height": { "$ref": "#/$defs/openingSize" }
+            }
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "x", "y"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "x": { "$ref": "#/$defs/position" },
+          "y": { "$ref": "#/$defs/position" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "position": { "type": "number", "minimum": -10000000, "maximum": 10000000 },
+    "along": { "type": "number", "minimum": 0, "maximum": 10000000, "description": "From the start corner of the wall to the middle of the opening" },
+    "openingSize": { "type": "number", "minimum": 300, "maximum": 10000 }
+  }
+}
