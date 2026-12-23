@@ -1,5 +1,6 @@
 // Where there is space on a wall, and which openings are possible. See data-model.md of doors-and-windows.
 import { describe, expect, test } from "vitest";
+import { readProject, writeProject } from "../../src/core/format";
 import { type Plan, startingPlan } from "../../src/core/plan/model";
 import { freeSpaces, nearestPlace, spaceOf } from "../../src/core/plan/openings";
 import { problemIn } from "../../src/core/plan/rules";
@@ -42,6 +43,24 @@ describe("free space on a wall", () => {
   test("starts at the face of the wall it is attached to, and goes up to a free end", () => {
     expect(spaces(withWall(partitioned(), "q", [4_000, 3_000, "p"], [10_000, 3_000, RIGHT], thin), "q")).toEqual([[35, 6_000]]);
     expect(spaces(withWall(rectangle, "q", [0, 3_000, LEFT], [2_000, 3_000], thin), "q")).toEqual([[0, 2_000]]);
+  });
+
+  test("never goes past the corners, even where the shape of the wall does", () => {
+    // Two walls that are almost in line, on different sides of their line.
+    const one = withWall(startingPlan("blank"), "q", [0, 3_000], [2_000, 3_000]);
+    for (const plan of [withWall(one, "r", "q-b", [10_000, 0], { reference: "right" }), withWall(one, "r", [10_000, 0], "q-b", { reference: "left" })]) {
+      const length = Math.hypot(8_000, 3_000);
+      const [[from = -1, to = -1] = []] = spaces(plan, "r");
+      expect(from).toBeGreaterThanOrEqual(0);
+      expect(to).toBeLessThanOrEqual(Number(length.toFixed(2)));
+      for (const wanted of [-1_000, length + 1_000]) {
+        const at = nearestPlace(plan, "r", 300, wanted)?.at ?? -1;
+        const placed = withOpening(plan, "o", "r", at, "door", 300);
+        expect(problemIn(placed)).toBeUndefined();
+        expect(readProject(writeProject(placed))).toHaveProperty("plan");
+      }
+      expect(problemIn(withOpening(plan, "o", "r", -200, "door", 300))).toMatchObject({ reason: "no-space-door" });
+    }
   });
 
   test("follows a wall that turned", () => {

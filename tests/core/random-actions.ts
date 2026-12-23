@@ -205,7 +205,7 @@ function isSharp(plan: Plan, corner: string): boolean {
   const walls = wallsAt(plan, corner);
   const along = attachedTo === undefined ? [] : [directionOf(plan, wallOf(plan, attachedTo))];
   const around = [...walls.map((wall) => unit(subtract(cornerOf(plan, otherEnd(wall, corner)), cornerOf(plan, corner)))), ...along, ...along.map((way) => scale(way, -1))];
-  const least = Math.cos(((walls.length > 2 ? 45 : 20) * Math.PI) / 180);
+  const least = Math.cos(((walls.length > 2 ? 60 : 20) * Math.PI) / 180);
   return around.some((one, i) => around.slice(i + 1).some((other) => Math.abs(dot(one, other)) > least && dot(one, other) > 1e-9 - 1));
 }
 

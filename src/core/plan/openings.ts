@@ -23,17 +23,21 @@ const fits = (inner: Space, outer: Space) => inner.from >= outer.from - TOLERANC
 const openingsOn = (plan: Plan, wall: string): Opening[] =>
   [...plan.openings.values()].filter((opening) => opening.wall === wall).sort((a, b) => a.at - b.at);
 
-/** Attached walls cut a wall into parts. Each one is free where the faces on both sides of the wall have it in common. */
+/**
+ * Attached walls cut a wall into parts. Each one is free where the faces on both sides of the wall have it in common.
+ * Faces can go past a corner where two walls are almost in line. Openings can't.
+ */
 function partsOf(plan: Plan, wallId: string): Space[] {
   const wall = wallOf(plan, wallId);
   const along = (p: Point) => distanceAlong(plan, wall, p);
   const attached = attachedTo(plan, wallId).sort((a, b) => along(a) - along(b));
   const stops = [cornerOf(plan, wall.start), ...attached, cornerOf(plan, wall.end)];
+  const length = distance(...endsOf(plan, wall));
   const order = new Map(stops.map(({ id }, i) => [id, i]));
   const { rooms, outside } = computed(plan);
   const faces = [...rooms.map((room) => room.faces), ...outside].flat().filter((face) => face.wall === wallId);
   return stops.slice(1).map((_, i) => {
-    let [from, to] = [-Infinity, Infinity];
+    let [from, to] = [0, length];
     for (const face of faces) {
       const [a = 0, b = 0] = [order.get(face.from) ?? 0, order.get(face.to) ?? 0].sort((x, y) => x - y);
       if (i < a || i >= b) continue;

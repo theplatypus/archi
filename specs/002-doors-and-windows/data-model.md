@@ -43,7 +43,7 @@ They are used only when an opening is placed, and for the width when a door chan
 | Item | From |
 | --- | --- |
 | Parts of a wall | The wall between its start, the corners attached along it, and its end |
-| Free part | In each part, the stretch that the faces on both sides of the wall have in common |
+| Free part | In each part, the stretch that the faces on both sides of the wall have in common, and that lies between the two ends of the wall |
 | Neighbours of an opening | The ends of its free part, or the nearest edges of other openings in it |
 | Free space of an opening | From one neighbour to the other |
 | Nearest place | For a wall, a width and a wanted place: the closest place where it fits, if any |
