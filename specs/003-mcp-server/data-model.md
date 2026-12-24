@@ -47,7 +47,8 @@ open session.
 **Order of the checks**, all in the page:
 
 1. The connection is `on`. Otherwise the message is ignored.
-2. The permission allows it: with `look`, everything whose capability isn't `read` is refused, unless it is only a try.
+2. The permission allows it: with `look`, everything whose capability isn't `read` is refused, unless it is only a try. A lock
+   is never hidden inside another change: commands whose capability is `lock` are refused next to other ones (FR-016).
 3. No gesture is in progress. Otherwise it waits, first come first served, for at most 10 seconds.
 4. The version is current, checked after the wait.
 5. The commands themselves, by the session.

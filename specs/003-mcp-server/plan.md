@@ -130,8 +130,9 @@ allowed is written and tested in one place, `src/editor/assistant.ts`.
 
 ## Order of Work
 
-1. **Setup and the riskiest step first**: after the owner's agreement on the packages, a page and tools that only connect, built as the three
-   files. The owner opens the `.mcpb` in Claude Desktop, and the page in their browsers, before anything rests on it.
+1. **Setup and the riskiest step first**: after the owner's agreement on the packages, tools that only open their door, built as their two
+   files, and a small test page that looks for them. The owner opens the `.mcpb` in Claude Desktop, and the page from disk in their
+   browsers, before anything rests on it.
 2. **Foundations**: messages and proof, undo by an agent, the assistant's requests in the editor with a fake link.
 3. **Story 1**: connect, approve, read, disconnect.
 4. **Story 2**: changes, trying, refusals.

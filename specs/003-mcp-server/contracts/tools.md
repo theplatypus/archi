@@ -37,6 +37,7 @@ Text with JSON inside. An error is marked as such, and its text starts with one 
 | Not connected | No Archi plan is connected, and what the user has to do |
 | Waiting | The user hasn't answered in Archi yet |
 | Look only | The user only lets you look. They can change it in Archi's Assistant panel |
+| Lock with something else | Locking and unlocking are a change of their own |
 | Outdated | The plan has changed since you read it. Read it again |
 | Busy | The user is in the middle of something. Nothing was changed. Try again |
 | Refused | The number and name of the command, the reason, the wall or opening that causes it, and for wrong inputs, what was expected |
