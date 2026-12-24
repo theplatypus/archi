@@ -54,17 +54,17 @@ committed with the light tag `003-phase-N`.
 
 ### Tests
 
-- [ ] T010 [P] Write tests in `tests/bridge/proof.test.ts` for "Proof" in `contracts/bridge.md`: codes, right proof, and each of a wrong code, role, random number and port refused
-- [ ] T011 [P] Write tests in `tests/bridge/messages.test.ts` for "Messages" in `contracts/bridge.md`: each message read, unknown or oversized ones refused, names and labels cut and cleaned. Fail when the commands or messages change without a new version (`research.md` section 11)
-- [ ] T012 [P] Extend `tests/core/session.test.ts` for `contracts/session.md`: an agent undoes its own latest step, and is refused on a step of the user or of another agent, on an empty history and with an outdated version. The user's undo and redo as before
-- [ ] T013 [P] Write tests in `tests/editor/assistant.test.ts` with a fake link, for "Change" in `data-model.md`: nothing answered before approval, the order of the checks, read, change, try, undo, version, a project opened in between, and locks apart from other commands
+- [X] T010 [P] Write tests in `tests/bridge/proof.test.ts` for "Proof" in `contracts/bridge.md`: codes, right proof, and each of a wrong code, role, random number and port refused
+- [X] T011 [P] Write tests in `tests/bridge/messages.test.ts` for "Messages" in `contracts/bridge.md`: each message read, unknown or oversized ones refused, names and labels cut and cleaned. Fail when the commands or messages change without a new version (`research.md` section 11)
+- [X] T012 [P] Extend `tests/core/session.test.ts` for `contracts/session.md`: an agent undoes its own latest step, and is refused on a step of the user or of another agent, on an empty history and with an outdated version. The user's undo and redo as before
+- [X] T013 [P] Write tests in `tests/editor/assistant.test.ts` with a fake link, for "Change" in `data-model.md`: nothing answered before approval, the order of the checks, read, change, try, undo, version, a project opened in between, and locks apart from other commands
 
 ### Implementation
 
-- [ ] T014 [P] Make codes, random numbers and proofs in `src/bridge/proof.ts` with the cryptography that browsers and Node share, following `data-model.md` for `Connection.code` (FR-003)
-- [ ] T015 [P] Define the ports, version and message schemas in `src/bridge/messages.ts`, following `data-model.md` for `Connection.name`, `Connection.permission`, `Change.commands`, `Change.label` and `Change.version` (FR-004)
-- [ ] T016 [P] Let an agent ask for undo in `src/core/session/session.ts` and `src/core/session/history.ts`, and export it from `src/core/index.ts` (FR-013)
-- [ ] T017 Hold the connection and run requests in `src/editor/assistant.ts`, following `data-model.md` for `Connection.state`, `Connection.permission`, `Change.version` and `Change.origin`. Requests go through the session of `src/editor/store.ts` and nothing else. Leave waiting for gestures to US4 (FR-001, FR-010 to FR-012, FR-014 to FR-017, FR-019)
+- [X] T014 [P] Make codes, random numbers and proofs in `src/bridge/proof.ts` with the cryptography that browsers and Node share, following `data-model.md` for `Connection.code` (FR-003)
+- [X] T015 [P] Define the ports, version and message schemas in `src/bridge/messages.ts`, following `data-model.md` for `Connection.name`, `Connection.permission`, `Change.commands`, `Change.label` and `Change.version` (FR-004)
+- [X] T016 [P] Let an agent ask for undo in `src/core/session/session.ts` and `src/core/session/history.ts`, and export it from `src/core/index.ts` (FR-013)
+- [X] T017 Hold the connection and run requests in `src/editor/assistant.ts`, following `data-model.md` for `Connection.state`, `Connection.permission`, `Change.version` and `Change.origin`. Requests go through the session of `src/editor/store.ts` and nothing else. Leave waiting for gestures to US4 (FR-001, FR-010 to FR-012, FR-014 to FR-017, FR-019)
 
 **Checkpoint**: A fake link can read, change, try and undo in an editor without a screen. Archi looks and behaves as before.
 

@@ -95,7 +95,7 @@ src/
 │   └── index.ts         ~
 ├── editor/
 │   ├── assistant.ts     + State of the connection, permission, waiting, running requests
-│   ├── link.ts          + Knocking and the WebSocket. Replaced by a fake in tests, like files
+│   ├── link.ts          + The way to the tools: knocking and the WebSocket. Replaced by a fake in tests, like files
 │   ├── changes.ts       + What a step has changed, for the highlight
 │   ├── modes.ts, openings.ts, drawing.ts  ~ Typing and tools go on when the plan changes
 │   └── store.ts         ~ Assistant panel, news, following the session without closing fields

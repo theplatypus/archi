@@ -9,7 +9,7 @@ Completes the [session contract](../../001-draw-and-reshape/contracts/session.md
 | Which capabilities and projects | `read` always. The rest with "Look and change". Only the project open in the connected page |
 | Opening and saving files | Never by an assistant |
 
-**New**: undo can be asked for by an agent. It is refused with `not-yours` when the latest step isn't by that agent, and `outdated` like any
+**New**: `undoOwn`, for an agent, with its name, the session and the revision. It is refused with `not-yours` when the latest step isn't by that agent, and `outdated` like any
 change. The user's undo doesn't change.
 
 **Unchanged**: transactions, dry runs, answers, revisions, one history for everyone.

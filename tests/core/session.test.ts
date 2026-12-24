@@ -1,10 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
-import { type Answer, type Origin, Session, type Transaction, call, computed, listCommands } from "../../src/core";
+import { type Agent, type Answer, type Origin, Session, type Transaction, call, computed, listCommands } from "../../src/core";
 import { problemIn } from "../../src/core/plan/rules";
 import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall } from "./build";
 
 const user: Origin = { kind: "user" };
-const agent: Origin = { kind: "agent", name: "Test agent" };
+const agent: Agent = { kind: "agent", name: "Test agent" };
 const move = (wall: string, distance: number) => call("move-wall", { wall, distance });
 const area = (session: Session) => Math.round(computed(session.plan).totalArea / 1e4) / 100;
 
@@ -118,6 +118,62 @@ describe("who is asking", () => {
     ]);
     session.undo();
     expect(area(session)).toBe(84);
+  });
+});
+
+describe("undo asked for by an agent", () => {
+  const seen = (session: Session) => ({ sessionId: session.id, baseRevision: session.revision });
+  const byAgent = (session: Session, distance = -500, origin = agent) =>
+    accepted(session.run({ commands: [move(RIGHT, distance)], origin, ...seen(session), label: "Smaller" }));
+  const byUser = (session: Session) => accepted(session.run({ commands: [move(TOP, -500)], origin: user }));
+
+  test("reverses its own latest step, which the user can redo", () => {
+    const session = new Session();
+    const before = session.plan;
+    byAgent(session);
+    expect(session.undoOwn({ origin: agent, ...seen(session) })).toEqual({ status: "undone", label: "Smaller", revision: 2 });
+    expect(session.plan).toBe(before);
+    expect(session.redo()).toBe(true);
+    expect(area(session)).toBe(84);
+  });
+
+  test("goes back through several of its steps, and stops at one of the user", () => {
+    const session = new Session();
+    byUser(session);
+    byAgent(session);
+    byAgent(session);
+    expect(session.undoOwn({ origin: agent, ...seen(session) }).status).toBe("undone");
+    expect(session.undoOwn({ origin: agent, ...seen(session) }).status).toBe("undone");
+    expect(session.undoOwn({ origin: agent, ...seen(session) })).toEqual({ status: "not-yours" });
+    expect(session.history.done).toHaveLength(1);
+  });
+
+  test.each<[string, (session: Session) => void]>([
+    ["with nothing to undo", () => {}],
+    ["after a step of the user", (session) => { byAgent(session); byUser(session); }],
+    ["after a step of another agent", (session) => byAgent(session, -500, { kind: "agent", name: "Another" })],
+    ["after the user undid its step", (session) => { byAgent(session); session.undo(); }],
+  ])("is refused %s", (_name, prepare) => {
+    const session = new Session();
+    prepare(session);
+    const { plan, revision } = session;
+    expect(session.undoOwn({ origin: agent, ...seen(session) })).toEqual({ status: "not-yours" });
+    expect([session.plan, session.revision]).toEqual([plan, revision]);
+  });
+
+  test("is refused when it hasn't seen the latest version, or meant another project", () => {
+    const session = new Session();
+    byAgent(session);
+    const outdated = { status: "outdated", sessionId: session.id, revision: 1 };
+    expect(session.undoOwn({ origin: agent, sessionId: session.id, baseRevision: 0 })).toEqual(outdated);
+    expect(session.undoOwn({ origin: agent, sessionId: "other", baseRevision: 1 })).toEqual(outdated);
+    expect(session.history.done).toHaveLength(1);
+  });
+
+  test("doesn't stop the user from undoing a step of an agent", () => {
+    const session = new Session();
+    byAgent(session);
+    expect(session.undo()).toBe(true);
   });
 });
 

@@ -2,7 +2,7 @@
 import type { Refusal } from "../commands/command";
 import { type Call, type CommandResult, capabilityOf, runCommand, titleOf } from "../commands/registry";
 import { type Plan, samePlan, startingPlan } from "../plan/model";
-import { type History, type Origin, emptyHistory, record, redo, undo } from "./history";
+import { type Agent, type History, type Origin, emptyHistory, record, redo, undo } from "./history";
 
 export interface Transaction {
   readonly commands: readonly Call[];
@@ -26,6 +26,18 @@ export type Answer =
     }
   | { readonly status: "refused"; readonly command: number; readonly refusal: Refusal }
   | { readonly status: "outdated"; readonly sessionId: string; readonly revision: number };
+
+export interface UndoRequest {
+  readonly origin: Agent;
+  readonly sessionId: string;
+  readonly baseRevision: number;
+}
+
+export type UndoAnswer =
+  | { readonly status: "undone"; readonly label: string; readonly revision: number }
+  /** There is nothing to undo, or the latest step is by someone else. */
+  | { readonly status: "not-yours" }
+  | Extract<Answer, { status: "outdated" }>;
 
 let opened = 0;
 
@@ -54,7 +66,7 @@ export class Session {
   }
 
   run(transaction: Transaction): Answer {
-    if (this.#isOutdated(transaction)) return { status: "outdated", sessionId: this.id, revision: this.#revision };
+    if (this.#isOutdated(transaction)) return this.#outdated();
     let plan = this.#plan;
     const results: CommandResult[] = [];
     for (const [index, command] of transaction.commands.entries()) {
@@ -76,6 +88,15 @@ export class Session {
     return this.#travel(undo(this.#history));
   }
 
+  /** Reverses the latest step for an agent, only if that agent made it. */
+  undoOwn({ origin, sessionId, baseRevision }: UndoRequest): UndoAnswer {
+    if (sessionId !== this.id || baseRevision !== this.#revision) return this.#outdated();
+    const step = this.#history.done.at(-1);
+    if (step?.origin.kind !== "agent" || step.origin.name !== origin.name) return { status: "not-yours" };
+    this.undo();
+    return { status: "undone", label: step.label, revision: this.#revision };
+  }
+
   redo(): boolean {
     return this.#travel(redo(this.#history));
   }
@@ -90,6 +111,10 @@ export class Session {
     const mustKnow = origin.kind === "agent" && commands.some(({ name }) => capabilityOf(name) !== "read");
     const same = <T>(given: T | undefined, current: T) => (given === undefined ? !mustKnow : given === current);
     return !same(sessionId, this.id) || !same(baseRevision, this.#revision);
+  }
+
+  #outdated(): Extract<Answer, { status: "outdated" }> {
+    return { status: "outdated", sessionId: this.id, revision: this.#revision };
   }
 
   #travel(to: { history: History; plan: Plan } | undefined): boolean {

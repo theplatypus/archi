@@ -28,7 +28,7 @@ Text with JSON inside. An error is marked as such, and its text starts with one 
 | Result | Contains |
 | --- | --- |
 | Plan read | Everything from `describe-plan`, `version`, `project`, `selected` (ids and kind, or empty) and `mayChange` |
-| Changed | `created`, `removed`, the new `version` |
+| Changed | `created`, `removed`, the new `version`. An id that was deleted and used again is in both |
 | Tried | `created`, `removed`, and the plan as it would be |
 | Undone | The label of the step, the new `version` |
 

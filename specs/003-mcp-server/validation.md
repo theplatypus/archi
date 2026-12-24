@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phase 1 is done: an assistant and three browsers reach the tools.
+**Status**: in progress. Phases 1 and 2 are done: an assistant and three browsers reach the tools, and requests are checked.
 
 ## Before any change (T001)
 
@@ -52,3 +52,9 @@ The project owner reported that all connected, and the list of open connections 
 They didn't mention a question from a browser or from ChatGPT, nor say that there was none: to note again in T042. Test pages in Chrome and Edge stayed connected for 40 seconds.
 
 The tools were added to ChatGPT with `codex mcp add archi`, as in [quickstart.md](quickstart.md).
+
+## Foundations (T010 to T017)
+
+The tests play the part of the tools, which can send anything. Before approval and after the end, nothing is answered. With "Look
+only", each of the 15 commands that change something is refused. To see that the tests can fail, 30 mistakes were made on purpose in
+the proof, the messages, the undo and the checks, one at a time. Each was noticed.

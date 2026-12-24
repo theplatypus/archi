@@ -27,7 +27,7 @@ JSON, one per WebSocket message, checked with a schema at both ends. Anything un
 | Page | `proof` | `proof` |
 | Page | `approved` | `permission` |
 | Page | `permission` | The new one |
-| Tools | `request` | `id`, and one of `read`, `change`, `try`, `undo` with its fields |
+| Tools | `request` | `id`, and an `action`: `read`, `change`, `try` or `undo`, with its fields |
 | Page | `answer` | `id`, and the result ([tools.md](tools.md)) |
 | Either | `bye` | `reason`: `refused`, `disconnected`, `replaced`, `wrong-code`, `other-version` |
 

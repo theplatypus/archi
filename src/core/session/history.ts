@@ -1,7 +1,8 @@
 // Steps to undo and redo, shared by everyone who changes the plan.
 import type { Plan } from "../plan/model";
 
-export type Origin = { readonly kind: "user" } | { readonly kind: "agent"; readonly name: string };
+export type Agent = { readonly kind: "agent"; readonly name: string };
+export type Origin = { readonly kind: "user" } | Agent;
 
 export interface Step {
   readonly before: Plan;

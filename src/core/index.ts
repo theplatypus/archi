@@ -7,6 +7,7 @@ export {
   type CommandResult,
   type InputOf,
   call,
+  capabilityOf,
   listCommands,
 } from "./commands/registry";
 export { type Reading, readProject, writeProject } from "./format";
@@ -19,5 +20,5 @@ export { type Angle, type Joint, type Outline, angleAt, angleBeside } from "./pl
 export { DEFAULT_ROOM_NAME, type Face, type Room } from "./plan/rooms";
 export { REASONS } from "./plan/rules";
 export { type Point, add, cross, distance, dot, meet, rightOf, scale, subtract, unit } from "./plan/vector";
-export type { History, Origin, Step } from "./session/history";
-export { type Answer, Session, type Transaction } from "./session/session";
+export type { Agent, History, Origin, Step } from "./session/history";
+export { type Answer, Session, type Transaction, type UndoAnswer } from "./session/session";

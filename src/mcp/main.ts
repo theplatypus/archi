@@ -1,8 +1,7 @@
 // The tools: started by an assistant, which speaks MCP on standard input and output. Nothing else may write there.
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { version } from "../../package.json";
-import { ports } from "../bridge/messages";
+import { ports, version } from "../bridge/messages";
 import { openDoor } from "./door";
 
 const door = await openDoor();

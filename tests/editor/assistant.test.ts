@@ -1,0 +1,354 @@
+// What an assistant may do, whatever its tools send. The link is played by the test.
+import { describe, expect, test } from "vitest";
+import type { Result } from "../../src/bridge/messages";
+import { type Plan, Session, call, listCommands, writeProject } from "../../src/core";
+import { Assistant } from "../../src/editor/assistant";
+import type { Files } from "../../src/editor/files";
+import { Editor } from "../../src/editor/store";
+import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening } from "../core/build";
+import { FakeLink } from "./fake-link";
+
+function start(plan: Plan = rectangle) {
+  const files: Files = {
+    choose: () => Promise.resolve({ file: { name: "Other.archi" }, read: () => Promise.resolve(writeProject(partitioned())) }),
+    save: () => Promise.resolve({ name: "House.archi" }),
+  };
+  const editor = new Editor(new Session(plan), { width: 1_280, height: 800 }, files);
+  const link = new FakeLink();
+  const seen: string[] = [];
+  const assistant = new Assistant(editor, link, ({ state }) => seen.push(state));
+  return { editor, link, assistant, seen };
+}
+
+function connected(plan?: Plan, permission: "change" | "look" = "change") {
+  const all = start(plan);
+  all.assistant.open();
+  all.link.last.on.proved("Claude");
+  all.assistant.setPermission(permission);
+  all.assistant.approve();
+  return { ...all, version: () => versionOf(all.link.ask({ action: "read" })) };
+}
+
+function versionOf(result: Result | undefined): string {
+  if (!result || !("version" in result)) throw new Error(`No version in ${JSON.stringify(result)}`);
+  return result.version;
+}
+
+const move = (wall: string, distance: number) => ({ name: "move-wall", input: { wall, distance } });
+
+describe("connecting", () => {
+  test("nothing is looked for before the panel opens", () => {
+    const { link, assistant } = start();
+    expect(assistant.connection).toEqual({ state: "off" });
+    expect(link.looks).toEqual([]);
+  });
+
+  test("goes from the code to the question, then on, and tells each time", () => {
+    const { link, assistant, seen } = start();
+    assistant.open();
+    expect(assistant.connection).toEqual({ state: "code", code: link.last.code });
+    link.last.on.proved("Claude");
+    expect(assistant.connection).toEqual({ state: "asking", name: "Claude", permission: "change" });
+    assistant.approve();
+    expect(assistant.connection).toEqual({ state: "on", name: "Claude", permission: "change" });
+    expect(link.sent).toEqual([{ type: "approved", permission: "change" }]);
+    expect(seen).toEqual(["code", "asking", "on"]);
+  });
+
+  test("a new attempt has a new code, and starts with Look and change again", () => {
+    const { link, assistant } = start();
+    assistant.open();
+    link.last.on.proved("Claude");
+    assistant.setPermission("look");
+    assistant.refuse();
+    assistant.open();
+    expect(link.looks).toHaveLength(2);
+    expect(link.looks[0]?.code).not.toBe(link.looks[1]?.code);
+    link.last.on.proved("Claude");
+    expect(assistant.connection).toMatchObject({ permission: "change" });
+  });
+
+  test("opening the panel again changes nothing", () => {
+    const { link, assistant } = start();
+    assistant.open();
+    assistant.open();
+    link.last.on.proved("Claude");
+    assistant.open();
+    assistant.approve();
+    assistant.open();
+    expect(link.looks).toHaveLength(1);
+    expect(assistant.connection.state).toBe("on");
+  });
+
+  test("closing the panel ends an attempt, and not a connection", () => {
+    const { link, assistant } = start();
+    assistant.open();
+    assistant.closePanel();
+    expect([assistant.connection.state, link.last.closed]).toEqual(["off", "disconnected"]);
+    assistant.open();
+    link.last.on.proved("Claude");
+    assistant.closePanel();
+    expect([assistant.connection.state, link.last.closed]).toEqual(["off", "refused"]);
+    assistant.open();
+    link.last.on.proved("Claude");
+    assistant.approve();
+    assistant.closePanel();
+    expect([assistant.connection.state, link.last.closed]).toEqual(["on", undefined]);
+  });
+
+  test("refusing and disconnecting say so to the tools", () => {
+    const { link, assistant } = start();
+    assistant.open();
+    link.last.on.proved("Claude");
+    assistant.refuse();
+    expect([assistant.connection.state, link.last.closed]).toEqual(["off", "refused"]);
+    assistant.open();
+    link.last.on.proved("Claude");
+    assistant.approve();
+    assistant.disconnect();
+    expect([assistant.connection.state, link.last.closed]).toEqual(["off", "disconnected"]);
+  });
+
+  test("tools that are gone turn it off, whether the user had answered or not", () => {
+    for (const answered of [false, true]) {
+      const { link, assistant } = start();
+      assistant.open();
+      link.last.on.proved("Claude");
+      if (answered) assistant.approve();
+      link.last.on.gone();
+      expect(assistant.connection).toEqual({ state: "off" });
+    }
+  });
+
+  test("tools of another version are named, and the code stays", () => {
+    const { link, assistant } = start();
+    assistant.open();
+    link.last.on.otherVersion("9.0.0");
+    expect(assistant.connection).toEqual({ state: "code", code: link.last.code, otherVersion: "9.0.0" });
+  });
+
+  test("nothing from an attempt that has ended counts", () => {
+    const { link, assistant } = start();
+    assistant.open();
+    const old = link.last.on;
+    assistant.closePanel();
+    old.proved("Claude");
+    old.otherVersion("9.0.0");
+    expect(assistant.connection.state).toBe("off");
+    assistant.open();
+    old.proved("Claude");
+    expect(assistant.connection.state).toBe("code");
+    link.last.on.proved("Claude");
+    assistant.approve();
+    old.gone();
+    expect(assistant.connection.state).toBe("on");
+    old.request({ type: "request", id: 99, action: "read" });
+    expect(link.answerTo(99)).toBeUndefined();
+  });
+
+  test("a second assistant can't take the place of the one that asked", () => {
+    const { link, assistant } = start();
+    assistant.open();
+    link.last.on.proved("Claude");
+    link.last.on.proved("Impostor");
+    expect(assistant.connection).toMatchObject({ name: "Claude" });
+    assistant.approve();
+    link.last.on.proved("Impostor");
+    expect(assistant.connection).toMatchObject({ state: "on", name: "Claude" });
+  });
+
+  test("approving counts only when an assistant asks", () => {
+    const { link, assistant } = start();
+    assistant.approve();
+    assistant.open();
+    assistant.approve();
+    assistant.refuse();
+    expect(assistant.connection.state).toBe("code");
+    expect(link.sent).toEqual([]);
+  });
+});
+
+describe("before approval and after the end", () => {
+  test("no request is answered, and nothing changes", () => {
+    const { editor, link, assistant } = start();
+    const before = editor.session.plan;
+    const version = `${editor.session.id}.0`;
+    const tryEverything = () => [
+      link.ask({ action: "read" }),
+      link.ask({ action: "change", version, commands: [move(RIGHT, -500)] }),
+      link.ask({ action: "try", version, commands: [move(RIGHT, -500)] }),
+      link.ask({ action: "undo", version }),
+    ];
+    const nothing = [undefined, undefined, undefined, undefined];
+    assistant.open();
+    expect(tryEverything()).toEqual(nothing);
+    link.last.on.proved("Claude");
+    expect(tryEverything()).toEqual(nothing);
+    assistant.approve();
+    expect(link.ask({ action: "read" })).toBeDefined();
+    assistant.disconnect();
+    expect(tryEverything()).toEqual(nothing);
+    expect(editor.session.plan).toBe(before);
+  });
+});
+
+describe("reading", () => {
+  test("gives the plan, its version, the project, the selection and the permission", async () => {
+    const { editor, link } = connected(withOpening(partitioned(), "d", TOP, 2_000));
+    expect(link.ask({ action: "read" })).toMatchObject({
+      status: "read",
+      version: `${editor.session.id}.0`,
+      project: "Untitled",
+      selected: [],
+      mayChange: true,
+      plan: { unit: "mm", totalArea: 79.44 },
+    });
+    await editor.save();
+    editor.select(["p", TOP]);
+    expect(link.ask({ action: "read" })).toMatchObject({ project: "House", selected: [{ id: "p", kind: "partition" }, { id: TOP, kind: "wall" }] });
+    editor.selectOpening("d");
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: [{ id: "d", kind: editor.session.plan.openings.get("d")?.kind }] });
+  });
+
+  test("is allowed when only looking, and says that changes aren't", () => {
+    const { link } = connected(rectangle, "look");
+    expect(link.ask({ action: "read" })).toMatchObject({ status: "read", mayChange: false });
+  });
+});
+
+describe("changing", () => {
+  test("applies several commands as one step, in the name of the assistant", () => {
+    const { editor, link, version } = connected();
+    const before = editor.session.plan;
+    const answer = link.ask({
+      action: "change",
+      version: version(),
+      label: "Split the top",
+      commands: [{ name: "split-wall", input: { wall: TOP, distance: 5_000 } }, move(RIGHT, -500)],
+    });
+    expect(answer).toMatchObject({ status: "changed", version: `${editor.session.id}.1`, removed: [] });
+    // The new corner and the second half.
+    expect(answer?.status === "changed" && answer.created).toHaveLength(2);
+    expect(editor.session.history.done.map(({ label, origin }) => [label, origin])).toEqual([["Split the top", { kind: "agent", name: "Claude" }]]);
+    expect(editor.getState().plan).toBe(editor.session.plan);
+    editor.undo();
+    expect(editor.session.plan).toBe(before);
+  });
+
+  test("takes the title of the command when there is no label", () => {
+    const { editor, link, version } = connected();
+    link.ask({ action: "change", version: version(), commands: [move(RIGHT, -500)] });
+    expect(editor.session.history.done[0]?.label).toBe(listCommands().find(({ name }) => name === "move-wall")?.title);
+  });
+
+  test("doesn't list what a later command removed again", () => {
+    const { link, version } = connected();
+    const wall = { newWall: "new", kind: "partition", from: { wall: TOP, distance: 3_000 }, to: { x: 3_000, y: 4_000 } };
+    const added = link.ask({ action: "try", version: version(), commands: [{ name: "add-wall", input: wall }] });
+    expect(added).toMatchObject({ status: "tried", created: expect.arrayContaining(["new"]) as unknown });
+    const both = [{ name: "add-wall", input: wall }, { name: "delete-walls", input: { walls: ["new"] } }];
+    expect(link.ask({ action: "change", version: version(), commands: both })).toMatchObject({ status: "changed", created: [], removed: [] });
+  });
+
+  test("lists a wall that takes the id of a deleted one as both", () => {
+    const { link, version } = connected(partitioned());
+    const wall = { newWall: "p", kind: "partition", from: { wall: TOP, distance: 3_000 }, to: { x: 3_000, y: 4_000 } };
+    const commands = [{ name: "delete-walls", input: { walls: ["p"] } }, { name: "add-wall", input: wall }];
+    const answer = link.ask({ action: "change", version: version(), commands });
+    expect(answer).toMatchObject({ created: expect.arrayContaining(["p"]) as unknown, removed: expect.arrayContaining(["p"]) as unknown });
+  });
+
+  test("refuses all of it when one command is refused, and says which and why", () => {
+    const { editor, link, version } = connected(withLock(rectangle, TOP));
+    const before = editor.session.plan;
+    expect(link.ask({ action: "change", version: version(), commands: [move(LEFT, 0), move(RIGHT, -500)] })).toEqual({
+      status: "refused",
+      command: 1,
+      name: "move-wall",
+      refusal: { code: "impossible", message: expect.any(String) as unknown, reason: "locked", wall: TOP },
+    });
+    expect(link.ask({ action: "change", version: version(), commands: [{ name: "explode" }] })).toMatchObject({ status: "refused", name: "explode", refusal: { code: "unknown-command" } });
+    expect(link.ask({ action: "change", version: version(), commands: [{ name: "move-wall" }] })).toMatchObject({ refusal: { code: "invalid-input", issues: expect.any(Array) as unknown } });
+    expect(editor.session.plan).toBe(before);
+  });
+
+  test("needs the version that is on screen, of this project", async () => {
+    const { editor, link, version } = connected();
+    const old = version();
+    editor.session.run({ commands: [call("move-wall", { wall: RIGHT, distance: -500 })], origin: { kind: "user" } });
+    const { plan } = editor.session;
+    const { id } = editor.session;
+    for (const wrong of [old, "", "nonsense", `${id}.`, `${id}.1.0`, `${id}.01`, `${id}.1 `, `other.1`, `${id}.NaN`]) {
+      expect(link.ask({ action: "change", version: wrong, commands: [move(RIGHT, -500)] })).toEqual({ status: "outdated" });
+      expect(link.ask({ action: "try", version: wrong, commands: [move(RIGHT, -500)] })).toEqual({ status: "outdated" });
+      expect(link.ask({ action: "undo", version: wrong })).toEqual({ status: "outdated" });
+    }
+    expect(editor.session.plan).toBe(plan);
+
+    const before = version();
+    await editor.save();
+    await editor.open();
+    expect(link.ask({ action: "change", version: before, commands: [move(RIGHT, -500)] })).toEqual({ status: "outdated" });
+    expect(link.ask({ action: "read" })).toMatchObject({ project: "Other", version: `${editor.session.id}.0` });
+    expect(link.ask({ action: "change", version: version(), commands: [move(RIGHT, -500)] })).toMatchObject({ status: "changed" });
+  });
+
+  test("locks and unlocks only on its own", () => {
+    const { editor, link, version } = connected();
+    const lock = (locked: boolean) => ({ name: "set-locked", input: { walls: [TOP], locked } });
+    for (const commands of [[lock(true), move(RIGHT, 1)], [move(RIGHT, 1), lock(false)]]) {
+      expect(link.ask({ action: "change", version: version(), commands })).toEqual({ status: "lock-apart" });
+      expect(link.ask({ action: "try", version: version(), commands })).toEqual({ status: "lock-apart" });
+    }
+    expect(editor.session.history.done).toEqual([]);
+    expect(link.ask({ action: "change", version: version(), commands: [lock(true)] })).toMatchObject({ status: "changed" });
+    expect(editor.session.plan.walls.get(TOP)?.locked).toBe(true);
+  });
+});
+
+describe("trying", () => {
+  test("gives the plan as it would be, and changes nothing", () => {
+    const { editor, link, version } = connected();
+    const before = editor.session.plan;
+    const tried = link.ask({ action: "try", version: version(), commands: [move(RIGHT, -1_000)] });
+    expect(tried).toMatchObject({ status: "tried", created: [], removed: [], plan: { totalArea: 88 } });
+    expect([editor.session.plan, editor.session.revision]).toEqual([before, 0]);
+  });
+});
+
+describe("looking only", () => {
+  test("refuses every command that changes something, and undo, but not trying", () => {
+    const { editor, link, version } = connected(rectangle, "look");
+    for (const { name, capability } of listCommands()) {
+      const answer = link.ask({ action: "change", version: version(), commands: [{ name }] });
+      expect(answer?.status, name).toBe(capability === "read" ? "changed" : "look-only");
+    }
+    expect(link.ask({ action: "change", version: version(), commands: [{ name: "describe-plan" }, move(RIGHT, 1)] })).toEqual({ status: "look-only" });
+    expect(link.ask({ action: "undo", version: version() })).toEqual({ status: "look-only" });
+    expect(link.ask({ action: "try", version: version(), commands: [move(RIGHT, -500)] })).toMatchObject({ status: "tried" });
+    expect(editor.session.revision).toBe(0);
+  });
+
+  test("can be switched while connected, and the tools are told", () => {
+    const { link, assistant, version } = connected();
+    assistant.setPermission("look");
+    expect(link.sent.at(-1)).toEqual({ type: "permission", permission: "look" });
+    expect(link.ask({ action: "change", version: version(), commands: [move(RIGHT, -500)] })).toEqual({ status: "look-only" });
+    assistant.setPermission("change");
+    expect(link.ask({ action: "change", version: version(), commands: [move(RIGHT, -500)] })).toMatchObject({ status: "changed" });
+  });
+});
+
+describe("undoing", () => {
+  test("reverses its own last change, and never one of the user", () => {
+    const { editor, link, version } = connected();
+    const before = editor.session.plan;
+    link.ask({ action: "change", version: version(), label: "Smaller", commands: [move(RIGHT, -500)] });
+    expect(link.ask({ action: "undo", version: version() })).toEqual({ status: "undone", label: "Smaller", version: `${editor.session.id}.2` });
+    expect(editor.getState().plan).toBe(before);
+    expect(link.ask({ action: "undo", version: version() })).toEqual({ status: "nothing-to-undo" });
+    editor.session.run({ commands: [call("move-wall", { wall: RIGHT, distance: -500 })], origin: { kind: "user" } });
+    expect(link.ask({ action: "undo", version: version() })).toEqual({ status: "nothing-to-undo" });
+    expect(editor.session.history.done).toHaveLength(1);
+  });
+});

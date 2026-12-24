@@ -1,4 +1,118 @@
-// What the page and the tools agree on. See contracts/bridge.md.
+// What the page and the tools say to each other. Both check everything they get. See contracts/bridge.md.
+import { z } from "zod";
+import { version } from "../../package.json";
+
+/** Of Archi and its tools. They only talk when it is the same. */
+export { version };
 
 /** The tools listen on the first free one. The page looks at all of them. */
 export const ports: readonly number[] = Array.from({ length: 10 }, (_, index) => 47_100 + index);
+
+/** In characters. */
+export const largestMessage = 1_000_000;
+
+/** One line of plain text, without characters that can't be seen, and cut when it is too long. */
+function plain(text: string, longest: number): string {
+  const characters = Array.from(text.replace(/\s+/g, " ").replace(/\p{C}/gu, "").trim());
+  return characters.length > longest ? `${characters.slice(0, longest - 1).join("")}…` : characters.join("");
+}
+
+const nonce = z.string().regex(/^[0-9a-f]{32}$/);
+const proof = z.string().regex(/^[0-9a-f]{64}$/);
+const id = z.int().positive();
+const permission = z.enum(["change", "look"]);
+/** The session and revision of a plan, in one text. */
+const planVersion = z.string().max(100);
+const ids = z.array(z.string());
+const plan = z.record(z.string(), z.unknown());
+
+const command = z.strictObject({ name: z.string().max(100), input: z.unknown().optional() });
+const commands = z.array(command).min(1).max(200);
+const label = z.string().transform((text) => plain(text, 60) || undefined);
+
+const bye = z.strictObject({
+  type: z.literal("bye"),
+  reason: z.enum(["refused", "disconnected", "replaced", "wrong-code", "other-version"]),
+});
+
+const request = z.discriminatedUnion("action", [
+  z.strictObject({ type: z.literal("request"), id, action: z.literal("read") }),
+  z.strictObject({ type: z.literal("request"), id, action: z.literal("change"), version: planVersion, label: label.optional(), commands }),
+  z.strictObject({ type: z.literal("request"), id, action: z.literal("try"), version: planVersion, commands }),
+  z.strictObject({ type: z.literal("request"), id, action: z.literal("undo"), version: planVersion }),
+]);
+
+const result = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("read"),
+    version: planVersion,
+    project: z.string(),
+    selected: z.array(z.strictObject({ id: z.string(), kind: z.enum(["wall", "partition", "door", "window", "plain"]) })),
+    mayChange: z.boolean(),
+    plan,
+  }),
+  z.strictObject({ status: z.literal("changed"), version: planVersion, created: ids, removed: ids }),
+  z.strictObject({ status: z.literal("tried"), created: ids, removed: ids, plan }),
+  z.strictObject({ status: z.literal("undone"), version: planVersion, label: z.string() }),
+  z.strictObject({
+    status: z.literal("refused"),
+    /** Its place in the list, from 0. */
+    command: z.int().min(0),
+    name: z.string(),
+    refusal: z.looseObject({ code: z.string(), message: z.string() }),
+  }),
+  z.strictObject({ status: z.literal("look-only") }),
+  z.strictObject({ status: z.literal("lock-apart") }),
+  z.strictObject({ status: z.literal("outdated") }),
+  z.strictObject({ status: z.literal("busy") }),
+  z.strictObject({ status: z.literal("nothing-to-undo") }),
+]);
+
+export const fromTools = z.union([
+  z.strictObject({
+    type: z.literal("hello"),
+    version: z.literal(version),
+    nonce,
+    name: z.string().transform((text) => plain(text, 40) || "Assistant"),
+    proof,
+  }),
+  request,
+  bye,
+]);
+
+export const fromPage = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("hello"), version: z.literal(version), nonce }),
+  z.strictObject({ type: z.literal("proof"), proof }),
+  z.strictObject({ type: z.literal("approved"), permission }),
+  z.strictObject({ type: z.literal("permission"), permission }),
+  z.strictObject({ type: z.literal("answer"), id, result }),
+  bye,
+]);
+
+export type ToolsMessage = z.infer<typeof fromTools>;
+export type PageMessage = z.infer<typeof fromPage>;
+export type Permission = z.infer<typeof permission>;
+export type Request = z.infer<typeof request>;
+export type Result = z.infer<typeof result>;
+export type ByeReason = z.infer<typeof bye>["reason"];
+
+/** Nothing when it isn't exactly one of the messages. */
+export function readMessage<Message>(schema: z.ZodType<Message>, text: string): Message | undefined {
+  return text.length > largestMessage ? undefined : schema.safeParse(parse(text)).data;
+}
+
+const hello = z.looseObject({ type: z.literal("hello"), version: z.string().max(20).regex(/^\d+\.\d+\.\d+$/) });
+
+/** The version of the other side, when its first message says that it isn't ours. */
+export function otherVersion(text: string): string | undefined {
+  const given = text.length > largestMessage ? undefined : hello.safeParse(parse(text)).data?.version;
+  return given === version ? undefined : given;
+}
+
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}

@@ -1,9 +1,8 @@
 // Where Archi pages reach the tools: a port that only this computer can use. See contracts/bridge.md.
 import { type Server, createServer } from "node:http";
 import { type WebSocket, WebSocketServer } from "ws";
-import { ports } from "../bridge/messages";
+import { largestMessage, ports } from "../bridge/messages";
 
-const largestMessage = 1_000_000;
 const mostPages = 20;
 
 export interface Door {
