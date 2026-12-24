@@ -2,9 +2,10 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phases 1 to 5 are built: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
-T042, the project owner's try of stories 1 to 3, is still open.
-The project owner tried connecting and asking with ChatGPT after phase 3: it works. Changing hasn't been tried with a real assistant yet.
+**Status**: in progress. Phases 1 to 5 are done: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
+The project owner approved phase 5 on 2026-12-24 (T042). Not reported, so still unknown: what ChatGPT answers about the plan of 50 walls,
+which name Archi shows for it, and whether it asks for permission before each change.
+The project owner tried connecting and asking with ChatGPT after phase 3: it works.
 
 ## Before any change (T001)
 

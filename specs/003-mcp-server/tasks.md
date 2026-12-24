@@ -137,7 +137,7 @@ committed with the light tag `003-phase-N`.
 - [X] T039 [P] [US3] Name the step and the assistant in undo and redo in `src/ui/top-bar/TopBar.tsx` (FR-023)
 - [X] T040 [US3] Add `undo-change` to `src/mcp/tools.ts` (FR-013)
 - [X] T041 [US3] Switch the permission while connected in `src/editor/assistant.ts` and `src/ui/panel/AssistantPanel.tsx`, following `data-model.md` for `Connection.permission` (FR-018, FR-019, FR-020)
-- [ ] T042 [US3] (project owner) Try stories 1 to 3 with a real assistant, steps 1 to 9 and 13 of `quickstart.md`, beside the mockup, and one question about a plan of 50 walls and 30 openings (`specs/003-mcp-server/fifty-walls.archi`), and note the answer in `specs/003-mcp-server/validation.md`
+- [X] T042 [US3] (project owner) Try stories 1 to 3 with a real assistant, steps 1 to 9 and 13 of `quickstart.md`, beside the mockup, and one question about a plan of 50 walls and 30 openings (`specs/003-mcp-server/fifty-walls.archi`), and note the answer in `specs/003-mcp-server/validation.md`
 
 **Checkpoint**: 🛑 The project owner approves how it feels before stories 4 to 6.
 
