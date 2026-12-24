@@ -1,8 +1,9 @@
 // The frame of a field that opens on a size: the value, what else can be chosen, why it isn't possible, and two buttons.
 import { ToggleGroup } from "radix-ui";
-import { type FormEvent, type ReactNode, useEffect, useRef } from "react";
+import { type FormEvent, type ReactNode, useEffect } from "react";
 import type { Point } from "../../core";
 import { useEditor } from "../useEditor";
+import { useFollowingText } from "../useFollowingText";
 
 export const FIELD_WIDTH = 256;
 
@@ -18,8 +19,8 @@ interface SizeFrameProps {
 
 export function SizeFrame({ label, text, reason, place, onType, children }: SizeFrameProps) {
   const editor = useEditor();
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.select(), []);
+  const { input, typed } = useFollowingText(text);
+  useEffect(() => input.current?.select(), [input]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     editor.applySize();
@@ -35,7 +36,10 @@ export function SizeFrame({ label, text, reason, place, onType, children }: Size
           aria-label={`${label} in centimetres`}
           aria-invalid={reason !== undefined}
           value={text}
-          onChange={(event) => onType(event.target.value)}
+          onChange={(event) => {
+            typed(event.target.value);
+            onType(event.target.value);
+          }}
         />
         cm
       </label>

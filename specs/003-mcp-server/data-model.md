@@ -75,4 +75,5 @@ changed. An opening is highlighted when it is new, or when its place in the home
 | Size of a wall or an opening | The text and choices stay, and are checked on the new plan. The field closes only if what it measures is gone |
 | Thickness, setting of an opening | The same |
 | Room name | The text stays. The name goes to the room around the same point |
+| A field in which nothing was typed yet | It shows the new value, selected, so that applying it doesn't bring the old one back |
 | Tool without a gesture (placing, splitting, drawing before the start) | The tool stays, and its preview is computed again at the pointer |

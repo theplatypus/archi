@@ -19,6 +19,6 @@ export { type Space, edgesOf, freeSpaces, nearestPlace, spaceOf } from "./plan/o
 export { type Angle, type Joint, type Outline, angleAt, angleBeside } from "./plan/outlines";
 export { DEFAULT_ROOM_NAME, type Face, type Room } from "./plan/rooms";
 export { REASONS } from "./plan/rules";
-export { type Point, add, cross, distance, dot, meet, rightOf, scale, subtract, unit } from "./plan/vector";
+export { type Point, add, contains, cross, distance, dot, meet, rightOf, scale, subtract, unit } from "./plan/vector";
 export type { Agent, History, Origin, Step } from "./session/history";
 export { type Answer, Session, type Transaction, type UndoAnswer } from "./session/session";

@@ -2,11 +2,12 @@
 // The plan changes only through the session, and the store follows it.
 import { type Call, type Door, type DoorType, type InputOf, type Plan, type Point, Session, type Shape, REASONS, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
+import { carryOn } from "./carry-on";
 import type { News } from "./changes";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
 import { type Link, browserLink } from "./link";
-import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, grab, isNamed, openSize, refusedBy, typeSize, typeThickness } from "./modes";
+import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
 import { type Size, type View, fit } from "./view";
 
@@ -40,6 +41,10 @@ function afterEdit(mode: Mode): Mode {
   if (mode.kind === "drawing") return startDrawing(mode.wallKind);
   return mode.kind === "placing" ? startPlacing(mode.openingKind) : IDLE;
 }
+
+/** Whether something is held, or being drawn. Changes by an assistant wait for its end. */
+export const isGesture = (mode: Mode): boolean =>
+  mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || (mode.kind === "drawing" && mode.start !== undefined);
 
 /** A dialog about the project. Never opens during a gesture. */
 export type Notice =
@@ -164,11 +169,31 @@ export class Editor {
     this.#set({ selection });
   }
 
-  /** Leaves what is selected among these, and nothing else. */
-  deselect(gone: readonly string[]): void {
-    const { selection, opening } = this.#state;
-    if (opening !== undefined && gone.includes(opening)) this.select([]);
-    else if (selection.some((wall) => gone.includes(wall))) this.select(selection.filter((wall) => !gone.includes(wall)));
+  /**
+   * Lets an assistant change the plan, and keeps what the user is typing or aiming at. `goneIn` gives the walls and openings
+   * that aren't there any more, even if others have their ids now.
+   */
+  letAssistant<Answer>(change: () => Answer, goneIn: (answer: Answer) => readonly string[]): Answer {
+    const before = this.session.plan;
+    this.#stopFollowing();
+    let answer: Answer;
+    try {
+      answer = change();
+    } finally {
+      this.#stopFollowing = this.session.subscribe(() => this.#followSession());
+    }
+    const { plan } = this.session;
+    if (plan === before) return answer;
+    const gone = goneIn(answer);
+    const { mode, selection, opening, view } = this.#state;
+    const reach = { ...this.#reaches(false), placing: PLACE_REACH / view.scale };
+    this.#set({
+      plan,
+      mode: carryOn(mode, { session: this.session, before, gone, reach }),
+      selection: selection.filter((wall) => plan.walls.has(wall) && !gone.includes(wall)),
+      opening: opening !== undefined && plan.openings.has(opening) && !gone.includes(opening) ? opening : undefined,
+    });
+    return answer;
   }
 
   selectOpening(opening: string): void {
@@ -422,8 +447,7 @@ export class Editor {
   /** Opens the field of a size, from a point of the plan. */
   openSize(size: SizeName, at: Point): void {
     const { plan } = this.#state;
-    const { rooms, outside } = computed(plan);
-    const face = [...rooms.map((room) => room.faces), ...outside].flat().find((other) => isNamed(other, size));
+    const face = faceOf(plan, size);
     if (face) this.#set({ mode: openSize(plan, face, at), selection: [face.wall] });
   }
 

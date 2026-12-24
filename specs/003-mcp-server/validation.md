@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phases 1 to 5 are done: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
+**Status**: in progress. Phases 1 to 6 are done: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
 The project owner approved phase 5 on 2026-12-24 (T042). Not reported, so still unknown: what ChatGPT answers about the plan of 50 walls,
 which name Archi shows for it, and whether it asks for permission before each change.
 The project owner tried connecting and asking with ChatGPT after phase 3: it works.
@@ -87,7 +87,6 @@ with success, seen on screen and undone to exactly the same drawing, and refused
 - 17 mistakes were made on purpose in the tools, the wording and the selection, one at a time. Each was noticed.
 - Starting again gives new walls the ids of the old ones, so a selected wall became another one. Now nothing stays selected then.
 - An assistant is given 19 tools, described in 23,000 characters.
-- Until phase 6 (T046 to T048), a change that arrives while the user drags or types ends what they were doing.
 - Drags stay within 50 ms: all within 45 (outer wall), 48 (partition), 33 (held at its limit), 41 (window) and 34 ms (door).
 
 ## Staying in control (T034 to T041)
@@ -100,3 +99,15 @@ with success, seen on screen and undone to exactly the same drawing, and refused
 - The whole description of a plan of 50 walls and 30 openings (`fifty-walls.archi`) is 36,000 characters. Its room "Office" is described near the end, so an
   assistant that is given only the beginning can't tell its area, 1.5 m².
 - Drags stay within 50 ms: all within 47 (outer wall), 46 (partition), 42 (held at its limit), 34 (window) and 33 ms (door).
+
+## Working at the same time (T043 to T048)
+
+777 core, editor and tools tests passed, and 332 browser tests, with 10 skipped.
+
+- A change waits while a wall, a corner or an opening is held, and while a chain of walls is drawn. After 10 seconds the assistant is told that the user is busy.
+- When the gesture has changed the plan, the change that waited is outdated, and the assistant has to read the plan again.
+- A field closes only when what it measures is gone. This includes the size of a side that a new wall divides in two.
+- 24 mistakes were made on purpose in the waiting and in what is kept. 20 were noticed at once. The other four now have tests that notice them, such as an
+  old request answered after connecting again.
+- Drags stay within 50 ms: all within 48 (outer wall), 50 (partition), 33 (held at its limit), 35 (window) and 39 ms (door).
+- Not tried by the project owner with a real assistant yet.

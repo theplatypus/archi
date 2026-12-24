@@ -2,6 +2,7 @@
 import type { KeyboardEvent } from "react";
 import { toCentimetres } from "../../editor/modes";
 import { useEditor } from "../useEditor";
+import { useFollowingText } from "../useFollowingText";
 
 interface SettingFieldProps {
   readonly name: string;
@@ -14,6 +15,8 @@ interface SettingFieldProps {
 
 export function SettingField({ name, value, typing, onType }: SettingFieldProps) {
   const editor = useEditor();
+  const text = typing?.text ?? toCentimetres(value);
+  const { input, typed } = useFollowingText(text);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     editor.applySetting();
@@ -25,14 +28,18 @@ export function SettingField({ name, value, typing, onType }: SettingFieldProps)
         {name}
         <span className="field">
           <input
+            ref={input}
             type="text"
             inputMode="decimal"
             autoComplete="off"
             aria-label={`${name} in centimetres`}
             aria-invalid={typing?.reason !== undefined}
-            value={typing?.text ?? toCentimetres(value)}
+            value={text}
             onFocus={(event) => event.target.select()}
-            onChange={(event) => onType(event.target.value)}
+            onChange={(event) => {
+              typed(event.target.value);
+              onType(event.target.value);
+            }}
             onKeyDown={onKeyDown}
             onBlur={() => editor.finishTyping()}
           />

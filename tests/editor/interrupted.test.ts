@@ -1,0 +1,340 @@
+// What the user is typing or aiming at stays when an assistant changes the plan. See "Typing while a change arrives" in data-model.md.
+import { describe, expect, test } from "vitest";
+import { type Plan, Session, computed } from "../../src/core";
+import { Editor, shownPlan } from "../../src/editor/store";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withOpening } from "../core/build";
+import { FakeLink } from "./fake-link";
+
+type Command = { name: string; input: object };
+const move = (wall: string, distance: number): Command => ({ name: "move-wall", input: { wall, distance } });
+const remove = (wall: string): Command => ({ name: "delete-walls", input: { walls: [wall] } });
+const again: Command = { name: "start-plan", input: { shape: "rectangle" } };
+
+function connected(plan: Plan = rectangle) {
+  const link = new FakeLink();
+  const editor = new Editor(new Session(plan), undefined, undefined, link);
+  editor.openAssistant();
+  link.last.on.proved("Claude");
+  editor.assistant.approve();
+  const version = () => `${editor.session.id}.${editor.session.revision}`;
+  const send = (...commands: Command[]) => expect(link.ask({ action: "change", version: version(), label: "By Claude", commands })).toMatchObject({ status: "changed" });
+  const takeBack = () => expect(link.ask({ action: "undo", version: version() })).toMatchObject({ status: "undone" });
+  return { editor, send, takeBack, mode: () => editor.getState().mode, plan: () => editor.session.plan };
+}
+
+/** The inside of the right wall, 8 metres long. */
+const INSIDE_RIGHT = { wall: RIGHT, side: "right", from: "c2", to: "c3" } as const;
+const AT = { x: 9_800, y: 4_000 };
+
+describe("typing the size of a wall", () => {
+  test("keeps the text and the choices, and checks them on the new plan", () => {
+    const { editor, send, mode, plan } = connected();
+    editor.openSize(INSIDE_RIGHT, AT);
+    editor.typeSize({ text: "700", moves: "from", keepAngles: false });
+    send(move(LEFT, -500));
+    expect(mode()).toMatchObject({ kind: "sizing", size: INSIDE_RIGHT, text: "700", moves: "from", keepAngles: false, at: AT });
+    expect(editor.getState().selection).toEqual([RIGHT]);
+    // The preview has both.
+    expect(shownPlan(editor.getState()).corners.get("c1")?.x).toBe(plan().corners.get("c1")?.x);
+    expect(shownPlan(editor.getState())).not.toEqual(plan());
+    editor.applySize();
+    const { done } = editor.session.history;
+    expect(done.map(({ origin }) => origin.kind)).toEqual(["agent", "user"]);
+    const face = computed(plan()).rooms[0]?.faces.find(({ wall }) => wall === RIGHT);
+    expect(Math.round(face?.length ?? 0)).toBe(7_000);
+  });
+
+  test("says when it isn't possible any more, or possible again", () => {
+    const { editor, send, mode } = connected();
+    editor.openSize(INSIDE_RIGHT, AT);
+    editor.typeSize({ text: "700" });
+    send({ name: "set-locked", input: { walls: [BOTTOM, TOP], locked: true } });
+    expect(mode()).toMatchObject({ kind: "sizing", text: "700", reason: "Locked wall", lock: expect.any(String) as string });
+    send({ name: "set-locked", input: { walls: [BOTTOM, TOP], locked: false } });
+    expect(mode()).toMatchObject({ kind: "sizing", text: "700" });
+    expect(mode()).not.toHaveProperty("reason");
+  });
+
+  test("keeps a text that isn't a length", () => {
+    const { editor, send, mode } = connected();
+    editor.openSize(INSIDE_RIGHT, AT);
+    editor.typeSize({ text: "" });
+    send(move(LEFT, -500));
+    expect(mode()).toMatchObject({ kind: "sizing", text: "", reason: expect.any(String) as string });
+  });
+
+  test("shows the new size when nothing was typed, so that applying doesn't bring the old one back", () => {
+    const { editor, send, mode, plan } = connected();
+    editor.openSize(INSIDE_RIGHT, AT);
+    editor.typeSize({ moves: "both" });
+    send(move(BOTTOM, 500));
+    expect(mode()).toMatchObject({ kind: "sizing", text: "750", moves: "both" });
+    const after = plan();
+    editor.applySize();
+    expect(plan()).toBe(after);
+  });
+
+  test("closes when the wall is gone, also when another one has its id", () => {
+    for (const commands of [[remove("p")], [remove("p"), { name: "add-wall", input: { newWall: "p", from: { wall: TOP, distance: 4_000 }, to: { wall: BOTTOM, distance: 6_000 }, kind: "partition" } }]]) {
+      const { editor, send, mode, plan } = connected(partitioned());
+      const face = computed(plan()).rooms[0]?.faces.find(({ wall }) => wall === "p");
+      if (!face) throw new Error("No size");
+      editor.openSize(face, AT);
+      editor.typeSize({ text: "600" });
+      send(...commands);
+      expect(mode().kind).toBe("idle");
+      expect(shownPlan(editor.getState())).toBe(plan());
+    }
+  });
+
+  test("closes when the plan starts again", () => {
+    const { editor, send, mode } = connected();
+    send(move(LEFT, -500));
+    editor.openSize(INSIDE_RIGHT, AT);
+    send(again);
+    expect(mode().kind).toBe("idle");
+  });
+
+  test("closes when a new wall divides what it measures", () => {
+    const { editor, send, mode } = connected();
+    editor.openSize(INSIDE_RIGHT, AT);
+    editor.typeSize({ text: "700" });
+    send({ name: "add-wall", input: { from: { wall: RIGHT, distance: 4_000 }, to: { wall: LEFT, distance: 4_000 }, kind: "partition" } });
+    expect(mode().kind).toBe("idle");
+  });
+});
+
+const withDoor = () => withOpening(rectangle, "o", TOP, 5_000, "door");
+
+describe("typing the size of an opening", () => {
+  test("keeps the text and the side, and checks them on the new plan", () => {
+    const { editor, send, mode } = connected(withDoor());
+    editor.selectOpening("o");
+    editor.openOpeningSize("width", { x: 5_000, y: 0 });
+    editor.typeOpeningSize({ text: "120", moves: "end" });
+    send(move(BOTTOM, 500));
+    expect(mode()).toMatchObject({ kind: "opening-size", opening: "o", part: "width", text: "120", moves: "end" });
+    expect(editor.getState().opening).toBe("o");
+    editor.applySize();
+    expect(editor.session.plan.openings.get("o")?.width).toBe(1_200);
+    expect(editor.session.plan.corners.get("c3")?.y).toBe(7_500);
+  });
+
+  test("shows the new size when nothing was typed", () => {
+    const { editor, send, mode } = connected(withDoor());
+    editor.selectOpening("o");
+    editor.openOpeningSize("width", { x: 5_000, y: 0 });
+    send({ name: "set-opening", input: { opening: "o", width: 1_100 } });
+    expect(mode()).toMatchObject({ kind: "opening-size", text: "110" });
+    editor.applySize();
+    expect(editor.session.plan.openings.get("o")?.width).toBe(1_100);
+  });
+
+  test("closes when the opening is gone, also when another one has its id", () => {
+    const gone = { name: "delete-openings", input: { openings: ["o"] } };
+    for (const commands of [[gone], [gone, { name: "place-opening", input: { newOpening: "o", wall: LEFT, at: 4_000, kind: "door" } }]]) {
+      const { editor, send, mode } = connected(withDoor());
+      editor.selectOpening("o");
+      editor.openOpeningSize("width", { x: 5_000, y: 0 });
+      editor.typeOpeningSize({ text: "120" });
+      send(...commands);
+      expect(mode().kind).toBe("idle");
+      expect(editor.getState().opening).toBeUndefined();
+    }
+  });
+});
+
+describe("typing a setting", () => {
+  test("keeps a thickness", () => {
+    const { editor, send, mode, plan } = connected();
+    editor.select([RIGHT]);
+    editor.toggleSettings();
+    editor.typeThickness("20");
+    send(move(BOTTOM, 500));
+    expect(mode()).toMatchObject({ kind: "thickness", wall: RIGHT, text: "20" });
+    expect(editor.getState().panel).toBe("settings");
+    editor.applySetting();
+    expect(plan().walls.get(RIGHT)?.thickness).toBe(200);
+    expect(plan().corners.get("c3")?.y).toBe(7_500);
+  });
+
+  test("keeps the height of an opening", () => {
+    const { editor, send, mode, plan } = connected(withDoor());
+    editor.selectOpening("o");
+    editor.toggleSettings();
+    editor.typeSetting("height", "19");
+    send(move(BOTTOM, 500));
+    expect(mode()).toMatchObject({ kind: "opening-setting", setting: "height", text: "19", reason: expect.any(String) as string });
+    editor.typeSetting("height", "190");
+    send(move(BOTTOM, 500));
+    editor.applySetting();
+    expect(plan().openings.get("o")?.height).toBe(1_900);
+  });
+
+  test("closes with its wall or its opening", () => {
+    const { editor, send, mode } = connected(withOpening(partitioned(), "o", TOP, 8_000, "door"));
+    editor.select(["p"]);
+    editor.toggleSettings();
+    editor.typeThickness("20");
+    // Another partition has its id, which nobody chose to change.
+    send(remove("p"), { name: "add-wall", input: { newWall: "p", from: { wall: TOP, distance: 4_000 }, to: { wall: BOTTOM, distance: 6_000 }, kind: "partition" } });
+    expect(mode().kind).toBe("idle");
+    expect(editor.getState().panel).toBeUndefined();
+    editor.selectOpening("o");
+    editor.toggleSettings();
+    editor.typeSetting("height", "190");
+    send({ name: "delete-openings", input: { openings: ["o"] } });
+    expect(mode().kind).toBe("idle");
+    expect(editor.getState().panel).toBeUndefined();
+  });
+});
+
+describe("typing the name of a room", () => {
+  const open = (editor: Editor, index = 0) => {
+    const room = computed(editor.session.plan).rooms[index];
+    if (!room) throw new Error("No room");
+    editor.openName(room.labelAt);
+    return room.labelAt;
+  };
+
+  test("keeps the text and the place, and names the room around it", () => {
+    const { editor, send, mode, plan } = connected();
+    const at = open(editor);
+    editor.typeName("Studio");
+    send(move(BOTTOM, 500));
+    expect(mode()).toEqual({ kind: "naming", at, text: "Studio" });
+    editor.applyName();
+    expect(computed(plan()).rooms.map(({ name }) => name)).toEqual(["Studio"]);
+  });
+
+  test("shows the new name when nothing was typed, and keeps what was typed otherwise", () => {
+    const { editor, send, mode } = connected();
+    const at = open(editor);
+    const name = (text: string) => ({ name: "name-room", input: { ...at, name: text } });
+    send(name("Kitchen"));
+    expect(mode()).toMatchObject({ kind: "naming", text: "Kitchen" });
+    editor.typeName("Kitchen 2");
+    send(name("Bedroom"));
+    expect(mode()).toMatchObject({ kind: "naming", text: "Kitchen 2" });
+  });
+
+  test("goes on in the same room when a wall comes exactly there", () => {
+    const { editor, send, mode, plan } = connected();
+    const at = open(editor);
+    editor.typeName("Studio");
+    send({ name: "add-wall", input: { from: { wall: TOP, distance: at.x }, to: { wall: BOTTOM, distance: 10_000 - at.x }, kind: "partition" } });
+    expect(mode()).toMatchObject({ kind: "naming", text: "Studio" });
+    editor.applyName();
+    expect(computed(plan()).rooms.filter(({ name }) => name === "Studio")).toHaveLength(1);
+  });
+
+  test("closes when the room is gone, and names no other one", () => {
+    const { editor, send, mode, plan } = connected(partitioned());
+    const right = computed(plan()).rooms.findIndex(({ labelAt }) => labelAt.x > 4_000);
+    open(editor, right);
+    editor.typeName("Studio");
+    send(remove(RIGHT));
+    expect(mode().kind).toBe("idle");
+    expect(computed(plan()).rooms.map(({ name }) => name)).toEqual([undefined]);
+  });
+});
+
+describe("a tool that isn't used yet", () => {
+  test("placing stays, with its preview on the new plan", () => {
+    const { editor, send, mode, plan } = connected();
+    editor.togglePlacing("window");
+    send(move(BOTTOM, 100));
+    expect(mode()).toEqual({ kind: "placing", openingKind: "window", guides: [] });
+    editor.aimOpening({ x: 3_000, y: 0 });
+    send(move(BOTTOM, 500));
+    expect(mode()).toMatchObject({ kind: "placing", pointer: { x: 3_000, y: 0 }, place: {} });
+    expect(shownPlan(editor.getState()).corners.get("c3")?.y).toBe(plan().corners.get("c3")?.y);
+    editor.placeOpening();
+    expect(plan().openings.size).toBe(1);
+    expect(plan().corners.get("c3")?.y).toBe(7_400);
+  });
+
+  test("placing shows nothing where the wall has gone", () => {
+    const { editor, send, mode } = connected(partitioned());
+    editor.togglePlacing("door");
+    editor.aimOpening({ x: 4_000, y: 4_000 });
+    expect(mode()).toHaveProperty("place");
+    send(remove("p"));
+    expect(mode()).toMatchObject({ kind: "placing" });
+    expect(mode()).not.toHaveProperty("place");
+  });
+
+  test("splitting stays, and cuts the wall that is under the pointer now", () => {
+    const { editor, send, mode, plan } = connected();
+    editor.startSplitting();
+    editor.aimCut(RIGHT, { x: 10_000, y: 3_000 });
+    send(move(BOTTOM, 500));
+    expect(mode()).toMatchObject({ kind: "splitting", cut: { wall: RIGHT } });
+    editor.cut();
+    expect(plan().walls.size).toBe(5);
+    expect(plan().corners.get("c3")?.y).toBe(7_500);
+
+    const other = connected();
+    other.editor.startSplitting();
+    other.editor.aimCut(RIGHT, { x: 10_000, y: 3_000 });
+    other.send(move(RIGHT, -2_000));
+    expect(other.mode()).toEqual({ kind: "splitting", pointer: { x: 10_000, y: 3_000 }, guides: [] });
+  });
+
+  test("drawing before the start stays, and aims at the new plan", () => {
+    const { editor, send, mode, plan } = connected();
+    editor.toggleDrawing("partition");
+    editor.aimWall({ x: 10_000, y: 4_000 });
+    expect(mode()).toMatchObject({ aim: { end: { wall: RIGHT } } });
+    send(move(RIGHT, -2_000));
+    expect(mode()).toMatchObject({ kind: "drawing", wallKind: "partition", pointer: { x: 10_000, y: 4_000 } });
+    expect(mode()).not.toMatchObject({ aim: { end: { wall: RIGHT } } });
+    editor.placeEnd();
+    editor.aimWall({ x: 11_000, y: 4_000 });
+    editor.placeEnd();
+    expect(plan().walls.size).toBe(5);
+  });
+});
+
+describe("the assistant takes back its change", () => {
+  test("which keeps what is typed as well", () => {
+    const { editor, send, takeBack, mode } = connected();
+    send(move(LEFT, -500));
+    editor.select([RIGHT]);
+    editor.typeThickness("20");
+    takeBack();
+    expect(mode()).toMatchObject({ kind: "thickness", text: "20" });
+  });
+
+  test("and nothing takes the place of what it had added", () => {
+    const { editor, send, takeBack, mode } = connected();
+    send(move(LEFT, -500));
+    send(again);
+    editor.openSize(INSIDE_RIGHT, AT);
+    takeBack();
+    expect(mode().kind).toBe("idle");
+    expect(editor.getState().selection).toEqual([]);
+  });
+});
+
+test("undoing by the user still ends what is in progress", () => {
+  const { editor, send, mode } = connected();
+  send(move(LEFT, -500));
+  editor.openSize(INSIDE_RIGHT, AT);
+  editor.typeSize({ text: "700" });
+  editor.undo();
+  expect(mode().kind).toBe("idle");
+});
+
+test("the screen changes once for one change", () => {
+  const { editor, send, plan } = connected();
+  editor.openSize(INSIDE_RIGHT, AT);
+  editor.typeSize({ text: "700" });
+  const shown = new Set<unknown>();
+  editor.subscribe(() => {
+    shown.add(editor.getState().plan);
+    expect(editor.getState()).toMatchObject({ plan: plan(), mode: { kind: "sizing", text: "700" } });
+  });
+  send(move(LEFT, -500));
+  expect(shown.size).toBe(1);
+});

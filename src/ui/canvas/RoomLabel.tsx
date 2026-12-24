@@ -1,8 +1,9 @@
 // The name and area of a room. Clicking the name opens a field in its place.
-import { type KeyboardEvent, useEffect, useRef } from "react";
-import { DEFAULT_ROOM_NAME, LIMITS, type Point, type Room, formatArea } from "../../core";
+import { type KeyboardEvent, useEffect } from "react";
+import { DEFAULT_ROOM_NAME, LIMITS, type Point, type Room, contains, formatArea } from "../../core";
 import { type View, toScreen } from "../../editor/view";
 import { useEditor, useEditorState } from "../useEditor";
+import { useFollowingText } from "../useFollowingText";
 
 /** Square pixels under which a room is too small on screen for its name. */
 const SMALLEST_NAMED = 3_500;
@@ -30,7 +31,7 @@ export function RoomLabel({ room, view, naming }: RoomLabelProps) {
   const most = Math.max(4, Math.floor(((Math.max(...xs) - Math.min(...xs)) * view.scale) / LETTER) - 2);
   const text = name.length > most ? `${name.slice(0, most - 1)}…` : name;
   const half = Math.max(50, (text.length * LETTER) / 2 + 8);
-  const isNaming = naming?.x === labelAt.x && naming.y === labelAt.y;
+  const isNaming = naming !== undefined && contains(outline, naming);
   return (
     <g className="room" data-name-x={labelAt.x} data-name-y={labelAt.y}>
       <title>{`${name}. Click to rename`}</title>
@@ -54,11 +55,11 @@ export function NameField() {
   const editor = useEditor();
   const mode = useEditorState((state) => state.mode);
   const view = useEditorState((state) => state.view);
-  const input = useRef<HTMLInputElement>(null);
+  const { input, typed } = useFollowingText(mode.kind === "naming" ? mode.text : "");
   const isOpen = mode.kind === "naming";
   useEffect(() => {
     if (isOpen) input.current?.select();
-  }, [isOpen]);
+  }, [isOpen, input]);
   if (!isOpen) return null;
   const { x, y } = toScreen(view, mode.at);
   const onKeyDown = (event: KeyboardEvent) => {
@@ -76,7 +77,10 @@ export function NameField() {
       maxLength={LIMITS.roomName.max}
       style={{ left: x, top: y }}
       value={mode.text}
-      onChange={(event) => editor.typeName(event.target.value)}
+      onChange={(event) => {
+        typed(event.target.value);
+        editor.typeName(event.target.value);
+      }}
       onKeyDown={onKeyDown}
       onBlur={() => editor.finishTyping()}
     />

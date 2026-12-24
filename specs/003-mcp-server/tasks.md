@@ -151,15 +151,15 @@ committed with the light tag `003-phase-N`.
 
 ### Tests
 
-- [ ] T043 [P] [US4] Extend `tests/editor/assistant.test.ts` with a fake clock: each gesture of `data-model.md` that makes a change wait, order of several, applied after the gesture, outdated when the gesture changed the plan, dropped after 10 seconds or when disconnected, and reading or trying meanwhile
-- [ ] T044 [P] [US4] Write tests in `tests/editor/interrupted.test.ts` for every row of "Typing while a change arrives" in `data-model.md`, with what is measured still there and gone
-- [ ] T045 [P] [US4] Extend `tests/e2e/assistant.spec.ts` with the four acceptance scenarios, using a real pointer and keyboard
+- [X] T043 [P] [US4] Write `tests/editor/waiting.test.ts` with a fake clock: each gesture of `data-model.md` that makes a change wait, order of several, applied after the gesture, outdated when the gesture changed the plan, dropped after 10 seconds or when disconnected, and reading or trying meanwhile
+- [X] T044 [P] [US4] Write tests in `tests/editor/interrupted.test.ts` for every row of "Typing while a change arrives" in `data-model.md`, with what is measured still there and gone
+- [X] T045 [P] [US4] Write `tests/e2e/assistant-together.spec.ts` with the four acceptance scenarios, using a real pointer and keyboard
 
 ### Implementation
 
-- [ ] T046 [US4] Make changes wait for gestures in `src/editor/assistant.ts` (FR-024)
-- [ ] T047 [US4] Keep fields and tools when the plan changes, in `src/editor/modes.ts`, `src/editor/openings.ts` and `src/editor/drawing.ts`, instead of dropping them in `src/editor/store.ts`. Undo and redo by the user go on as today (FR-024)
-- [ ] T048 [US4] Keep the text, the cursor and the focus of the fields in `src/ui/selection/SizeField.tsx`, `src/ui/selection/OpeningSizeField.tsx`, `src/ui/panel/SettingField.tsx` and `src/ui/canvas/RoomLabel.tsx` (FR-024)
+- [X] T046 [US4] Make changes wait for gestures in `src/editor/assistant.ts` (FR-024)
+- [X] T047 [US4] Keep fields and tools when the plan changes, in `src/editor/carry-on.ts`, instead of dropping them in `src/editor/store.ts`. Undo and redo by the user go on as today (FR-024)
+- [X] T048 [US4] Keep the text, the cursor and the focus of the fields in `src/ui/selection/SizeField.tsx`, `src/ui/selection/OpeningSizeField.tsx`, `src/ui/panel/SettingField.tsx` and `src/ui/canvas/RoomLabel.tsx` (FR-024)
 
 **Checkpoint**: Both can work without waiting for each other.
 

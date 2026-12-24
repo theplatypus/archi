@@ -2,10 +2,10 @@
 // allowed or refused here, whatever its tools say. See data-model.md of the MCP server.
 import type { ByeReason, Permission, Request, Result } from "../bridge/messages";
 import { makeCode } from "../bridge/proof";
-import { type Agent, type CommandResult, type Transaction, call, capabilityOf } from "../core";
+import { type Agent, type CommandResult, type Plan, type Step, type Transaction, call, capabilityOf } from "../core";
 import { changesBetween } from "./changes";
 import type { Line, Link } from "./link";
-import { type Editor, projectName } from "./store";
+import { type Editor, isGesture, projectName } from "./store";
 
 export type Connection =
   | { readonly state: "off" }
@@ -17,6 +17,9 @@ export type Connection =
 
 type Selected = Extract<Result, { status: "read" }>["selected"][number];
 
+/** Milliseconds that a change waits for the end of a gesture. */
+const WAITS_FOR = 10_000;
+
 export class Assistant {
   readonly #editor: Editor;
   readonly #link: Link;
@@ -25,6 +28,11 @@ export class Assistant {
   #line: Line | undefined;
   /** Counts the attempts, so that nothing from an earlier one is heard. */
   #attempt = 0;
+  /** Changes that wait for the end of a gesture, first come first served, and what gives up. */
+  readonly #waiting = new Map<Request, ReturnType<typeof setTimeout>>();
+  #stopWatching: (() => void) | undefined;
+  /** The walls and openings that each of its steps has removed, and those that it created. */
+  readonly #touched = new WeakMap<Step, readonly string[]>();
 
   /** `tell` is called after every change of the connection. */
   constructor(editor: Editor, link: Link, tell: (connection: Connection) => void) {
@@ -94,6 +102,9 @@ export class Assistant {
   /** Without a reason, the tools are already gone. */
   #end(reason?: ByeReason): void {
     this.#attempt++;
+    for (const timer of this.#waiting.values()) clearTimeout(timer);
+    this.#waiting.clear();
+    this.#stopWatching?.();
     if (reason) this.#line?.close(reason);
     this.#line = undefined;
     this.#become({ state: "off" });
@@ -107,19 +118,57 @@ export class Assistant {
   /** Before approval, nothing is answered. */
   #hear(request: Request): void {
     if (this.#connection.state !== "on") return;
-    const { name, permission } = this.#connection;
-    const result = this.#answer(request, { kind: "agent", name }, permission);
-    this.#line?.send({ type: "answer", id: request.id, result });
+    const changes = request.action === "change" || request.action === "undo";
+    const isBusy = this.#waiting.size > 0 || isGesture(this.#editor.getState().mode);
+    if (changes && isBusy && !forbidden(request, this.#connection.permission)) this.#wait(request);
+    else this.#reply(request);
   }
 
+  #reply(request: Request): void {
+    if (this.#connection.state !== "on") return;
+    const { name, permission } = this.#connection;
+    this.#send(request, forbidden(request, permission) ?? this.#answer(request, { kind: "agent", name }, permission));
+  }
+
+  #send({ id }: Request, result: Result): void {
+    this.#line?.send({ type: "answer", id, result });
+  }
+
+  #wait(request: Request): void {
+    const giveUp = () => {
+      this.#waiting.delete(request);
+      this.#send(request, { status: "busy" });
+    };
+    this.#waiting.set(request, setTimeout(giveUp, WAITS_FOR));
+    if (this.#stopWatching) return;
+    // Letting go first ends the gesture, and then changes the plan. The change comes after both.
+    const stop = this.#editor.subscribe(() => queueMicrotask(() => this.#goOn()));
+    this.#stopWatching = () => {
+      stop();
+      this.#stopWatching = undefined;
+    };
+  }
+
+  /** Answers what has waited, until there is another gesture. */
+  #goOn(): void {
+    for (const [request, timer] of this.#waiting) {
+      if (isGesture(this.#editor.getState().mode)) return;
+      clearTimeout(timer);
+      this.#waiting.delete(request);
+      this.#reply(request);
+    }
+    this.#stopWatching?.();
+  }
+
+  /** For what is allowed. */
   #answer(request: Request, origin: Agent, permission: Permission): Result {
     if (request.action === "read") return this.#read(origin, permission);
-    const mayChange = permission === "change";
     const { session } = this.#editor;
     const seen = readVersion(request.version);
     if (request.action === "undo") {
-      if (!mayChange) return { status: "look-only" };
-      const answer = seen ? session.undoOwn({ origin, ...seen }) : undefined;
+      const step = session.history.done.at(-1);
+      const undo = () => (seen ? session.undoOwn({ origin, ...seen }) : undefined);
+      const answer = this.#editor.letAssistant(undo, () => (step && this.#touched.get(step)) ?? []);
       if (answer?.status === "undone") {
         this.#editor.announce(`${origin.name}: Undo “${answer.label}”`);
         return { status: "undone", version: this.#version, label: answer.label };
@@ -128,11 +177,6 @@ export class Assistant {
     }
 
     const { commands, action } = request;
-    const capabilities = commands.map(({ name }) => capabilityOf(name));
-    if (action === "change" && !mayChange && capabilities.some((capability) => capability !== "read")) return { status: "look-only" };
-    // A lock is never hidden inside another change.
-    const locks = capabilities.filter((capability) => capability === "lock").length;
-    if (locks > 0 && locks < commands.length) return { status: "lock-apart" };
     if (!seen) return { status: "outdated" };
 
     const { plan: before } = session;
@@ -140,7 +184,18 @@ export class Assistant {
     const answer =
       action === "try"
         ? session.run({ ...transaction, commands: [...commands, call("describe-plan", {})], dryRun: true })
-        : session.run(request.label === undefined ? transaction : { ...transaction, label: request.label });
+        : this.#editor.letAssistant(
+            () => session.run(request.label === undefined ? transaction : { ...transaction, label: request.label }),
+            (given) => {
+              if (given.status !== "accepted") return [];
+              const { created, removed } = together(given.results);
+              const isNew = commands.some(({ name }) => capabilityOf(name) === "replace");
+              const gone = isNew ? idsOf(before) : removed;
+              const step = session.history.done.at(-1);
+              if (step) this.#touched.set(step, [...gone, ...created]);
+              return gone;
+            },
+          );
     if (answer.status === "outdated") return { status: "outdated" };
     if (answer.status === "refused") {
       const { command, refusal } = answer;
@@ -148,9 +203,6 @@ export class Assistant {
     }
     const changes = together(answer.results);
     if (action === "change") {
-      // Another wall can have the id of the one that was selected.
-      if (capabilities.includes("replace")) this.#editor.select([]);
-      else this.#editor.deselect(changes.removed);
       const step = session.history.done.at(-1);
       if (step && session.plan !== before) this.#editor.announce(`${origin.name}: ${step.label}`, changesBetween(before, session.plan));
       return { status: "changed", version: this.#version, ...changes };
@@ -183,6 +235,21 @@ export class Assistant {
     return `${id}.${revision}`;
   }
 }
+
+/** Why a request isn't allowed, whatever the plan. */
+function forbidden(request: Request, permission: Permission): Result | undefined {
+  if (request.action === "read") return undefined;
+  if (request.action === "undo") return permission === "look" ? { status: "look-only" } : undefined;
+  const capabilities = request.commands.map(({ name }) => capabilityOf(name));
+  const isChange = request.action === "change" && capabilities.some((capability) => capability !== "read");
+  if (isChange && permission === "look") return { status: "look-only" };
+  // A lock is never hidden inside another change.
+  const locks = capabilities.filter((capability) => capability === "lock").length;
+  return locks > 0 && locks < capabilities.length ? { status: "lock-apart" } : undefined;
+}
+
+/** Another wall or opening can take one of these ids later. */
+const idsOf = ({ walls, openings }: Plan): string[] => [...walls.keys(), ...openings.keys()];
 
 /** The session and revision in the version of a plan. Nothing when it isn't one that Archi has given. */
 function readVersion(text: string): { sessionId: string; baseRevision: number } | undefined {

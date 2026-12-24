@@ -13,6 +13,7 @@ import {
   type Transaction,
   add,
   call,
+  computed,
   cornerOf,
   directionOf,
   distance,
@@ -206,6 +207,12 @@ export type SizeName = Pick<Face, "wall" | "side" | "from" | "to">;
 
 export const isNamed = (face: Face, { wall, side, from, to }: SizeName): boolean =>
   face.wall === wall && face.side === side && face.from === from && face.to === to;
+
+/** The size with this name, inside a room or outside. */
+export function faceOf(plan: Plan, size: SizeName): Face | undefined {
+  const { rooms, outside } = computed(plan);
+  return [...rooms.map((room) => room.faces), ...outside].flat().find((face) => isNamed(face, size));
+}
 
 type SetSize = InputOf<"set-size">;
 

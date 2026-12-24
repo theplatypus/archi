@@ -1,0 +1,83 @@
+// What the user is typing or aiming at, after an assistant has changed the plan: the same, checked on the new plan.
+// See "Typing while a change arrives" in data-model.md of the MCP server.
+import { type Plan, type Session, computed, contains, distance } from "../core";
+import { aimWall, startDrawing } from "./drawing";
+import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, typeSize, typeThickness } from "./modes";
+import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
+import { wallNear } from "./snapping";
+import type { Mode } from "./store";
+
+const IDLE: Mode = { kind: "idle" };
+
+/** One millimetre. */
+const UNDER = 1;
+
+interface Change {
+  /** Has the new plan. */
+  readonly session: Session;
+  readonly before: Plan;
+  /** Walls and openings that aren't there any more, even if others have their ids now. */
+  readonly gone: readonly string[];
+  /** In millimetres: of snapping, of corners and walls when drawing, and of walls when placing. */
+  readonly reach: { readonly within: number; readonly touching: number; readonly placing: number };
+}
+
+/** Changes wait for the end of gestures, so these don't come here. If one did, it would end. */
+export function carryOn(mode: Mode, change: Change): Mode {
+  const { session, gone, reach } = change;
+  const { plan } = session;
+  switch (mode.kind) {
+    case "sizing":
+      return gone.includes(mode.size.wall) ? IDLE : (resize(mode, change) ?? IDLE);
+    case "opening-size":
+      return gone.includes(mode.opening) ? IDLE : (resizeOpening(mode, change) ?? IDLE);
+    case "thickness":
+      return gone.includes(mode.wall) || !plan.walls.has(mode.wall) ? IDLE : typeThickness(session, mode.wall, mode.text);
+    case "opening-setting":
+      return gone.includes(mode.opening) || !plan.openings.has(mode.opening) ? IDLE : typeSetting(session, mode.opening, mode.setting, mode.text);
+    case "naming":
+      return rename(mode, change) ?? IDLE;
+    case "drawing": {
+      const ready = startDrawing(mode.wallKind);
+      return mode.pointer && !mode.start ? aimWall(session, ready, mode.pointer, reach) : ready;
+    }
+    case "placing": {
+      const ready = startPlacing(mode.openingKind);
+      return mode.pointer ? aimOpening(session, ready, mode.pointer, { within: reach.within, touching: reach.placing }) : ready;
+    }
+    case "splitting":
+      return mode.pointer ? aimCut(session, wallNear(plan, mode.pointer, UNDER)?.wall, mode.pointer, reach.within) : mode;
+    default:
+      return IDLE;
+  }
+}
+
+// In these three, a text that nobody has changed follows the plan. Applying it would otherwise bring the old value back.
+
+function resize(mode: Sizing, { session }: Change): Sizing | undefined {
+  const face = faceOf(session.plan, mode.size);
+  if (!face) return undefined;
+  const { text, length, moves, keepAngles, at } = mode;
+  const opened = openSize(session.plan, face, at);
+  return typeSize(session, opened, { text: text === toCentimetres(length) ? opened.text : text, moves, keepAngles });
+}
+
+function resizeOpening(mode: OpeningSizing, { session, before }: Change): OpeningSizing | undefined {
+  const { opening, part, at, text, moves } = mode;
+  const opened = openOpeningSize(session.plan, opening, part, at);
+  const isSame = text === openOpeningSize(before, opening, part, at)?.text;
+  return opened && typeOpeningSize(session, opened, { text: isSame ? opened.text : text, moves });
+}
+
+function rename(mode: Naming, { session, before }: Change): Naming | undefined {
+  const roomAt = (plan: Plan) => computed(plan).rooms.find(({ outline }) => contains(outline, mode.at));
+  const was = roomAt(before);
+  // A new wall may be exactly there. The name then goes to the nearest part of the same room.
+  const [part] = computed(session.plan)
+    .rooms.filter(({ labelAt }) => was && contains(was.outline, labelAt))
+    .toSorted((a, b) => distance(a.labelAt, mode.at) - distance(b.labelAt, mode.at));
+  const same = roomAt(session.plan);
+  const room = same ?? part;
+  if (!room) return undefined;
+  return { ...mode, at: same ? mode.at : room.labelAt, text: mode.text === (was?.name ?? "") ? (room.name ?? "") : mode.text };
+}
