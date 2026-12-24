@@ -12,6 +12,7 @@ import {
   distance,
   distanceAlong,
   dot,
+  edgesOf,
   endsOf,
   meet,
   nearestPlace,
@@ -99,15 +100,26 @@ function landLevel(others: readonly Point[], to: Point, within: number): Landing
   };
 }
 
-/** Where to cut a wall, from its start: its middle within reach, or whole centimetres. */
+/**
+ * Where to cut a wall, from its start: its middle within reach, or whole centimetres. Nothing brings the cut into an
+ * opening. On an opening, the cut stays under the pointer, where the command refuses it.
+ */
 export function landCut(plan: Plan, id: string, at: Point, within: number): Landing<number> {
   const wall = wallOf(plan, id);
   const [start, end] = endsOf(plan, wall);
-  const middle = scale(add(start, end), 0.5);
-  const guide = { through: middle, direction: rightOf(directionOf(plan, wall)) };
   const along = distanceAlong(plan, wall, at);
-  const found = nearest([{ value: distanceAlong(plan, wall, middle), guide }], along, within);
-  return found ? { position: found.value, guides: [found.guide] } : { position: toStep(along), guides: [] };
+  const holes = [...plan.openings.values()].filter((opening) => opening.wall === id).map(edgesOf);
+  const holeAt = (place: number) => holes.find(({ from, to }) => place > from && place < to);
+  if (holeAt(along)) return { position: along, guides: [] };
+
+  const middle = scale(add(start, end), 0.5);
+  const half = distanceAlong(plan, wall, middle);
+  const guide = { through: middle, direction: rightOf(directionOf(plan, wall)) };
+  const found = nearest(holeAt(half) ? [] : [{ value: half, guide }], along, within);
+  if (found) return { position: found.value, guides: [found.guide] };
+  const hole = holeAt(toStep(along));
+  if (!hole) return { position: toStep(along), guides: [] };
+  return { position: along <= hole.from ? hole.from : hole.to, guides: [] };
 }
 
 /** The same for a corner attached along a wall, which only slides. */

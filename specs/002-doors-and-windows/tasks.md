@@ -211,13 +211,13 @@ before.
 
 ### Tests
 
-- [ ] T052 [P] [US7] Extend `tests/editor/splitting.test.ts` and `tests/editor/wall-settings.test.ts`: no cut on an opening or attracted into one, openings changed in a locked wall, and a wall deleted with its openings and undone
-- [ ] T053 [P] [US7] Add the four acceptance scenarios to `tests/e2e/wall-settings.spec.ts`
+- [X] T052 [P] [US7] Extend `tests/editor/splitting.test.ts` and `tests/editor/wall-settings.test.ts`: no cut on an opening or attracted into one, openings changed in a locked wall, and a wall deleted with its openings and undone
+- [X] T053 [P] [US7] Add the four acceptance scenarios to `tests/e2e/wall-settings.spec.ts`
 
 ### Implementation
 
-- [ ] T054 [US7] Offer no cut on an opening in `src/editor/modes.ts` and `src/ui/canvas/useGestures.ts`, and say why in `src/ui/canvas/GestureHints.tsx` (FR-026)
-- [ ] T055 [P] [US7] Show the padlock at the free place nearest to the middle of the wall in `src/ui/canvas/Locks.tsx`, and check that every control of an opening works in a locked wall (FR-001, FR-028)
+- [X] T054 [US7] Offer no cut on an opening in `src/editor/modes.ts` and `src/ui/canvas/useGestures.ts`, and say why in `src/ui/canvas/GestureHints.tsx` (FR-026)
+- [X] T055 [P] [US7] Show the padlock at the free place nearest to the middle of the wall in `src/ui/canvas/Locks.tsx`, and check that every control of an opening works in a locked wall (FR-001, FR-028)
 
 **Checkpoint**: All stories work.
 

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type Plan, Session, computed } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, lockInTheWay, shownPlan } from "../../src/editor/store";
-import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock } from "../core/build";
+import { zoomTo } from "../../src/editor/view";
+import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening } from "../core/build";
 
 const open = (plan: Plan = rectangle) => new Editor(new Session(plan));
 const key = (editor: Editor, name: string) => press(editor, { key: name, metaKey: false, ctrlKey: false, shiftKey: false });
@@ -184,5 +185,54 @@ describe("typing a thickness", () => {
       stop();
       expect(editor.getState().panel).toBeUndefined();
     }
+  });
+});
+
+describe("walls with openings", () => {
+  const withDoor = withOpening(rectangle, "o", TOP, 3_000, "door");
+  const door = (editor: Editor) => editor.getState().plan.openings.get("o");
+
+  test("a wall is deleted with its openings, as one step to undo", () => {
+    const plan = withOpening(withOpening(withDoor, "p", TOP, 7_000), "other", LEFT, 4_000);
+    const editor = open(plan);
+    editor.select([TOP]);
+    expect(key(editor, "Delete")).toBe(true);
+    expect([...editor.getState().plan.openings.keys()]).toEqual(["other"]);
+    expect(steps(editor)).toHaveLength(1);
+    expect(editor.getState().notice).toBeUndefined();
+    editor.undo();
+    expect(editor.getState().plan).toBe(plan);
+  });
+
+  test("openings are added, moved, changed and deleted in a locked wall, which stays as it is", () => {
+    const editor = open(withLock(withDoor, TOP));
+    const { walls, corners } = editor.getState().plan;
+    editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
+
+    editor.togglePlacing("window");
+    editor.aimOpening({ x: 7_000, y: 0 });
+    editor.placeOpening();
+    expect(editor.getState().plan.openings.size).toBe(2);
+    editor.deleteOpening();
+    expect(editor.getState().plan.openings.size).toBe(1);
+
+    editor.selectOpening("o");
+    editor.grab({ kind: "opening", id: "o" }, { x: 3_000, y: 0 });
+    editor.dragTo({ x: 4_000, y: 0 }, { freely: true });
+    editor.drop();
+    expect(door(editor)?.at).toBeCloseTo(4_000, 6);
+    editor.grab({ kind: "end-edge", id: "o" }, { x: 4_450, y: 0 });
+    editor.dragTo({ x: 4_650, y: 0 });
+    editor.drop();
+    expect(door(editor)?.width).toBeCloseTo(1_100, 6);
+    editor.flipHinges();
+    editor.flipSide();
+    editor.setDoorType("sliding");
+    expect(door(editor)).toMatchObject({ type: "sliding", opensTo: "left" });
+
+    expect(steps(editor)).toHaveLength(7);
+    expect(lockInTheWay(editor.getState())).toBeUndefined();
+    expect(editor.getState().plan.walls).toEqual(walls);
+    expect(editor.getState().plan.corners).toEqual(corners);
   });
 });
