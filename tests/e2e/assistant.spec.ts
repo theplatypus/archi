@@ -168,9 +168,9 @@ test("tools of another version are named, and the code stays", async ({ page }) 
   try {
     const archi = await openArchi(page);
     const code = await archi.code();
-    await expect(archi.panel.getByRole("alert")).toHaveText(/^Archi is older .* Update Archi\.$/);
+    await expect(archi.panel.getByRole("alert")).toHaveText(/^Archi is older .* Update Archi, /);
     other = "0.0.1";
-    await expect(archi.panel.getByRole("alert")).toHaveText(/^The tools in your assistant are older .* Update them\.$/);
+    await expect(archi.panel.getByRole("alert")).toHaveText(/^The tools in your assistant are older .* Add them again/);
     expect(await archi.code()).toBe(code);
   } finally {
     stop();

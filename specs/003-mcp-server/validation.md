@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phases 1 to 7 are done: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
+**Status**: in progress. Phases 1 to 8 are done: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
 The project owner approved phase 5 on 2026-12-24 (T042). Not reported, so still unknown: what ChatGPT answers about the plan of 50 walls,
 which name Archi shows for it, and whether it asks for permission before each change.
 The project owner tried connecting and asking with ChatGPT after phase 3: it works.
@@ -121,3 +121,19 @@ with success, seen on screen and undone to exactly the same drawing, and refused
 - 5 mistakes were made on purpose in the selection. Each was noticed.
 - Drags stay within 50 ms: all within 48 (outer wall), 47 (partition), 34 (held at its limit), 33 (window) and 35 ms (door).
 - Not tried by the project owner with a real assistant yet.
+
+## Setting it up (T053 to T057)
+
+798 core, editor and tools tests passed, and 352 browser tests, with 10 skipped.
+
+- Decided by the project owner on 2026-12-24: ChatGPT users install Node.js first, and the README explains it. The other way was a separate program for each
+  system, much larger and with a warning about an unknown program.
+- The package for Claude Desktop holds the same program, an icon and a description that follows the published format. It also runs from a folder with a space and
+  an accent. **Nobody has opened it in Claude Desktop yet.**
+- Two assistants can have the tools at once, tools that find every port taken say what to do, and with another version both sides say which one to update.
+- When the browser keeps Archi from this computer, Archi now says how to allow it. The specification asked for this, and no task mentioned it. Chrome and
+  Edge 159 report the refusal but still let a page from disk through, so the test makes the connection fail by itself.
+- 6 mistakes were made on purpose. 5 were noticed at once, and a stronger test now notices the other.
+- Drags: all within 45 (outer wall), 45 (partition), 42 (held at its limit), 36 (window) and 34 ms (door). One movement took 52 ms in the run before.
+- Not checked: the steps for ChatGPT on Windows and the names of the fields in its settings, which come from its documentation, and SC-001, a first answer in under
+  5 minutes for someone new.

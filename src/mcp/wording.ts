@@ -39,7 +39,7 @@ export const READING =
 
 /** Which side to update when the versions differ. */
 function whoIsOlder(other: string): string {
-  const older = isOlder(other) ? "Archi, the page," : "the Archi tools of this assistant";
+  const older = isOlder(other) ? "Archi, the page," : "the Archi tools of this assistant, from the file that comes with Archi,";
   return `Archi is version ${other} and these tools are version ${version}, so they can't work together. The user has to update ${older} and start again.`;
 }
 
@@ -62,7 +62,7 @@ export function aboutConnecting(outcome: Outcome): { readonly text: string; read
     case "wrong-code":
       return { text: `Archi is open, but shows another code. Each code works once, and only while it is shown. ${HOW_TO_CONNECT}`, failed: true };
     case "nobody":
-      return { text: `No Archi page shows this code. The Assistant panel has to stay open in Archi while you connect. ${HOW_TO_CONNECT}`, failed: true };
+      return { text: `No Archi page shows this code. The Assistant panel has to stay open in Archi while you connect, and says so when the browser keeps Archi from reaching you. ${HOW_TO_CONNECT}`, failed: true };
     case "other-version":
       return { text: whoIsOlder(outcome.version), failed: true };
   }

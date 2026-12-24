@@ -15,10 +15,11 @@ Zones and rules 19 to 24 are those of [design/README.md](../../../design/README.
 
 | State | Content |
 | --- | --- |
-| Code | The sentence with the code, **Copy**, and "First time?" with how to add the tools |
+| Code | The sentence with the code, **Copy**, and "First time?" with how to add the tools, and what to do when nothing happens |
 | Asking | "Claude wants to connect", **Look and change** or **Look only**, what it will read and where that may go, **Connect**, **Refuse** |
 | On | "Claude is connected", the same two choices, the advice about "this one", **Disconnect** |
 | Other version | Above the code: which side to update |
+| Browser keeps Archi from this computer | Above the code: how to allow it. Only when the browser says so and no tools answer |
 
 - The keyboard reaches everything. Focus moves to **Connect** when an assistant asks, unless the user is typing.
 - Escape closes the panel. In the first two states this also ends the attempt.

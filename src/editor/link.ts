@@ -11,6 +11,8 @@ export interface LinkEvents {
   readonly proved: (name: string) => void;
   /** Tools of another version of Archi are there. */
   readonly otherVersion: (version: string) => void;
+  /** Whether the browser keeps Archi from reaching this computer, so that no tools can be found. */
+  readonly blocked: (isBlocked: boolean) => void;
   readonly request: (request: Request) => void;
   /** The tools that had proved themselves are gone, or left. */
   readonly gone: () => void;
@@ -41,15 +43,18 @@ export const browserLink: Link = {
     let proved: WebSocket | undefined;
     let isOver = false;
 
-    async function knock(port: number): Promise<void> {
-      if (sockets.has(port) || knocking.has(port)) return;
+    /** Tells whether something listens. */
+    async function knock(port: number): Promise<boolean> {
+      if (sockets.has(port)) return true;
+      if (knocking.has(port)) return false;
       knocking.add(port);
       try {
         // Says nothing and learns nothing: only whether something listens. A failed WebSocket would make browsers wait longer each time.
         await fetch(`http://127.0.0.1:${port}/`, { mode: "no-cors", cache: "no-store", credentials: "omit", signal: stop.signal });
         if (!stop.signal.aborted) enter(port);
+        return true;
       } catch {
-        // Nothing there.
+        return false;
       } finally {
         knocking.delete(port);
       }
@@ -115,9 +120,14 @@ export const browserLink: Link = {
       for (const [port, socket] of sockets) if (socket !== proved) leave(socket, port);
     }
 
-    const lookAround = () => ports.forEach((port) => void knock(port));
-    const timer = setInterval(lookAround, LOOK_EVERY);
-    lookAround();
+    async function lookAround(): Promise<void> {
+      const answers = await Promise.all(ports.map(knock));
+      // Some browsers say that it is blocked, and still let a page from disk through.
+      const isBlocked = !answers.includes(true) && (await isKeptOut());
+      if (!stop.signal.aborted) on.blocked(isBlocked);
+    }
+    const timer = setInterval(() => void lookAround(), LOOK_EVERY);
+    void lookAround();
 
     return {
       send: (message) => {
@@ -132,6 +142,22 @@ export const browserLink: Link = {
     };
   },
 };
+
+/** The names that browsers have given to the permission to reach programs on this computer. */
+const ACCESS = ["loopback-network", "local-network-access"];
+
+/** Whether the user, or someone who manages the browser, has refused it. */
+async function isKeptOut(): Promise<boolean> {
+  const states = ACCESS.map(async (name) => {
+    try {
+      return (await navigator.permissions.query({ name: name as PermissionName })).state;
+    } catch {
+      // This browser doesn't know it.
+      return undefined;
+    }
+  });
+  return (await Promise.all(states)).includes("denied");
+}
 
 function say(socket: WebSocket, message: PageMessage): void {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));

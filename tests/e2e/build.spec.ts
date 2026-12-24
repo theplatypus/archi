@@ -29,7 +29,7 @@ test("Archi is one file that opens from disk, offline", async ({ page, context }
 
 test("the file for Claude Desktop holds the tools and lists them", () => {
   const files = unzipSync(readFileSync(resolve(folder, "archi.mcpb")));
-  expect(Object.keys(files).filter((name) => !name.endsWith("/")).toSorted()).toEqual(["manifest.json", "server/archi-mcp.mjs"]);
+  expect(Object.keys(files).filter((name) => !name.endsWith("/")).toSorted()).toEqual(["icon.png", "manifest.json", "server/archi-mcp.mjs"]);
   const { tools } = JSON.parse(strFromU8(files["manifest.json"] ?? new Uint8Array())) as { tools: { name: string }[] };
   expect(tools.map(({ name }) => name)).toEqual(expect.arrayContaining(["connect", "describe-plan", "add-wall", "change-plan", "try-change", "undo-change"]));
 });

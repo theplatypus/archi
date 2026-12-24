@@ -289,6 +289,12 @@ input:focus-visible {
   padding: 14px;
 }
 
+/* With its help open, the code of the assistant is the only panel that can be too long. It stops above the view bar. */
+.panel:has(.sentence) {
+  max-height: calc(100vh - 152px);
+  overflow-y: auto;
+}
+
 .panel header {
   display: flex;
   align-items: center;

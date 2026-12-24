@@ -10,7 +10,7 @@ import { type Editor, isGesture, projectName } from "./store";
 export type Connection =
   | { readonly state: "off" }
   /** Waiting for an assistant that knows the code. */
-  | { readonly state: "code"; readonly code: string; readonly otherVersion?: string }
+  | { readonly state: "code"; readonly code: string; readonly otherVersion?: string; readonly isBlocked?: boolean }
   /** One knows it. The user has to approve. */
   | { readonly state: "asking"; readonly name: string; readonly permission: Permission }
   | { readonly state: "on"; readonly name: string; readonly permission: Permission };
@@ -62,6 +62,10 @@ export class Assistant {
       }),
       otherVersion: current((otherVersion) => {
         if (this.#connection.state === "code") this.#become({ ...this.#connection, otherVersion });
+      }),
+      blocked: current((isBlocked) => {
+        const was = this.#connection;
+        if (was.state === "code" && (was.isBlocked ?? false) !== isBlocked) this.#become({ ...was, isBlocked });
       }),
       request: current((request) => this.#hear(request)),
       gone: current(() => {

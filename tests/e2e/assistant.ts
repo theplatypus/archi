@@ -14,7 +14,8 @@ const folder = resolve(import.meta.dirname, "../../dist");
 export const { version } = JSON.parse(readFileSync(resolve(folder, "../package.json"), "utf8")) as { version: string };
 const ports = Array.from({ length: 10 }, (_, index) => 47_100 + index);
 
-export async function openArchi(page: Page) {
+/** `file` is another copy of the page. */
+export async function openArchi(page: Page, file = resolve(folder, "archi.html")) {
   const errors: string[] = [];
   /** Every try to reach the tools. */
   const tries: string[] = [];
@@ -23,7 +24,7 @@ export async function openArchi(page: Page) {
     if (!/^(file|data):/.test(request.url())) tries.push(request.url());
   });
   page.on("websocket", (socket) => tries.push(socket.url()));
-  await page.goto(pathToFileURL(resolve(folder, "archi.html")).href);
+  await page.goto(pathToFileURL(file).href);
 
   const button = page.locator(".top-bar .assistant");
   const panel = page.getByRole("complementary", { name: "Assistant" });

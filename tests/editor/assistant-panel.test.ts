@@ -29,6 +29,21 @@ describe("the Assistant panel", () => {
     expect(link.looks).toHaveLength(0);
   });
 
+  test("says when the browser keeps Archi from this computer, and only while it does", () => {
+    const { link, editor } = start();
+    editor.toggleAssistant();
+    const before = editor.getState();
+    link.last.on.blocked(false);
+    expect(editor.getState()).toBe(before);
+    link.last.on.blocked(true);
+    expect(editor.getState().assistant).toEqual({ state: "code", code: link.last.code, isBlocked: true });
+    link.last.on.blocked(false);
+    expect(editor.getState().assistant).toMatchObject({ isBlocked: false });
+    link.last.on.proved("Claude");
+    link.last.on.blocked(true);
+    expect(editor.getState().assistant).toEqual({ state: "asking", name: "Claude", permission: "change" });
+  });
+
   test("shows a code, and another one each time", () => {
     const { link, editor, panel } = start();
     editor.toggleAssistant();

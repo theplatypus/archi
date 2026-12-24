@@ -30,7 +30,7 @@ export function AssistantPanel() {
   );
 }
 
-function Code({ code, otherVersion }: Extract<Connection, { state: "code" }>) {
+function Code({ code, otherVersion, isBlocked = false }: Extract<Connection, { state: "code" }>) {
   const sentence = useRef<HTMLParagraphElement>(null);
   const [copy, setCopy] = useState("Copy");
   useEffect(() => {
@@ -54,7 +54,12 @@ function Code({ code, otherVersion }: Extract<Connection, { state: "code" }>) {
     <>
       {otherVersion !== undefined && (
         <p className="error" role="alert">
-          {isOlder(otherVersion) ? "The tools in your assistant are older than Archi. Update them." : "Archi is older than the tools in your assistant. Update Archi."}
+          {isOlder(otherVersion) ? "The tools in your assistant are older than Archi. Add them again from the file that comes with Archi." : "Archi is older than the tools in your assistant. Update Archi, and open the new one."}
+        </p>
+      )}
+      {isBlocked && (
+        <p className="error" role="alert">
+          The browser doesn’t let Archi reach your assistant. Allow it in the settings of this page, left of its address.
         </p>
       )}
       <p>Say this to your assistant:</p>
@@ -66,7 +71,8 @@ function Code({ code, otherVersion }: Extract<Connection, { state: "code" }>) {
       </button>
       <details>
         <summary>First time?</summary>
-        <p>Give Archi's tools to your assistant once. For Claude Desktop, open the file archi.mcpb that comes with Archi. For others, see the README.</p>
+        <p>Add Archi’s tools once. Claude Desktop: open the file archi.mcpb. ChatGPT and others: follow the README.</p>
+        <p>Nothing happens? Quit your assistant, open it again, and say this once more.</p>
       </details>
     </>
   );

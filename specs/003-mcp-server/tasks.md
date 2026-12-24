@@ -193,14 +193,14 @@ committed with the light tag `003-phase-N`.
 
 ### Tests
 
-- [ ] T053 [P] [US6] Write tests in `tests/mcp/package.test.ts`: `dist/archi.mcpb` holds the same program and a description that follows the published manifest, with every tool named, and the program also runs from another folder
-- [ ] T054 [P] [US6] Extend `tests/e2e/assistant.spec.ts`: two tools at once with one connected, then the other, all ten ports taken, and another version on either side with both messages
+- [X] T053 [P] [US6] Write tests in `tests/mcp/package.test.ts`: `dist/archi.mcpb` holds the same program and a description that follows the published manifest, with every tool named, and the program also runs from another folder
+- [X] T054 [P] [US6] Write `tests/e2e/assistant-setup.spec.ts`: two tools at once with one connected, then the other, all ten ports taken, and another version on either side with both messages
 
 ### Implementation
 
-- [ ] T055 [US6] Complete the description for Claude Desktop in `scripts/pack-tools.ts`, with the tools taken from the registry and an icon (FR-026)
-- [ ] T056 [P] [US6] Write "Use Archi with an assistant" in `README.md`: ChatGPT first, then Claude Desktop, Claude Code and any other, what the assistant can read and where it may go, and how to remove it (FR-007, FR-026)
-- [ ] T057 [US6] Write "First time?" and the messages for another version and for no answer from the tools in `src/ui/panel/AssistantPanel.tsx` and `src/mcp/wording.ts` (FR-026, FR-027)
+- [X] T055 [US6] Complete the description for Claude Desktop in `scripts/pack-tools.ts`, with the tools taken from the registry and an icon (FR-026)
+- [X] T056 [P] [US6] Write "Use Archi with an assistant" in `README.md`: ChatGPT first, then Claude Desktop, Claude Code and any other, what the assistant can read and where it may go, and how to remove it (FR-007, FR-026)
+- [X] T057 [US6] Write "First time?" and the messages for another version and for no answer from the tools in `src/ui/panel/AssistantPanel.tsx` and `src/mcp/wording.ts` (FR-026, FR-027)
 
 **Checkpoint**: All stories work.
 
