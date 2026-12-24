@@ -1,6 +1,6 @@
 // The screen as a whole: zones that stay in place, the smallest window, the keyboard and screen readers.
 import { type Page, expect, test } from "@playwright/test";
-import { openRoom } from "./plan-on-screen";
+import { centreOf, openRoom } from "./plan-on-screen";
 
 const SMALLEST = { width: 760, height: 600 };
 const CONTROLS = "button, input, [role=menuitem]";
@@ -72,6 +72,39 @@ for (const size of [{ width: 1280, height: 800 }, SMALLEST]) {
   });
 }
 
+for (const size of [{ width: 1280, height: 800 }, SMALLEST]) {
+  test(`no zone moves in a window of ${size.width} pixels when an opening is placed, selected or edited`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const room = await open(page);
+    const before = await zones(page);
+    const same = async (when: string) => expect(await zones(page), when).toEqual(before);
+    for (const name of ["Door", "Window", "Opening"] as const) {
+      await room.take(name);
+      await same("a tool is taken");
+      await room.move(5_000, -150);
+      await expect(page.locator(".opening.selected")).toHaveCount(1);
+      await same("it follows the pointer");
+      await room.click(5_000, -150);
+      await same("it is placed and selected");
+      await room.button(`${name} settings`).click();
+      await same("its settings are open");
+      const height = page.getByRole("textbox", { name: "Height in centimetres", exact: true });
+      await height.fill("5");
+      await expect(page.getByRole("alert")).toBeVisible();
+      await same("a value is refused");
+      await height.fill("150");
+      await page.keyboard.press("Enter");
+      await room.grab(5_000, -150);
+      await room.move(3_000, -150);
+      await same("it slides");
+      await room.drop();
+      await page.keyboard.press("Delete");
+      await same("it is deleted");
+    }
+    room.expectNoSurprise();
+  });
+}
+
 test.describe("in the smallest window", () => {
   test.use({ viewport: SMALLEST });
 
@@ -93,6 +126,44 @@ test.describe("in the smallest window", () => {
     await page.locator(".project-name").click();
     await expect(page.getByRole("menuitem")).toHaveCount(4);
     expect(await page.locator(".menu").evaluate((menu) => menu.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    room.expectNoSurprise();
+  });
+
+  test("every control of an opening can be reached, on every wall", async ({ page }) => {
+    const room = await open(page);
+    const toolbar = page.getByRole("toolbar", { name: /^Selected (door|window)$/ });
+    const check = async (what: string) => {
+      await expect(toolbar).toBeVisible();
+      expect(await outOfReach(page), what).toEqual([]);
+    };
+    for (const [wall, x, y] of WALLS) {
+      for (const name of ["Door", "Window"] as const) {
+        await room.place(name, x, y);
+        await check(`${name}, ${wall}, with the Build panel`);
+        await room.button("Close").click();
+        await check(`${name}, ${wall}`);
+        const { x: left, y: top } = await centreOf(page.locator(".opening-size text").nth(1));
+        await page.mouse.click(left, top);
+        await expect(page.getByRole("form", { name: "Size" })).toBeVisible();
+        expect(await outOfReach(page), `${name}, ${wall}, its width`).toEqual([]);
+        await page.keyboard.press("Escape");
+        await room.button(`${name} settings`).click();
+        await check(`${name}, ${wall}, with its settings`);
+        if (name === "Door") {
+          for (const type of ["Double", "Sliding"]) {
+            await page.getByRole("radio", { name: type }).click();
+            await check(`${type} door, ${wall}, with its settings`);
+          }
+        } else {
+          await page.getByRole("textbox", { name: "Height above the floor in centimetres" }).fill("5000");
+          await expect(page.getByRole("alert")).toBeVisible();
+          expect(await outOfReach(page), `${wall}, with a refused value`).toEqual([]);
+          await page.keyboard.press("Escape");
+        }
+        await room.button("Delete").click();
+        await expect(page.locator(".opening")).toHaveCount(0);
+      }
+    }
     room.expectNoSurprise();
   });
 
@@ -247,6 +318,58 @@ test.describe("with the keyboard", () => {
     await tabTo(page, "Apply");
     await page.keyboard.press("Enter");
     await expect(room.total).toHaveText("72.0 m²");
+    room.expectNoSurprise();
+  });
+
+  test("the toolbar and settings of an opening, and its size field", async ({ page }) => {
+    const room = await open(page);
+    const radio = (name: string) => page.getByRole("radio", { name });
+    await room.place("Door", 5_000, 100);
+    await room.button("Close").click();
+    await expectNames(page);
+    const was = await room.signs();
+    await tabTo(page, "Door settings");
+    await arrowTo(page, "Hinges on the other side");
+    await page.keyboard.press("Enter");
+    expect(await room.signs()).not.toEqual(was);
+    await expect(room.button("Hinges on the other side")).toBeFocused();
+    await arrowTo(page, "Open to the other side");
+    await page.keyboard.press("Space");
+    await expect(room.button("Open to the other side")).toBeFocused();
+    await arrowTo(page, "Door settings", "Home");
+    await page.keyboard.press("Enter");
+    await expectNames(page);
+    await tabTo(page, "Single");
+    await arrowTo(page, "Double");
+    await page.keyboard.press("Space");
+    await expect(radio("Double")).toBeChecked();
+    await arrowTo(page, "Sliding");
+    await page.keyboard.press("Space");
+    await expect(radio("Sliding")).toBeChecked();
+    await expectNames(page);
+    await tabTo(page, "Width in centimetres");
+    await page.keyboard.type("100");
+    await tabTo(page, "Height in centimetres");
+    await page.keyboard.type("200");
+    await page.keyboard.press("Enter");
+    // Leaving the first field kept its value too.
+    await expect(page.getByRole("textbox", { name: "Width in centimetres" })).toHaveValue("100");
+    await expect(page.getByRole("textbox", { name: "Height in centimetres" })).toHaveValue("200");
+    await tabTo(page, "Door settings");
+    await arrowTo(page, "Slide the other way");
+    await arrowTo(page, "Put it on the other side");
+
+    const { x, y } = await centreOf(page.locator(".opening-size text").nth(1));
+    await page.mouse.click(x, y);
+    await expectNames(page);
+    await page.keyboard.type("120");
+    await tabTo(page, "Apply");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("textbox", { name: "Width in centimetres" })).toHaveValue("120");
+    await tabTo(page, "Door settings");
+    await arrowTo(page, "Delete", "End");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".opening")).toHaveCount(0);
     room.expectNoSurprise();
   });
 

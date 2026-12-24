@@ -10,6 +10,8 @@ const origin: Origin = { kind: "agent", name: "Test agent" };
 const Description = z.object({
   corners: z.array(z.object({ id: z.string(), x: z.number(), y: z.number() })),
   walls: z.array(z.object({ id: z.string(), start: z.string(), end: z.string(), thickness: z.number(), locked: z.boolean() })),
+  openings: z.array(z.object({ id: z.string(), wall: z.string(), kind: z.string(), at: z.number(), width: z.number(), before: z.number(), after: z.number() })),
+  freeSpaces: z.array(z.object({ wall: z.string(), from: z.number(), to: z.number() })),
   rooms: z.array(
     z.object({
       name: z.string(),
@@ -73,6 +75,7 @@ describe("an agent, without a screen", () => {
   test("finds every command, with a description and a JSON Schema", () => {
     const list = overWire(listCommands());
     expect(list).toHaveLength(16);
+    expect(list.map(({ name }) => name)).toEqual(expect.arrayContaining(["place-opening", "move-opening", "set-opening", "delete-openings"]));
     for (const { name, title, description, capability, inputSchema } of list) {
       expect(name).toMatch(/^[a-z]+(-[a-z]+)*$/);
       expect(title).not.toBe("");
@@ -163,5 +166,88 @@ describe("an agent, without a screen", () => {
 
     const reading = readProject(writeProject(session.plan));
     expect("plan" in reading && samePlan(reading.plan, session.plan)).toBe(true);
+  });
+
+  /** The only free space on a wall, as the description lists it. */
+  const spaceOn = ({ look }: ReturnType<typeof agentOn>, wall: string) => {
+    const [space, ...others] = look().freeSpaces.filter((free) => free.wall === wall);
+    if (!space || others.length > 0) throw new Error("There isn't one free space.");
+    return space;
+  };
+
+  test("places a door where the description says there is space, and is refused where there is none", () => {
+    const session = new Session();
+    const agent = agentOn(session);
+    const wall = agent.across("top");
+    const { from, to } = spaceOn(agent, wall);
+    agent.change(ask("place-opening", { wall, at: from + 450, kind: "door", newOpening: "entrance" }));
+    expect(agent.look().openings).toMatchObject([{ id: "entrance", wall, width: 900, before: 0, after: to - from - 900 }]);
+    expect(spaceOn(agent, wall)).toEqual({ wall, from: from + 900, to });
+
+    const { plan } = session;
+    for (const at of [from + 1_000, to, to + 5_000]) {
+      const answer = overWire(agent.run([ask("place-opening", { wall, at, kind: "door" })]));
+      expect(answer).toMatchObject({ status: "refused", command: 0, refusal: { code: "impossible", reason: "no-space-door", wall, message: expect.any(String) as string } });
+    }
+    expect(session.plan).toBe(plan);
+  });
+
+  test("places a door and a window in one transaction, which one undo removes", () => {
+    const session = new Session();
+    const before = session.plan;
+    const agent = agentOn(session);
+    const results = agent.change(
+      ask("place-opening", { wall: agent.across("bottom"), at: 5_000, kind: "door", type: "double" }),
+      ask("place-opening", { wall: agent.across("top"), at: 5_000, kind: "window", width: 1_800, aboveFloor: 1_000 }),
+    );
+    expect(results.flatMap(({ created }) => created)).toEqual(agent.look().openings.map(({ id }) => id));
+    expect(agent.look().openings.map(({ kind, width }) => [kind, width])).toEqual([["door", 1_400], ["window", 1_800]]);
+    expect(session.history.done).toHaveLength(1);
+    session.undo();
+    expect(session.plan).toBe(before);
+  });
+
+  test("moves a wall into a window, which is pushed aside, until there is no space left", () => {
+    const session = new Session();
+    const agent = agentOn(session);
+    const top = agent.across("top");
+    const space = spaceOn(agent, top);
+    agent.change(ask("place-opening", { wall: top, at: space.to - 1_100, kind: "window", newOpening: "view" }));
+    const view = () => agent.look().openings.find(({ id }) => id === "view");
+    expect(view()).toMatchObject({ after: 500 });
+    // The wall at the end of the top one. Its right side is the inside of the home.
+    const { end } = agent.look().walls.find(({ id }) => id === top) ?? {};
+    const side = agent.look().walls.find(({ id, start }) => id !== top && start === end)?.id ?? "none";
+    const step = session.plan;
+    agent.change(ask("move-wall", { wall: side, distance: 2_000 }));
+    expect(view()).toMatchObject({ width: 1_200, after: 0, before: space.to - space.from - 3_200 });
+    session.undo();
+    expect(session.plan).toBe(step);
+
+    const answer = overWire(agent.run([ask("move-wall", { wall: side, distance: 9_200 })]));
+    expect(answer).toMatchObject({ status: "refused", refusal: { code: "impossible", reason: "no-space-window", wall: top, opening: "view" } });
+    expect(session.plan).toBe(step);
+  });
+
+  test("uses every command on openings, and the saved project reopens identical", () => {
+    const session = new Session();
+    const agent = agentOn(session);
+    const { change, look } = agent;
+    change(...twoRooms(agent));
+    change(ask("place-opening", { wall: "divider", at: 2_000, kind: "door", newOpening: "between" }));
+    change(ask("place-opening", { wall: agent.across("top"), at: 7_000, kind: "window", newOpening: "view" }));
+    change(ask("place-opening", { wall: agent.across("bottom"), at: 2_000, kind: "plain", newOpening: "gone" }));
+    change(ask("move-opening", { opening: "view", wall: agent.across("bottom"), at: 7_500 }));
+    change(ask("set-opening", { opening: "between", type: "sliding", hinges: "end", opensTo: "left", width: 800, keeps: "start" }));
+    change(ask("set-opening", { opening: "view", height: 1_350, aboveFloor: 0 }));
+    change(ask("delete-openings", { openings: ["gone"] }));
+    expect(look().openings).toMatchObject([
+      { id: "between", wall: "divider", kind: "door", at: 1_950, width: 800 },
+      { id: "view", wall: agent.across("bottom"), kind: "window", at: 7_500, width: 1_200 },
+    ]);
+    for (const step of session.history.done) expect(step).toMatchObject({ origin, label: expect.stringMatching(/\S/) as string });
+    const reading = readProject(writeProject(session.plan));
+    expect("plan" in reading && samePlan(reading.plan, session.plan)).toBe(true);
+    expect("plan" in reading && [...reading.plan.openings.values()]).toEqual([...session.plan.openings.values()]);
   });
 });

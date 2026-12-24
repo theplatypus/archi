@@ -70,7 +70,17 @@ export function spacesOf(plan: Plan): Spaces {
         (group) => group.faces[0] && !group.faces.some((f) => own.has(f.wall)) && contains(outline, group.faces[0].start),
       );
       const area = standing.reduce((left, group) => left - Math.abs(signedArea(group.outline)), signedArea(outline));
-      return { ...nameOf(plan.rooms, outline), outline, faces, area, labelAt: labelPoint(outline) };
+      // Only when it is asked for: a drag tries many plans that are never shown, and this takes longer than the rest.
+      let label: Point | undefined;
+      return {
+        ...nameOf(plan.rooms, outline),
+        outline,
+        faces,
+        area,
+        get labelAt() {
+          return (label ??= labelPoint(outline));
+        },
+      };
     }),
     outside: outside.map((group) => group.faces),
   };

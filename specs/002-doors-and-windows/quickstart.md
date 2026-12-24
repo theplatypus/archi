@@ -35,7 +35,7 @@ beside it.
 | 10 | Drag a top corner upwards | The top wall turns, the window stays in it |
 | 11 | Click the width of the window, type 140, choose Left, press Enter | Only the left edge moves |
 | 12 | Click a distance, type 50 | The window is 50 cm from that neighbour |
-| 13 | Type 5000 as its width | The field says how much space there is |
+| 13 | Type 900 as its width | The field says how much space there is |
 | 14 | Open the settings of the door, choose Double, Sliding, Single | The sign changes. The width goes 90, 140, 90, 90 |
 | 15 | Use the two buttons of the door | The hinges change side, then the swing |
 | 16 | Split the top wall beside the window, then try on the window | It splits. On the window, no cut is shown |
