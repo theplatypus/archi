@@ -132,7 +132,7 @@ before.
 
 - [X] T036 [US3] Give the reason of the refused try nearest to where a drag stops in `src/editor/modes.ts`, and go through each existing test that checks a reason in `tests/editor/` and `tests/e2e/` (FR-025, `research.md` section 5)
 - [X] T037 [US3] Keep openings, their sizes and the reason up to date on screen while walls are dragged, drawn, typed or thickened in `src/ui/canvas/Canvas.tsx`, `src/ui/canvas/GestureHints.tsx` and `src/editor/store.ts` (FR-024, FR-025)
-- [ ] T038 [US3] (project owner) Try placing, sliding and reshaping in `dist/archi.html` beside `design/mockup/index.html`, rules 12 to 14 and 16 of `design/README.md` except typing. Then drag walls without openings. Write what feels different in `specs/002-doors-and-windows/feel-review.md` and fix it before Phase 6
+- [X] T038 [US3] (project owner) Try placing, sliding and reshaping in `dist/archi.html` beside `design/mockup/index.html`, rules 12 to 14 and 16 of `design/README.md` except typing. Then drag walls without openings. Write what feels different in `specs/002-doors-and-windows/feel-review.md` and fix it before Phase 6
 
 **Checkpoint**: 🛑 The feel is approved. Nothing is built on top before that.
 

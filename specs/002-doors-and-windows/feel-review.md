@@ -1,6 +1,6 @@
 # Feel review: placing, sliding and reshaping with doors and windows
 
-**Task**: T038. **By**: the project owner. **Status**: almost perfect on 2026-12-23, with one thing missing. Waiting for a second look
+**Task**: T038. **By**: the project owner. **Status**: approved on 2026-12-24, after one addition
 
 Open `dist/archi.html` beside `design/mockup/index.html`. The points come from rules 12 to 14 and 16 of
 [design/README.md](../../design/README.md). Double and sliding doors, and settings aren't built yet, so they are left
