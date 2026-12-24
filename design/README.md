@@ -1,6 +1,7 @@
 # Archi screen design
 
 Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows) approved the same day.
+[The assistant](#the-assistant) was approved on 2026-12-24.
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
 
@@ -12,9 +13,9 @@ Nothing is saved, so reloading starts again.
 
 | Zone | Holds |
 | --- | --- |
-| Top bar | Level name, undo, redo, Snap, Sizes, total area |
+| Top bar | Level name, undo, redo, Snap, Sizes, total area, assistant |
 | Left rail | Build, Furnish, Decorate, Networks |
-| Left panel | One panel at a time: a rail category, or the settings of the selected wall |
+| Left panel | One panel at a time: a rail category, the settings of the selected wall, or the assistant |
 | Canvas | The plan |
 | View bar (bottom) | Zoom, Fit, 2D, 3D |
 
@@ -52,6 +53,25 @@ No zone changes. Door, Window and Opening join the Build panel, and their settin
     no space left, and says so.
 17. A wall can't be split through it. Deleting a wall deletes what is in it, and one undo brings both back.
 18. It has no lock of its own, and still slides in a locked wall.
+
+## The assistant
+
+No zone changes. One button joins the top bar and opens the left panel. The dashed yellow box isn't part of Archi: it stands
+in for the assistant's own window, so that the mockup can be tried without one.
+
+19. The button always has the same size. It says "Assistant", then the name of the connected one, with a pencil if it may
+    change the plan or an eye if it may only look. Until it is used, nothing else mentions assistants.
+20. Its panel shows a sentence with a code to say to the assistant. The code is new each time, and only works while it is
+    shown.
+21. The assistant then asks to connect. The panel gives its name, the choice between "Look and change" and "Look only", and
+    what it will read. The same choice stays there once connected, with Disconnect.
+22. A change by the assistant shows at once. What is new is outlined for 4 seconds, and a message under the top bar says who did
+    what. The view, the selection and what is being typed stay as they are.
+23. It never interrupts a gesture. The change comes when the mouse button is released.
+24. Undo and redo say what they concern, and name the assistant for its changes.
+
+In Archi, the project menu will also have "Connect an assistant", which opens the same panel. The mockup has no project
+menu.
 
 ## Planned for later
 

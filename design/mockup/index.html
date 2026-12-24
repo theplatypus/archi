@@ -109,7 +109,33 @@
   .lock { color: #fff; } .lock circle { fill: var(--ink); stroke: #fff; stroke-width: 1.5; } .lock path { stroke: #fff; stroke-width: 1.5; fill: none; }
   .lock.flash path { stroke: var(--mark); } .lock.flash circle { fill: #fff; stroke: var(--mark); animation: pop .35s; transform-box: fill-box; transform-origin: center; }
   @keyframes pop { 40% { transform: scale(1.5); } }
-  @media (prefers-reduced-motion: reduce) { .lock.flash circle { animation: none; } }
+  /* The assistant */
+  #helper { width: 124px; justify-content: flex-start; }
+  #helper span { overflow: hidden; text-overflow: ellipsis; }
+  #helper .icon { flex: none; }
+  #helper.asks { color: var(--mark); }
+  #helper.on { color: var(--guide); font-weight: 600; }
+  #news { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); max-width: min(520px, 60vw); padding: 7px 14px; border-radius: 8px; background: var(--guide); color: #fff; pointer-events: none; z-index: 4; }
+  #news[hidden] { display: none; }
+  #panel .say { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; color: var(--ink); user-select: text; -webkit-user-select: text; }
+  #panel .say b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #panel .wide { width: 100%; height: 38px; margin-top: 8px; }
+  #panel .plain { border: 1px solid var(--line); }
+  #panel details { margin-top: 14px; } #panel summary { cursor: pointer; } #panel details p { margin-top: 6px; }
+  #panel .who { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--guide); font-weight: 600; }
+  #panel .choice small { display: block; margin: 0; } #panel .choice.may { display: block; }
+  .fresh { fill: none; stroke: var(--guide); stroke-width: 7; stroke-opacity: .55; stroke-linejoin: round; pointer-events: none; animation: fade 4s ease-in both; }
+  @keyframes fade { 60% { opacity: 1; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .lock.flash circle { animation: none; } .fresh { animation-timing-function: step-end; } }
+
+  /* Not part of Archi: stands in for the assistant's own window */
+  #pretend { position: absolute; right: 12px; bottom: 12px; width: 232px; padding: 12px; border: 2px dashed var(--muted); border-radius: 12px; background: #fffbe9; font-size: 13px; z-index: 5; }
+  #pretend[hidden] { display: none; }
+  #pretend h2 { font-size: 13px; margin: 0; } #pretend p { margin: 4px 0 8px; color: var(--muted); }
+  #pretend button { display: block; width: 100%; padding: 6px 9px; margin-top: 5px; border: 1px solid #cfc7a4; border-radius: 6px; background: #fff; text-align: left; }
+  #pretend button:hover { border-color: var(--ink); }
+  #pretend label { display: flex; gap: 7px; align-items: center; margin-top: 9px; } #pretend input { margin: 0; accent-color: var(--ink); }
+  #pretend output { display: block; margin-top: 9px; padding-top: 8px; border-top: 1px solid #cfc7a4; } #pretend output:empty { display: none; }
 </style>
 </head>
 <body>
@@ -124,7 +150,8 @@
     <svg class="icon" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4"/></svg>Snap</button>
   <button class="tool" id="ruler" aria-pressed="true" title="Show all measurements, or only those of the selected wall">
     <svg class="icon" viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg>Sizes</button>
-  <span class="sep"></span><span class="total" id="total"></span>
+  <span class="sep"></span><span class="total" id="total"></span><span class="sep"></span>
+  <button class="tool" id="helper" aria-expanded="false"></button>
 </div>
 
 <nav id="rail" class="card" aria-label="Categories">
@@ -150,6 +177,8 @@
 <form id="size" class="card" hidden></form>
 <input id="rename" aria-label="Room name" hidden>
 <div id="hint" role="status" hidden></div>
+<div id="news" role="status" hidden></div>
+<section id="pretend" aria-label="Mockup only: the assistant" hidden></section>
 
 <script id="geometry">
 /* Throwaway geometry for the mockup. Lengths in cm, y points down.
@@ -581,6 +610,7 @@ let past = [], future = [];
 let sel = [], cam = { x: 0, y: 0 }, z = 0.6;
 let mode = "select", draw = null, split = null, drag = null, size = null;
 let op = null, put = null;                            // selected opening, and the one being placed
+let fresh = null, news = null;                         // what the assistant just changed, and the message about it
 let snapOn = true, allSizes = true, panel = null, guides = [], angleAt = null, flash = null, pointer = { x: 0, y: 0 };
 const thick = { wall: 30, partition: 7 };
 const OPS = {
@@ -599,9 +629,9 @@ const path = pts => "M" + pts.map(p => { const s = toS(p); return s.x.toFixed(1)
 const snapping = e => snapOn && !e.altKey;
 
 /* ---------- history ---------- */
-function commit(next) {
+function commit(next, label, by) {
   if (next === plan || JSON.stringify(next) === JSON.stringify(plan)) { shown = plan; return; }
-  past.push(plan); future = [];
+  past.push({ plan, label, by }); future = [];
   const rooms = G.faces(next).filter(f => f.inner);
   next.names = next.names.map(n => {
     const f = rooms.find(r => G.contains(r.poly, n));
@@ -614,7 +644,7 @@ function travel(from, to) {
   while (size || drag || draw?.from || !$("rename").hidden) cancel();
   if (draw) draw.to = null;
   split = null;
-  to.push(plan); plan = shown = from.pop();
+  const step = from.pop(); to.push({ ...step, plan }); plan = shown = step.plan; fresh = news = null;
   sel = sel.filter(w => plan.walls[w]); if (!plan.openings[op]) op = null; render();
 }
 /* Escape works outwards: field, then gesture, then tool, then selection. */
@@ -734,7 +764,7 @@ function drop() {
   if (!draw.from) { draw.from = draw.to; return; }
   if (!draw.next || draw.bad) return;
   const joined = draw.to.node || draw.to.wall;
-  commit(draw.next.plan);
+  commit(draw.next.plan, "Add " + draw.kind);
   draw.from = joined ? null : { node: draw.next.end };
   draw.typed = ""; draw.next = null; guides = [];
 }
@@ -796,13 +826,14 @@ function dragJamb(e, at) {
   const most = end === "a" ? still - x : y - still, width = Math.max(NARROWEST, Math.min(most, Math.round(end === "a" ? still - t : t - still)));
   n.width = width; n.at = end === "a" ? still - width / 2 : still + width / 2; shown = next;
 }
+const opName = (P, id) => OPS[P.openings[id].kind].name.toLowerCase();
 function changeOp(id, change) {
   const next = G.clone(plan); Object.assign(next.openings[id], change);
   const p = G.problem(next, plan);
-  if (!p) commit(next);
+  if (!p) commit(next, "Change " + opName(plan, id));
   return p;
 }
-function removeOp() { const next = G.clone(plan); delete next.openings[op]; op = null; commit(next); render(); }
+function removeOp() { const next = G.clone(plan), label = "Delete " + opName(plan, op); delete next.openings[op]; op = null; commit(next, label); render(); }
 
 /* ---------- pointer ---------- */
 svg.addEventListener("pointerdown", e => {
@@ -816,12 +847,12 @@ svg.addEventListener("pointerdown", e => {
   if (mode === "draw") { aim(e, at); drop(); aim(e, at); render(); return; }
   if (mode === "put") {
     aimPut(e, at);
-    if (put.plan) { const id = put.id; commit(put.plan); mode = "select"; put = null; guides = []; op = id; sel = []; }
+    if (put.plan) { const id = put.id; commit(put.plan, "Add " + opName(put.plan, id)); mode = "select"; put = null; guides = []; op = id; sel = []; }
     render(); return;
   }
   if (mode === "split") {
     aimSplit(e, at);
-    if (split) { commit(split.plan); sel = split.walls; }
+    if (split) { commit(split.plan, "Split wall"); sel = split.walls; }
     mode = "select"; split = null; render(); return;
   }
   const base = plan, common = { screen, start: at, base, live: false };
@@ -854,7 +885,7 @@ function release() {
   if (!drag) return;
   const d = drag; drag = null; guides = []; angleAt = null; flash = null;
   if (d.kind === "pan") { if (d.clear && !d.live) { sel = []; op = null; if (panel === "wall") panel = null; } }
-  else if (d.live) { commit(shown); sel = sel.filter(w => plan.walls[w]); }
+  else if (d.live) { commit(shown, d.id ? `${d.kind === "op" ? "Move" : "Resize"} ${opName(d.base, d.id)}` : d.kind === "wall" ? "Move wall" : "Move corner"); sel = sel.filter(w => plan.walls[w]); }
   render();
 }
 svg.addEventListener("pointerup", release);
@@ -886,7 +917,7 @@ addEventListener("keydown", e => {
 /* ---------- actions ---------- */
 function removeWalls() {
   if (sel.some(w => plan.walls[w].locked)) { blink(sel.find(w => plan.walls[w].locked)); return; }
-  commit(sel.reduce(G.deleteWall, plan)); sel = []; if (panel === "wall") panel = null; render();
+  commit(sel.reduce(G.deleteWall, plan), sel.length > 1 ? "Delete walls" : "Delete wall"); sel = []; if (panel === "wall") panel = null; render();
 }
 function blink(w) { flash = w; render(); setTimeout(() => { flash = null; render(); }, 900); }
 function setMode(next, kind) { cancelAll(); mode = next; if (next === "draw") { draw = { kind, from: null, to: null, typed: "" }; sel = []; op = null; } if (next === "put") { put = { kind }; sel = []; op = null; } render(); }
@@ -899,7 +930,7 @@ function fit() {
   const pts = Object.values(plan.nodes);
   const xs = pts.length ? pts.map(p => p.x) : [0, 1000], ys = pts.length ? pts.map(p => p.y) : [0, 800];
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const box = { l: innerWidth > 1100 ? 400 : 170, r: 90, t: 130, b: 130 };   // clear of the left panel when there is room
+  const box = { l: innerWidth > 1100 ? 400 : 170, r: innerWidth > 1100 ? 290 : 90, t: 130, b: 130 };   // clear of the left panel, and of the pretend assistant, when there is room
   z = Math.min(2, (innerWidth - box.l - box.r) / Math.max(200, x1 - x0), (innerHeight - box.t - box.b) / Math.max(200, y1 - y0));
   cam = { x: (x0 + x1) / 2 - (innerWidth + box.l - box.r) / 2 / z, y: (y0 + y1) / 2 - (innerHeight + box.t - box.b) / 2 / z };
   render();
@@ -973,7 +1004,7 @@ function preview() {
   $("size").querySelectorAll("[data-k]").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === size.toward));
   render();
 }
-$("size").onsubmit = e => { e.preventDefault(); if (size && !size.error) { const next = shown; size = null; commit(next); sel = sel.filter(w => plan.walls[w]); render(); } };
+$("size").onsubmit = e => { e.preventDefault(); if (size && !size.error) { const next = shown, label = size.part === "width" ? "Resize" : size.part ? "Move" : "Set size"; size = null; commit(next, op ? `${label} ${opName(next, op)}` : label); sel = sel.filter(w => plan.walls[w]); render(); } };
 
 /* ---------- room names ---------- */
 function openRename(i) {
@@ -986,10 +1017,130 @@ function openRename(i) {
     const next = G.clone(plan), name = box.value.trim();
     next.names = next.names.filter(n => !G.contains(f.poly, n));
     if (name) next.names.push({ ...at, name });
-    commit(next); render();
+    commit(next, "Name room"); render();
   };
   box.onblur = save; box.onkeydown = e => { if (e.key === "Enter") save(); };
   requestAnimationFrame(() => box.focus());
+}
+
+/* ---------- the assistant ---------- */
+const PLUG = '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>', PENCIL = '<path d="m4 20 1-5L16 4l4 4L9 19zM13 7l4 4"/>', EYE = '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.500"/>';
+const helper = { state: "off", name: "Claude", may: "change", code: "", seen: false, answer: "" };   // off, code, asks, on
+const newCode = () => String(Math.floor(Math.random() * 1e6)).padStart(6, "0").replace(/^.../, "$& ");
+const sentence = () => `Connect to Archi with the code ${helper.code}`;
+function drawHelper() {
+  const { state, name, may } = helper, b = $("helper"), on = state === "on", does = may === "change" ? "can look and change" : "can only look";
+  const html = icon(on ? may === "change" ? PENCIL : EYE : PLUG) + `<span>${on ? esc(name) : "Assistant"}</span>`;
+  if (b.dataset.html !== html) b.innerHTML = b.dataset.html = html;
+  b.className = "tool" + (on ? " on" : state === "asks" ? " asks" : "");
+  b.title = on ? `${name} is connected and ${does}` : "Connect an AI assistant to this plan";
+  b.setAttribute("aria-label", b.title); b.setAttribute("aria-expanded", panel === "helper");
+  $("news").hidden = !news; $("news").textContent = news || "";
+}
+function helperPanel() {
+  const { state, name, may } = helper;
+  if (state === "code") return `<p>Say this to your assistant:</p><div class="say">Connect to Archi with the code <b>${helper.code}</b></div>
+    <button class="tool primary wide" data-helper="copy">Copy</button>
+    <details><summary>First time?</summary><p>Give Archi's tools to your assistant once. For Claude Desktop, open the file archi.mcpb that comes with Archi. For others, see the README.</p></details>`;
+  const choices = `<button class="choice may" data-helper="change" aria-pressed="${may === "change"}">Look and change<small>You can undo everything it does</small></button>
+    <button class="choice may" data-helper="look" aria-pressed="${may === "look"}">Look only</button>`;
+  if (state === "asks") return `<div class="who">${icon(PLUG)}${esc(name)} wants to connect</div>${choices}
+    <p style="margin-top:10px">It will read the whole plan, and may send it to the AI service it uses.</p>
+    <button class="tool primary wide" data-helper="yes">Connect</button><button class="tool plain wide" data-helper="no">Refuse</button>`;
+  return `<div class="who">${icon(may === "change" ? PENCIL : EYE)}${esc(name)} is connected</div>${choices}
+    <p style="margin-top:10px">Select a wall, a door or a window to talk about “this one”.</p>
+    <button class="tool plain wide" data-helper="no">Disconnect</button>`;
+}
+function helperAct(act, b) {
+  if (act === "copy") { navigator.clipboard?.writeText(sentence()).then(() => { b.textContent = "Copied"; }, () => { b.textContent = "Select the text to copy it"; }); return; }
+  if (act === "change" || act === "look") helper.may = act;
+  if (act === "yes") { helper.state = "on"; helper.answer = "Connected."; }
+  if (act === "no") { helper.state = "off"; helper.may = "change"; helper.answer = ""; panel = null; }
+  render(); drawPretend();
+}
+$("helper").onclick = () => {
+  cancelAll();
+  if (panel === "helper") panel = null;
+  else { panel = "helper"; helper.seen = true; if (helper.state === "off") Object.assign(helper, { state: "code", code: newCode() }); }
+  render(); drawPretend();
+};
+
+/* ---------- mockup only: what stands in for the assistant ---------- */
+function drawPretend() {
+  const box = $("pretend"), { state } = helper;
+  box.hidden = !helper.seen;
+  const list = { off: [], code: [["code", "Say the sentence with the code"]], asks: [],
+    on: [["bath", "Add a bathroom with a door"], ["window", "Put a window in this wall"], ["move", "Move this wall by 50 cm"], ["back", "Take back your last change"]] }[state];
+  const text = { off: "Not connected.", code: "Do what you would do in the assistant's window:", asks: "Waiting for your answer in Archi, on the left.", on: "Ask it to:" }[state];
+  box.innerHTML = `<h2>Mockup only: the assistant</h2><p>${text}</p>` + list.map(([k, t]) => `<button data-ask="${k}">${t}</button>`).join("")
+    + (state === "on" ? `<label><input type="checkbox" id="later" ${helper.later ? "checked" : ""}> Wait 3 seconds, to try while dragging</label>` : "") + `<output>${esc(helper.answer)}</output>`;
+}
+const answer = text => { helper.answer = text; drawPretend(); };
+$("pretend").onchange = e => { if (e.target.id === "later") helper.later = e.target.checked; };
+$("pretend").onclick = e => {
+  const ask = e.target.closest("[data-ask]")?.dataset.ask; if (!ask) return;
+  if (ask === "code") { helper.state = "asks"; helper.answer = ""; panel = "helper"; render(); drawPretend(); return; }
+  if (!helper.later) { request(ask); return; }
+  answer("Starts in 3 seconds…"); setTimeout(() => request(ask), 3000);
+};
+/* A change waits for the end of a gesture, for at most 10 seconds. */
+function request(ask, since = performance.now()) {
+  if (helper.state !== "on") { answer("No plan is connected."); return; }
+  if (helper.may === "look") { answer("Refused: Archi only lets it look."); return; }
+  if (drag?.live || draw?.from) {
+    if (performance.now() - since > 10000) { answer("Not done: you were busy for more than 10 seconds."); return; }
+    answer("Waits until you let go…"); setTimeout(() => request(ask, since), 100); return;
+  }
+  if (ask === "back") {
+    const last = past.at(-1);
+    if (!last?.by) { answer(last ? "Refused: the last change is yours." : "Refused: nothing to take back."); return; }
+    travel(past, future); answer("Done."); return;
+  }
+  const made = { bath: addBathroom, window: addWindow, move: moveIt }[ask]();
+  if (!made.plan) { answer(made.why); return; }
+  const before = plan, typed = size;
+  commit(made.plan, made.label, helper.name);
+  const line = (P, w) => { const d = G.dirOf(P, w), n = G.normal(d); return [d.x, d.y, G.dot(G.pos(P, P.walls[w].a), n)]; };
+  const moved = w => !before.walls[w] || line(before, w).some((v, i) => Math.abs(v - line(plan, w)[i]) > 0.01);
+  const mine = fresh = { since: performance.now(), walls: Object.keys(plan.walls).filter(moved), openings: Object.keys(plan.openings).filter(id => !before.openings[id]) };
+  news = `${helper.name}: ${made.label}`;
+  setTimeout(() => { if (fresh === mine) { fresh = news = null; render(); } }, 4000);
+  if (typed) preview(); else if (mode === "put") put.plan = null;
+  split = null; render(); answer("Done.");
+}
+const reasonFor = p => `Refused: ${p.reason[0].toLowerCase() + p.reason.slice(1)}.`;
+function addBathroom() {
+  const rooms = G.faces(plan).filter(f => f.inner).sort((a, b) => b.area - a.area);
+  for (const f of rooms) for (const [i, one] of f.sides.entries()) {
+    const two = f.sides[(i + 1) % f.sides.length];   // a square corner, with walls on both sides of it
+    if (G.cross(one.d, two.d) < 0.99 || one.length < 300 || two.length < 400 || G.dist(one.end, two.start) > 1) continue;
+    const u = G.mul(one.d, -1), v = two.d, C = one.end, x = 203.5, y = 303.5;
+    const onto = (w, q) => { const [a] = G.ends(plan, w), d = G.dirOf(plan, w); return { wall: w, at: G.add(a, G.mul(d, G.dot(G.sub(q, a), d))) }; };
+    const inner = { at: G.add(G.add(C, G.mul(u, x)), G.mul(v, y)) };
+    const A = G.addWall(plan, onto(one.w, G.add(C, G.mul(u, x))), inner, "partition", thick.partition);
+    const B = G.addWall(A.plan, { node: A.end }, onto(two.w, G.add(C, G.mul(v, y))), "partition", thick.partition), next = B.plan;
+    if (G.problem(G.carry(next, plan), plan)) continue;
+    const spot = G.nearest(next, A.wall, 80, 150); if (!spot) continue;
+    const middle = G.add(G.add(C, G.mul(u, x / 2)), G.mul(v, y / 2)), n = G.normal(G.dirOf(next, A.wall));
+    next.openings["o" + (++next.seq)] = { wall: A.wall, at: spot.at, kind: "door", type: "single", width: 80, height: 210, sill: 0, side: G.dot(n, u) > 0 ? 1 : -1, hinge: "a" };
+    if (G.problem(next, plan) || next.names.some(k => G.contains(G.faces(next).find(g => g.inner && G.contains(g.poly, middle))?.poly || [], k))) continue;
+    next.names.push({ ...middle, name: "Bathroom" });
+    return { plan: next, label: "Add a bathroom with a door" };
+  }
+  return { why: "Refused: no space for a bathroom." };
+}
+function addWindow() {
+  const w = sel[0]; if (!w) return { why: "It asks: which wall? Select one in the plan." };
+  const spot = G.nearest(plan, w, 120, G.dist(...G.ends(plan, w)) / 2); if (!spot) return { why: "Refused: no space for the window." };
+  const next = G.clone(plan); next.openings["o" + (++next.seq)] = { wall: w, at: (spot.gap[0] + spot.gap[1]) / 2, kind: "window", width: 120, height: 120, sill: 90, side: 1, hinge: "a" };
+  return { plan: next, label: "Add a window" };
+}
+function moveIt() {
+  const w = sel[0]; if (!w) return { why: "It asks: which wall? Select one in the plan." };
+  if (plan.walls[w].locked) return { why: "Refused: this wall is locked." };
+  let p;
+  for (const by of [50, -50]) { const next = G.carry(G.offsetWall(plan, w, by), plan); p = G.problem(next, plan); if (!p) return { plan: next, label: "Move a wall by 50 cm" }; }
+  return { why: reasonFor(p) };
 }
 
 /* ---------- drawing the screen ---------- */
@@ -1069,6 +1220,14 @@ function render() {
   }
 
   for (const id in P.openings) out.push(drawOp(P, id, id === lit));
+  if (fresh) {
+    const style = `style="animation-delay:${fresh.since - performance.now()}ms"`;   // drawing again doesn't start it again
+    for (const w of S.walls) if (fresh.walls.includes(w.w)) out.push(`<path class="fresh" ${style} d="${path(w.pts)}"/>`);
+    for (const id of fresh.openings) if (P.openings[id]) {
+      const o = P.openings[id], W = P.walls[o.wall], d = G.dirOf(P, o.wall), n = G.normal(d), a = G.pos(P, W.a);
+      out.push(`<path class="fresh" ${style} d="${path([[-1, W.p], [1, W.p], [1, -W.m], [-1, -W.m]].map(([k, q]) => G.add(G.add(a, G.mul(d, o.at + k * o.width / 2)), G.mul(n, q))))}"/>`);
+    }
+  }
 
   rooms.forEach((f, i) => {
     const s = toS(G.labelPoint(f.poly)), name = P.names.find(n => G.contains(f.poly, n))?.name || "Room";
@@ -1133,7 +1292,11 @@ function render() {
   controls(P, rooms);
 }
 function controls(P, rooms) {
-  $("undo").disabled = !past.length; $("redo").disabled = !future.length;
+  for (const [id, name, keys, steps] of [["undo", "Undo", "⌘Z", past], ["redo", "Redo", "⇧⌘Z", future]]) {
+    const step = steps.at(-1), text = step ? `${name}: ${step.label}${step.by ? `, by ${step.by}` : ""} (${keys})` : `${name} (${keys})`;
+    $(id).disabled = !step; $(id).title = text; $(id).setAttribute("aria-label", text);
+  }
+  drawHelper();
   $("magnet").setAttribute("aria-pressed", snapOn); $("ruler").setAttribute("aria-pressed", allSizes);
   $("total").textContent = m2(rooms.reduce((s, f) => s + f.area, 0)) + " m²";
   $("zoom").value = Math.log(z); $("scale").firstElementChild.style.width = 100 * z + "px";
@@ -1198,6 +1361,7 @@ function controls(P, rooms) {
 }
 function drawPanel(P) {
   const box = $("panel"), w = sel[0];
+  if (panel !== "helper" && (helper.state === "code" || helper.state === "asks")) helper.state = "off";   // a code only works while it is shown
   if (panel === "wall" && !w && !op) panel = null;
   box.hidden = !panel || ((mode === "draw" || mode === "put") && innerWidth <= 1100);   // out of the way while drawing in a small window
   const head = t => `<header><h2>${t}</h2><button class="tool" data-act="close" aria-label="Close">${icon('<path d="m7 7 10 10M17 7 7 17"/>')}</button></header>`;
@@ -1213,6 +1377,7 @@ function drawPanel(P) {
       + number("width", "Width") + number("height", "Height") + (o.kind === "window" ? number("sill", "Height above the floor") : "") + '<p class="error" role="alert"></p>';
   }
   else if (panel === "wall") html = head(P.walls[w].kind === "wall" ? "Wall" : "Partition") + `<h3 style="margin-top:0">Thickness</h3><div class="field"><input id="thick" inputmode="numeric" aria-label="Thickness in centimetres"><span>cm</span></div>`;
+  else if (panel === "helper") html = head("Assistant") + helperPanel();
   else if (panel) html = head(panel[0].toUpperCase() + panel.slice(1)) + `<p>${panel === "networks" ? "Switch the plan to electricity or plumbing. Planned for later." : "Not in this mockup. Its content will open in this same panel."}</p>`;
   if (box.dataset.html !== html + w + op) {
     box.dataset.html = html + w + op; box.innerHTML = html;
@@ -1232,12 +1397,13 @@ function drawPanel(P) {
   if (t) t.onchange = () => {
     const v = Math.round(parseFloat(t.value));
     const next = v >= 1 && v <= 200 ? G.carry(G.setThickness(plan, w, v), plan) : null;
-    if (next && !G.problem(next, plan)) commit(next);
+    if (next && !G.problem(next, plan)) commit(next, "Set thickness");
     t.blur(); render();
   };
 }
 $("panel").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.helper) helperAct(b.dataset.helper, b);
   if (b.dataset.act === "close") { cancelAll(); panel = null; render(); }
   if (b.dataset.draw) draw?.kind === b.dataset.draw ? (cancelAll(), render()) : setMode("draw", b.dataset.draw);
   if (b.dataset.put) put?.kind === b.dataset.put ? (cancelAll(), render()) : setMode("put", b.dataset.put);
@@ -1248,7 +1414,7 @@ $("panel").onclick = e => {
     if (changeOp(op, change)) changeOp(op, { type: change.type });
     render();
   }
-  if (b.dataset.start) { cancelAll(); sel = []; op = null; commit(b.dataset.start === "blank" ? { seq: 0, nodes: {}, walls: {}, names: [], openings: {} } : G.fromRing(b.dataset.start === "rect" ? RECT : ELL)); fit(); }
+  if (b.dataset.start) { cancelAll(); sel = []; op = null; commit(b.dataset.start === "blank" ? { seq: 0, nodes: {}, walls: {}, names: [], openings: {} } : G.fromRing(b.dataset.start === "rect" ? RECT : ELL), "Start again"); fit(); }
 };
 $("rail").onclick = e => { const c = e.target.closest("button")?.dataset.cat; if (c) { cancelAll(); panel = panel === c ? null : c; render(); } };
 $("actions").onclick = e => {
@@ -1262,7 +1428,7 @@ $("actions").onclick = e => {
     return;
   }
   if (act === "split") { sel.some(w => plan.walls[w].locked) ? blink(sel[0]) : setMode("split"); }
-  if (act === "lock") { const next = G.clone(plan), on = !sel.every(w => plan.walls[w].locked); sel.forEach(w => next.walls[w].locked = on); commit(next); render(); }
+  if (act === "lock") { const next = G.clone(plan), on = !sel.every(w => plan.walls[w].locked); sel.forEach(w => next.walls[w].locked = on); commit(next, on ? "Lock wall" : "Unlock wall"); render(); }
   if (act === "delete") removeWalls();
 };
 $("undo").onclick = () => travel(past, future); $("redo").onclick = () => travel(future, past);
