@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phases 1 to 6 are done: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
+**Status**: in progress. Phases 1 to 7 are done: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
 The project owner approved phase 5 on 2026-12-24 (T042). Not reported, so still unknown: what ChatGPT answers about the plan of 50 walls,
 which name Archi shows for it, and whether it asks for permission before each change.
 The project owner tried connecting and asking with ChatGPT after phase 3: it works.
@@ -110,4 +110,14 @@ with success, seen on screen and undone to exactly the same drawing, and refused
 - 24 mistakes were made on purpose in the waiting and in what is kept. 20 were noticed at once. The other four now have tests that notice them, such as an
   old request answered after connecting again.
 - Drags stay within 50 ms: all within 48 (outer wall), 50 (partition), 33 (held at its limit), 35 (window) and 39 ms (door).
+- Not tried by the project owner with a real assistant yet.
+
+## Talking about "this wall" (T049 to T052)
+
+793 core, editor and tools tests passed, and 338 browser tests, with 10 skipped.
+
+- Reading the selection and the advice in the panel were already there. The guidance for assistants now also says to read the plan again each time, because
+  selecting doesn't change its version, and to ask the user to click when nothing is selected.
+- 5 mistakes were made on purpose in the selection. Each was noticed.
+- Drags stay within 50 ms: all within 48 (outer wall), 47 (partition), 34 (held at its limit), 33 (window) and 35 ms (door).
 - Not tried by the project owner with a real assistant yet.

@@ -83,6 +83,13 @@ describe("the list", () => {
     for (const { annotations } of tools) if (!annotations?.readOnlyHint) expect(annotations?.destructiveHint).toBeTypeOf("boolean");
   });
 
+  test("explains what “this wall” means, that the selection has no version, and what to do without one", async () => {
+    const { client } = await start();
+    const { tools } = await client.listTools();
+    expect(client.getInstructions()).toMatch(/this wall.*selected.*describe-plan again.*nothing is selected.*ask/i);
+    expect(tools.find(({ name }) => name === "describe-plan")?.description).toMatch(/selected now.*this wall/);
+  });
+
   test("names the commands that can be put together, without the one that reads", async () => {
     const { client } = await start({ commands: [...listCommands(), added] });
     const { tools } = await client.listTools();

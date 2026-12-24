@@ -374,6 +374,58 @@ describe("what the user sees while the plan changes", () => {
   });
 });
 
+describe("what is selected, after each kind of change", () => {
+  const plan = () => withOpening(partitioned(), "d", "p", 2_000, "door");
+  const partition = { from: { wall: TOP, distance: 7_000 }, to: { x: 7_000, y: 3_000 }, kind: "partition" };
+
+  test.each<[string, object]>([
+    ["add-wall", partition],
+    ["move-wall", { wall: "p", distance: 300 }],
+    ["split-wall", { wall: "p", distance: 5_000 }],
+    ["set-thickness", { wall: "p", thickness: 100 }],
+    ["set-locked", { walls: ["p"], locked: true }],
+    ["place-opening", { wall: "p", at: 5_000, kind: "door" }],
+    ["delete-openings", { openings: ["d"] }],
+    ["delete-walls", { walls: [LEFT] }],
+    ["name-room", { x: 1_000, y: 1_000, name: "Bath" }],
+  ])("%s keeps the partition selected, for the user and for the assistant", (name, input) => {
+    const { editor, link, version } = connected(plan());
+    editor.select(["p"]);
+    expect(link.ask({ action: "change", version: version(), commands: [{ name, input }] })).toMatchObject({ status: "changed" });
+    expect(editor.getState().selection).toEqual(["p"]);
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: [{ id: "p", kind: "partition" }] });
+  });
+
+  test.each<[string, object]>([
+    ["move-opening", { opening: "d", at: 5_000 }],
+    ["move-opening", { opening: "d", wall: TOP, at: 8_000 }],
+    ["set-opening", { opening: "d", width: 800 }],
+    ["add-wall", partition],
+  ])("%s keeps the door selected", (name, input) => {
+    const { editor, link, version } = connected(plan());
+    editor.selectOpening("d");
+    expect(link.ask({ action: "change", version: version(), commands: [{ name, input }] })).toMatchObject({ status: "changed" });
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: [{ id: "d", kind: "door" }] });
+  });
+
+  test("a door goes with its wall, and then nothing is selected", () => {
+    const { editor, link, version } = connected(plan());
+    editor.selectOpening("d");
+    link.ask({ action: "change", version: version(), commands: [{ name: "delete-walls", input: { walls: ["p"] } }] });
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: [] });
+  });
+
+  test("selecting something else shows at the next reading, with the same version", () => {
+    const { editor, link } = connected(plan());
+    editor.select(["p"]);
+    const first = link.ask({ action: "read" });
+    editor.select([TOP]);
+    const second = link.ask({ action: "read" });
+    expect(second).toMatchObject({ selected: [{ id: TOP, kind: "wall" }] });
+    expect(versionOf(second)).toBe(versionOf(first));
+  });
+});
+
 describe("trying", () => {
   test("gives the plan as it would be, and changes nothing", () => {
     const { editor, link, version } = connected();

@@ -173,13 +173,13 @@ committed with the light tag `003-phase-N`.
 
 ### Tests
 
-- [ ] T049 [P] [US5] Extend `tests/editor/assistant.test.ts`: walls, an opening and nothing selected, and the selection after each kind of change
-- [ ] T050 [P] [US5] Extend `tests/e2e/assistant.spec.ts` with the three acceptance scenarios
+- [X] T049 [P] [US5] Extend `tests/editor/assistant.test.ts`: walls, an opening and nothing selected, and the selection after each kind of change
+- [X] T050 [P] [US5] Write `tests/e2e/assistant-selection.spec.ts` with the three acceptance scenarios
 
 ### Implementation
 
-- [ ] T051 [US5] Give the selection with the plan in `src/editor/assistant.ts` and explain it in `src/mcp/wording.ts` (FR-011, FR-021)
-- [ ] T052 [US5] Show the advice about "this one" in `src/ui/panel/AssistantPanel.tsx`
+- [X] T051 [US5] Give the selection with the plan in `src/editor/assistant.ts` and explain it in `src/mcp/wording.ts` (FR-011, FR-021)
+- [X] T052 [US5] Show the advice about "this one" in `src/ui/panel/AssistantPanel.tsx`
 
 **Checkpoint**: Pointing replaces describing.
 
