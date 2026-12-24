@@ -45,6 +45,7 @@ JSON, one per WebSocket message, checked with a schema at both ends. Anything un
 1. The panel opens: the page knocks on the ten ports every second, and connects to each one that answers.
 2. The user gives the sentence to the assistant, which calls `connect`.
 3. The tools send `hello` with their proof to every connected page. Only the page with this code answers with its own.
+   Pages that arrive while `connect` waits get it too, because an assistant may start the tools only at this moment.
 4. The page closes its other connections, stops knocking and asks the user.
 5. **Connect** sends `approved`. **Refuse** sends `bye`.
 

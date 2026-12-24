@@ -131,7 +131,7 @@ allowed is written and tested in one place, `src/editor/assistant.ts`.
 ## Order of Work
 
 1. **Setup and the riskiest step first**: after the owner's agreement on the packages, tools that only open their door, built as their two
-   files, and a small test page that looks for them. The owner opens the `.mcpb` in Claude Desktop, and the page from disk in their
+   files, and a small test page that looks for them. The owner adds them to an assistant, and opens the page from disk in their
    browsers, before anything rests on it.
 2. **Foundations**: messages and proof, undo by an agent, the assistant's requests in the editor with a fake link.
 3. **Story 1**: connect, approve, read, disconnect.
@@ -150,7 +150,8 @@ Each step ends with all tests passing, a commit and a light tag.
 
 | Risk | Answer |
 | --- | --- |
-| Claude Desktop doesn't accept the file, or runs an older Node | Checked by the owner in step 1. The tools are built for Node 20 |
+| Claude Desktop doesn't accept the file, or runs an older Node | Not checked: the owner tests with ChatGPT. The tools are built for Node 20, and tried with it |
+| ChatGPT cuts the description of a large plan | Checked in the owner's try. If so, a way to read one room is added |
 | A browser starts asking before a page reaches this computer | The panel says so when nothing answers although the tools are running. Trials saw no question, but the browser keeps the right to ask |
 | Another program or page connects in the assistant's place | Proof on both sides, port included, then the user's approval. Attempts are part of the tests |
 | Assistants build poor plans from low-level commands | Clear descriptions, trying first, refusals that name the cause. Measured by SC-002. If it falls short, descriptions improve first |

@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phase 1 waits for the project owner's check in Claude Desktop and their browsers.
+**Status**: in progress. Phase 1 is done: an assistant and three browsers reach the tools.
 
 ## Before any change (T001)
 
@@ -41,8 +41,14 @@ MCP client with Node 20.17, 22.17 and 24.11:
 
 | Where | Result |
 | --- | --- |
-| Claude Desktop | **To do** |
-| Chrome | **To do** |
-| Edge | **To do** |
-| Safari | **To do** |
+| ChatGPT for Mac 26.1218 | Starts the tools, with Node 24.11.1, on port 47100 |
+| Safari | Connects to the tools started by ChatGPT |
+| Chrome | The same |
+| Edge | The same |
 | Firefox | Not on this computer |
+| Claude Desktop | **Not tested**: the project owner can't install extensions there |
+
+The project owner reported that all connected, and the list of open connections showed the three browsers at the same time.
+They didn't mention a question from a browser or from ChatGPT, nor say that there was none: to note again in T042. Test pages in Chrome and Edge stayed connected for 40 seconds.
+
+The tools were added to ChatGPT with `codex mcp add archi`, as in [quickstart.md](quickstart.md).

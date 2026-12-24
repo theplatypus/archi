@@ -109,7 +109,10 @@ seen, one conversation could change a plan that only the other has read (FR-017)
 computed in 19 ms. Claude Code keeps answers up to 50,000 characters and 25,000 tokens in the conversation.
 The number of tokens wasn't measured, only the characters.
 
-**If plans get larger**: add a way to read one room. Not needed for the sizes in the specification.
+**To check with ChatGPT**: it cuts long answers at a limit that depends on the model, which its documentation doesn't give. The
+project owner's try (T042) includes a large plan.
+
+**If plans get larger, or are cut**: add a way to read one room. Not needed for the sizes in the specification.
 
 ## 8. Changes while the user is busy
 
@@ -137,6 +140,15 @@ description, zipped) for Claude Desktop.
 
 **Rationale**: A `.mcpb` opens with a double click and runs with the Node.js that comes with Claude Desktop, so nothing else is
 needed (FR-026). Others start `node archi-mcp.mjs`.
+
+**Changed on 2026-12-24**: the project owner can't install extensions in Claude Desktop, so ChatGPT's desktop app is the assistant
+that Archi is tested with. It runs local MCP servers, and shares its settings with the Codex command line. It needs Node.js on the
+computer, and a command to add the tools. `archi.mcpb` stays, but nobody has opened it in Claude Desktop yet.
+
+**Learned from ChatGPT's documentation**:
+- It may start the tools only when one is first used, so the page can arrive after `connect` was called.
+- It gives a tool 60 seconds to answer. `connect` answers after 50 at the latest.
+- It relies on the first 512 characters of the server's instructions.
 
 **Alternatives considered**: publishing to npm (needs the internet for the first start and an account), or the official packing tool
 (nine dependencies to make a zip of two files).
@@ -166,5 +178,6 @@ None of them goes into `archi.html`.
 
 - [MCP TypeScript SDK 2](https://ts.sdk.modelcontextprotocol.io/v2/) and [MCP transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http.md)
 - [Desktop extensions](https://claude.com/docs/connectors/building/mcpb.md) and [their manifest](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md)
+- [MCP in ChatGPT and Codex](https://learn.chatgpt.com/docs/extend/mcp)
 - [MCP in Claude Code](https://code.claude.com/docs/en/mcp.md), for the limits of answers
 - [Local network access in Chrome](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)

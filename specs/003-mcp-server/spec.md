@@ -13,7 +13,7 @@
 apply. This feature settles what the [session contract](../001-draw-and-reshape/contracts/session.md) left for later.
 
 **Words used here**: an *assistant* is an AI application on the user's computer that can use tools through the Model
-Context Protocol (MCP), such as Claude Desktop or Claude Code. A *change* is what one request to Archi does to the plan,
+Context Protocol (MCP), such as ChatGPT's desktop app, Claude Desktop or Claude Code. A *change* is what one request to Archi does to the plan,
 however many commands it holds. It is one step to undo. The *open plan* is the one on screen in the connected Archi page.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -145,7 +145,7 @@ Someone who already uses an assistant adds Archi's tools to it.
 
 1. **Given** Claude Desktop, **When** the user opens the file that comes with Archi and confirms, **Then** the assistant has
    Archi's tools, without a terminal and without installing anything else.
-2. **Given** another assistant that runs local MCP servers, such as Claude Code, **When** the user follows the README, **Then**
+2. **Given** another assistant that runs local MCP servers, such as ChatGPT's desktop app or Claude Code, **When** the user follows the README, **Then**
    one command or one setting adds the tools.
 3. **Given** the tools are set up, **When** the computer is disconnected from the internet, **Then** Archi, its tools and the
    connection between them still work.

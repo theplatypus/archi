@@ -21,7 +21,14 @@ These commands work once the feature is implemented. `npm run check`, `npm test`
 npm run build
 ```
 
-- **Claude Desktop**: open `dist/archi.mcpb` and confirm.
+- **ChatGPT for Mac or Windows**, which Archi is tested with. Then quit it and open it again:
+
+```bash
+codex mcp add archi -- "$(which node)" "$PWD/dist/archi-mcp.mjs"
+```
+
+  Without the `codex` command: **Settings**, **MCP servers**, **Add server**, **STDIO**, with the same command.
+- **Claude Desktop** (not tested yet): open `dist/archi.mcpb` and confirm.
 - **Claude Code**:
 
 ```bash

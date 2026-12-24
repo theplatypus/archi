@@ -32,7 +32,7 @@ committed with the light tag `003-phase-N`.
 
 ## Phase 1: Setup, with the riskiest step first
 
-**Purpose**: Know that Claude Desktop accepts the file and that the owner's browsers reach the tools, before anything rests on it.
+**Purpose**: Know that an assistant starts the tools and that the owner's browsers reach the tools, before anything rests on it.
 
 - [X] T001 Run all tests on the unchanged code and record the number of tests and the drag times of `tests/e2e/speed.spec.ts` in `specs/003-mcp-server/validation.md`
 - [X] T002 (project owner) Agree to the download of the five packages under "New dependencies" in `specs/003-mcp-server/research.md`
@@ -42,9 +42,9 @@ committed with the light tag `003-phase-N`.
 - [X] T006 Build the tools into the single file `dist/archi-mcp.mjs`, for Node 20, with `vite.tools.config.ts`, and pack it with its description into `dist/archi.mcpb` with `scripts/pack-tools.ts`. Do both in `npm run build`, without changing `dist/archi.html` (`research.md` section 10)
 - [X] T007 Test the built tools in `tests/mcp/start.test.ts` with a real MCP client: they start, list `connect`, answer on their port, and end with the client. Check in `tests/e2e/build.spec.ts` that `dist/archi.html` holds nothing of the new packages
 - [X] T008 Write `tests/manual/reach.html`, a page for one check: opened from disk, it knocks and connects as in `contracts/bridge.md`, and shows the browser, the time and any refusal
-- [ ] T009 (project owner) Open `dist/archi.mcpb` in Claude Desktop and ask it to connect to Archi. Then open `tests/manual/reach.html` in Chrome, Edge and Safari, and in Firefox if it is there. Note the answers, and the words of any question from a browser, in `specs/003-mcp-server/validation.md`
+- [X] T009 (project owner) Add the tools to ChatGPT, instead of Claude Desktop where they can't install extensions, and ask it to connect to Archi. Then open `tests/manual/reach.html` in Chrome, Edge and Safari, and in Firefox if it is there. Note the answers, and the words of any question from a browser, in `specs/003-mcp-server/validation.md`
 
-**Checkpoint**: 🛑 If Claude Desktop or a browser refuses, `research.md` sections 2 and 10 are reviewed before going on.
+**Checkpoint**: 🛑 If the assistant or a browser refuses, `research.md` sections 2 and 10 are reviewed before going on.
 
 ---
 
@@ -137,7 +137,7 @@ committed with the light tag `003-phase-N`.
 - [ ] T039 [P] [US3] Name the step and the assistant in undo and redo in `src/ui/top-bar/TopBar.tsx` (FR-023)
 - [ ] T040 [US3] Add `undo-change` to `src/mcp/tools.ts` (FR-013)
 - [ ] T041 [US3] Switch the permission while connected in `src/editor/assistant.ts` and `src/ui/panel/AssistantPanel.tsx`, following `data-model.md` for `Connection.permission` (FR-018, FR-019, FR-020)
-- [ ] T042 [US3] (project owner) Try stories 1 to 3 with a real assistant, steps 1 to 9 and 13 of `quickstart.md`, beside the mockup, and note the answer in `specs/003-mcp-server/validation.md`
+- [ ] T042 [US3] (project owner) Try stories 1 to 3 with a real assistant, steps 1 to 9 and 13 of `quickstart.md`, beside the mockup, and one question about a plan of 50 walls and 30 openings, and note the answer in `specs/003-mcp-server/validation.md`
 
 **Checkpoint**: 🛑 The project owner approves how it feels before stories 4 to 6.
 
@@ -199,7 +199,7 @@ committed with the light tag `003-phase-N`.
 ### Implementation
 
 - [ ] T055 [US6] Complete the description for Claude Desktop in `scripts/pack-tools.ts`, with the tools taken from the registry and an icon (FR-026)
-- [ ] T056 [P] [US6] Write "Use Archi with an assistant" in `README.md`: Claude Desktop, Claude Code, any other, what the assistant can read and where it may go, and how to remove it (FR-007, FR-026)
+- [ ] T056 [P] [US6] Write "Use Archi with an assistant" in `README.md`: ChatGPT first, then Claude Desktop, Claude Code and any other, what the assistant can read and where it may go, and how to remove it (FR-007, FR-026)
 - [ ] T057 [US6] Write "First time?" and the messages for another version and for no answer from the tools in `src/ui/panel/AssistantPanel.tsx` and `src/mcp/wording.ts` (FR-026, FR-027)
 
 **Checkpoint**: All stories work.
@@ -248,7 +248,7 @@ Setup → 🛑 reached → Foundational → US1 → US2 → US3 → 🛑 feel ap
 
 ## Implementation Strategy
 
-1. **First contact**: Setup. Almost nothing is lost if a browser or Claude Desktop refuses.
+1. **First contact**: Setup. Almost nothing is lost if a browser or the assistant refuses.
 2. **Smallest version**: add Foundational and US1. An assistant can answer questions about the plan.
 3. **Feel approved**: add US2 and US3, then stop for the project owner's try.
 4. **Complete**: add US4, US5, US6 and the final checks.
