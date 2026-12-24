@@ -46,7 +46,8 @@ A transaction that leaves the plan identical is accepted, but adds no step and k
 
 - There is one history, shared by everyone. Undo reverses the latest step, whoever made it.
 - Each step keeps its label and origin, so that the editor can tell agent edits apart (constitution,
-  principle IV). Showing this on screen comes with the MCP feature.
+  principle IV). Archi shows it in the names of undo and redo
+  ([editor controls](../../003-mcp-server/contracts/editor.md)).
 - A new step clears the redo list.
 
 ## Revision
@@ -65,6 +66,8 @@ A transaction that leaves the plan identical is accepted, but adds no step and k
 So the preview, the result and an agent's edit all go through the same code.
 
 ## Left for the MCP feature
+
+Settled in [its own contract](../../003-mcp-server/contracts/session.md). These were the questions:
 
 - The bridge between a local MCP server and the page open in the browser, or a session run by the server
   itself.

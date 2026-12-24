@@ -125,8 +125,8 @@ Archi is made for a computer with a mouse or trackpad and a keyboard, in a windo
 | --- | --- |
 | `npm run dev` | Opens Archi and reloads it on every change |
 | `npm run check` | Types and lint |
-| `npm test` | Tests of the core and the editor, including 10,000 random edits |
-| `npm run test:e2e` | Builds, then makes real gestures in Chrome, Edge and WebKit |
+| `npm test` | Tests of the core, the editor and the tools for assistants, including 10,000 random edits by one, and 10,000 by a user and an assistant in turn |
+| `npm run test:e2e` | Builds, then makes real gestures in Chrome, Edge and WebKit, with and without an assistant |
 
 The browser tests use the Chrome and Edge installed on your computer, and WebKit, which
 `npx playwright install webkit` downloads once.
@@ -143,7 +143,8 @@ The browser tests use the Chrome and Edge installed on your computer, and WebKit
 
 Every change to a plan goes through one list of commands, described in
 [commands.md](specs/001-draw-and-reshape/contracts/commands.md), with those
-[for doors and windows](specs/002-doors-and-windows/contracts/commands.md). The screen and the tools for assistants both use it. To add a command, write it in `src/core/commands`, add it to `registry.ts`, and add it to
+[for doors and windows](specs/002-doors-and-windows/contracts/commands.md). The screen and the tools for assistants both
+use it. To add a command, write it in `src/core/commands`, add it to `registry.ts`, and add it to
 `tests/core/random-actions.ts` and `tests/e2e/assistant-changes.spec.ts`. Its tool comes by itself.
 
 Archi is specified before it is built, with [Spec Kit](https://github.com/github/spec-kit):

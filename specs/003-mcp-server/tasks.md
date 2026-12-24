@@ -208,12 +208,12 @@ committed with the light tag `003-phase-N`.
 
 ## Phase 9: Polish and final checks
 
-- [ ] T058 [P] Run 10,000 random changes by a user and an assistant in turn in `tests/editor/two-at-work.test.ts`, some of them outdated or during a gesture. Check that nothing is lost, that nothing is applied to a plan its author hadn't seen, that each undo gives the exact plan, and that no lock appears unasked (SC-004, SC-005)
-- [ ] T059 [P] Measure in `tests/e2e/speed.spec.ts` a change until it is on screen, and a drag while an assistant tries changes, with 50 walls and 30 openings. Compare with T001 (SC-003, SC-008)
-- [ ] T060 [P] Try to connect without approval in `tests/e2e/intruders.spec.ts`: a website, a page without an origin, a program on a port of the tools, one that passes messages on, a code used twice, and a code after the panel has closed (SC-006)
-- [ ] T061 [P] Check in `tests/e2e/screen.spec.ts` that no zone moves in any state of the assistant, that everything fits in a window of 760 pixels, works with the keyboard and has a name for screen readers, and that the highlight doesn't move for people who prefer less movement (FR-025)
-- [ ] T062 [P] Bring `README.md`, the contracts of this feature and the notes "comes with the MCP feature" in `specs/001-draw-and-reshape/contracts/session.md` and `specs/001-draw-and-reshape/contracts/commands.md` in line with what was built
-- [ ] T063 Follow `quickstart.md` on the built files, offline, and record the results in `specs/003-mcp-server/validation.md` (SC-007)
+- [X] T058 [P] Run 10,000 random changes by a user and an assistant in turn in `tests/editor/two-at-work.test.ts`, some of them outdated or during a gesture. Check that nothing is lost, that nothing is applied to a plan its author hadn't seen, that each undo gives the exact plan, and that no lock appears unasked (SC-004, SC-005)
+- [X] T059 [P] Measure in `tests/e2e/speed.spec.ts` a change until it is on screen, and a drag while an assistant tries changes, with 50 walls and 30 openings. Compare with T001 (SC-003, SC-008)
+- [X] T060 [P] Try to connect without approval in `tests/e2e/assistant-intruders.spec.ts`: a website, a page without an origin, a program on a port of the tools, one that passes messages on, a code used twice, and a code after the panel has closed (SC-006)
+- [X] T061 [P] Check in `tests/e2e/assistant-screen.spec.ts` that no zone moves in any state of the assistant, that everything fits in a window of 760 pixels, works with the keyboard and has a name for screen readers, and that the highlight doesn't move for people who prefer less movement (FR-025)
+- [X] T062 [P] Bring `README.md`, the contracts of this feature and the notes "comes with the MCP feature" in `specs/001-draw-and-reshape/contracts/session.md` and `specs/001-draw-and-reshape/contracts/commands.md` in line with what was built
+- [X] T063 Follow `quickstart.md` on the built files, offline, and record the results in `specs/003-mcp-server/validation.md` (SC-007)
 - [ ] T064 (project owner) Decide whether ten conversations may run on their AI account. If so, run the sentence of SC-002 ten times from the starting room, count the good plans, improve the descriptions if fewer than nine, and record it in `specs/003-mcp-server/validation.md`
 - [ ] T065 (project owner) Follow "Check by hand" of `quickstart.md` with a real assistant, also in Safari, and note the answer in `specs/003-mcp-server/validation.md`
 - [ ] T066 (project owner) Time someone without technical knowledge on SC-001 and note the result in `specs/003-mcp-server/validation.md`

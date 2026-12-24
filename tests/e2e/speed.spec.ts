@@ -1,6 +1,8 @@
-// SC-005: with 50 walls and 30 openings, each movement is shown within 50 ms. Measured with the development build of React, which
+// SC-005 of the first feature: with 50 walls and 30 openings, each movement is shown within 50 ms. Measured with the development build of React, which
 // is slower than the real one, from the pointer event to the frame that shows it.
-import { expect, test } from "@playwright/test";
+// SC-003 and SC-008 of the MCP server: the same with an assistant at work, and how soon its changes are on screen.
+import { type Page, expect } from "@playwright/test";
+import { connect, openArchi, test } from "./assistant";
 
 const LIMIT = 50;
 
@@ -12,47 +14,131 @@ const drags = [
   { name: "a door from wall to wall", from: [2_475, 920], to: [2_475, 5_920] },
 ] as const;
 
+const PAGE = "http://localhost:4180/tests/e2e/speed.html";
+
+async function expectFullPlan(page: Page) {
+  await expect(page.locator(".wall-grip")).toHaveCount(50);
+  await expect(page.locator(".floor")).toHaveCount(47);
+  await expect(page.locator(".opening")).toHaveCount(30);
+}
+
+/** Drags in 60 movements, and gives how long each took to be on screen. `meanwhile` runs until the end of the drag. */
+async function timeDrag(page: Page, { from, to }: Pick<(typeof drags)[number], "from" | "to">, meanwhile?: (isOver: () => boolean) => Promise<void>) {
+  const view = await page.locator(".canvas > g").first().getAttribute("transform");
+  const [x = 0, y = 0, scale = 1] = (view?.match(/-?[\d.]+/g) ?? []).map(Number);
+  const at = ([px, py]: readonly [number, number]) => [px * scale + x, py * scale + y] as const;
+
+  await page.evaluate(() => {
+    const times: number[] = [];
+    Object.assign(window, { times });
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        if (event.buttons === 0) return;
+        requestAnimationFrame(() => {
+          // A message runs right after the frame is drawn.
+          const { port1, port2 } = new MessageChannel();
+          port1.onmessage = () => times.push(performance.now() - event.timeStamp);
+          port2.postMessage(undefined);
+        });
+      },
+      { capture: true },
+    );
+  });
+  await page.mouse.move(...at(from));
+  await page.mouse.down();
+  // The drag begins after a few pixels.
+  await page.mouse.move(...at([from[0] + (to[0] - from[0]) / 10, from[1] + (to[1] - from[1]) / 10]));
+  await page.evaluate(() => ((window as unknown as { times: number[] }).times.length = 0));
+  let isOver = false;
+  const others = meanwhile?.(() => isOver);
+  await page.mouse.move(...at(to), { steps: 60 });
+  isOver = true;
+  await others;
+  await expect(page.locator(".wall.selected, .opening.selected")).toHaveCount(1);
+  const times = await page.evaluate(() => (window as unknown as { times: number[] }).times);
+  await page.mouse.up();
+  return times;
+}
+
+/** Writes the times down, and gives the one that 95% stay within. */
+function report(name: string, what: string, unsorted: readonly number[]): number {
+  const times = unsorted.toSorted((a, b) => a - b);
+  const share = (part: number) => times[Math.floor((times.length - 1) * part)] ?? Number.NaN;
+  const summary = `${times.length} ${what}: half within ${share(0.5).toFixed(0)} ms, 95% within ${share(0.95).toFixed(0)} ms, all within ${share(1).toFixed(0)} ms`;
+  test.info().annotations.push({ type: "speed", description: summary });
+  console.log(`${test.info().project.name}, ${name}. ${summary}`);
+  return share(0.95);
+}
+
 for (const { name, from, to } of drags) {
   test(name, async ({ page }) => {
-    await page.goto("http://localhost:4180/tests/e2e/speed.html");
-    await expect(page.locator(".wall-grip")).toHaveCount(50);
-    await expect(page.locator(".floor")).toHaveCount(47);
-    await expect(page.locator(".opening")).toHaveCount(30);
-    const box = await page.locator(".wall-grip").first().boundingBox();
-    const view = await page.locator(".canvas > g").first().getAttribute("transform");
-    const [x = 0, y = 0, scale = 1] = (view?.match(/-?[\d.]+/g) ?? []).map(Number);
-    expect(box).not.toBeNull();
-    const at = ([px, py]: readonly [number, number]) => [px * scale + x, py * scale + y] as const;
-
-    await page.evaluate(() => {
-      const times: number[] = [];
-      Object.assign(window, { times });
-      window.addEventListener(
-        "pointermove",
-        (event) => {
-          if (event.buttons === 0) return;
-          requestAnimationFrame(() => {
-            // A message runs right after the frame is drawn.
-            const { port1, port2 } = new MessageChannel();
-            port1.onmessage = () => times.push(performance.now() - event.timeStamp);
-            port2.postMessage(undefined);
-          });
-        },
-        { capture: true },
-      );
-    });
-    await page.mouse.move(...at(from));
-    await page.mouse.down();
-    await page.mouse.move(...at(to), { steps: 60 });
-    await expect(page.locator(".wall.selected, .opening.selected")).toHaveCount(1);
-    const times = (await page.evaluate(() => (window as unknown as { times: number[] }).times)).sort((a, b) => a - b);
-    await page.mouse.up();
-
-    const share = (part: number) => times[Math.floor((times.length - 1) * part)] ?? Number.NaN;
-    const summary = `${times.length} movements: half within ${share(0.5).toFixed(0)} ms, 95% within ${share(0.95).toFixed(0)} ms, all within ${share(1).toFixed(0)} ms`;
-    test.info().annotations.push({ type: "speed", description: summary });
-    console.log(`${test.info().project.name}, ${name}. ${summary}`);
+    await page.goto(PAGE);
+    await expectFullPlan(page);
+    const times = await timeDrag(page, { from, to });
     expect(times.length).toBeGreaterThan(20);
-    expect(share(0.95)).toBeLessThan(LIMIT);
+    expect(report(name, "movements", times)).toBeLessThan(LIMIT);
   });
 }
+
+for (const { name, from, to } of [drags[0], drags[2]]) {
+  test(`${name}, while an assistant reads and tries changes`, async ({ page, start }) => {
+    const archi = await openArchi(page, PAGE);
+    await expectFullPlan(page);
+    const assistant = await start("Claude");
+    await connect(archi, assistant);
+    const { version } = JSON.parse((await assistant.ask("describe-plan")).text) as { version: string };
+    const move = { version, commands: [{ name: "move-wall", input: { wall: "w2", distance: 200 } }] };
+    // Sent during the drag, so it waits for its end.
+    let waiting: ReturnType<typeof assistant.ask> | undefined;
+    let answers = 0;
+    const times = await timeDrag(page, { from, to }, async (isOver) => {
+      waiting = assistant.ask("change-plan", { ...move, label: "Larger" });
+      while (!isOver()) {
+        const { failed, text } = await assistant.ask("try-change", move);
+        expect(failed, text).toBe(false);
+        answers += 1;
+      }
+    });
+    expect((await waiting)?.text).toContain("describe-plan");
+    console.log(`${answers} answers to the assistant during the drag`);
+    expect(answers).toBeGreaterThan(5);
+    expect(times.length).toBeGreaterThan(20);
+    expect(report(`${name}, while an assistant works`, "movements", times)).toBeLessThan(LIMIT);
+  });
+}
+
+test("a change by an assistant is on screen within half a second", async ({ page, start }) => {
+  const archi = await openArchi(page, PAGE);
+  await expectFullPlan(page);
+  const assistant = await start("Claude");
+  await connect(archi, assistant);
+  await page.evaluate(() => {
+    const shown: number[] = [];
+    Object.assign(window, { shown });
+    const news = document.querySelector(".news");
+    if (!news) throw new Error("There is no place for news");
+    new MutationObserver(() =>
+      requestAnimationFrame(() => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => shown.push(performance.timeOrigin + performance.now());
+        port2.postMessage(undefined);
+      }),
+    ).observe(news, { childList: true, characterData: true, subtree: true });
+  });
+  const times: number[] = [];
+  for (let i = 0; i < 30; i++) {
+    const { version } = JSON.parse((await assistant.ask("describe-plan")).text) as { version: string };
+    await page.evaluate(() => ((window as unknown as { shown: number[] }).shown.length = 0));
+    const sent = performance.timeOrigin + performance.now();
+    const answer = await assistant.ask("change-plan", { version, label: `Change ${i}`, commands: [{ name: "move-wall", input: { wall: "w2", distance: i % 2 ? 300 : -300 } }] });
+    expect(answer.failed, answer.text).toBe(false);
+    await expect(page.locator(".news")).toHaveText(`Claude: Change ${i}`);
+    const shown = await page.waitForFunction(() => (window as unknown as { shown: number[] }).shown[0]);
+    times.push(((await shown.jsonValue()) ?? Number.NaN) - sent);
+  }
+  // This computer's clock is the same for both.
+  expect(Math.min(...times)).toBeGreaterThan(0);
+  report("a change by an assistant", "changes", times);
+  expect(Math.max(...times)).toBeLessThan(500);
+});

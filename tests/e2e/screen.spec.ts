@@ -1,10 +1,9 @@
 // The screen as a whole: zones that stay in place, the smallest window, the keyboard and screen readers.
 import { type Page, expect, test } from "@playwright/test";
 import { centreOf, openRoom } from "./plan-on-screen";
+import { expectNames, outOfReach, zones } from "./whole-screen";
 
 const SMALLEST = { width: 760, height: 600 };
-const CONTROLS = "button, input, [role=menuitem]";
-const ZONES = { "top bar": ".top-bar", rail: ".rail", "view bar": ".view-bar", scale: ".scale" };
 
 const WALLS = [
   ["top", 5_000, -150],
@@ -21,34 +20,6 @@ async function open(page: Page) {
     await room.drop();
   };
   return { ...room, button, click, toolbar: page.getByRole("toolbar", { name: "Selected wall" }) };
-}
-
-async function zones(page: Page) {
-  const places: Record<string, unknown> = {};
-  for (const [name, selector] of Object.entries(ZONES)) places[name] = await page.locator(selector).boundingBox();
-  return places;
-}
-
-/** Controls that are partly outside the window, or under something else. */
-const outOfReach = (page: Page) =>
-  page.locator(CONTROLS).evaluateAll((controls) =>
-    controls.flatMap((control) => {
-      // The whole field, with its frame. Corners are round, so only their inside counts.
-      const shown = control.closest(".field") ?? control;
-      const { left, top, right, bottom } = shown.getBoundingClientRect();
-      const name = control.getAttribute("aria-label") ?? control.textContent;
-      if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) return [`${name}: outside the window`];
-      const parts = [0.08, 0.5, 0.92];
-      const places = parts.flatMap((x) => parts.map((y) => document.elementFromPoint(left + (right - left) * x, top + (bottom - top) * y)));
-      return places.every((found) => shown.contains(found)) ? [] : [`${name}: covered`];
-    }),
-  );
-
-/** Fails when a screen reader has no name for a control. An open question or menu hides the rest of the page from it. */
-async function expectNames(page: Page, within = "body") {
-  const roles = ["button", "textbox", "slider", "checkbox", "radio", "menuitem"] as const;
-  const counts = await Promise.all(roles.map((role) => page.locator(within).getByRole(role, { name: /\S/ }).count()));
-  expect(counts.reduce((sum, count) => sum + count, 0)).toBe(await page.locator(within).locator(CONTROLS).count());
 }
 
 for (const size of [{ width: 1280, height: 800 }, SMALLEST]) {

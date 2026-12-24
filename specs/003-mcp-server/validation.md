@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phases 1 to 8 are done: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
+**Status**: in progress. Everything is built and tested, except the three checks that need the project owner (T064 to T066): an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
 The project owner approved phase 5 on 2026-12-24 (T042). Not reported, so still unknown: what ChatGPT answers about the plan of 50 walls,
 which name Archi shows for it, and whether it asks for permission before each change.
 The project owner tried connecting and asking with ChatGPT after phase 3: it works.
@@ -137,3 +137,24 @@ with success, seen on screen and undone to exactly the same drawing, and refused
 - Drags: all within 45 (outer wall), 45 (partition), 42 (held at its limit), 36 (window) and 34 ms (door). One movement took 52 ms in the run before.
 - Not checked: the steps for ChatGPT on Windows and the names of the fields in its settings, which come from its documentation, and SC-001, a first answer in under
   5 minutes for someone new.
+
+## Final checks (T058 to T063)
+
+799 core, editor and tools tests passed, and 375 browser tests, with 10 skipped.
+
+| Criterion | Result |
+| --- | --- |
+| SC-003, a change on screen within 500 ms, with 50 walls and 30 openings | 30 changes: half within 14 ms, all within 47 ms |
+| SC-004, one undo each, exactly | Held in every random run, and for every tool on screen |
+| SC-005, 10,000 random changes by two | Held: nothing lost, nothing applied to a plan its author hadn't seen, no lock unasked. Some were outdated, or sent during a drag |
+| SC-006, no connection without approval | Websites, a website that hides where it comes from, programs with and without an origin, a program on a port of the tools, one that passes messages on, a code used twice, a code after its panel closed or after a refusal: all fail and learn nothing about the plan |
+| SC-007, without the internet | The 16 steps of [quickstart.md](quickstart.md) work, with a test client in place of a real assistant. The tools could only reach this computer, and the browser found no website. Archi asked for nothing elsewhere |
+| SC-008, drags within 50 ms while an assistant works | All within 47 ms (outer wall) and 45 ms (held at its limit), with 182 and 217 answers to the assistant meanwhile |
+
+Drags without an assistant, to compare with T001: all within 37 (outer wall), 37 (partition), 43 (held at its limit), 34 (window) and 35 ms (door).
+
+- Chrome and Edge 159 keep websites from this computer by themselves, until the user allows it. The tests allow it, so that they check the tools and not the browser.
+- No zone of the screen moves in any state of the assistant. Every control can be reached and has a name, in windows of 1280 and 760 pixels, and the keyboard is enough.
+- Mistakes made on purpose showed two weak tests, now stronger: the program that passes messages on lost only because the direct way was faster, and a drag of
+  the user that got lost wasn't noticed. No fault was found in Archi itself.
+- Not checked: the quickstart with the real internet connection off, and with a real assistant (T065).

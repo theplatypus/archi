@@ -97,6 +97,7 @@ src/
 │   ├── assistant.ts     + State of the connection, permission, waiting, running requests
 │   ├── link.ts          + The way to the tools: knocking and the WebSocket. Replaced by a fake in tests, like files
 │   ├── changes.ts       + What a step has changed, for the highlight
+│   ├── carry-on.ts      + What the user is typing or aiming at, on the new plan
 │   ├── modes.ts, openings.ts, drawing.ts  ~ Typing and tools go on when the plan changes
 │   └── store.ts         ~ Assistant panel, news, following the session without closing fields
 ├── mcp/                 + The tools. Knows the core and the bridge, never the editor or the screen
@@ -112,14 +113,15 @@ src/
     └── App.tsx, Icon.tsx, theme.css ~
 
 scripts/pack-tools.ts    + Description for Claude Desktop, and the .mcpb
+design/icon.svg, icon.png  + Its icon
 vite.config.ts, vite.tools.config.ts +, package.json, .oxlintrc.json  ~
 
 tests/
 ├── bridge/  messages, proof
 ├── core/    undo by an agent
-├── editor/  assistant (with a fake link), changes, typing while the plan changes, random edits by two
+├── editor/  assistant (with a fake link), changes, typing while the plan changes, random edits by two (two-at-work)
 ├── mcp/     tools and door, with a real client and without a browser
-└── e2e/     assistant.spec.ts: built page, built tools, real client
+└── e2e/     assistant*.spec.ts: built page, built tools, real client. speed.spec.ts with an assistant at work
 ```
 
 The build gives `dist/archi.html`, `dist/archi-mcp.mjs` and `dist/archi.mcpb`.

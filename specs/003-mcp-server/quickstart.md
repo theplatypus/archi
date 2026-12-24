@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](spec.md) | **Tools**: [contracts/tools.md](contracts/tools.md) | **Controls**: [contracts/editor.md](contracts/editor.md)
 
-These commands work once the feature is implemented. `npm run check`, `npm test` and `npm run test:e2e` must pass first.
+`npm run check`, `npm test` and `npm run test:e2e` must pass first.
 
 ## What the tests cover without an assistant
 
@@ -12,7 +12,8 @@ These commands work once the feature is implemented. `npm run check`, `npm test`
 - a connection with the right code, and none with a wrong code, a wrong proof, another version, or from a page that pretends to be Archi
 - for each write tool, one accepted call seen in the page and undone, and one refused call that leaves the plan as it was
 - "Look only", an outdated version, a change during a drag, after 10 seconds, and after opening another project
-- two tools started at once
+- two tools started at once, and every port taken
+- websites and programs that try to get in without the code, or pass messages on
 - no request from the page before the panel is open
 
 ## Set up

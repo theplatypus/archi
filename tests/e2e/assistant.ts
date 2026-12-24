@@ -12,10 +12,10 @@ const folder = resolve(import.meta.dirname, "../../dist");
 
 // As in src/bridge/messages.ts, which Playwright can't load because it takes the version from package.json.
 export const { version } = JSON.parse(readFileSync(resolve(folder, "../package.json"), "utf8")) as { version: string };
-const ports = Array.from({ length: 10 }, (_, index) => 47_100 + index);
+export const ports = Array.from({ length: 10 }, (_, index) => 47_100 + index);
 
-/** `file` is another copy of the page. */
-export async function openArchi(page: Page, file = resolve(folder, "archi.html")) {
+/** `address` is that of another copy of the page. */
+export async function openArchi(page: Page, address = pathToFileURL(resolve(folder, "archi.html")).href) {
   const errors: string[] = [];
   /** Every try to reach the tools. */
   const tries: string[] = [];
@@ -24,7 +24,7 @@ export async function openArchi(page: Page, file = resolve(folder, "archi.html")
     if (!/^(file|data):/.test(request.url())) tries.push(request.url());
   });
   page.on("websocket", (socket) => tries.push(socket.url()));
-  await page.goto(pathToFileURL(file).href);
+  await page.goto(address);
 
   const button = page.locator(".top-bar .assistant");
   const panel = page.getByRole("complementary", { name: "Assistant" });
@@ -49,6 +49,16 @@ export async function connect(archi: Archi, assistant: Assistant, permission: "L
   await archi.press("Connect");
   expect((await answer).failed).toBe(false);
   await expect(archi.panel).toContainText("is connected");
+}
+
+/** Whether pages may reach this computer, as the user decides in the settings of the browser. */
+export async function setAccess(page: Page, setting: "denied" | "granted") {
+  const session = await page.context().newCDPSession(page);
+  const { targetInfo } = await session.send("Target.getTargetInfo");
+  const browser = await page.context().browser()?.newBrowserCDPSession();
+  for (const name of ["loopback-network", "local-network-access"]) {
+    await browser?.send("Browser.setPermission", { permission: { name }, setting, browserContextId: targetInfo.browserContextId ?? "" });
+  }
 }
 
 /** A program on a port of the tools, which says what the test wants. */

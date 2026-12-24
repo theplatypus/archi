@@ -10,7 +10,7 @@ generated from it later. Commands are run by the [session](session.md), never di
 | `name` | Stable name, such as `move-wall`. It becomes the MCP tool name |
 | `title`, `description` | What it does, its units and its effects, written for someone who can't see the screen |
 | `input` | Schema of the inputs. It checks them and produces the JSON Schema that agents read. Unknown inputs are refused |
-| `capability` | `read`, `edit`, `lock`, `delete` or `replace`. A later MCP feature can allow some and not others |
+| `capability` | `read`, `edit`, `lock`, `delete` or `replace`. With "Look only", an assistant may only use `read` ([MCP tools](../../003-mcp-server/contracts/tools.md)) |
 | `run` | Takes a plan and valid inputs, returns a new plan or a refusal. It never changes the plan it was given |
 
 The registry can be listed, so that a caller discovers every command without knowing Archi's code.
@@ -70,5 +70,5 @@ move never deletes it.
 ## Not commands
 
 Selection, zoom, Snap, Sizes, panels and tools belong to the editor, because they don't change the plan.
-Opening and saving files belong to the application around the session. Whether an agent may do either will be
-decided with the MCP feature.
+Opening and saving files belong to the application around the session. An assistant can do neither:
+it reads what is selected, and nothing more ([MCP tools](../../003-mcp-server/contracts/tools.md)).

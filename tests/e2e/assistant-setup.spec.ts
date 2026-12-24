@@ -2,8 +2,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
-import { type Page, expect } from "@playwright/test";
-import { connect, openArchi, test, version } from "./assistant";
+import { pathToFileURL } from "node:url";
+import { expect } from "@playwright/test";
+import { connect, openArchi, setAccess, test, version } from "./assistant";
 
 // One after the other: there are only ten ports, and every page finds the tools of every test.
 test.describe.configure({ mode: "default" });
@@ -53,23 +54,13 @@ for (const [other, inArchi, inAssistant] of [
     expect(html).toContain(version);
     const file = testInfo.outputPath("archi.html");
     writeFileSync(file, html.replaceAll(version, other));
-    const archi = await openArchi(page, file);
+    const archi = await openArchi(page, pathToFileURL(file).href);
     const assistant = await start("Claude");
     const answer = await assistant.ask("connect", { code: await archi.code() });
     expect(answer.failed).toBe(true);
     expect(answer.text).toMatch(inAssistant);
     await expect(archi.panel.getByRole("alert")).toHaveText(inArchi);
   });
-}
-
-/** What the user does in the settings of the page. */
-async function setAccess(page: Page, setting: "denied" | "granted") {
-  const session = await page.context().newCDPSession(page);
-  const { targetInfo } = await session.send("Target.getTargetInfo");
-  const browser = await page.context().browser()?.newBrowserCDPSession();
-  for (const name of ["loopback-network", "local-network-access"]) {
-    await browser?.send("Browser.setPermission", { permission: { name }, setting, browserContextId: targetInfo.browserContextId ?? "" });
-  }
 }
 
 test("when the browser keeps Archi from this computer, Archi says how to allow it", async ({ page }) => {

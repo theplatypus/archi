@@ -1,0 +1,223 @@
+// SC-004 and SC-005: a user and an assistant change the same plan in turn, at random. Nothing is lost, nothing is applied
+// to a plan its author hadn't seen, every undo gives the exact plan, and nothing gets locked unasked.
+import * as fc from "fast-check";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Result } from "../../src/bridge/messages";
+import { type Call, type Plan, Session, cornerOf, samePlan } from "../../src/core";
+import { problemIn } from "../../src/core/plan/rules";
+import { Editor, isGesture, shownPlan } from "../../src/editor/store";
+import { anyAction, plans } from "../core/random-actions";
+import { FakeLink } from "./fake-link";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+/** Fast enough to ask after every change. */
+function must(isTrue: boolean, what: string, ...details: unknown[]) {
+  if (!isTrue) throw new Error(`${what}: ${JSON.stringify(details)}`);
+}
+
+const seen = { changes: 0, byUser: 0, byAssistant: 0, outdated: 0, refused: 0, undone: 0, notYours: 0, waited: 0, busy: 0, dragged: 0, tried: 0 };
+
+const locked = (plan: Plan) => new Set([...plan.walls.values()].flatMap(({ id, locked: isLocked }) => (isLocked ? [id] : [])));
+
+class TwoAtWork {
+  readonly link = new FakeLink();
+  readonly editor: Editor;
+  /** What is expected to be in the history, oldest first. */
+  readonly steps: { readonly before: Plan; readonly after: Plan; readonly by: "user" | "agent" }[] = [];
+  /** What the assistant knows. */
+  known: { readonly plan: Plan; readonly version: string };
+  #sent = 0;
+
+  constructor(plan: Plan) {
+    this.editor = new Editor(new Session(plan), undefined, undefined, this.link);
+    this.editor.openAssistant();
+    this.link.last.on.proved("Claude");
+    this.editor.assistant.approve();
+    this.known = this.read();
+  }
+
+  get plan(): Plan {
+    return this.editor.session.plan;
+  }
+
+  read() {
+    const answer = this.ask({ action: "read" })();
+    if (answer?.status !== "read") throw new Error("Reading is always answered at once");
+    return { plan: this.plan, version: answer.version };
+  }
+
+  /** Gives a way to look at the answer, which may come later. */
+  ask(request: Parameters<FakeLink["ask"]>[0]): () => Result | undefined {
+    const id = ++this.#sent;
+    this.link.ask(request);
+    return () => this.link.answerTo(id);
+  }
+
+  /** Writes down what someone has just done to the plan. */
+  note(before: Plan, by: "user" | "agent", names: readonly string[]) {
+    const after = this.plan;
+    if (after === before) return;
+    this.steps.push({ before, after, by });
+    seen.changes += 1;
+    seen[by === "user" ? "byUser" : "byAssistant"] += 1;
+    must(problemIn(after) === undefined, "The plan stays possible", names);
+    if (names.includes("set-locked")) return;
+    const was = names.includes("start-plan") ? new Set<string>() : locked(before);
+    must([...locked(after)].every((id) => was.has(id)), "Nothing gets locked unasked", names);
+  }
+
+  /** Nothing is lost: the history holds exactly what was done, in order, with its author. */
+  check() {
+    const { done } = this.editor.session.history;
+    must(done.length === this.steps.length, "Every change is one step", done.length, this.steps.length);
+    const [step, last] = [done.at(-1), this.steps.at(-1)];
+    must(step?.origin.kind === last?.by, "The step names its author", step?.label);
+    must(this.plan === (last?.after ?? this.plan), "The plan is the one of the last step");
+    must(this.editor.getState().plan === this.plan, "The screen shows the plan of the session");
+  }
+
+  /** After an answer to the assistant about a change it sent when it knew `known`. `before` is the plan until then. */
+  settle(answer: Result | undefined, before: Plan, known: { plan: Plan; version: string }, commands: readonly Call[]) {
+    if (answer?.status === "changed") {
+      must(before === known.plan, "Applied only to the plan the assistant had seen");
+      this.note(before, "agent", commands.map(({ name }) => name));
+      this.known = { plan: this.plan, version: answer.version };
+      return;
+    }
+    must(this.plan === before, "Without its answer, nothing changes", answer);
+    if (answer?.status === "outdated") {
+      must(before !== known.plan || this.known.version !== this.read().version, "Outdated only when it is");
+      seen.outdated += 1;
+    } else if (answer?.status === "busy") seen.busy += 1;
+    else {
+      must(answer?.status === "refused" || answer?.status === "lock-apart", "Refused with a reason", answer);
+      seen.refused += 1;
+    }
+  }
+}
+
+type Turn = (at: TwoAtWork) => Promise<void> | void;
+/** Nothing for undo and redo, which only the user does here. */
+function callFor(action: "undo" | "redo" | ((plan: Plan) => Call), plan: Plan): Call | undefined {
+  return typeof action === "string" ? undefined : action(plan);
+}
+
+const userChanges: fc.Arbitrary<Turn> = anyAction.map((action) => (at) => {
+  const { plan, editor } = at;
+  const command = callFor(action, plan);
+  if (command) {
+    editor.session.run({ commands: [command], origin: { kind: "user" } });
+    at.note(plan, "user", [command.name]);
+    return;
+  }
+  // One undo takes back exactly the last step, whoever made it. Redo brings it back.
+  const last = at.steps.at(-1);
+  editor.undo();
+  must(at.plan === (last?.before ?? plan), "One undo gives the exact plan before");
+  if (last) seen.undone += 1;
+  if (action === "undo") at.steps.pop();
+  else {
+    if (last) editor.redo();
+    must(at.plan === plan, "Redo gives the exact plan after");
+  }
+});
+
+const assistantChanges: fc.Arbitrary<Turn> = fc
+  .record({ actions: fc.array(anyAction, { minLength: 1, maxLength: 3 }), readsFirst: fc.nat({ max: 3 }).map((n) => n > 0), isTry: fc.nat({ max: 9 }).map((n) => n === 0) })
+  .map(({ actions, readsFirst, isTry }) => (at) => {
+    if (readsFirst) at.known = at.read();
+    const { known, plan } = at;
+    const commands = actions.flatMap((action) => callFor(action, known.plan) ?? []);
+    if (commands.length === 0) return;
+    const answer = at.ask({ action: isTry ? "try" : "change", version: known.version, commands })();
+    if (isTry) {
+      must(at.plan === plan, "Trying changes nothing");
+      seen.tried += 1;
+    } else at.settle(answer, plan, known, commands);
+  });
+
+const assistantUndoes: fc.Arbitrary<Turn> = fc.constant((at) => {
+  at.known = at.read();
+  const { plan } = at;
+  const last = at.steps.at(-1);
+  const answer = at.ask({ action: "undo", version: at.known.version })();
+  if (last?.by === "agent") {
+    must(answer?.status === "undone" && at.plan === last.before, "The assistant takes back exactly its own step", answer);
+    at.steps.pop();
+    seen.undone += 1;
+  } else {
+    must(answer?.status === "nothing-to-undo" && at.plan === plan, "Never a step of the user", answer);
+    seen.notYours += 1;
+  }
+});
+
+const duringDrag: fc.Arbitrary<Turn> = fc
+  .record({
+    pick: fc.nat(),
+    x: fc.integer({ min: -2_000, max: 2_000 }),
+    y: fc.integer({ min: -2_000, max: 2_000 }),
+    action: anyAction,
+    isDropped: fc.boolean(),
+    isLong: fc.nat({ max: 5 }).map((n) => n === 0),
+  })
+  .map(({ pick, x, y, action, isDropped, isLong }) => async (at) => {
+    const { editor, plan } = at;
+    const wall = [...plan.walls.values()][pick % (plan.walls.size || 1)];
+    at.known = at.read();
+    const { known } = at;
+    const command = callFor(action, plan);
+    if (!wall || !command) return;
+    const start = cornerOf(plan, wall.start);
+    editor.grab({ kind: "wall", id: wall.id }, start);
+    editor.dragTo({ x: start.x + x, y: start.y + y });
+    must(isGesture(editor.getState().mode), "A wall is held");
+    seen.dragged += 1;
+    const held = editor.getState().mode;
+    const answer = at.ask({ action: "change", version: known.version, commands: [command] });
+    if (isLong) await vi.advanceTimersByTimeAsync(10_001);
+    must(editor.getState().mode === held && at.plan === plan, "The drag isn't disturbed");
+    must(isLong ? answer()?.status === "busy" : answer() === undefined, "The change waits, for 10 seconds at most", answer());
+    const shown = shownPlan(editor.getState());
+    if (isDropped) {
+      editor.drop();
+      must(samePlan(at.plan, shown), "What the user drops isn't lost");
+    } else editor.escape();
+    at.note(plan, "user", ["move-wall"]);
+    // The change that waited comes now, unless the drop has changed the plan.
+    const dropped = at.plan;
+    await Promise.resolve();
+    await Promise.resolve();
+    seen.waited += 1;
+    at.settle(answer(), dropped, known, [command]);
+  });
+
+const turns = fc.array(
+  fc.oneof({ weight: 9, arbitrary: userChanges }, { weight: 11, arbitrary: assistantChanges }, { weight: 1, arbitrary: assistantUndoes }, { weight: 2, arbitrary: duringDrag }),
+  { minLength: 20, maxLength: 80 },
+);
+
+test("in 10,000 changes by both, nothing is lost, unseen, inexact or locked unasked", { timeout: 60_000 }, async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.constantFrom(...plans), turns, async (start, all) => {
+      const at = new TwoAtWork(start);
+      for (const turn of all) {
+        await turn(at);
+        at.check();
+      }
+      for (const { before } of at.steps.toReversed()) {
+        at.editor.undo();
+        must(at.plan === before, "Each undo gives the exact plan before");
+      }
+      must(at.plan === start, "Undoing everything gives the first plan");
+      vi.clearAllTimers();
+    }),
+    { numRuns: 1_300 },
+  );
+  // Guards against a test that sees too little of something.
+  expect(seen.changes).toBeGreaterThan(10_000);
+  expect(Math.min(seen.byUser, seen.byAssistant)).toBeGreaterThan(3_000);
+  for (const often of [seen.outdated, seen.refused, seen.undone, seen.waited, seen.dragged]) expect(often).toBeGreaterThan(300);
+  for (const now of [seen.busy, seen.notYours, seen.tried]) expect(now).toBeGreaterThan(50);
+});

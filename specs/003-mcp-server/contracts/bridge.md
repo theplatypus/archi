@@ -13,7 +13,8 @@ Assistant ──MCP, standard input and output──▶ archi-mcp ◀──WebSo
   why it can't work.
 - Answers any web request with an empty `204`, and nothing about Archi or the plan.
 - Accepts a WebSocket when `Host` is its own address, and `Origin` is `null` or a `localhost` address (development and tests).
-  This only keeps ordinary websites away. The proof below is what counts.
+  This only keeps ordinary websites away. The proof below is what counts, because a website can hide where it comes from. Chrome and Edge 159
+  also keep websites from this computer until the user allows it.
 - Refuses messages over 1 MB, and more than 20 connections at a time.
 
 ## Messages
@@ -55,5 +56,5 @@ after 60. The question then stays open in Archi.
 
 ## Versions
 
-Both `hello` carry the version. When they differ, nothing is proved. The page shows "Update Archi" or "Update the tools in your
-assistant", and `connect` says the same, naming the older one.
+Both `hello` carry the version. When they differ, nothing is proved. The page says above the code which
+side is older and has to be replaced, and `connect` says the same.
