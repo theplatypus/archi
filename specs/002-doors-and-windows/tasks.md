@@ -231,7 +231,7 @@ before.
 - [X] T059 [P] Check in `tests/e2e/screen.spec.ts` that no zone moves when an opening is selected, placed or edited, that nothing covers its controls in a window of 760 pixels, and that every control works with the keyboard and has a name for screen readers (FR-034)
 - [X] T060 [P] Update `README.md`: doors and windows, the new contracts, and projects of the earlier format
 - [X] T061 Follow all of `quickstart.md` on `dist/archi.html`, offline, and record the results in `specs/002-doors-and-windows/validation.md` (SC-002, SC-003, SC-006)
-- [ ] T062 (project owner) Compare with the mockup, rules 12 to 18 of `design/README.md`, drag walls without openings, and note the answer in `specs/002-doors-and-windows/validation.md` (SC-007)
+- [X] T062 (project owner) Compare with the mockup, rules 12 to 18 of `design/README.md`, drag walls without openings, and note the answer in `specs/002-doors-and-windows/validation.md` (SC-007)
 - [ ] T063 (project owner) Time someone new to Archi on SC-001 and note the result in `specs/002-doors-and-windows/validation.md`
 
 ---

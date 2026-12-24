@@ -2,8 +2,7 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: every check that runs by itself passes. The comparison with the mockup and the timing with someone new to
-Archi are left for people, at the end.
+**Status**: everything passes except the timing with someone new to Archi, which is still to do.
 
 ## Success criteria
 
@@ -15,7 +14,7 @@ Archi are left for people, at the end.
 | SC-004: 10,000 random edits | Pass | `long-session.test.ts`, and the longer runs below |
 | SC-005: 50 walls and 30 openings keep up, within 50 ms | Pass, with rare exceptions | `speed.spec.ts`, below |
 | SC-006: projects reopen the same, offline | Pass | `files.spec.ts`, and the steps below |
-| SC-007: feels like the mockup, and walls feel as before | **To do** | The project owner, below |
+| SC-007: feels like the mockup, and walls feel as before | Pass | The project owner, below |
 
 ## Tests
 
@@ -94,7 +93,8 @@ download, because it can't use the system's file window. That window was confirm
 ## Left for people
 
 1. **Mockup** (T062, SC-007): rules 12 to 18 of [design/README.md](../../design/README.md) with both windows side by side,
-   then drag walls without openings. Result: to do.
+   then drag walls without openings. Result: good, confirmed by the project owner on 2026-12-24, with no differences
+   reported.
 2. **Someone new to Archi** (T063, SC-001): add a door and two windows to the starting room, with a given distance to a
    corner for each, in under 2 minutes and without help. Result: to do.
 
