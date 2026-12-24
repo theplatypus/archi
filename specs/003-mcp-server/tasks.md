@@ -34,14 +34,14 @@ committed with the light tag `003-phase-N`.
 
 **Purpose**: Know that Claude Desktop accepts the file and that the owner's browsers reach the tools, before anything rests on it.
 
-- [ ] T001 Run all tests on the unchanged code and record the number of tests and the drag times of `tests/e2e/speed.spec.ts` in `specs/003-mcp-server/validation.md`
-- [ ] T002 (project owner) Agree to the download of the five packages under "New dependencies" in `specs/003-mcp-server/research.md`
-- [ ] T003 Add exactly those packages and versions to `package.json`, set the version to 0.2.0, and look at what else `package-lock.json` brings in
-- [ ] T004 [P] Forbid imports between `src/mcp` and `src/editor` or `src/ui`, both ways, and imports of the browser, Node, React or the rest of Archi in `src/bridge`, in `.oxlintrc.json`
-- [ ] T005 Open the door of the tools in `src/mcp/door.ts`: `127.0.0.1` only, first free port, empty answers to web requests, as in "The tools' door" of `contracts/bridge.md`. Start it in `src/mcp/main.ts` with an MCP side whose only tool, `connect`, says for now which port and Node version it runs on. Stop when the assistant closes its side
-- [ ] T006 Build the tools into the single file `dist/archi-mcp.mjs`, for Node 20, with `vite.tools.config.ts`, and pack it with its description into `dist/archi.mcpb` with `build/pack-tools.ts`. Do both in `npm run build`, without changing `dist/archi.html` (`research.md` section 10)
-- [ ] T007 Test the built tools in `tests/mcp/start.test.ts` with a real MCP client: they start, list `connect`, answer on their port, and end with the client. Check in `tests/e2e/build.spec.ts` that `dist/archi.html` holds nothing of the new packages
-- [ ] T008 Write `tests/manual/reach.html`, a page for one check: opened from disk, it knocks and connects as in `contracts/bridge.md`, and shows the browser, the time and any refusal
+- [X] T001 Run all tests on the unchanged code and record the number of tests and the drag times of `tests/e2e/speed.spec.ts` in `specs/003-mcp-server/validation.md`
+- [X] T002 (project owner) Agree to the download of the five packages under "New dependencies" in `specs/003-mcp-server/research.md`
+- [X] T003 Add exactly those packages and versions to `package.json`, set the version to 0.2.0, and look at what else `package-lock.json` brings in
+- [X] T004 [P] Forbid imports between `src/mcp` and `src/editor` or `src/ui`, both ways, and imports of the browser, Node, React or the rest of Archi in `src/bridge`, in `.oxlintrc.json`
+- [X] T005 Open the door of the tools in `src/mcp/door.ts`: `127.0.0.1` only, first free port, empty answers to web requests, as in "The tools' door" of `contracts/bridge.md`. Start it in `src/mcp/main.ts` with an MCP side whose only tool, `connect`, says for now which port and Node version it runs on. Stop when the assistant closes its side
+- [X] T006 Build the tools into the single file `dist/archi-mcp.mjs`, for Node 20, with `vite.tools.config.ts`, and pack it with its description into `dist/archi.mcpb` with `scripts/pack-tools.ts`. Do both in `npm run build`, without changing `dist/archi.html` (`research.md` section 10)
+- [X] T007 Test the built tools in `tests/mcp/start.test.ts` with a real MCP client: they start, list `connect`, answer on their port, and end with the client. Check in `tests/e2e/build.spec.ts` that `dist/archi.html` holds nothing of the new packages
+- [X] T008 Write `tests/manual/reach.html`, a page for one check: opened from disk, it knocks and connects as in `contracts/bridge.md`, and shows the browser, the time and any refusal
 - [ ] T009 (project owner) Open `dist/archi.mcpb` in Claude Desktop and ask it to connect to Archi. Then open `tests/manual/reach.html` in Chrome, Edge and Safari, and in Firefox if it is there. Note the answers, and the words of any question from a browser, in `specs/003-mcp-server/validation.md`
 
 **Checkpoint**: 🛑 If Claude Desktop or a browser refuses, `research.md` sections 2 and 10 are reviewed before going on.
@@ -198,7 +198,7 @@ committed with the light tag `003-phase-N`.
 
 ### Implementation
 
-- [ ] T055 [US6] Complete the description for Claude Desktop in `build/pack-tools.ts`, with the tools taken from the registry and an icon (FR-026)
+- [ ] T055 [US6] Complete the description for Claude Desktop in `scripts/pack-tools.ts`, with the tools taken from the registry and an icon (FR-026)
 - [ ] T056 [P] [US6] Write "Use Archi with an assistant" in `README.md`: Claude Desktop, Claude Code, any other, what the assistant can read and where it may go, and how to remove it (FR-007, FR-026)
 - [ ] T057 [US6] Write "First time?" and the messages for another version and for no answer from the tools in `src/ui/panel/AssistantPanel.tsx` and `src/mcp/wording.ts` (FR-026, FR-027)
 

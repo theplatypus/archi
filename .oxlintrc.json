@@ -11,6 +11,7 @@
           "error",
           {
             "patterns": [
+              { "group": ["**/mcp/**"], "message": "The page doesn't know the tools. They share src/bridge." },
               { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
             ]
           }
@@ -25,7 +26,43 @@
           {
             "paths": ["react", "react-dom", "radix-ui"],
             "patterns": [
-              { "group": ["**/editor/**", "**/ui/**"], "message": "The core doesn't know the editor or the screen." }
+              {
+                "group": ["**/editor/**", "**/ui/**", "**/bridge/**", "**/mcp/**"],
+                "message": "The core doesn't know the editor, the screen or the tools."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/mcp/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": ["react", "react-dom", "radix-ui"],
+            "patterns": [
+              { "group": ["**/editor/**", "**/ui/**"], "message": "The tools don't know the page. They share src/bridge." },
+              { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/bridge/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": ["react", "react-dom", "radix-ui", "ws"],
+            "patterns": [
+              { "group": ["node:*", "@modelcontextprotocol/*"], "message": "The bridge runs in the browser too." },
+              {
+                "group": ["**/core/**", "**/editor/**", "**/ui/**", "**/mcp/**"],
+                "message": "The bridge knows nothing else of Archi."
+              }
             ]
           }
         ]

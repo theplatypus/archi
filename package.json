@@ -1,6 +1,6 @@
 {
   "name": "archi",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Draw, reshape and furnish a home",
   "private": true,
   "type": "module",
@@ -9,24 +9,29 @@
   },
   "scripts": {
     "dev": "vite --open",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.tools.config.ts && node scripts/pack-tools.ts",
     "check": "tsc -p tsconfig.json && tsc -p src/core/tsconfig.json && oxlint --type-aware --deny-warnings",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "radix-ui": "1.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "ws": "8.23.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@playwright/test": "1.66.1",
     "@types/node": "^24.0.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
     "@vitejs/plugin-react": "6.4.0",
     "fast-check": "5.0.1",
+    "fflate": "0.8.4",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "typescript": "7.1.2",

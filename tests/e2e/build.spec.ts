@@ -1,12 +1,12 @@
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 
 const folder = resolve(import.meta.dirname, "../../dist");
 
-test("the build is one file that opens from disk, offline", async ({ page, context }) => {
-  expect(readdirSync(folder)).toEqual(["archi.html"]);
+test("Archi is one file that opens from disk, offline", async ({ page, context }) => {
+  expect(readdirSync(folder).toSorted()).toEqual(["archi-mcp.mjs", "archi.html", "archi.mcpb"]);
 
   const address = pathToFileURL(resolve(folder, "archi.html")).href;
   const others: string[] = [];
@@ -24,4 +24,13 @@ test("the build is one file that opens from disk, offline", async ({ page, conte
   await expect(page.getByTitle("Total area")).toHaveText("80.0 m²");
   expect(others).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("the page holds nothing of the tools for assistants", () => {
+  const [page, tools] = ["archi.html", "archi-mcp.mjs"].map((name) => readFileSync(resolve(folder, name), "utf8"));
+  // Words of the MCP library, which are in the tools.
+  for (const word of ["notifications/initialized", "sec-websocket-accept"]) {
+    expect(tools?.toLowerCase()).toContain(word);
+    expect(page?.toLowerCase()).not.toContain(word);
+  }
 });

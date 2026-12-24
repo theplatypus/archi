@@ -111,7 +111,7 @@ src/
     ├── canvas/News.tsx, Fresh.tsx   + Message and highlight
     └── App.tsx, Icon.tsx, theme.css ~
 
-build/pack-tools.ts      + Description for Claude Desktop, and the .mcpb
+scripts/pack-tools.ts    + Description for Claude Desktop, and the .mcpb
 vite.config.ts, vite.tools.config.ts +, package.json, .oxlintrc.json  ~
 
 tests/
