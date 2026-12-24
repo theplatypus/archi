@@ -30,7 +30,7 @@ export type Outcome =
 
 type WithoutId<R> = R extends unknown ? Omit<R, "id" | "type"> : never;
 export type Ask = WithoutId<Request>;
-export type Reply = Result | { readonly status: "not-connected" | "waiting" | "no-answer" };
+export type Reply = Result | { readonly status: "not-connected" | "waiting" | "no-answer" | "too-large" };
 
 export interface Door {
   readonly port: number;
@@ -217,6 +217,8 @@ export async function openDoor(patience = PATIENCE, among = ports): Promise<Door
     const page = current;
     if (!page) return { status: asked ? "waiting" : "not-connected" };
     const id = ++questions;
+    // The page would take it for something else than the tools, and leave.
+    if (JSON.stringify({ type: "request", id, ...request }).length > largestMessage) return { status: "too-large" };
     return new Promise((resolve) => {
       page.questions.set(id, resolve);
       say(page, { type: "request", id, ...request });

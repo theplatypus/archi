@@ -1,10 +1,9 @@
 // What an assistant sees and is told, with a real MCP client. The page is played by the test.
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, test } from "vitest";
-import type { Result } from "../../src/bridge/messages";
-import { version } from "../../src/bridge/messages";
+import { type Result, largestMessage, version } from "../../src/bridge/messages";
 import { makeCode } from "../../src/bridge/proof";
-import { listCommands } from "../../src/core";
+import { type CommandInfo, listCommands } from "../../src/core";
 import { type Door, openDoor } from "../../src/mcp/door";
 import { createServer } from "../../src/mcp/tools";
 import { TestPage, testPorts } from "./test-page";
@@ -24,7 +23,7 @@ const plan: Result = {
   plan: { unit: "mm", totalArea: 80 },
 };
 
-async function start({ patience = { find: 300, answer: 700 }, client: about = { name: "claude-ai", version: "1" } as { name: string; title?: string; version: string }, withDoor = true } = {}) {
+async function start({ patience = { find: 300, answer: 700 }, client: about = { name: "claude-ai", version: "1" } as { name: string; title?: string; version: string }, withDoor = true, commands = listCommands() } = {}) {
   let door: Door | undefined;
   if (withDoor) {
     door = await openDoor(patience, testPorts);
@@ -33,7 +32,7 @@ async function start({ patience = { find: 300, answer: 700 }, client: about = { 
   }
   const client = new Client(about);
   const [ours, theirs] = InMemoryTransport.createLinkedPair();
-  await createServer(door).connect(theirs);
+  await createServer(door, commands).connect(theirs);
   await client.connect(ours);
   closing.push(() => client.close());
   const ask = async (name: string, input: Record<string, unknown> = {}) => {
@@ -46,17 +45,52 @@ async function start({ patience = { find: 300, answer: 700 }, client: about = { 
 }
 
 describe("the list", () => {
-  test("has every tool that reads, described with its hints", async () => {
-    const { client } = await start();
+  const added: CommandInfo = {
+    name: "paint-wall",
+    title: "Paint wall",
+    description: "Gives a wall a colour.",
+    capability: "delete",
+    inputSchema: { type: "object", properties: { colour: { type: "string" } }, required: ["colour"], additionalProperties: false },
+  };
+
+  test("has one tool per command, also for one that is added later, and those for several at once", async () => {
+    const commands = [...listCommands(), added];
+    const { client } = await start({ commands });
     const { tools } = await client.listTools();
-    expect(tools.map(({ name }) => name)).toEqual(["connect", "describe-plan"]);
+    expect(tools.map(({ name }) => name).toSorted()).toEqual(["connect", "change-plan", "try-change", ...commands.map(({ name }) => name)].toSorted());
     for (const { title, description, inputSchema, annotations } of tools) {
       expect(title && description).toBeTruthy();
       expect(inputSchema).toMatchObject({ type: "object", additionalProperties: false });
-      expect(annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
+      expect(annotations).toMatchObject({ openWorldHint: false });
     }
-    const [, reading] = tools;
-    expect(reading?.description).toContain(listCommands()[0]?.description);
+    for (const command of commands) {
+      const tool = tools.find(({ name }) => name === command.name);
+      expect(tool?.title).toBe(command.title);
+      expect(tool?.description).toContain(command.description);
+      const { properties, required = [] } = command.inputSchema as { properties: object; required?: string[] };
+      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual([...Object.keys(properties), ...(command.capability === "read" ? [] : ["version"])]);
+      expect(tool?.inputSchema.properties).toMatchObject(properties);
+      expect(tool?.inputSchema.required ?? []).toEqual([...required, ...(command.capability === "read" ? [] : ["version"])]);
+    }
+  });
+
+  test("tells which tools change the plan, and which can remove something", async () => {
+    const { client } = await start();
+    const { tools } = await client.listTools();
+    const having = (hint: "readOnlyHint" | "destructiveHint") => tools.filter(({ annotations }) => annotations?.[hint]).map(({ name }) => name).toSorted();
+    expect(having("readOnlyHint")).toEqual(["connect", "describe-plan", "try-change"]);
+    expect(having("destructiveHint")).toEqual(["change-plan", "delete-openings", "delete-walls", "start-plan"]);
+    for (const { annotations } of tools) if (!annotations?.readOnlyHint) expect(annotations?.destructiveHint).toBeTypeOf("boolean");
+  });
+
+  test("names the commands that can be put together, without the one that reads", async () => {
+    const { client } = await start({ commands: [...listCommands(), added] });
+    const { tools } = await client.listTools();
+    for (const name of ["change-plan", "try-change"]) {
+      const text = JSON.stringify(tools.find((tool) => tool.name === name)?.inputSchema);
+      expect(text).toContain('"paint-wall"');
+      expect(text).not.toContain('"describe-plan"');
+    }
   });
 
   test("comes with instructions whose first 512 characters say how to connect and to read first", async () => {
@@ -164,5 +198,120 @@ describe("describe-plan", () => {
     page.close();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await ask("describe-plan")).toEqual(notConnected);
+  });
+});
+
+describe("changing", () => {
+  const seen = "a-1.4";
+  const wall = { from: { corner: "c1" }, to: { x: 1, y: 2 }, kind: "wall" };
+
+  async function connected() {
+    const all = await start({ patience: { find: 300, answer: 700 } });
+    const page = await TestPage.enter(all.port);
+    const connecting = all.ask("connect", { code });
+    await page.prove(code);
+    page.approve();
+    await connecting;
+    /** What the page is asked, and what the assistant is told when it answers this. */
+    const through = async (name: string, input: Record<string, unknown>, result: Result) => {
+      const told = all.ask(name, input);
+      return { request: await page.answer(result), ...(await told) };
+    };
+    return { ...all, page, through };
+  }
+  const json = (text: string) => JSON.parse(text.slice(text.indexOf("{"))) as unknown;
+
+  test("a command is sent with the version that the assistant has seen, and the new one comes back", async () => {
+    const { through } = await connected();
+    const { request, text, failed } = await through("add-wall", { ...wall, version: seen }, { status: "changed", version: "a-1.5", created: ["w5"], removed: [] });
+    expect(request).toEqual({ type: "request", id: expect.any(Number) as number, action: "change", version: seen, commands: [{ name: "add-wall", input: wall }] });
+    expect(failed).toBe(false);
+    expect(JSON.parse(text)).toEqual({ version: "a-1.5", created: ["w5"], removed: [] });
+  });
+
+  test("several are one change, with their label", async () => {
+    const { through } = await connected();
+    const commands = [{ name: "add-wall", input: wall }, { name: "delete-walls", input: { walls: ["w1"] } }];
+    const { request, failed } = await through("change-plan", { version: seen, label: "Add a bathroom", commands }, { status: "changed", version: "a-1.5", created: [], removed: [] });
+    expect(request).toMatchObject({ action: "change", version: seen, label: "Add a bathroom", commands });
+    expect(failed).toBe(false);
+  });
+
+  test("trying gives the plan as it would be", async () => {
+    const { through } = await connected();
+    const commands = [{ name: "add-wall", input: wall }];
+    const { request, text, failed } = await through("try-change", { version: seen, commands }, { status: "tried", created: ["w5"], removed: [], plan: { totalArea: 12 } });
+    expect(request).toMatchObject({ action: "try", version: seen, commands });
+    expect(failed).toBe(false);
+    expect(JSON.parse(text)).toEqual({ created: ["w5"], removed: [], plan: { totalArea: 12 } });
+  });
+
+  test("a refusal names the command, the reason and what causes it", async () => {
+    const { through } = await connected();
+    const refused = (command: number, name: string, refusal: { code: string; message: string; [more: string]: unknown }): Result => ({ status: "refused", command, name, refusal });
+    const commands = [{ name: "add-wall", input: wall }, { name: "place-opening", input: {} }];
+
+    const locked = await through("move-wall", { wall: "w1", distance: 5, version: seen }, refused(0, "move-wall", { code: "impossible", message: "Locked wall.", reason: "locked", wall: "w1" }));
+    expect(locked.failed).toBe(true);
+    expect(locked.text).toMatch(/^move-wall was refused, and nothing has changed: Locked wall\. The cause is wall w1\.\n/);
+    expect(json(locked.text)).toEqual({ command: 1, name: "move-wall", refusal: { code: "impossible", message: "Locked wall.", reason: "locked", wall: "w1" } });
+
+    const second = await through("change-plan", { version: seen, label: "A door", commands }, refused(1, "place-opening", { code: "impossible", message: "No space for the door.", reason: "no-space-door", wall: "w2", opening: "o1" }));
+    expect(second.text).toMatch(/^Command 2 of 2, place-opening, was refused, and nothing has changed: No space for the door\. The cause is opening o1 in wall w2\.\n/);
+
+    const wrong = await through("try-change", { version: seen, commands }, refused(1, "place-opening", { code: "invalid-input", message: "Invalid inputs for place-opening.", issues: ["wall: expected string", "at: expected number"] }));
+    expect(wrong.text).toMatch(/^Command 2 of 2, place-opening, would be refused: Invalid inputs for place-opening\. wall: expected string; at: expected number\.\n/);
+
+    const unknown = await through("delete-walls", { walls: ["w9"], version: seen }, refused(0, "delete-walls", { code: "unknown-element", message: "The plan has no wall w9.", id: "w9" }));
+    expect(unknown.text).toMatch(/^delete-walls was refused, and nothing has changed: The plan has no wall w9\.\n/);
+  });
+
+  test.each<[Result["status"], RegExp]>([
+    ["look-only", /only lets you look.*Assistant panel/],
+    ["lock-apart", /change of their own/],
+    ["outdated", /changed since you read it.*describe-plan/],
+    ["busy", /middle of something.*Nothing was changed.*Try again/],
+  ])("%s is explained in one sentence, with what to do", async (status, words) => {
+    const { through } = await connected();
+    const { text, failed } = await through("name-room", { x: 1, y: 1, name: "Bath", version: seen }, { status } as Result);
+    expect(failed).toBe(true);
+    expect(text).toMatch(words);
+  });
+
+  test("inputs are checked by Archi, which says what it expected, and not twice", async () => {
+    const { through } = await connected();
+    const { request } = await through("move-wall", { wall: 7, version: seen }, { status: "outdated" });
+    expect(request).toMatchObject({ commands: [{ name: "move-wall", input: { wall: 7 } }] });
+  });
+
+  test("without a version, or with nothing or too much to do, the page isn't asked", async () => {
+    const { ask, page } = await connected();
+    const command = { name: "add-wall", input: wall };
+    const answers = [
+      await ask("add-wall", wall),
+      await ask("add-wall", { ...wall, version: 4 }),
+      await ask("change-plan", { version: seen, label: "Nothing", commands: [] }),
+      await ask("change-plan", { version: seen, label: "Too many", commands: Array.from({ length: 201 }, () => command) }),
+      await ask("change-plan", { version: seen, label: "Unknown", commands: [{ name: "save", input: {} }] }),
+      await ask("change-plan", { version: seen, commands: [command] }),
+      await ask("name-room", { x: 1, y: 1, name: "x".repeat(largestMessage), version: seen }),
+    ];
+    for (const { failed } of answers) expect(failed).toBe(true);
+    expect(answers[0]?.text).toMatch(/version.*describe-plan/);
+    expect(answers.at(-1)?.text).toContain("too large");
+    expect(page.heard).toEqual([]);
+    expect(page.isClosed).toBe(false);
+  });
+
+  test("when Archi doesn't answer, the change may still have been made", async () => {
+    const { ask } = await connected();
+    expect(await ask("start-plan", { shape: "blank", version: seen })).toEqual({ failed: true, text: expect.stringMatching(/didn't answer.*may.*describe-plan/) as string });
+  });
+
+  test("without a connection, nothing can be changed", async () => {
+    const { ask } = await start();
+    for (const [name, input] of [["start-plan", { shape: "blank" }], ["change-plan", { label: "A", commands: [{ name: "start-plan", input: { shape: "blank" } }] }], ["try-change", { commands: [{ name: "start-plan", input: { shape: "blank" } }] }]] as const) {
+      expect(await ask(name, { ...input, version: seen })).toEqual({ failed: true, text: expect.stringContaining("No Archi plan is connected") as string });
+    }
   });
 });

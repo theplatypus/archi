@@ -2,8 +2,8 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phases 1 to 3 are done: an assistant can be connected to the open plan and answer questions about it.
-Not yet tried by the project owner with ChatGPT.
+**Status**: in progress. Phases 1 to 4 are done: an assistant can be connected to the open plan, answer questions about it and change it.
+The project owner tried connecting and asking with ChatGPT after phase 3: it works. Changing hasn't been tried with a real assistant yet.
 
 ## Before any change (T001)
 
@@ -76,3 +76,14 @@ tools with a real MCP client, and `archi.html` opened from disk. Run once in Web
 - `archi.html` is 535,150 bytes, 18 KB more than before.
 - Drags stay within 50 ms: all within 45 (outer wall), 47 (partition), 42 (held at its limit), 33 (window) and 26 ms (door).
 - The panel sends people who don't use Claude Desktop to the README, which has nothing about assistants before T056.
+
+## Asking for a change (T028 to T033)
+
+715 core, editor and tools tests passed, and 292 browser tests, with 10 skipped. In Chrome and Edge, each of the 15 tools that change the plan was used once
+with success, seen on screen and undone to exactly the same drawing, and refused once without any change.
+
+- 17 mistakes were made on purpose in the tools, the wording and the selection, one at a time. Each was noticed.
+- Starting again gives new walls the ids of the old ones, so a selected wall became another one. Now nothing stays selected then.
+- An assistant is given 19 tools, described in 23,000 characters.
+- Until phase 6 (T046 to T048), a change that arrives while the user drags or types ends what they were doing.
+- Drags stay within 50 ms: all within 45 (outer wall), 48 (partition), 33 (held at its limit), 41 (window) and 34 ms (door).

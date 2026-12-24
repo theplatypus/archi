@@ -69,7 +69,7 @@ describe("the built tools", () => {
   test.each(["newest", "older"] as const)("answer an assistant that speaks the %s protocol", async (protocol) => {
     const assistant = await start("Claude", protocol);
     const { tools: listed } = await assistant.client.listTools();
-    expect(listed.map((tool) => tool.name)).toEqual(["connect", "describe-plan"]);
+    expect(listed.map((tool) => tool.name)).toEqual(expect.arrayContaining(["connect", "describe-plan", "add-wall", "change-plan"]));
     expect((await assistant.ask("describe-plan")).text).toContain("No Archi plan is connected");
     expect(ports).toContain(assistant.port);
 

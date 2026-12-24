@@ -138,7 +138,12 @@ export class Assistant {
       return { status: "refused", command, name: commands[command]?.name ?? "", refusal: { ...refusal } };
     }
     const changes = together(answer.results);
-    if (action === "change") return { status: "changed", version: this.#version, ...changes };
+    if (action === "change") {
+      // Another wall can have the id of the one that was selected.
+      if (capabilities.includes("replace")) this.#editor.select([]);
+      else this.#editor.deselect(changes.removed);
+      return { status: "changed", version: this.#version, ...changes };
+    }
     return { status: "tried", ...changes, plan: answer.results.at(-1)?.data as Record<string, unknown> };
   }
 

@@ -156,6 +156,13 @@ export class Editor {
     this.#set({ selection });
   }
 
+  /** Leaves what is selected among these, and nothing else. */
+  deselect(gone: readonly string[]): void {
+    const { selection, opening } = this.#state;
+    if (opening !== undefined && gone.includes(opening)) this.select([]);
+    else if (selection.some((wall) => gone.includes(wall))) this.select(selection.filter((wall) => !gone.includes(wall)));
+  }
+
   selectOpening(opening: string): void {
     if (this.#state.plan.openings.has(opening)) this.#set({ selection: [], opening });
   }

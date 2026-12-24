@@ -104,15 +104,15 @@ committed with the light tag `003-phase-N`.
 
 ### Tests
 
-- [ ] T028 [P] [US2] Extend `tests/mcp/tools.test.ts`: one tool per command of the registry with its title, description, inputs and hints, also for a command added by the test; `change-plan` and `try-change`; every error of `contracts/tools.md`
-- [ ] T029 [P] [US2] Extend `tests/e2e/assistant.spec.ts` with the six acceptance scenarios, and for each write tool one accepted call, seen on screen and undone, and one refused call that changes nothing
+- [X] T028 [P] [US2] Extend `tests/mcp/tools.test.ts`: one tool per command of the registry with its title, description, inputs and hints, also for a command added by the test; `change-plan` and `try-change`; every error of `contracts/tools.md`
+- [X] T029 [P] [US2] Extend `tests/e2e/assistant-changes.spec.ts` with the six acceptance scenarios, and for each write tool one accepted call, seen on screen and undone, and one refused call that changes nothing
 
 ### Implementation
 
-- [ ] T030 [US2] Make the tools from the registry in `src/mcp/tools.ts`, with `version` added to those that change the plan, and with hints from their capability (FR-008, FR-017)
-- [ ] T031 [US2] Add `change-plan` and `try-change` to `src/mcp/tools.ts`, following `data-model.md` for `Change.commands`, `Change.label` and `Change.version` (FR-009, FR-010)
-- [ ] T032 [US2] Word refusals in `src/mcp/wording.ts` with the command, the reason, the element and what was expected (FR-012)
-- [ ] T033 [US2] Check in `src/editor/store.ts` that a change by an assistant keeps the view, the panel and what is still there of the selection, also after `start-plan` (FR-021)
+- [X] T030 [US2] Make the tools from the registry in `src/mcp/tools.ts`, with `version` added to those that change the plan, and with hints from their capability (FR-008, FR-017)
+- [X] T031 [US2] Add `change-plan` and `try-change` to `src/mcp/tools.ts`, following `data-model.md` for `Change.commands`, `Change.label` and `Change.version` (FR-009, FR-010)
+- [X] T032 [US2] Word refusals in `src/mcp/wording.ts` with the command, the reason, the element and what was expected (FR-012)
+- [X] T033 [US2] Check in `src/editor/store.ts` that a change by an assistant keeps the view, the panel and what is still there of the selection, also after `start-plan` (FR-021)
 
 **Checkpoint**: An assistant builds rooms, and one undo takes each change back.
 

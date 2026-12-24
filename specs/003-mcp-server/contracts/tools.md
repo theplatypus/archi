@@ -42,6 +42,8 @@ Text with JSON inside. An error is marked as such, and its text starts with one 
 | Busy | The user is in the middle of something. Nothing was changed. Try again |
 | Refused | The number and name of the command, the reason, the wall or opening that causes it, and for wrong inputs, what was expected |
 | Nothing to undo | The last change isn't yours |
+| Too large | Nothing was changed. One change has at most 200 commands and 1 MB |
+| No answer | Archi may have made the change or not. Read the plan again |
 | Other version | Which of the two to update |
 
 ## Not tools

@@ -306,6 +306,74 @@ describe("changing", () => {
   });
 });
 
+describe("what the user sees while the plan changes", () => {
+  const send = ({ link, version }: ReturnType<typeof connected>, name: string, input: object) =>
+    expect(link.ask({ action: "change", version: version(), commands: [{ name, input }] })).toMatchObject({ status: "changed" });
+
+  test("the view stays, even when the plan gets larger or is replaced", () => {
+    const all = connected();
+    const { editor } = all;
+    const { view, fitted } = editor.getState();
+    send(all, "move-wall", { wall: RIGHT, distance: -5_000 });
+    send(all, "start-plan", { shape: "l-shape" });
+    expect(editor.getState()).toMatchObject({ view, fitted });
+  });
+
+  test("the selection and its settings stay when that wall is only changed", () => {
+    const all = connected();
+    const { editor } = all;
+    editor.select([RIGHT]);
+    editor.toggleSettings();
+    send(all, "move-wall", { wall: RIGHT, distance: -500 });
+    expect(editor.getState()).toMatchObject({ selection: [RIGHT], panel: "settings" });
+    send(all, "set-thickness", { wall: TOP, thickness: 200 });
+    expect(editor.getState()).toMatchObject({ selection: [RIGHT], panel: "settings" });
+  });
+
+  test("only what is gone leaves the selection", () => {
+    const all = connected(partitioned());
+    const { editor } = all;
+    editor.select(["p", TOP]);
+    send(all, "delete-walls", { walls: ["p"] });
+    expect(editor.getState().selection).toEqual([TOP]);
+  });
+
+  test("another wall or opening with the id of a deleted one isn't selected", () => {
+    const wall = { newWall: "p", kind: "partition", from: { wall: TOP, distance: 3_000 }, to: { x: 3_000, y: 4_000 } };
+    const all = connected(withOpening(partitioned(), "o", TOP, 8_000));
+    const { editor, link, version } = all;
+    editor.select(["p", TOP]);
+    link.ask({ action: "change", version: version(), commands: [{ name: "delete-walls", input: { walls: ["p"] } }, { name: "add-wall", input: wall }] });
+    expect(editor.getState().selection).toEqual([TOP]);
+    editor.selectOpening("o");
+    const window = { wall: LEFT, at: 4_000, kind: "window", newOpening: "o" };
+    link.ask({ action: "change", version: version(), commands: [{ name: "delete-openings", input: { openings: ["o"] } }, { name: "place-opening", input: window }] });
+    expect(editor.getState().plan.openings.has("o")).toBe(true);
+    expect(editor.getState().opening).toBeUndefined();
+  });
+
+  test("a new plan leaves nothing selected, and closes only the settings", () => {
+    for (const panel of ["build", "settings"] as const) {
+      const all = connected();
+      const { editor } = all;
+      editor.select([TOP]);
+      if (panel === "build") editor.toggleBuild();
+      else editor.toggleSettings();
+      send(all, "start-plan", { shape: "l-shape" });
+      expect(editor.getState().selection).toEqual([]);
+      expect(editor.getState().panel).toBe(panel === "build" ? "build" : undefined);
+    }
+  });
+
+  test("trying leaves everything", () => {
+    const { editor, link, version } = connected();
+    editor.select([TOP]);
+    const before = editor.getState();
+    link.ask({ action: "try", version: version(), commands: [{ name: "start-plan", input: { shape: "blank" } }] });
+    expect(editor.getState()).toBe(before);
+  });
+});
+
 describe("trying", () => {
   test("gives the plan as it would be, and changes nothing", () => {
     const { editor, link, version } = connected();
