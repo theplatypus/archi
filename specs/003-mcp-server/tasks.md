@@ -214,7 +214,7 @@ committed with the light tag `003-phase-N`.
 - [X] T061 [P] Check in `tests/e2e/assistant-screen.spec.ts` that no zone moves in any state of the assistant, that everything fits in a window of 760 pixels, works with the keyboard and has a name for screen readers, and that the highlight doesn't move for people who prefer less movement (FR-025)
 - [X] T062 [P] Bring `README.md`, the contracts of this feature and the notes "comes with the MCP feature" in `specs/001-draw-and-reshape/contracts/session.md` and `specs/001-draw-and-reshape/contracts/commands.md` in line with what was built
 - [X] T063 Follow `quickstart.md` on the built files, offline, and record the results in `specs/003-mcp-server/validation.md` (SC-007)
-- [ ] T064 (project owner) Decide whether ten conversations may run on their AI account. If so, run the sentence of SC-002 ten times from the starting room, count the good plans, improve the descriptions if fewer than nine, and record it in `specs/003-mcp-server/validation.md`
+- [X] T064 (project owner) Decide whether ten conversations may run on their AI account. If so, run the sentence of SC-002 ten times from the starting room, count the good plans, improve the descriptions if fewer than nine, and record it in `specs/003-mcp-server/validation.md`
 - [ ] T065 (project owner) Follow "Check by hand" of `quickstart.md` with a real assistant, also in Safari, and note the answer in `specs/003-mcp-server/validation.md`
 - [ ] T066 (project owner) Time someone without technical knowledge on SC-001 and note the result in `specs/003-mcp-server/validation.md`
 

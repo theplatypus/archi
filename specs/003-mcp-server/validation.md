@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Everything is built and tested, except the three checks that need the project owner (T064 to T066): an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
+**Status**: in progress. Everything is built and tested, except the two checks that need the project owner (T065 and T066): an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
 The project owner approved phase 5 on 2026-12-24 (T042). Not reported, so still unknown: what ChatGPT answers about the plan of 50 walls,
 which name Archi shows for it, and whether it asks for permission before each change.
 The project owner tried connecting and asking with ChatGPT after phase 3: it works.
@@ -158,3 +158,19 @@ Drags without an assistant, to compare with T001: all within 37 (outer wall), 37
 - Mistakes made on purpose showed two weak tests, now stronger: the program that passes messages on lost only because the direct way was faster, and a drag of
   the user that got lost wasn't noticed. No fault was found in Archi itself.
 - Not checked: the quickstart with the real internet connection off, and with a real assistant (T065).
+
+## Ten conversations with a real AI (T064, SC-002)
+
+**10 of 10 plans are good. SC-002 asks for 9.** The project owner agreed to use their ChatGPT account. Run on 2026-12-25 with `codex` 0.175.0 and the model
+`gpt-6.2-sol` at medium effort, which is what the owner uses. Each conversation was new, in an empty folder, with Archi's tools and none of the owner's settings.
+
+The user's only message was the sentence with the code, then: "Then make two bedrooms and a bathroom, with a door for each and a window in each bedroom."
+
+Decided before the first one, a good plan has: two bedrooms of at least 7 m² and a bathroom of at least 2.5 m², named; a door for each; an outside window in each bedroom;
+a way from every room to the rest. A script checked this from the geometry of the plans, and the ten drawings were looked at.
+
+- Every conversation took the same way: connect, read, try, change, read again. No call was refused, and nothing was locked.
+- Each plan was one undo step, "Add two bedrooms and a bathroom, by Codex". 29 to 35 seconds each, with the approval.
+- Bedrooms of 12.6 to 13.7 m², bathrooms of 6.3 to 9.6 m². The descriptions of the tools didn't need a change.
+- Limits: one model, one request, one starting plan. The `codex` command was used, not the ChatGPT app, and it was told not to ask before each tool. Whether the
+  app asks is still unknown (T065).
