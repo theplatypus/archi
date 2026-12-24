@@ -3,10 +3,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
-import { openRoom } from "./plan-on-screen";
+import { centreOf, openRoom } from "./plan-on-screen";
 
 const EXAMPLE = resolve(import.meta.dirname, "../../specs/002-doors-and-windows/contracts/example.archi");
 const example = readFileSync(EXAMPLE, "utf8");
+/** Saved before doors and windows. */
+const earlier = readFileSync(resolve(import.meta.dirname, "../../specs/001-draw-and-reshape/contracts/example.archi"), "utf8");
 
 /** What the page's stand-in for the file windows uses. */
 interface Desk {
@@ -221,6 +223,95 @@ test.describe("with file access", () => {
     await expect(room.unsaved).toHaveCount(1);
   });
 
+  test("openings 1. each kind of opening reopens as it was, offline", async ({ page, context }) => {
+    const room = await open(page);
+    await context.setOffline(true);
+    await room.place("Door", 2_000, 100);
+    await room.place("Opening", 10_150, 4_000);
+    await room.place("Window", 7_000, -150);
+    // To the millimetre, and not on the starting place.
+    const width = await centreOf(page.locator(".opening-size text").nth(1));
+    await page.mouse.click(width.x, width.y);
+    await page.keyboard.type("143,5");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(room.unsaved).toHaveCount(1);
+    const signs = await room.signs();
+    expect(signs).toHaveLength(3);
+    await room.pick("House.archi");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(room.unsaved).toHaveCount(0);
+    const text = await room.read("House.archi");
+    expect((JSON.parse(text) as { openings: object[] }).openings).toMatchObject([
+      { wall: "w1", kind: "door", width: 900, height: 2_100, type: "single", hinges: "start", opensTo: "right" },
+      { wall: "w2", kind: "plain", width: 900, height: 2_100 },
+      { wall: "w1", kind: "window", width: 1_435, height: 1_200, aboveFloor: 900 },
+    ]);
+
+    await room.choose("New");
+    await expect(page.locator(".opening")).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(room.name).toHaveText("House");
+    expect(await room.signs()).toEqual(signs);
+    await expect(room.unsaved).toHaveCount(0);
+    await expect(room.undo).toBeDisabled();
+    await room.pick("Copy.archi");
+    await page.keyboard.press("ControlOrMeta+Shift+s");
+    await expect(room.name).toHaveText("Copy");
+    expect(await room.read("Copy.archi")).toBe(text);
+
+    // Any change to an opening counts, and undoing it doesn't any more.
+    await room.click(2_000, -150);
+    await page.keyboard.press("Delete");
+    await expect(room.unsaved).toHaveCount(1);
+    await room.undo.click();
+    await expect(room.unsaved).toHaveCount(0);
+    room.expectNoSurprise();
+  });
+
+  test("openings 1. every type of door and its settings stay in the file", async ({ page, context }) => {
+    const room = await open(page);
+    await context.setOffline(true);
+    const text = example.replace('"type": "single", "hinges": "start", "opensTo": "right"', '"type": "single", "hinges": "end", "opensTo": "left"');
+    expect(text).not.toBe(example);
+    await room.put("House.archi", text);
+    await room.pick("House.archi");
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(page.locator(".opening")).toHaveCount(6);
+    await room.pick("Copy.archi");
+    await page.keyboard.press("ControlOrMeta+Shift+s");
+    await expect(room.name).toHaveText("Copy");
+    expect(JSON.parse(await room.read("Copy.archi"))).toEqual(JSON.parse(text));
+  });
+
+  test("openings 2 and 3. an impossible opening and an earlier project are refused, and nothing changes", async ({ page }) => {
+    const room = await open(page);
+    await room.place("Door", 3_000, 100);
+    const [walls, signs] = [await room.walls(), await room.signs()];
+    const damaged = "This project is damaged and can't be opened.";
+    for (const [text, reason] of [
+      [example.replace('"wall": "w1", "at": 2000', '"wall": "w1", "at": 9500'), damaged],
+      [example.replace('"wall": "w5", "at": 2000', '"wall": "w5", "at": 5500'), damaged],
+      [earlier, "This project uses format 1. This version of Archi opens format 2."],
+    ] as const) {
+      expect(text).not.toBe(example);
+      await room.put("Bad.archi", text);
+      await room.pick("Bad.archi");
+      await room.choose("Open…");
+      await expect(room.dialog).toContainText("The project couldn't be opened");
+      await expect(room.dialog).toContainText(reason);
+      await room.answer("OK");
+      expect(await room.walls()).toEqual(walls);
+      expect(await room.signs()).toEqual(signs);
+      expect(await room.read("Bad.archi")).toBe(text);
+      // Still selected, and still to be saved.
+      await expect(page.locator(".opening.selected")).toHaveCount(1);
+      await expect(room.name).toHaveText("Untitled");
+      await expect(room.unsaved).toHaveCount(1);
+    }
+    room.expectNoSurprise();
+  });
+
   test("a failed save says why, keeps the mark, and leaves the earlier file whole", async ({ page }) => {
     const room = await open(page);
     await room.pick("House.archi");
@@ -292,7 +383,10 @@ test.describe("without file access, as in Safari and Firefox", () => {
     await room.grab(-150, 3_000);
     await room.move(850, 3_000);
     await room.drop();
+    for (const [kind, x, y] of [["Door", 3_000, 100], ["Window", 7_000, -150], ["Opening", 10_150, 4_000]] as const) await room.place(kind, x, y);
     await expect(unsaved).toHaveCount(1);
+    const signs = await room.signs();
+    expect(signs).toHaveLength(3);
     // Compared with itself, because WebKit rounds the pointer to whole pixels, so the wall can land 1 cm further.
     const [walls, area] = [await room.walls(), await room.total.textContent()];
     expect(area).toMatch(/^72\.[01] m²$/);
@@ -305,10 +399,12 @@ test.describe("without file access, as in Safari and Firefox", () => {
     await name.click();
     await page.getByRole("menuitem", { name: "New" }).click();
     await expect(room.total).toHaveText("80.0 m²");
+    await expect(page.locator(".opening")).toHaveCount(0);
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("ControlOrMeta+o")]);
     await chooser.setFiles(copy);
     await expect(name).toHaveText("House");
     expect(await room.walls()).toEqual(walls);
+    expect(await room.signs()).toEqual(signs);
     await expect(room.total).toHaveText(area ?? "");
     room.expectNoSurprise();
   });

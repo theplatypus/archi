@@ -148,11 +148,11 @@ before.
 
 ### Tests
 
-- [ ] T039 [US4] Add the three acceptance scenarios to `tests/e2e/files.spec.ts`, without a network: each kind of opening and type of door saved and reopened, an impossible opening refused, and the example of the first feature refused with its message while the current plan and the file stay as they are (SC-006)
+- [X] T039 [US4] Add the three acceptance scenarios to `tests/e2e/files.spec.ts`, without a network: each kind of opening and type of door saved and reopened, an impossible opening refused, and the example of the first feature refused with its message while the current plan and the file stay as they are (SC-006)
 
 ### Implementation
 
-- [ ] T040 [US4] Check the unsaved mark, Open, New and the download in WebKit with openings in `src/editor/store.ts` and `src/editor/files.ts`, drop the selected opening when another project opens, and fix what the tests find (FR-031, FR-032, FR-033)
+- [X] T040 [US4] Check the unsaved mark, Open, New and the download in WebKit with openings in `src/editor/store.ts` and `src/editor/files.ts`, drop the selected opening when another project opens, and fix what the tests find (FR-031, FR-032, FR-033)
 
 **Checkpoint**: Plans with openings can be kept.
 

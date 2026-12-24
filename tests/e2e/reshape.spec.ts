@@ -8,28 +8,20 @@ const TOP = -150;
 async function open(page: Page) {
   const room = await openRoom(page);
   const button = (name: string | RegExp) => page.getByRole("button", { name });
-  const click = async (x: number, y: number) => {
-    await room.grab(x, y);
-    await room.drop();
-  };
   const holes = page.locator(".opening .hole");
   return {
     ...room,
-    click,
     /** Places a window of 120 cm, and leaves nothing selected and no panel open. */
     window: async (x: number, y = TOP) => {
-      await button("Build").click();
-      await button(/^Window/).click();
-      await room.move(x, y);
-      await click(x, y);
+      await room.place("Window", x, y);
       for (let i = 0; i < 2; i++) await page.keyboard.press("Escape");
     },
     /** A partition from the bottom wall to the top one. */
     partition: async (x: number) => {
       await button("Build").click();
       await button(/^Partition/).click();
-      await click(x, 8_150);
-      await click(x, TOP);
+      await room.click(x, 8_150);
+      await room.click(x, TOP);
       for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
     },
     /** Middle of each opening on screen, from left to right. */

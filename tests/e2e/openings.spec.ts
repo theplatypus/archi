@@ -5,26 +5,9 @@ import { centreOf, openRoom } from "./plan-on-screen";
 async function open(page: Page) {
   const room = await openRoom(page);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const tool = (name: "Door" | "Window" | "Opening") => page.getByRole("button", { name: new RegExp(`^${name}`) });
-  const click = async (x: number, y: number) => {
-    await room.grab(x, y);
-    await room.drop();
-  };
-  const take = async (name: "Door" | "Window" | "Opening") => {
-    if ((await page.locator(".panel").count()) === 0) await button("Build").click();
-    await tool(name).click();
-  };
   return {
     ...room,
     button,
-    tool,
-    click,
-    take,
-    place: async (name: "Door" | "Window" | "Opening", x: number, y: number) => {
-      await take(name);
-      await room.move(x, y);
-      await click(x, y);
-    },
     openings: page.locator(".opening"),
     chosen: page.locator(".opening.selected"),
     leaf: page.locator(".opening .leaf"),

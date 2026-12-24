@@ -1,5 +1,7 @@
 import { type Locator, type Page, expect } from "@playwright/test";
 
+type OpeningTool = "Door" | "Window" | "Opening";
+
 /** What a test needs to drag things on the starting room. Positions are in millimetres in the plan. */
 export async function openRoom(page: Page) {
   const dialogs: string[] = [];
@@ -18,12 +20,34 @@ export async function openRoom(page: Page) {
     const point = at(x, y);
     await page.mouse.move(point.x, point.y, { steps });
   };
+  const grab = async (x: number, y: number) => {
+    await move(x, y, 1);
+    await page.mouse.down();
+  };
+  const click = async (x: number, y: number) => {
+    await grab(x, y);
+    await page.mouse.up();
+  };
+  const tool = (name: OpeningTool) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+  /** Takes a tool of the Build panel, which it opens if needed. */
+  const take = async (name: OpeningTool) => {
+    if ((await page.locator(".panel").count()) === 0) await page.getByRole("button", { name: "Build", exact: true }).click();
+    await tool(name).click();
+  };
   return {
     move,
-    grab: async (x: number, y: number) => {
-      await move(x, y, 1);
-      await page.mouse.down();
+    grab,
+    click,
+    tool,
+    take,
+    /** Adds an opening to the wall at this place, and leaves it selected. */
+    place: async (name: OpeningTool, x: number, y: number) => {
+      await take(name);
+      await move(x, y);
+      await click(x, y);
     },
+    /** Everything drawn for each opening, to compare two moments. */
+    signs: () => page.locator(".opening").evaluateAll((signs) => signs.map((sign) => [...sign.querySelectorAll("path")].map((path) => path.getAttribute("d")).join(" "))),
     drop: () => page.mouse.up(),
     /** Sizes on screen, such as "1060 cm". */
     sizes: async () => (await page.locator(".size text").allTextContents()).map((text) => text.replace("\u202f", "")).sort((a, b) => a.localeCompare(b)),
