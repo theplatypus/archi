@@ -2,6 +2,7 @@
 // The plan changes only through the session, and the store follows it.
 import { type Call, type Door, type DoorType, type InputOf, type Plan, type Point, Session, type Shape, REASONS, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
+import type { News } from "./changes";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
 import { type Link, browserLink } from "./link";
@@ -20,6 +21,8 @@ const LEAVE_REACH = 24;
 const CHANGE_REACH = 14;
 /** Milliseconds during which a refused click says why. */
 const REFUSED_FOR = 1_500;
+/** Milliseconds during which a change by an assistant is pointed out. As long as it takes to fade in theme.css. */
+const NEWS_FOR = 4_000;
 
 /** The open category of the rail, the settings of the selected wall or opening, or the assistant. */
 export type Panel = "build" | "settings" | "assistant";
@@ -71,6 +74,8 @@ export interface EditorState {
   readonly refused: Refused | undefined;
   /** Outlives the project: opening another one keeps the connection. */
   readonly assistant: Connection;
+  /** What an assistant has just done. Goes away by itself. */
+  readonly news: News | undefined;
 }
 
 /** The plan to draw: the one of the gesture or size in progress, or the real one. */
@@ -96,6 +101,8 @@ export class Editor {
   /** True while a file window is open or a file is being written. */
   #isBusy = false;
   #refusedTimer: ReturnType<typeof setTimeout> | undefined;
+  #newsTimer: ReturnType<typeof setTimeout> | undefined;
+  #told = 0;
   #state: EditorState;
   readonly #listeners = new Set<() => void>();
 
@@ -120,6 +127,7 @@ export class Editor {
       notice: undefined,
       refused: undefined,
       assistant: this.assistant.connection,
+      news: undefined,
     };
     this.#stopFollowing = session.subscribe(() => this.#followSession());
   }
@@ -192,6 +200,13 @@ export class Editor {
   toggleAssistant(): void {
     if (this.#state.panel === "assistant") this.#set({ panel: undefined });
     else this.openAssistant();
+  }
+
+  /** Points out what an assistant did, for a moment. */
+  announce(message: string, { walls, openings }: Pick<News, "walls" | "openings"> = { walls: [], openings: [] }): void {
+    clearTimeout(this.#newsTimer);
+    this.#set({ news: { id: ++this.#told, message, walls, openings } });
+    this.#newsTimer = setTimeout(() => this.#set({ news: undefined }), NEWS_FOR);
   }
 
   /** Opens or closes the settings of the selected wall or opening. */
@@ -458,10 +473,12 @@ export class Editor {
 
   // Undoing in the middle of a gesture drops the gesture too, because the session then has another plan.
   undo(): void {
+    this.#set({ news: undefined });
     this.session.undo();
   }
 
   redo(): void {
+    this.#set({ news: undefined });
     this.session.redo();
   }
 
@@ -557,7 +574,7 @@ export class Editor {
     const { plan } = session;
     const view = fit(plan, this.#state.size);
     const panel = this.#state.panel === "assistant" ? "assistant" : undefined;
-    this.#set({ mode: IDLE, plan, saved: plan, file, selection: [], panel, notice: undefined, view, fitted: true });
+    this.#set({ mode: IDLE, plan, saved: plan, file, selection: [], panel, notice: undefined, news: undefined, view, fitted: true });
   }
 
   /** Runs a command from a button or a shortcut, and shows for a moment why it isn't possible. */

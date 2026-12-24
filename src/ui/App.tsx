@@ -9,6 +9,7 @@ import { WallPanel } from "./panel/WallPanel";
 import { Rail } from "./rail/Rail";
 import { Canvas } from "./canvas/Canvas";
 import { PointerHint } from "./canvas/GestureHints";
+import { News } from "./canvas/News";
 import { NameField } from "./canvas/RoomLabel";
 import { OpeningToolbar } from "./selection/OpeningToolbar";
 import { OpeningSizeField } from "./selection/OpeningSizeField";
@@ -55,6 +56,7 @@ export function App({ editor }: { editor: Editor }) {
       <OpeningSizeField />
       <NameField />
       <PointerHint />
+      <News />
       <ProjectDialogs />
     </EditorContext>
   );

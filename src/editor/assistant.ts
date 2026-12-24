@@ -3,6 +3,7 @@
 import type { ByeReason, Permission, Request, Result } from "../bridge/messages";
 import { makeCode } from "../bridge/proof";
 import { type Agent, type CommandResult, type Transaction, call, capabilityOf } from "../core";
+import { changesBetween } from "./changes";
 import type { Line, Link } from "./link";
 import { type Editor, projectName } from "./store";
 
@@ -55,7 +56,11 @@ export class Assistant {
         if (this.#connection.state === "code") this.#become({ ...this.#connection, otherVersion });
       }),
       request: current((request) => this.#hear(request)),
-      gone: current(() => this.#end()),
+      gone: current(() => {
+        const was = this.#connection;
+        this.#end();
+        if (was.state === "on") this.#editor.announce(`${was.name} is disconnected`);
+      }),
     });
   }
 
@@ -115,7 +120,10 @@ export class Assistant {
     if (request.action === "undo") {
       if (!mayChange) return { status: "look-only" };
       const answer = seen ? session.undoOwn({ origin, ...seen }) : undefined;
-      if (answer?.status === "undone") return { status: "undone", version: this.#version, label: answer.label };
+      if (answer?.status === "undone") {
+        this.#editor.announce(`${origin.name}: Undo “${answer.label}”`);
+        return { status: "undone", version: this.#version, label: answer.label };
+      }
       return { status: answer?.status === "not-yours" ? "nothing-to-undo" : "outdated" };
     }
 
@@ -127,6 +135,7 @@ export class Assistant {
     if (locks > 0 && locks < commands.length) return { status: "lock-apart" };
     if (!seen) return { status: "outdated" };
 
+    const { plan: before } = session;
     const transaction: Transaction = { origin, ...seen, commands };
     const answer =
       action === "try"
@@ -142,6 +151,8 @@ export class Assistant {
       // Another wall can have the id of the one that was selected.
       if (capabilities.includes("replace")) this.#editor.select([]);
       else this.#editor.deselect(changes.removed);
+      const step = session.history.done.at(-1);
+      if (step && session.plan !== before) this.#editor.announce(`${origin.name}: ${step.label}`, changesBetween(before, session.plan));
       return { status: "changed", version: this.#version, ...changes };
     }
     return { status: "tried", ...changes, plan: answer.results.at(-1)?.data as Record<string, unknown> };

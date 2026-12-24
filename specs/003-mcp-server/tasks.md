@@ -126,18 +126,18 @@ committed with the light tag `003-phase-N`.
 
 ### Tests
 
-- [ ] T034 [P] [US3] Write tests in `tests/editor/changes.test.ts` for "News" in `data-model.md`: new, moved and stretched walls, new, resized and carried openings, replaced by a newer one, gone after 4 seconds and after undo
-- [ ] T035 [P] [US3] Extend `tests/mcp/tools.test.ts` and `tests/editor/assistant.test.ts`: `undo-change` accepted and refused, permission changed while connected, trying with "Look only"
-- [ ] T036 [P] [US3] Extend `tests/e2e/assistant.spec.ts` with the six acceptance scenarios and with a name and a label that contain markup
+- [X] T034 [P] [US3] Write tests in `tests/editor/changes.test.ts` for "News" in `data-model.md`: new, moved and stretched walls, new, resized and carried openings, replaced by a newer one, gone after 4 seconds and after undo
+- [X] T035 [P] [US3] Extend `tests/mcp/tools.test.ts` and `tests/editor/assistant.test.ts`: `undo-change` accepted and refused, permission changed while connected, trying with "Look only"
+- [X] T036 [P] [US3] Write `tests/e2e/assistant-control.spec.ts` with the six acceptance scenarios and with a name and a label that contain markup
 
 ### Implementation
 
-- [ ] T037 [US3] Find what a step has changed in `src/editor/changes.ts`, and keep the news for 4 seconds in `src/editor/store.ts` (FR-022)
-- [ ] T038 [P] [US3] Draw the highlight in `src/ui/canvas/Fresh.tsx` and the message in `src/ui/canvas/News.tsx`, as in `contracts/editor.md`, also when the other side disconnects, and add them to `src/ui/App.tsx` and `src/ui/theme.css` (FR-022)
-- [ ] T039 [P] [US3] Name the step and the assistant in undo and redo in `src/ui/top-bar/TopBar.tsx` (FR-023)
-- [ ] T040 [US3] Add `undo-change` to `src/mcp/tools.ts` (FR-013)
-- [ ] T041 [US3] Switch the permission while connected in `src/editor/assistant.ts` and `src/ui/panel/AssistantPanel.tsx`, following `data-model.md` for `Connection.permission` (FR-018, FR-019, FR-020)
-- [ ] T042 [US3] (project owner) Try stories 1 to 3 with a real assistant, steps 1 to 9 and 13 of `quickstart.md`, beside the mockup, and one question about a plan of 50 walls and 30 openings, and note the answer in `specs/003-mcp-server/validation.md`
+- [X] T037 [US3] Find what a step has changed in `src/editor/changes.ts`, and keep the news for 4 seconds in `src/editor/store.ts` (FR-022)
+- [X] T038 [P] [US3] Draw the highlight in `src/ui/canvas/Fresh.tsx` and the message in `src/ui/canvas/News.tsx`, as in `contracts/editor.md`, also when the other side disconnects, and add them to `src/ui/App.tsx` and `src/ui/theme.css` (FR-022)
+- [X] T039 [P] [US3] Name the step and the assistant in undo and redo in `src/ui/top-bar/TopBar.tsx` (FR-023)
+- [X] T040 [US3] Add `undo-change` to `src/mcp/tools.ts` (FR-013)
+- [X] T041 [US3] Switch the permission while connected in `src/editor/assistant.ts` and `src/ui/panel/AssistantPanel.tsx`, following `data-model.md` for `Connection.permission` (FR-018, FR-019, FR-020)
+- [ ] T042 [US3] (project owner) Try stories 1 to 3 with a real assistant, steps 1 to 9 and 13 of `quickstart.md`, beside the mockup, and one question about a plan of 50 walls and 30 openings (`specs/003-mcp-server/fifty-walls.archi`), and note the answer in `specs/003-mcp-server/validation.md`
 
 **Checkpoint**: 🛑 The project owner approves how it feels before stories 4 to 6.
 

@@ -812,9 +812,54 @@ input:focus-visible {
   }
 }
 
+.fresh {
+  fill: none;
+  stroke: var(--guide);
+  stroke-width: 7;
+  stroke-opacity: 0.55;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  /* As long as NEWS_FOR in store.ts. */
+  animation: fade 4s ease-in both;
+}
+
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Under the top bar. */
+.news {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  max-width: min(520px, 60vw);
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: var(--guide);
+  color: #fff;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.news:empty {
+  padding: 0;
+}
+
+.news p {
+  margin: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lock.lit circle {
     animation: none;
+  }
+
+  .fresh {
+    animation-timing-function: step-end;
   }
 }
 

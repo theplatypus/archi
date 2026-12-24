@@ -65,8 +65,8 @@ don't change.
 What the last change by an assistant did, for 4 seconds: `name`, `label`, and the ids of the walls and openings to highlight. A newer
 one replaces it. Undo and redo remove it.
 
-A wall is highlighted when it is new, or when it isn't on the same line as before (0.01 mm). An opening is highlighted when it is new, or when
-its place in the home, its width or its kind has changed.
+A wall is highlighted when it is new, when it isn't on the same line as before (0.01 mm), or when its thickness, its kind or its lock has
+changed. An opening is highlighted when it is new, or when its place in the home, its size, its kind or another setting has changed.
 
 ## Typing while a change arrives
 

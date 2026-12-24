@@ -2,7 +2,8 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phases 1 to 4 are done: an assistant can be connected to the open plan, answer questions about it and change it.
+**Status**: in progress. Phases 1 to 5 are built: an assistant can be connected to the open plan, answer questions about it and change it, and the user sees and undoes what it did.
+T042, the project owner's try of stories 1 to 3, is still open.
 The project owner tried connecting and asking with ChatGPT after phase 3: it works. Changing hasn't been tried with a real assistant yet.
 
 ## Before any change (T001)
@@ -87,3 +88,14 @@ with success, seen on screen and undone to exactly the same drawing, and refused
 - An assistant is given 19 tools, described in 23,000 characters.
 - Until phase 6 (T046 to T048), a change that arrives while the user drags or types ends what they were doing.
 - Drags stay within 50 ms: all within 45 (outer wall), 48 (partition), 33 (held at its limit), 41 (window) and 34 ms (door).
+
+## Staying in control (T034 to T041)
+
+733 core, editor and tools tests passed, and 314 browser tests, with 10 skipped.
+
+- 16 mistakes were made on purpose in what is highlighted, the message and the assistant's undo. 14 were noticed at once. The other two, redo while a
+  message shows and a change that alters nothing after an earlier step, now have tests that notice them.
+- Compared with the mockup in Chrome: the same highlight, message, place and names in undo.
+- The whole description of a plan of 50 walls and 30 openings (`fifty-walls.archi`) is 36,000 characters. Its room "Office" is described near the end, so an
+  assistant that is given only the beginning can't tell its area, 1.5 m².
+- Drags stay within 50 ms: all within 47 (outer wall), 46 (partition), 42 (held at its limit), 34 (window) and 33 ms (door).

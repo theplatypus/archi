@@ -1,6 +1,6 @@
 import { Toolbar } from "radix-ui";
-import { useSyncExternalStore } from "react";
-import { computed, formatArea } from "../../core";
+import { type ReactNode, useSyncExternalStore } from "react";
+import { type Step, computed, formatArea } from "../../core";
 import { shownPlan } from "../../editor/store";
 import { Icon } from "../Icon";
 import { shortcut } from "../shortcut";
@@ -21,12 +21,12 @@ export function TopBar() {
     <Toolbar.Root className="card top-bar" aria-label="Project">
       <ProjectMenu />
       <span className="separator" />
-      <Toolbar.Button className="tool" aria-label="Undo" title={`Undo (${UNDO})`} disabled={done.length === 0} onClick={() => editor.undo()}>
+      <TimeButton name="Undo" keys={UNDO} step={done.at(-1)} onClick={() => editor.undo()}>
         <Icon name="undo" />
-      </Toolbar.Button>
-      <Toolbar.Button className="tool" aria-label="Redo" title={`Redo (${REDO})`} disabled={undone.length === 0} onClick={() => editor.redo()}>
+      </TimeButton>
+      <TimeButton name="Redo" keys={REDO} step={undone.at(-1)} onClick={() => editor.redo()}>
         <Icon name="redo" />
-      </Toolbar.Button>
+      </TimeButton>
       <span className="separator" />
       <Toolbar.Button
         className="tool"
@@ -53,5 +53,25 @@ export function TopBar() {
       <span className="separator" />
       <AssistantButton />
     </Toolbar.Root>
+  );
+}
+
+interface TimeButtonProps {
+  readonly name: string;
+  readonly keys: string;
+  /** What it undoes or does again. */
+  readonly step: Step | undefined;
+  readonly onClick: () => void;
+  readonly children: ReactNode;
+}
+
+/** Undo or redo, which says what it is about and who did it. */
+function TimeButton({ name, keys, step, onClick, children }: TimeButtonProps) {
+  const by = step?.origin.kind === "agent" ? `, by ${step.origin.name}` : "";
+  const text = step ? `${name}: ${step.label}${by} (${keys})` : `${name} (${keys})`;
+  return (
+    <Toolbar.Button className="tool" aria-label={text} title={text} disabled={!step} onClick={onClick}>
+      {children}
+    </Toolbar.Button>
   );
 }

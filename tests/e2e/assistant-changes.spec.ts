@@ -15,9 +15,9 @@ async function begin(page: Page, start: Start) {
   await archi.panel.getByRole("button", { name: "Close" }).click();
   const read = async () => JSON.parse((await assistant.ask("describe-plan")).text) as { version: string; totalArea: number; walls: { id: string; locked: boolean }[] };
   const change = async (label: string, commands: Command[]) => assistant.ask("change-plan", { version: (await read()).version, label, commands });
-  /** Everything that is drawn. */
-  const drawn = () => page.locator(".canvas").innerHTML();
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  /** Everything that is drawn, without the highlight that fades. */
+  const drawn = async () => (await page.locator(".canvas").innerHTML()).replaceAll(/<path class="fresh"[^>]*><\/path>/g, "");
+  const undo = page.getByRole("button", { name: /^Undo/ });
   return { ...archi, assistant, read, change, drawn, undo, total: page.getByTitle("Total area"), room: (name: string) => page.locator(".room").filter({ hasText: name }) };
 }
 

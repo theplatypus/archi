@@ -4,7 +4,7 @@ import { z } from "zod";
 import { version } from "../bridge/messages";
 import { type Capability, type CommandInfo, listCommands } from "../core";
 import type { Door, Reply } from "./door";
-import { CHANGE, CHANGING, CONNECT, INSTRUCTIONS, NO_PORT, NO_VERSION, READING, type Sent, TRY, VERSION, aboutConnecting, whyNot } from "./wording";
+import { CHANGE, CHANGING, CONNECT, INSTRUCTIONS, NO_PORT, NO_VERSION, READING, type Sent, TRY, UNDO, VERSION, aboutConnecting, whyNot } from "./wording";
 
 /** Without a door, every port was taken. The assistant is then told, rather than finding no tools. */
 export function createServer(door: Door | undefined, commands: readonly CommandInfo[] = listCommands()): McpServer {
@@ -81,6 +81,20 @@ export function createServer(door: Door | undefined, commands: readonly CommandI
     async (change) => {
       if (!door) return failure(NO_PORT);
       return answer(await door.ask({ action: "try", ...change }), { count: change.commands.length, isTry: true });
+    },
+  );
+
+  server.registerTool(
+    "undo-change",
+    {
+      title: UNDO.title,
+      description: UNDO.description,
+      inputSchema: z.strictObject({ version: seen }),
+      annotations: changes("delete"),
+    },
+    async (change) => {
+      if (!door) return failure(NO_PORT);
+      return answer(await door.ask({ action: "undo", ...change }), { count: 1 });
     },
   );
   return server;

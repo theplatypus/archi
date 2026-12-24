@@ -57,7 +57,7 @@ describe("the list", () => {
     const commands = [...listCommands(), added];
     const { client } = await start({ commands });
     const { tools } = await client.listTools();
-    expect(tools.map(({ name }) => name).toSorted()).toEqual(["connect", "change-plan", "try-change", ...commands.map(({ name }) => name)].toSorted());
+    expect(tools.map(({ name }) => name).toSorted()).toEqual(["connect", "change-plan", "try-change", "undo-change", ...commands.map(({ name }) => name)].toSorted());
     for (const { title, description, inputSchema, annotations } of tools) {
       expect(title && description).toBeTruthy();
       expect(inputSchema).toMatchObject({ type: "object", additionalProperties: false });
@@ -79,7 +79,7 @@ describe("the list", () => {
     const { tools } = await client.listTools();
     const having = (hint: "readOnlyHint" | "destructiveHint") => tools.filter(({ annotations }) => annotations?.[hint]).map(({ name }) => name).toSorted();
     expect(having("readOnlyHint")).toEqual(["connect", "describe-plan", "try-change"]);
-    expect(having("destructiveHint")).toEqual(["change-plan", "delete-openings", "delete-walls", "start-plan"]);
+    expect(having("destructiveHint")).toEqual(["change-plan", "delete-openings", "delete-walls", "start-plan", "undo-change"]);
     for (const { annotations } of tools) if (!annotations?.readOnlyHint) expect(annotations?.destructiveHint).toBeTypeOf("boolean");
   });
 
@@ -237,6 +237,15 @@ describe("changing", () => {
     expect(failed).toBe(false);
   });
 
+  test("undoing takes back the last change, with its name and the new version", async () => {
+    const { through } = await connected();
+    const { request, text, failed } = await through("undo-change", { version: seen }, { status: "undone", version: "a-1.5", label: "Add a bathroom" });
+    expect(request).toEqual({ type: "request", id: expect.any(Number) as number, action: "undo", version: seen });
+    expect(failed).toBe(false);
+    expect(JSON.parse(text)).toEqual({ version: "a-1.5", label: "Add a bathroom" });
+    expect(await through("undo-change", { version: seen }, { status: "nothing-to-undo" })).toMatchObject({ failed: true, text: expect.stringMatching(/isn't yours.*Nothing was changed/) as string });
+  });
+
   test("trying gives the plan as it would be", async () => {
     const { through } = await connected();
     const commands = [{ name: "add-wall", input: wall }];
@@ -310,7 +319,7 @@ describe("changing", () => {
 
   test("without a connection, nothing can be changed", async () => {
     const { ask } = await start();
-    for (const [name, input] of [["start-plan", { shape: "blank" }], ["change-plan", { label: "A", commands: [{ name: "start-plan", input: { shape: "blank" } }] }], ["try-change", { commands: [{ name: "start-plan", input: { shape: "blank" } }] }]] as const) {
+    for (const [name, input] of [["start-plan", { shape: "blank" }], ["change-plan", { label: "A", commands: [{ name: "start-plan", input: { shape: "blank" } }] }], ["try-change", { commands: [{ name: "start-plan", input: { shape: "blank" } }] }], ["undo-change", {}]] as const) {
       expect(await ask(name, { ...input, version: seen })).toEqual({ failed: true, text: expect.stringContaining("No Archi plan is connected") as string });
     }
   });

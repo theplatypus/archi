@@ -13,7 +13,7 @@ async function open(page: Page, shape?: "Rectangle" | "L-shape" | "Blank") {
       await page.mouse.down();
       await page.mouse.up();
     },
-    wall: page.getByRole("button", { name: "Wall" }),
+    wall: page.getByRole("button", { name: /^Wall/ }),
     hint: page.locator(".hint"),
     chip: page.locator(".size.chip text"),
     names: page.locator(".room text:not(.area)"),

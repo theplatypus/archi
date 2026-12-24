@@ -236,9 +236,9 @@ test.describe("with the keyboard", () => {
   };
 
   /** The focus follows just after the key. */
-  const arrowTo = async (page: Page, name: string, key = "ArrowRight") => {
+  const arrowTo = async (page: Page, name: string | RegExp, key = "ArrowRight") => {
     await page.keyboard.press(key);
-    await expect.poll(async () => (await focused(page))?.name).toBe(name);
+    await expect.poll(async () => (await focused(page))?.name).toEqual(typeof name === "string" ? name : expect.stringMatching(name));
   };
 
   test("the bars, the Build panel and the menu", async ({ page }) => {
@@ -253,7 +253,7 @@ test.describe("with the keyboard", () => {
 
     // In a bar, arrows go from one control to the next.
     await tabTo(page, "Untitled");
-    await arrowTo(page, "Undo");
+    await arrowTo(page, /^Undo: /);
     await page.keyboard.press("Enter");
     await expect(room.total).toHaveText("80.0 m²");
     await expect(room.undo).toBeDisabled();

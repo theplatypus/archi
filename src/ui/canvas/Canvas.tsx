@@ -6,6 +6,7 @@ import { lockInTheWay, shownPlan } from "../../editor/store";
 import type { View } from "../../editor/view";
 import { useEditorState } from "../useEditor";
 import { DrawingPreview } from "./DrawingPreview";
+import { Fresh } from "./Fresh";
 import { GestureMarks } from "./GestureHints";
 import { Handles } from "./Handles";
 import { Locks } from "./Locks";
@@ -23,6 +24,7 @@ export function Canvas() {
   const plan = useEditorState(shownPlan);
   const view = useEditorState((state) => state.view);
   const selection = useEditorState((state) => state.selection);
+  const news = useEditorState((state) => state.news);
   const allSizes = useEditorState((state) => state.allSizes);
   const mode = useEditorState((state) => state.mode);
   const lit = useEditorState(lockInTheWay);
@@ -52,6 +54,7 @@ export function Canvas() {
         ))}
         <Walls plan={plan} selection={drawn === undefined ? selection : [drawn]} />
         <Openings plan={plan} selected={opening?.id} />
+        {news && <Fresh plan={plan} news={news} />}
       </g>
       {rooms.map((room, i) => (
         <RoomLabel key={i} room={room} view={view} naming={mode.kind === "naming" ? mode.at : undefined} />
