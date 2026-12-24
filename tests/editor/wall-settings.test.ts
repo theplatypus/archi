@@ -130,12 +130,12 @@ describe("typing a thickness", () => {
     editor.typeThickness("20");
     expect(thicknessOf(shownPlan(editor.getState()), LEFT)).toBe(200);
     expect(editor.session.revision).toBe(0);
-    editor.applyThickness();
+    editor.applySetting();
     expect(thicknessOf(editor.getState().plan, LEFT)).toBe(200);
     expect(steps(editor)).toEqual(["Set thickness"]);
-    expect(editor.getState()).toMatchObject({ panel: "wall", selection: [LEFT], mode: { kind: "idle" } });
+    expect(editor.getState()).toMatchObject({ panel: "settings", selection: [LEFT], mode: { kind: "idle" } });
     editor.typeThickness("12,5");
-    editor.applyThickness();
+    editor.applySetting();
     expect(thicknessOf(editor.getState().plan, LEFT)).toBe(125);
   });
 
@@ -146,7 +146,7 @@ describe("typing a thickness", () => {
     editor.typeThickness("20");
     key(editor, "Escape");
     expect(shownPlan(editor.getState())).toBe(rectangle);
-    expect(editor.getState().panel).toBe("wall");
+    expect(editor.getState().panel).toBe("settings");
     key(editor, "Escape");
     expect(editor.getState()).toMatchObject({ panel: undefined, selection: [LEFT] });
   });
@@ -160,7 +160,7 @@ describe("typing a thickness", () => {
     const editor = open();
     editor.select([LEFT]);
     editor.typeThickness(text);
-    editor.applyThickness();
+    editor.applySetting();
     expect(editor.getState().mode).toMatchObject({ kind: "thickness", text, reason });
     editor.finishTyping();
     expect(editor.getState()).toMatchObject({ plan: rectangle, mode: { kind: "idle" } });
@@ -180,7 +180,7 @@ describe("typing a thickness", () => {
       editor.cancel();
       editor.select(["p"]);
       editor.toggleSettings();
-      expect(editor.getState().panel).toBe("wall");
+      expect(editor.getState().panel).toBe("settings");
       stop();
       expect(editor.getState().panel).toBeUndefined();
     }

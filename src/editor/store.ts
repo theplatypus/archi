@@ -1,10 +1,10 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Call, type Plan, type Point, Session, type Shape, REASONS, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
+import { type Call, type Door, type DoorType, type InputOf, type Plan, type Point, Session, type Shape, REASONS, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, grab, isNamed, openSize, refusedBy, typeSize, typeThickness } from "./modes";
-import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSizing, type Placing, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, widen } from "./openings";
+import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
@@ -19,11 +19,11 @@ const CHANGE_REACH = 14;
 /** Milliseconds during which a refused click says why. */
 const REFUSED_FOR = 1_500;
 
-/** The open category of the rail, or the settings of the selected wall. */
-export type Panel = "build" | "wall";
+/** The open category of the rail, or the settings of the selected wall or opening. */
+export type Panel = "build" | "settings";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening;
 
 /** What can be dragged. */
 export type Held = Grip | OpeningGrip;
@@ -167,10 +167,10 @@ export class Editor {
     this.#set({ panel: this.#state.panel === "build" ? undefined : "build" });
   }
 
-  /** Opens or closes the settings of the selected wall. */
+  /** Opens or closes the settings of the selected wall or opening. */
   toggleSettings(): void {
     this.finishTyping();
-    this.#set({ panel: this.#state.panel === "wall" ? undefined : "wall" });
+    this.#set({ panel: this.#state.panel === "settings" ? undefined : "settings" });
   }
 
   /** Shows the selected wall with the typed thickness. */
@@ -179,10 +179,16 @@ export class Editor {
     if (wall !== undefined) this.#set({ mode: typeThickness(this.session, wall, text) });
   }
 
-  /** Applies the typed thickness as one step to undo. Does nothing while it isn't possible. */
-  applyThickness(): void {
+  /** Shows the selected opening with a typed size of its settings. */
+  typeSetting(setting: OpeningSetting, text: string): void {
+    const { opening } = this.#state;
+    if (opening !== undefined) this.#set({ mode: typeSetting(this.session, opening, setting, text) });
+  }
+
+  /** Applies the typed thickness or setting as one step to undo. Does nothing while it isn't possible. */
+  applySetting(): void {
     const { mode } = this.#state;
-    if (mode.kind !== "thickness" || mode.reason) return;
+    if ((mode.kind !== "thickness" && mode.kind !== "opening-setting") || mode.reason) return;
     this.cancel();
     if (mode.transaction) this.session.run(mode.transaction);
   }
@@ -202,6 +208,28 @@ export class Editor {
   deleteOpening(): void {
     const { opening } = this.#state;
     if (opening !== undefined) this.#ask(call("delete-openings", { openings: [opening] }));
+  }
+
+  /** A door with the usual width of its old type takes that of the new one, if there is space. */
+  setDoorType(type: DoorType): void {
+    this.#changeDoor(() => ({ type }));
+  }
+
+  /** Hinges on the other side, or for a sliding door, the other way to slide. */
+  flipHinges(): void {
+    this.#changeDoor(({ hinges }) => ({ hinges: hinges === "start" ? "end" : "start" }));
+  }
+
+  /** Opens the door to the other side of its wall. */
+  flipSide(): void {
+    this.#changeDoor(({ opensTo }) => ({ opensTo: opensTo === "left" ? "right" : "left" }));
+  }
+
+  #changeDoor(change: (door: Door) => Omit<InputOf<"set-opening">, "opening">): void {
+    this.finishTyping();
+    const { plan, opening: id } = this.#state;
+    const door = plan.openings.get(id ?? "");
+    if (door?.kind === "door") this.#ask(call("set-opening", { opening: door.id, ...change(door) }));
   }
 
   /** Takes the tool that places a door, a window or a plain opening, or puts it back. */
@@ -291,11 +319,12 @@ export class Editor {
     this.session.run({ commands: [call("name-room", { ...mode.at, name: mode.text })], origin: { kind: "user" } });
   }
 
-  /** Keeps a name or thickness that is being typed, before doing something else. One that isn't possible is dropped. */
+  /** Keeps a name or setting that is being typed, before doing something else. One that isn't possible is dropped. */
   finishTyping(): void {
     this.applyName();
-    this.applyThickness();
-    if (this.#state.mode.kind === "thickness") this.cancel();
+    this.applySetting();
+    const { kind } = this.#state.mode;
+    if (kind === "thickness" || kind === "opening-setting") this.cancel();
   }
 
   /** Starts dragging a wall, a corner, an opening or one of its edges, from a point of the plan. */
@@ -539,8 +568,9 @@ export class Editor {
   #set(change: Partial<EditorState>): void {
     // Selecting walls, or nothing, leaves the opening.
     const next = { ...this.#state, ...(change.selection ? { opening: undefined } : {}), ...change };
-    // The settings are those of a single wall.
-    this.#state = next.panel === "wall" && next.selection.length !== 1 ? { ...next, panel: undefined } : next;
+    // The settings are those of an opening or of a single wall.
+    const hasSettings = next.opening !== undefined || next.selection.length === 1;
+    this.#state = next.panel === "settings" && !hasSettings ? { ...next, panel: undefined } : next;
     for (const listener of this.#listeners) listener();
   }
 }

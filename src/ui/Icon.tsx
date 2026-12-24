@@ -12,6 +12,8 @@ const PATHS = {
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
   lock: "M8 11V8a4 4 0 0 1 8 0v3M6 11h12v9H6z",
   unlock: "M8 11V7a4 4 0 0 1 7.7-1.5M6 11h12v9H6z",
+  "flip-level": "M12 4v2M12 9v2M12 14v2M12 19v1M9 8 4 12l5 4M15 8l5 4-5 4",
+  "flip-upright": "M4 12h2M9 12h2M14 12h2M19 12h1M8 9l4-5 4 5M8 15l4 5 4-5",
   delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   down: "m8 10 4 4 4-4",
   split: "M2 12h5M17 12h5M12 9v6M9 12h6M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0z",
@@ -21,7 +23,9 @@ const PATHS = {
   snap: "M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4",
 } as const;
 
-export function Icon({ name }: { name: keyof typeof PATHS }) {
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name }: { name: IconName }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d={PATHS[name]} />

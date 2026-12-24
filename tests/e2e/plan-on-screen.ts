@@ -28,7 +28,7 @@ export async function openRoom(page: Page) {
     await grab(x, y);
     await page.mouse.up();
   };
-  const tool = (name: OpeningTool) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+  const tool = (name: OpeningTool) => page.getByRole("button", { name: new RegExp(`^${name}(?! settings)`) });
   /** Takes a tool of the Build panel, which it opens if needed. */
   const take = async (name: OpeningTool) => {
     if ((await page.locator(".panel").count()) === 0) await page.getByRole("button", { name: "Build", exact: true }).click();

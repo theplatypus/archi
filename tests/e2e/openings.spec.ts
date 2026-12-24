@@ -494,3 +494,164 @@ test("the size field covers neither the opening nor its sizes", async ({ page })
     }
   }
 });
+
+/** The toolbar and the settings of the selected opening. */
+async function withSettings(page: Page) {
+  const room = await open(page);
+  const panel = (name: "Door" | "Window" | "Opening") => page.getByRole("complementary", { name });
+  const middle = async (selector: string) => {
+    const box = await page.locator(selector).first().boundingBox();
+    if (!box) throw new Error(`No ${selector}.`);
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  return {
+    ...room,
+    panel,
+    type: (name: "Single" | "Double" | "Sliding") => page.getByRole("radio", { name }),
+    field: (name: "Width" | "Height" | "Height above the floor") => page.getByRole("textbox", { name: `${name} in centimetres`, exact: true }),
+    error: page.getByRole("alert"),
+    /** Where its leaf is from the middle of the opening, in pixels. */
+    leafFrom: async () => {
+      const [leaf, hole] = [await middle(".opening .leaf"), await middle(".opening .hole")];
+      return { x: Math.round(leaf.x - hole.x), y: Math.round(leaf.y - hole.y) };
+    },
+  };
+}
+
+test("settings 1 and 2. the buttons flip the hinges and the side, on a level and an upright wall", async ({ page }) => {
+  const room = await withSettings(page);
+  for (const [x, y, along, across] of [[5_000, 100, "x", "y"], [10_100, 4_000, "y", "x"]] as const) {
+    await room.place("Door", x, y);
+    const was = await room.leafFrom();
+    await room.button("Hinges on the other side").click();
+    const hinged = await room.leafFrom();
+    expect(hinged[along]).toBeCloseTo(-was[along], -1);
+    expect(hinged[across]).toBe(was[across]);
+    await room.button("Open to the other side").click();
+    const flipped = await room.leafFrom();
+    expect(flipped[along]).toBe(hinged[along]);
+    expect(Math.sign(flipped[across])).toBe(-Math.sign(was[across]));
+    // The toolbar follows, and never covers the door.
+    await expect(room.toolbar).toBeVisible();
+    await page.keyboard.press("Delete");
+  }
+  room.expectNoSurprise();
+});
+
+test("settings 1 and 3. each type of door has its sign and its buttons", async ({ page }) => {
+  const room = await withSettings(page);
+  await room.place("Door", 5_000, 100);
+  await room.button("Door settings").click();
+  await expect(room.panel("Door")).toBeVisible();
+  await expect(room.type("Single")).toBeChecked();
+  await expect(room.leaf).toHaveCount(1);
+  await room.type("Double").click();
+  await expect(room.leaf).toHaveCount(2);
+  await expect(page.locator(".opening .arc")).toHaveCount(2);
+  await expect(room.button("Hinges on the other side")).toHaveCount(0);
+  await expect(room.button("Open to the other side")).toHaveCount(1);
+  await room.type("Sliding").click();
+  await expect(room.leaf).toHaveCount(1);
+  const was = await room.leafFrom();
+  await room.button("Slide the other way").click();
+  expect((await room.leafFrom()).x).toBeCloseTo(-was.x, -1);
+  await room.button("Put it on the other side").click();
+  expect(Math.sign((await room.leafFrom()).y)).toBe(-Math.sign(was.y));
+  room.expectNoSurprise();
+});
+
+test("settings 4. a door takes the usual width of its type, unless it was changed or there is no space", async ({ page }) => {
+  const room = await withSettings(page);
+  await room.place("Door", 5_000, 100);
+  await room.button("Door settings").click();
+  await expect(room.field("Width")).toHaveValue("90");
+  await room.type("Double").click();
+  await expect(room.field("Width")).toHaveValue("140");
+  expect((await room.marks())[1]).toBe(140);
+  await room.undo.click();
+  await expect(room.field("Width")).toHaveValue("90");
+  await expect(room.type("Single")).toBeChecked();
+  await room.field("Width").fill("100");
+  // Leaving the field for a button keeps the value.
+  await room.type("Double").click();
+  await expect(room.field("Width")).toHaveValue("100");
+  await room.button("Close").click();
+  await page.keyboard.press("Delete");
+  await room.place("Door", 500, 100);
+  await room.button("Door settings").click();
+  await room.type("Double").click();
+  await expect(room.type("Double")).toBeChecked();
+  await expect(room.field("Width")).toHaveValue("90");
+});
+
+test("settings 5. the sizes of a window, one step each, and none that it doesn't have", async ({ page }) => {
+  const room = await withSettings(page);
+  await room.place("Window", 5_000, IN_TOP);
+  await room.button("Window settings").click();
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  for (const [name, was, text] of [["Width", "120", "160"], ["Height", "120", "135,5"], ["Height above the floor", "90", "0"]] as const) {
+    await expect(room.field(name)).toHaveValue(was);
+    await room.field(name).click();
+    await page.keyboard.type(text);
+    await page.keyboard.press("Enter");
+  }
+  expect((await room.marks())[1]).toBe(160);
+  await expect(room.field("Height")).toHaveValue("135.5");
+  await expect(room.field("Height above the floor")).toHaveValue("0");
+  for (let i = 0; i < 3; i++) await room.undo.click();
+  await expect(room.field("Width")).toHaveValue("120");
+  await expect(room.field("Height above the floor")).toHaveValue("90");
+  await room.button("Close").click();
+  await page.keyboard.press("Delete");
+  await room.place("Opening", 5_000, IN_TOP);
+  await room.button("Opening settings").click();
+  await expect(room.panel("Opening").getByRole("textbox")).toHaveCount(2);
+});
+
+test("settings 6. a value that isn't possible says why, and changes nothing", async ({ page }) => {
+  const room = await withSettings(page);
+  await room.place("Window", 3_000, IN_TOP);
+  const marks = await room.marks();
+  await room.button("Window settings").click();
+  await room.field("Height").fill("5");
+  await page.keyboard.press("Enter");
+  await expect(room.error).toHaveText("From 30 to 1\u202f000 cm.");
+  await room.field("Width").fill("999");
+  await expect(room.error).toHaveText(/^No space\. At most \d+ cm\.$/);
+  await expect(room.field("Height")).toHaveValue("120");
+  await page.keyboard.press("Escape");
+  await expect(room.error).toHaveCount(0);
+  await expect(room.field("Width")).toHaveValue("120");
+  expect(await room.marks()).toEqual(marks);
+  // The panel goes on with what is selected next.
+  await room.click(5_000, 8_150);
+  await expect(page.getByRole("complementary", { name: "Wall" })).toBeVisible();
+  await room.click(3_000, IN_TOP);
+  await expect(room.panel("Window")).toBeVisible();
+});
+
+test("the toolbar and the size field cover no part of any door", async ({ page }) => {
+  const room = await withSettings(page);
+  await room.place("Door", 5_000, 100);
+  await room.button("Door settings").click();
+  for (const type of ["Single", "Double", "Sliding"] as const) {
+    await room.type(type).click();
+    for (let i = 0; i < 2; i++) {
+      await room.button(type === "Sliding" ? "Put it on the other side" : "Open to the other side").click();
+      for (const card of [room.toolbar, page.getByRole("form", { name: "Size" })]) {
+        if (card !== room.toolbar) {
+          const { x, y } = await centreOf(page.locator(".opening-size text").nth(1));
+          await page.mouse.click(x, y);
+        }
+        const over = await card.boundingBox();
+        for (const part of await page.locator(".opening .hole, .opening .leaf, .opening .arc").all()) {
+          const box = await part.boundingBox();
+          if (!over || !box) throw new Error("Not on screen.");
+          const apart = box.x >= over.x + over.width || over.x >= box.x + box.width || box.y >= over.y + over.height || over.y >= box.y + box.height;
+          expect(apart, `${type}, ${i}`).toBe(true);
+        }
+      }
+      await page.getByRole("button", { name: "Cancel" }).click();
+    }
+  }
+});

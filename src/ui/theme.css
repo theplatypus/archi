@@ -307,12 +307,24 @@ input:focus-visible {
   font-weight: 600;
 }
 
-.panel .thickness {
+.panel .setting {
   display: grid;
   gap: 6px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
+}
+
+.panel :is(.setting, .sides, .error) + .setting {
+  margin-top: 14px;
+}
+
+.panel .sides {
+  margin: 0;
+}
+
+.panel .sides button {
+  font-size: 13px;
 }
 
 .panel .field {
@@ -557,7 +569,7 @@ input:focus-visible {
   -webkit-user-select: text;
 }
 
-.size-field .sides {
+.sides {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   margin: 10px 0;
@@ -565,14 +577,14 @@ input:focus-visible {
   border-radius: 8px;
 }
 
-.size-field .sides button {
+.sides button {
   height: 32px;
   border: 0;
   border-radius: 7px;
   background: none;
 }
 
-.size-field .sides button[aria-checked="true"] {
+.sides button[aria-checked="true"] {
   background: var(--ink);
   color: #fff;
 }

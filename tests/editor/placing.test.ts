@@ -254,11 +254,11 @@ describe("the selection", () => {
     expect(editor.getState().opening).toBeUndefined();
   });
 
-  test("the settings of a wall close when an opening is selected", () => {
+  test("the settings of a wall give way to those of the selected opening", () => {
     const editor = new Editor(new Session(withTwo));
     editor.select([TOP]);
     editor.toggleSettings();
     editor.selectOpening("o");
-    expect(editor.getState().panel).toBeUndefined();
+    expect(editor.getState().panel).toBe("settings");
   });
 });

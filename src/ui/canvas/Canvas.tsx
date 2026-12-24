@@ -32,7 +32,7 @@ export function Canvas() {
   const opening = plan.openings.get((mode.kind === "placing" ? mode.place?.opening : selectedOpening) ?? "");
   const isAiming = mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing";
   const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness";
-  const hasOpeningHandles = mode.kind === "idle" || mode.kind === "sliding" || mode.kind === "widening";
+  const hasOpeningHandles = mode.kind === "idle" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "opening-setting";
   const { rooms } = computed(plan);
   const { cursor, handlers } = useGestures();
   useView(canvas);

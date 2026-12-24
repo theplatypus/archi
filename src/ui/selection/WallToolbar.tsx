@@ -27,7 +27,7 @@ export function WallToolbar() {
         className="tool"
         aria-label="Wall settings"
         title="Wall settings"
-        aria-pressed={panel === "wall"}
+        aria-pressed={panel === "settings"}
         disabled={selection.length > 1}
         onClick={() => editor.toggleSettings()}
       >

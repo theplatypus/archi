@@ -1,6 +1,8 @@
 // Placing, sliding and widening doors, windows and plain openings, typing their sizes, and where these go. As in modes.ts,
 // each preview is a dry run of the session.
 import {
+  type Call,
+  type Door,
   type Face,
   LIMITS,
   type Opening,
@@ -195,31 +197,80 @@ export function openOpeningSize(plan: Plan, opening: string, part: OpeningPart, 
 }
 
 export function typeOpeningSize(session: Session, mode: OpeningSizing, choices: Partial<OpeningChoices>): OpeningSizing {
+  const { kind, opening, part, at, text, moves } = { ...mode, ...choices };
+  return { kind, opening, part, at, text, moves, ...trySize(session, opening, part, text, moves) };
+}
+
+/** What a typed value gives, or why it isn't possible. Without a transaction, there is nothing to change. */
+type Typed = Partial<Refused> & { readonly preview: Plan; readonly transaction?: Transaction };
+
+function tryTyped(session: Session, command: Call): Typed {
+  const tried = tryOut(session, command);
+  return tried.ok ? { preview: tried.preview, transaction: tried.transaction } : { preview: session.plan, ...tried.refused };
+}
+
+const outside = ({ min, max }: { min: number; max: number }, length: number): string | undefined =>
+  length < min || length > max ? `From ${formatLength(min)} to ${formatLength(max)} cm` : undefined;
+
+function trySize(session: Session, id: string, part: OpeningPart, text: string, moves: OpeningChoices["moves"]): Typed {
   const { plan } = session;
-  const { kind, opening: id, part, at, text, moves } = { ...mode, ...choices };
-  const open: OpeningSizing = { kind, opening: id, part, at, text, moves, preview: plan };
+  const same = { preview: plan };
   const sizes = sizesOf(plan, id);
-  if (!sizes) return open;
+  if (!sizes) return same;
   const { opening, space, lengths } = sizes;
-  const { min, max } = LIMITS.opening;
   const length = readLength(text);
-  if (length === undefined || (part === "width" && length === 0)) return { ...open, reason: NO_LENGTH };
+  if (length === undefined || (part === "width" && length === 0)) return { ...same, reason: NO_LENGTH };
   // What the field already said, as for a wall.
-  if (length === Math.round(lengths[part])) return open;
-  if (part === "width" && (length < min || length > max)) return { ...open, reason: `From ${formatLength(min)} to ${formatLength(max)} cm` };
+  if (length === Math.round(lengths[part])) return same;
+  const reason = part === "width" ? outside(LIMITS.opening, length) : undefined;
+  if (reason) return { ...same, reason };
 
   const { before, width, after } = lengths;
   const widest = { start: before + width, both: 2 * Math.min(before, after) + width, end: width + after }[moves];
   // In whole millimetres, as typed.
   const most = Math.floor((part === "width" ? widest : before + after) + 0.01);
-  if (length > most) return { ...open, reason: `No space. At most ${toCentimetres(most)} cm` };
+  if (length > most) return { ...same, reason: `No space. At most ${toCentimetres(most)} cm` };
 
   const command =
     part === "width"
       ? call("set-opening", { opening: id, width: length, keeps: ({ start: "end", both: "middle", end: "start" } as const)[moves] })
       : call("move-opening", { opening: id, at: part === "before" ? space.from + length + opening.width / 2 : space.to - length - opening.width / 2 });
-  const tried = tryOut(session, command);
-  return tried.ok ? { ...open, preview: tried.preview, transaction: tried.transaction } : { ...open, ...tried.refused };
+  return tryTyped(session, command);
+}
+
+/** A size in the settings of an opening. */
+export type OpeningSetting = "width" | "height" | "aboveFloor";
+
+/** Typing one of them. */
+export interface SettingOpening extends Partial<Refused> {
+  readonly kind: "opening-setting";
+  readonly opening: string;
+  readonly setting: OpeningSetting;
+  readonly text: string;
+  readonly preview: Plan;
+  /** Gives the preview when it is sent for real. Missing when there is nothing to change. */
+  readonly transaction?: Transaction;
+}
+
+export const typeSetting = (session: Session, opening: string, setting: OpeningSetting, text: string): SettingOpening => ({
+  kind: "opening-setting",
+  opening,
+  setting,
+  text,
+  // A width keeps the middle in place, as in the field on the plan.
+  ...(setting === "width" ? trySize(session, opening, "width", text, "both") : tryHeight(session, opening, setting, text)),
+});
+
+function tryHeight(session: Session, id: string, setting: "height" | "aboveFloor", text: string): Typed {
+  const same = { preview: session.plan };
+  const opening = session.plan.openings.get(id);
+  const was = setting === "height" ? opening?.height : opening?.kind === "window" ? opening.aboveFloor : undefined;
+  if (was === undefined) return same;
+  const length = readLength(text);
+  if (length === undefined) return { ...same, reason: NO_LENGTH };
+  if (length === Math.round(was)) return same;
+  const reason = outside(setting === "height" ? LIMITS.opening : LIMITS.aboveFloor, length);
+  return reason ? { ...same, reason } : tryTyped(session, call("set-opening", { opening: id, [setting]: length }));
 }
 
 export type Side = "left" | "right";
@@ -233,6 +284,15 @@ export function placesOn(plan: Plan, id: string) {
   const { left, right } = reach(wall);
   const on = (along: number, sideways: number): Point => add(start, add(scale(direction, along), scale(across, sideways)));
   return { on, direction, across, faces: { left: -left, right } } as const;
+}
+
+/** Millimetres between a sliding door and its wall, and between the arrow beside it and the door. */
+export const SLIDING = { gap: 50, arrow: 90 };
+
+/** How far a door comes out of its wall, in millimetres. */
+export function doorReach({ type, width }: Door): number {
+  if (type === "sliding") return SLIDING.gap + SLIDING.arrow + 40;
+  return type === "double" ? width / 2 : width;
 }
 
 /** The side of the wall for the sizes of an opening: where a door doesn't open to, or inside the room for the others. */

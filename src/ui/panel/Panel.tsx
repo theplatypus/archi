@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "../Icon";
 
-/** The place on the left where a category or the settings of a wall open. */
+/** The place on the left where a category or the settings of what is selected open. */
 export function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <aside className="card panel" aria-label={title}>

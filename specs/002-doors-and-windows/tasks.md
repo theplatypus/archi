@@ -189,15 +189,15 @@ before.
 
 ### Tests
 
-- [ ] T046 [P] [US6] Write tests in `tests/editor/opening-settings.test.ts`: types and usual widths, a changed width kept, both flips, hinges found again after Double, each setting typed, refused and undone
-- [ ] T047 [P] [US6] Add the six acceptance scenarios to `tests/e2e/openings.spec.ts`
+- [X] T046 [P] [US6] Write tests in `tests/editor/opening-settings.test.ts`: types and usual widths, a changed width kept, both flips, hinges found again after Double, each setting typed, refused and undone
+- [X] T047 [P] [US6] Add the six acceptance scenarios to `tests/e2e/openings.spec.ts`
 
 ### Implementation
 
-- [ ] T048 [US6] Implement types, flips and the Typing an opening setting mode in `src/editor/openings.ts` and `src/editor/store.ts`, and let the settings panel show what is selected, wall or opening (FR-018, FR-019, FR-020)
-- [ ] T049 [P] [US6] Build the settings in `src/ui/panel/OpeningPanel.tsx`: type of a door, width, height, height above the floor of a window, and the reason, and add it to `src/ui/App.tsx` (FR-018, FR-020, FR-034)
-- [ ] T050 [P] [US6] Add Settings and the two buttons of a door to `src/ui/selection/OpeningToolbar.tsx`, named as in `contracts/editor.md` for each type and with arrows that follow the direction of the wall (FR-018, FR-034)
-- [ ] T051 [P] [US6] Draw double and sliding doors in `src/ui/canvas/Openings.tsx` (FR-021)
+- [X] T048 [US6] Implement types, flips and the Typing an opening setting mode in `src/editor/openings.ts` and `src/editor/store.ts`, and let the settings panel show what is selected, wall or opening (FR-018, FR-019, FR-020)
+- [X] T049 [P] [US6] Build the settings in `src/ui/panel/OpeningPanel.tsx`: type of a door, width, height, height above the floor of a window, and the reason, and add it to `src/ui/App.tsx` (FR-018, FR-020, FR-034)
+- [X] T050 [P] [US6] Add Settings and the two buttons of a door to `src/ui/selection/OpeningToolbar.tsx`, named as in `contracts/editor.md` for each type and with arrows that follow the direction of the wall (FR-018, FR-034)
+- [X] T051 [P] [US6] Draw double and sliding doors in `src/ui/canvas/Openings.tsx` (FR-021)
 
 **Checkpoint**: The plan shows the real doors and windows of a home.
 

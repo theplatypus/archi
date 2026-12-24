@@ -1,6 +1,6 @@
 // Where what follows the selection goes on screen.
 import { type Opening, type Plan, type Point, add, scale } from "../../core";
-import { type Side, placesOn, sizesSide } from "../../editor/openings";
+import { type Side, doorReach, placesOn, sizesSide } from "../../editor/openings";
 import { type Size, type View, toScreen } from "../../editor/view";
 import { marksEnd } from "../canvas/OpeningMarks";
 
@@ -45,7 +45,7 @@ export function besideOpening(plan: Plan, opening: Opening, view: View, window: 
   const other = sizes === "right" ? "left" : "right";
   const [first, second] =
     opening.kind === "door"
-      ? [spot(other, opening.width * view.scale + PAST_SWING), spot(sizes, away)]
+      ? [spot(other, doorReach(opening) * view.scale + PAST_SWING), spot(sizes, away)]
       : [spot(sizes, away), spot(other, AWAY)];
   return first.pushed > PUSHED && second.pushed < first.pushed ? second.place : first.place;
 }
