@@ -78,19 +78,19 @@ committed with the light tag `003-phase-N`.
 
 ### Tests
 
-- [ ] T018 [P] [US1] Write tests in `tests/mcp/door.test.ts` with pages played by the test: right and wrong code, wrong proof, other version, foreign `Origin` and `Host`, messages before approval, 1 MB and 20 connections, a second page that replaces the first, and refusal by the user
-- [ ] T019 [P] [US1] Write tests in `tests/mcp/tools.test.ts` with a real MCP client: `connect` answered by approval, refusal, 50 seconds without an answer (with a fake clock) and a wrong code, `describe-plan` before, during and after, and the texts of "Results" in `contracts/tools.md`
-- [ ] T020 [US1] Write `tests/e2e/assistant.ts`, which starts the built tools with a real client and opens the built page from disk, and the six acceptance scenarios in `tests/e2e/assistant.spec.ts`. Include no attempt to connect before the panel is open, a page that pretends to be Archi, and closing either side. Run them one after the other, because there are only ten ports
+- [X] T018 [P] [US1] Write tests in `tests/mcp/door.test.ts` with pages played by the test: right and wrong code, wrong proof, other version, foreign `Origin` and `Host`, messages before approval, 1 MB and 20 connections, a second page that replaces the first, and refusal by the user
+- [X] T019 [P] [US1] Write tests in `tests/mcp/tools.test.ts` with a real MCP client: `connect` answered by approval, refusal, 50 seconds without an answer (with a fake clock) and a wrong code, `describe-plan` before, during and after, and the texts of "Results" in `contracts/tools.md`
+- [X] T020 [US1] Write `tests/e2e/assistant.ts`, which starts the built tools with a real client and opens the built page from disk, and the six acceptance scenarios in `tests/e2e/assistant.spec.ts`. Include no attempt to connect before the panel is open, a page that pretends to be Archi, and closing either side. Run them one after the other, because there are only ten ports
 
 ### Implementation
 
-- [ ] T021 [US1] Look for the tools, prove and exchange messages in `src/editor/link.ts`, as in "Order" of `contracts/bridge.md`. Start only when the panel opens and stop when it closes (FR-002, FR-004, FR-006)
-- [ ] T022 [US1] Accept, check and replace pages in `src/mcp/door.ts` (FR-001 to FR-004)
-- [ ] T023 [US1] Add `connect` and `describe-plan` to `src/mcp/tools.ts`, and the instructions and errors to `src/mcp/wording.ts`, as in `contracts/tools.md` (FR-007, FR-011)
-- [ ] T024 [US1] Show the assistant as a panel in `src/editor/store.ts`: opening makes a code, closing ends an attempt, and it takes the place of any other panel, following `data-model.md` for `Connection.state` and `Connection.code` (FR-001, FR-002)
-- [ ] T025 [P] [US1] Build the four states of `src/ui/panel/AssistantPanel.tsx` as in `contracts/editor.md`, with **Copy**, the choice of permission, what will be read, and keyboard focus (FR-002, FR-005, FR-007, FR-018)
-- [ ] T026 [P] [US1] Build `src/ui/top-bar/AssistantButton.tsx`, always the same width, with its icons in `src/ui/Icon.tsx`, and "Connect an assistant" in `src/ui/top-bar/ProjectMenu.tsx` (FR-005, FR-025)
-- [ ] T027 [US1] Put both in `src/ui/App.tsx` and `src/ui/top-bar/TopBar.tsx`, with their look in `src/ui/theme.css`, connect the link in `src/main.tsx`, and delete `tests/manual/reach.html`
+- [X] T021 [US1] Look for the tools, prove and exchange messages in `src/editor/link.ts`, as in "Order" of `contracts/bridge.md`. Start only when the panel opens and stop when it closes (FR-002, FR-004, FR-006)
+- [X] T022 [US1] Accept, check and replace pages in `src/mcp/door.ts` (FR-001 to FR-004)
+- [X] T023 [US1] Add `connect` and `describe-plan` to `src/mcp/tools.ts`, and the instructions and errors to `src/mcp/wording.ts`, as in `contracts/tools.md` (FR-007, FR-011)
+- [X] T024 [US1] Show the assistant as a panel in `src/editor/store.ts`: opening makes a code, closing ends an attempt, and it takes the place of any other panel, following `data-model.md` for `Connection.state` and `Connection.code` (FR-001, FR-002)
+- [X] T025 [P] [US1] Build the four states of `src/ui/panel/AssistantPanel.tsx` as in `contracts/editor.md`, with **Copy**, the choice of permission, what will be read, and keyboard focus (FR-002, FR-005, FR-007, FR-018)
+- [X] T026 [P] [US1] Build `src/ui/top-bar/AssistantButton.tsx`, always the same width, with its icons in `src/ui/Icon.tsx`, and "Connect an assistant" in `src/ui/top-bar/ProjectMenu.tsx` (FR-005, FR-025)
+- [X] T027 [US1] Put both in `src/ui/App.tsx` and `src/ui/top-bar/TopBar.tsx`, with their look in `src/ui/theme.css`, connect the link in `src/editor/store.ts`, and delete `tests/manual/reach.html`
 
 **Checkpoint**: An assistant answers questions about the open plan.
 

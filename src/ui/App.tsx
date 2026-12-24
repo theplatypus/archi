@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { isForFiles, press } from "../editor/shortcuts";
 import type { Editor } from "../editor/store";
+import { AssistantPanel } from "./panel/AssistantPanel";
 import { BuildPanel } from "./panel/BuildPanel";
 import { OpeningPanel } from "./panel/OpeningPanel";
 import { WallPanel } from "./panel/WallPanel";
@@ -45,6 +46,7 @@ export function App({ editor }: { editor: Editor }) {
       <BuildPanel />
       <WallPanel />
       <OpeningPanel />
+      <AssistantPanel />
       <ViewBar />
       <Scale />
       <WallToolbar />

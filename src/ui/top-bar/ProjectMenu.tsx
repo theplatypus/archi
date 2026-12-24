@@ -32,6 +32,8 @@ export function ProjectMenu() {
               {keys && <kbd>{keys}</kbd>}
             </DropdownMenu.Item>
           ))}
+          <DropdownMenu.Separator className="separator" />
+          <DropdownMenu.Item onSelect={() => editor.openAssistant()}>Connect an assistant</DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

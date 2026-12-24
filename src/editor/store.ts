@@ -1,8 +1,10 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
 import { type Call, type Door, type DoorType, type InputOf, type Plan, type Point, Session, type Shape, REASONS, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
+import { Assistant, type Connection } from "./assistant";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
+import { type Link, browserLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, grab, isNamed, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
 import { type Size, type View, fit } from "./view";
@@ -19,8 +21,8 @@ const CHANGE_REACH = 14;
 /** Milliseconds during which a refused click says why. */
 const REFUSED_FOR = 1_500;
 
-/** The open category of the rail, or the settings of the selected wall or opening. */
-export type Panel = "build" | "settings";
+/** The open category of the rail, the settings of the selected wall or opening, or the assistant. */
+export type Panel = "build" | "settings" | "assistant";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
 export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening;
@@ -67,6 +69,8 @@ export interface EditorState {
   readonly notice: Notice | undefined;
   /** Why the last click on a button or shortcut did nothing. Goes away by itself. */
   readonly refused: Refused | undefined;
+  /** Outlives the project: opening another one keeps the connection. */
+  readonly assistant: Connection;
 }
 
 /** The plan to draw: the one of the gesture or size in progress, or the real one. */
@@ -88,15 +92,17 @@ export class Editor {
   #session: Session;
   #stopFollowing: () => void;
   readonly #files: Files;
+  readonly assistant: Assistant;
   /** True while a file window is open or a file is being written. */
   #isBusy = false;
   #refusedTimer: ReturnType<typeof setTimeout> | undefined;
   #state: EditorState;
   readonly #listeners = new Set<() => void>();
 
-  constructor(session: Session = new Session(), size: Size = { width: 1_280, height: 800 }, files: Files = browserFiles) {
+  constructor(session: Session = new Session(), size: Size = { width: 1_280, height: 800 }, files: Files = browserFiles, link: Link = browserLink) {
     this.#session = session;
     this.#files = files;
+    this.assistant = new Assistant(this, link, (connection) => this.#showConnection(connection));
     const { plan } = session;
     this.#state = {
       plan,
@@ -113,6 +119,7 @@ export class Editor {
       saved: plan,
       notice: undefined,
       refused: undefined,
+      assistant: this.assistant.connection,
     };
     this.#stopFollowing = session.subscribe(() => this.#followSession());
   }
@@ -165,6 +172,19 @@ export class Editor {
   toggleBuild(): void {
     this.cancel();
     this.#set({ panel: this.#state.panel === "build" ? undefined : "build" });
+  }
+
+  /** Opens the Assistant panel, with a new code when no assistant is connected. */
+  openAssistant(): void {
+    this.cancel();
+    this.assistant.open();
+    this.#set({ panel: "assistant" });
+  }
+
+  /** Closing the panel ends an attempt to connect, but not a connection. */
+  toggleAssistant(): void {
+    if (this.#state.panel === "assistant") this.#set({ panel: undefined });
+    else this.openAssistant();
   }
 
   /** Opens or closes the settings of the selected wall or opening. */
@@ -529,7 +549,8 @@ export class Editor {
     this.#stopFollowing = session.subscribe(() => this.#followSession());
     const { plan } = session;
     const view = fit(plan, this.#state.size);
-    this.#set({ mode: IDLE, plan, saved: plan, file, selection: [], panel: undefined, notice: undefined, view, fitted: true });
+    const panel = this.#state.panel === "assistant" ? "assistant" : undefined;
+    this.#set({ mode: IDLE, plan, saved: plan, file, selection: [], panel, notice: undefined, view, fitted: true });
   }
 
   /** Runs a command from a button or a shortcut, and shows for a moment why it isn't possible. */
@@ -565,12 +586,21 @@ export class Editor {
     });
   }
 
+  /** The panel has nothing left to show when an attempt or a connection ends. */
+  #showConnection(assistant: Connection): void {
+    const isOver = assistant.state === "off" && this.#state.panel === "assistant";
+    this.#set({ assistant, ...(isOver && { panel: undefined }) });
+  }
+
   #set(change: Partial<EditorState>): void {
+    const { panel: was } = this.#state;
     // Selecting walls, or nothing, leaves the opening.
     const next = { ...this.#state, ...(change.selection ? { opening: undefined } : {}), ...change };
     // The settings are those of an opening or of a single wall.
     const hasSettings = next.opening !== undefined || next.selection.length === 1;
     this.#state = next.panel === "settings" && !hasSettings ? { ...next, panel: undefined } : next;
+    // An attempt to connect ends with its panel. The assistant then calls this again.
+    if (was === "assistant" && this.#state.panel !== was) this.assistant.closePanel();
     for (const listener of this.#listeners) listener();
   }
 }

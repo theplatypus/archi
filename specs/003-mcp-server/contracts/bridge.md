@@ -36,8 +36,9 @@ JSON, one per WebSocket message, checked with a schema at both ends. Anything un
 - `nonce`: 16 random bytes, new for each connection.
 - `proof`: HMAC-SHA-256 with the code as key, without its dashes, over the lines: `archi`, the role (`tools` or `page`), the page's
   nonce, the tools' nonce, the port.
-- The page checks the tools first. If the code is wrong, it closes and says nothing. The tools then check the page.
-- The tools forget the code after a right proof, a wrong one, or 50 seconds.
+- The page checks the tools first. If the code is wrong, it says only that, and closes. The tools then check the page.
+- The tools try the code with every page, and close a page whose proof is wrong. They forget the code after a right proof, or after
+  10 seconds without one.
 - Until the page has sent `approved`, the tools send no request. Until then, the page answers none.
 
 ## Order

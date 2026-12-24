@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
 
 const folder = resolve(import.meta.dirname, "../../dist");
 
@@ -24,6 +25,13 @@ test("Archi is one file that opens from disk, offline", async ({ page, context }
   await expect(page.getByTitle("Total area")).toHaveText("80.0 m²");
   expect(others).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("the file for Claude Desktop holds the tools and lists them", () => {
+  const files = unzipSync(readFileSync(resolve(folder, "archi.mcpb")));
+  expect(Object.keys(files).filter((name) => !name.endsWith("/")).toSorted()).toEqual(["manifest.json", "server/archi-mcp.mjs"]);
+  const { tools } = JSON.parse(strFromU8(files["manifest.json"] ?? new Uint8Array())) as { tools: { name: string }[] };
+  expect(tools.map(({ name }) => name)).toEqual(["connect", "describe-plan"]);
 });
 
 test("the page holds nothing of the tools for assistants", () => {

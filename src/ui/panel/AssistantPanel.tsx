@@ -1,0 +1,135 @@
+// Connects an assistant to the open plan, and shows what it may do. See contracts/editor.md of the MCP server.
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type Permission, isOlder } from "../../bridge/messages";
+import type { Connection } from "../../editor/assistant";
+import { Icon, type IconName } from "../Icon";
+import { useEditor, useEditorState } from "../useEditor";
+import { Panel } from "./Panel";
+
+const PERMISSIONS = [
+  { permission: "change", name: "Look and change", note: "You can undo everything it does" },
+  { permission: "look", name: "Look only" },
+] as const satisfies readonly { permission: Permission; name: string; note?: string }[];
+
+export const PERMISSION_ICONS: Record<Permission, IconName> = { change: "pencil", look: "eye" };
+
+/** Milliseconds during which the button says that the sentence is copied. */
+const COPIED_FOR = 2_000;
+
+export function AssistantPanel() {
+  const editor = useEditor();
+  const isOpen = useEditorState((state) => state.panel === "assistant");
+  const connection = useEditorState((state) => state.assistant);
+  if (!isOpen || connection.state === "off") return null;
+  return (
+    <Panel title="Assistant" onClose={() => editor.toggleAssistant()}>
+      {connection.state === "code" && <Code key={connection.code} {...connection} />}
+      {connection.state === "asking" && <Asking {...connection} />}
+      {connection.state === "on" && <On {...connection} />}
+    </Panel>
+  );
+}
+
+function Code({ code, otherVersion }: Extract<Connection, { state: "code" }>) {
+  const sentence = useRef<HTMLParagraphElement>(null);
+  const [copy, setCopy] = useState("Copy");
+  useEffect(() => {
+    if (copy !== "Copied") return;
+    const timer = setTimeout(() => setCopy("Copy"), COPIED_FOR);
+    return () => clearTimeout(timer);
+  }, [copy]);
+
+  const copySentence = async () => {
+    const text = sentence.current?.textContent ?? "";
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopy("Copied");
+    } catch {
+      // The browser doesn't allow it. The text is then selected, ready for the usual shortcut.
+      if (sentence.current) getSelection()?.selectAllChildren(sentence.current);
+      setCopy("Press Copy on your keyboard");
+    }
+  };
+  return (
+    <>
+      {otherVersion !== undefined && (
+        <p className="error" role="alert">
+          {isOlder(otherVersion) ? "The tools in your assistant are older than Archi. Update them." : "Archi is older than the tools in your assistant. Update Archi."}
+        </p>
+      )}
+      <p>Say this to your assistant:</p>
+      <p className="sentence" ref={sentence}>
+        Connect to Archi with the code <b>{code}</b>
+      </p>
+      <button type="button" className="tool primary wide" onClick={() => void copySentence()}>
+        {copy}
+      </button>
+      <details>
+        <summary>First time?</summary>
+        <p>Give Archi's tools to your assistant once. For Claude Desktop, open the file archi.mcpb that comes with Archi. For others, see the README.</p>
+      </details>
+    </>
+  );
+}
+
+function Asking({ name, permission }: Extract<Connection, { state: "asking" }>) {
+  const editor = useEditor();
+  const connect = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const { activeElement } = document;
+    if (!(activeElement instanceof HTMLInputElement)) connect.current?.focus();
+  }, []);
+  return (
+    <>
+      <Who icon="plug">{name} wants to connect</Who>
+      <Permissions chosen={permission} />
+      <p>It will read the whole plan, and may send it to the AI service it uses.</p>
+      <button type="button" className="tool primary wide" ref={connect} onClick={() => editor.assistant.approve()}>
+        Connect
+      </button>
+      <button type="button" className="tool plain wide" onClick={() => editor.assistant.refuse()}>
+        Refuse
+      </button>
+    </>
+  );
+}
+
+function On({ name, permission }: Extract<Connection, { state: "on" }>) {
+  const editor = useEditor();
+  return (
+    <>
+      <Who icon={PERMISSION_ICONS[permission]}>{name} is connected</Who>
+      <Permissions chosen={permission} />
+      <p>Select a wall, a door or a window to talk about “this one”.</p>
+      <button type="button" className="tool plain wide" onClick={() => editor.assistant.disconnect()}>
+        Disconnect
+      </button>
+    </>
+  );
+}
+
+/** Read out by screen readers when it changes. */
+function Who({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <p className="who" role="status">
+      <Icon name={icon} />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+function Permissions({ chosen }: { chosen: Permission }) {
+  const editor = useEditor();
+  return PERMISSIONS.map(({ permission, name, ...rest }) => (
+    <button
+      key={permission}
+      type="button"
+      className="choice permission"
+      aria-pressed={chosen === permission}
+      onClick={() => editor.assistant.setPermission(permission)}
+    >
+      {name}
+      {"note" in rest && <small>{rest.note}</small>}
+    </button>
+  ));
+}

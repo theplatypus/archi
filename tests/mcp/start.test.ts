@@ -1,9 +1,11 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { get } from "node:http";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import WebSocket from "ws";
 import { ports } from "../../src/bridge/messages";
+import { makeCode } from "../../src/bridge/proof";
+import { TestPage } from "./test-page";
 import { type Assistant, buildTools, startAssistant } from "./tools-program";
 
 let tools: Awaited<ReturnType<typeof buildTools>>;
@@ -20,8 +22,15 @@ afterEach(async () => {
 async function start(...options: [name?: string, protocol?: "newest" | "older"]): Promise<Assistant & { port: number }> {
   const assistant = await startAssistant(tools.program, ...options);
   running.push(assistant);
-  const { text } = await assistant.ask("connect");
-  return { ...assistant, port: Number(/port (\d+)/.exec(text)?.[1]) };
+  // Once it answers, it has its port.
+  await assistant.ask("describe-plan");
+  return { ...assistant, port: portOf(assistant.pid) };
+}
+
+/** The port that a program listens on. Another assistant on this computer can have the first ones. */
+function portOf(pid: number): number {
+  const listed = execFileSync("lsof", ["-nP", "-a", "-p", String(pid), "-iTCP", "-sTCP:LISTEN", "-Fn"], { encoding: "utf8" });
+  return Number(/:(\d+)$/m.exec(listed)?.[1]);
 }
 
 function knock(port: number, host = "127.0.0.1"): Promise<{ status: number | undefined; body: string }> {
@@ -60,9 +69,15 @@ describe("the built tools", () => {
   test.each(["newest", "older"] as const)("answer an assistant that speaks the %s protocol", async (protocol) => {
     const assistant = await start("Claude", protocol);
     const { tools: listed } = await assistant.client.listTools();
-    expect(listed.map((tool) => tool.name)).toEqual(["connect"]);
-    expect(listed[0]?.description).toBeTruthy();
+    expect(listed.map((tool) => tool.name)).toEqual(["connect", "describe-plan"]);
+    expect((await assistant.ask("describe-plan")).text).toContain("No Archi plan is connected");
     expect(ports).toContain(assistant.port);
+
+    const [code, page] = [makeCode(), await TestPage.enter(assistant.port)];
+    const connected = assistant.ask("connect", { code });
+    expect(await page.prove(code)).toMatchObject({ name: "Claude" });
+    page.approve();
+    expect((await connected).failed).toBe(false);
   });
 
   test("answer a web request with nothing", async () => {

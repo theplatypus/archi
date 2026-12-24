@@ -5,6 +5,7 @@ import { shownPlan } from "../../editor/store";
 import { Icon } from "../Icon";
 import { shortcut } from "../shortcut";
 import { useEditor, useEditorState } from "../useEditor";
+import { AssistantButton } from "./AssistantButton";
 import { ProjectMenu } from "./ProjectMenu";
 
 const UNDO = shortcut("Z");
@@ -49,6 +50,8 @@ export function TopBar() {
       <span className="total" title="Total area">
         {formatArea(totalArea)}
       </span>
+      <span className="separator" />
+      <AssistantButton />
     </Toolbar.Root>
   );
 }

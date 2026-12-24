@@ -2,7 +2,8 @@
 
 **Date**: 2026-12-24. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. Phases 1 and 2 are done: an assistant and three browsers reach the tools, and requests are checked.
+**Status**: in progress. Phases 1 to 3 are done: an assistant can be connected to the open plan and answer questions about it.
+Not yet tried by the project owner with ChatGPT.
 
 ## Before any change (T001)
 
@@ -58,3 +59,20 @@ The tools were added to ChatGPT with `codex mcp add archi`, as in [quickstart.md
 The tests play the part of the tools, which can send anything. Before approval and after the end, nothing is answered. With "Look
 only", each of the 15 commands that change something is refused. To see that the tests can fail, 30 mistakes were made on purpose in
 the proof, the messages, the undo and the checks, one at a time. Each was noticed.
+
+## Connecting an assistant (T018 to T027)
+
+695 core, editor and tools tests, and the browser tests in Chrome and Edge passed. The 17 tests of `tests/e2e/assistant.spec.ts` use the built
+tools with a real MCP client, and `archi.html` opened from disk. Run once in WebKit, the browser engine of Safari, 16 of them passed.
+**Copy** couldn't be tested there, because the test tool can't read the clipboard of WebKit.
+
+- 41 mistakes were made on purpose, one at a time, in the tools, the way between them and the page, and the panel. 35 were noticed at once.
+  Five showed a missing test, which was added: a code used after its time, a message that is too large, the name of the assistant with the
+  newest protocol, refusing without saying so, and a goodbye without closing. The last mistake, a timer that goes on, can't be noticed
+  from outside, because nothing is sent any more.
+- `connect` looks for the page with the code for 10 seconds, then waits for the user for 40 more. The tests use shorter times instead of the
+  fake clock of T019.
+- The panel, the button and the menu were compared with the approved mockup on screenshots.
+- `archi.html` is 535,150 bytes, 18 KB more than before.
+- Drags stay within 50 ms: all within 45 (outer wall), 47 (partition), 42 (held at its limit), 33 (window) and 26 ms (door).
+- The panel sends people who don't use Claude Desktop to the README, which has nothing about assistants before T056.

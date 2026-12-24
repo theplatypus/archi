@@ -1,5 +1,9 @@
 // The way from Archi to the tools that an assistant has started on this computer. See contracts/bridge.md.
-import type { ByeReason, PageMessage, Request } from "../bridge/messages";
+import { type ByeReason, type PageMessage, type Request, fromTools, otherVersion, ports, readMessage, version } from "../bridge/messages";
+import { isProof, makeNonce, prove, readCode } from "../bridge/proof";
+
+/** Milliseconds between two looks at the ports. */
+const LOOK_EVERY = 1_000;
 
 /** What comes from the tools. Nothing here is allowed yet: assistant.ts decides. */
 export interface LinkEvents {
@@ -23,4 +27,112 @@ export interface Line {
 export interface Link {
   /** Looks for tools that know the code, until closed. */
   readonly look: (code: string, on: LinkEvents) => Line;
+}
+
+/** Knocks on every port of this computer that the tools may use, and enters where something answers. */
+export const browserLink: Link = {
+  look(shownCode, on) {
+    const code = readCode(shownCode) ?? "";
+    const stop = new AbortController();
+    /** The open connections, by port. */
+    const sockets = new Map<number, WebSocket>();
+    /** Ports that haven't answered yet. */
+    const knocking = new Set<number>();
+    let proved: WebSocket | undefined;
+    let isOver = false;
+
+    async function knock(port: number): Promise<void> {
+      if (sockets.has(port) || knocking.has(port)) return;
+      knocking.add(port);
+      try {
+        // Says nothing and learns nothing: only whether something listens. A failed WebSocket would make browsers wait longer each time.
+        await fetch(`http://127.0.0.1:${port}/`, { mode: "no-cors", cache: "no-store", credentials: "omit", signal: stop.signal });
+        if (!stop.signal.aborted) enter(port);
+      } catch {
+        // Nothing there.
+      } finally {
+        knocking.delete(port);
+      }
+    }
+
+    function enter(port: number): void {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}/`);
+      sockets.set(port, socket);
+      const nonce = makeNonce();
+      socket.addEventListener("open", () => say(socket, { type: "hello", version, nonce }));
+      // One message after the other, because checking a proof takes a moment.
+      let last = Promise.resolve();
+      socket.addEventListener("message", ({ data }: MessageEvent<unknown>) => {
+        const text = typeof data === "string" ? data : "";
+        last = last.then(() => (sockets.get(port) === socket ? hear(socket, port, nonce, text) : undefined));
+      });
+      socket.addEventListener("close", () => leave(socket, port));
+    }
+
+    async function hear(socket: WebSocket, port: number, pageNonce: string, text: string): Promise<void> {
+      if (socket === proved) {
+        const message = readMessage(fromTools, text);
+        if (message?.type === "request") on.request(message);
+        else leave(socket, port);
+        return;
+      }
+      const other = otherVersion(text);
+      if (other !== undefined) {
+        leave(socket, port);
+        on.otherVersion(other);
+        return;
+      }
+      const message = readMessage(fromTools, text);
+      if (message?.type !== "hello") return leave(socket, port);
+      const facts = { code, pageNonce, toolsNonce: message.nonce, port };
+      const isRight = await isProof(message.proof, { ...facts, role: "tools" });
+      const proof = isRight ? await prove({ ...facts, role: "page" }) : "";
+      // Closed, or other tools were faster.
+      if (stop.signal.aborted || sockets.get(port) !== socket) return;
+      if (!isRight) {
+        say(socket, { type: "bye", reason: "wrong-code" });
+        return leave(socket, port);
+      }
+      proved = socket;
+      stopLooking();
+      say(socket, { type: "proof", proof });
+      on.proved(message.name);
+    }
+
+    function leave(socket: WebSocket, port: number): void {
+      if (sockets.get(port) !== socket) return;
+      sockets.delete(port);
+      socket.close();
+      if (socket !== proved || isOver) return;
+      isOver = true;
+      on.gone();
+    }
+
+    /** Leaves everyone but the tools that have proved themselves. */
+    function stopLooking(): void {
+      clearInterval(timer);
+      stop.abort();
+      for (const [port, socket] of sockets) if (socket !== proved) leave(socket, port);
+    }
+
+    const lookAround = () => ports.forEach((port) => void knock(port));
+    const timer = setInterval(lookAround, LOOK_EVERY);
+    lookAround();
+
+    return {
+      send: (message) => {
+        if (proved && !isOver) say(proved, message);
+      },
+      close: (reason) => {
+        if (proved && !isOver) say(proved, { type: "bye", reason });
+        isOver = true;
+        stopLooking();
+        proved?.close();
+      },
+    };
+  },
+};
+
+function say(socket: WebSocket, message: PageMessage): void {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
 }

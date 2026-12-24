@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { type PageMessage, type ToolsMessage, fromPage, fromTools, largestMessage, otherVersion, ports, readMessage, version } from "../../src/bridge/messages";
+import { type PageMessage, type ToolsMessage, fromPage, fromTools, isOlder, largestMessage, otherVersion, ports, readMessage, version } from "../../src/bridge/messages";
 import { listCommands } from "../../src/core";
 import packageFile from "../../package.json";
 import agreed from "./agreed.json";
@@ -107,6 +107,13 @@ describe("versions", () => {
   });
 
   // Two versions that differ can't talk, so a silent change would break people who update only one side.
+  test("the older of two versions is found by its first different number", () => {
+    const [major = 0, minor = 0, patch = 0] = version.split(".").map(Number);
+    for (const older of [`${major}.${minor - 1}.99`]) expect(isOlder(older)).toBe(true);
+    for (const newer of [`${major}.${minor + 10}.0`, `${major + 1}.0.0`, `${major}.${minor}.${patch + 1}`]) expect(isOlder(newer)).toBe(false);
+    expect(isOlder(version)).toBe(false);
+  });
+
   test("the commands and messages are those agreed for this version", () => {
     const schemas = [fromPage, fromTools].map((schema) => z.toJSONSchema(schema, { io: "input" }));
     const fingerprint = createHash("sha256").update(JSON.stringify([listCommands(), schemas])).digest("hex");

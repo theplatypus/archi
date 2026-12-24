@@ -43,6 +43,7 @@ button {
 }
 
 button:focus-visible,
+summary:focus-visible,
 input:focus-visible {
   outline: 2px solid var(--guide);
   outline-offset: 2px;
@@ -171,6 +172,12 @@ input:focus-visible {
   background: var(--paper);
 }
 
+.menu .separator {
+  height: 1px;
+  margin: 6px 10px;
+  background: var(--line);
+}
+
 .menu kbd {
   color: var(--muted);
   font: inherit;
@@ -220,6 +227,29 @@ input:focus-visible {
   padding: 0 10px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.top-bar .assistant {
+  justify-content: flex-start;
+  width: 124px;
+}
+
+.top-bar .assistant .icon {
+  flex: none;
+}
+
+.top-bar .assistant span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-bar .assistant[data-state="asking"] {
+  color: var(--mark);
+}
+
+.top-bar .assistant[data-state="on"] {
+  color: var(--guide);
+  font-weight: 600;
 }
 
 /* Left rail and panel */
@@ -320,6 +350,75 @@ input:focus-visible {
 }
 
 .panel .sides {
+  margin: 0;
+}
+
+.panel p {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+
+.panel header + p {
+  margin-top: 0;
+}
+
+.panel .sentence {
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.panel .sentence b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .wide {
+  width: 100%;
+  height: 38px;
+  margin-top: 8px;
+}
+
+.panel .plain {
+  border: 1px solid var(--line);
+}
+
+.panel details {
+  margin-top: 14px;
+}
+
+.panel summary {
+  cursor: pointer;
+}
+
+.panel details p {
+  margin-top: 6px;
+}
+
+.panel .who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--guide);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.panel .who .icon {
+  flex: none;
+}
+
+.choice.permission {
+  display: block;
+}
+
+.choice.permission small {
+  display: block;
   margin: 0;
 }
 

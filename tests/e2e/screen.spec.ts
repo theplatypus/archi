@@ -114,6 +114,10 @@ test.describe("in the smallest window", () => {
     await room.button("Build").click();
     expect(await outOfReach(page)).toEqual([]);
     await room.button("Close").click();
+    await room.button("Connect an AI assistant to this plan").click();
+    await page.getByText("First time?").click();
+    expect(await outOfReach(page)).toEqual([]);
+    await room.button("Close").click();
     for (const [, x, y] of WALLS) {
       await room.click(x, y);
       expect(await outOfReach(page)).toEqual([]);
@@ -124,7 +128,7 @@ test.describe("in the smallest window", () => {
     }
     await page.keyboard.press("Escape");
     await page.locator(".project-name").click();
-    await expect(page.getByRole("menuitem")).toHaveCount(4);
+    await expect(page.getByRole("menuitem")).toHaveCount(5);
     expect(await page.locator(".menu").evaluate((menu) => menu.getBoundingClientRect().right <= innerWidth)).toBe(true);
     room.expectNoSurprise();
   });
@@ -283,6 +287,12 @@ test.describe("with the keyboard", () => {
     await expect(page.getByRole("menuitem", { name: "Open…" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.locator(".project-name")).toBeFocused();
+
+    await arrowTo(page, "Connect an AI assistant to this plan", "End");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible();
+    await expectNames(page);
+    await tabTo(page, "First time?");
     room.expectNoSurprise();
   });
 

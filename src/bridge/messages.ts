@@ -109,6 +109,13 @@ export function otherVersion(text: string): string | undefined {
   return given === version ? undefined : given;
 }
 
+/** Whether another version is older than this one, and is therefore the one to update. */
+export function isOlder(other: string): boolean {
+  const [theirs, ours] = [other, version].map((text) => text.split(".").map(Number));
+  const at = theirs?.findIndex((number, index) => number !== ours?.[index]) ?? -1;
+  return (theirs?.[at] ?? 0) < (ours?.[at] ?? 0);
+}
+
 function parse(text: string): unknown {
   try {
     return JSON.parse(text);
