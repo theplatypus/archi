@@ -77,7 +77,8 @@ test("an assistant that isn't approved learns nothing", async ({ page, start }) 
   const assistant = await start("Claude");
   const answer = assistant.ask("connect", { code: await archi.code() });
   await expect(archi.panel).toContainText("wants to connect");
-  expect((await assistant.ask("describe-plan")).text).toBe("The user hasn't answered yet. Ask them to click Connect in Archi.");
+  // The page asks its user while the tools still check its proof.
+  await expect.poll(async () => (await assistant.ask("describe-plan")).text).toBe("The user hasn't answered yet. Ask them to click Connect in Archi.");
   await archi.press("Refuse");
   expect(await answer).toEqual({ failed: true, text: expect.stringContaining("refused") });
   await expect(archi.panel).toHaveCount(0);
