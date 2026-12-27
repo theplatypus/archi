@@ -80,28 +80,28 @@ any trace.
 
 ### Tests
 
-- [ ] T019 [P] [US1] Write a pretend agent that speaks ACP in `tests/chat/pretend-agent.ts`: answers, calls Archi's tools, asks for permissions, hangs, crashes
-- [ ] T020 [P] [US3] Write tests in `tests/chat/door.test.ts` for "The door" and "Proof and pairing" in `contracts/chat.md`: websites, wrong proofs, other versions, a flood of questions, too many connections
-- [ ] T021 [P] [US3] Write tests in `tests/chat/limits.test.ts` for `contracts/agent.md`: only Archi's tools, every other permission refused, unknown features off, no keys in the environment, no start when the agent can't list its features
-- [ ] T022 [P] [US3] Write tests in `tests/chat/ending.test.ts`: nothing runs 5 seconds after closing, or after the page, the helper or the agent is ended by force
-- [ ] T023 [P] [US1] Write tests in `tests/chat/sign-in.test.ts` with a pretend OpenAI: state, identity, permission for the plan, renewal, sign-out, and the file that only the user can read
-- [ ] T024 [P] [US1] Write `tests/e2e/chat.spec.ts` for the scenarios of story 1, and `tests/e2e/chat-control.spec.ts` for those of story 3, with the built page and the built helper
+- [X] T019 [P] [US1] Write a pretend agent that speaks ACP in `tests/chat/pretend-agent.ts`: answers, calls Archi's tools, asks for permissions, hangs, crashes
+- [X] T020 [P] [US3] Write tests in `tests/chat/door.test.ts` for "The door" and "Proof and pairing" in `contracts/chat.md`: websites, wrong proofs, other versions, a flood of questions, too many connections
+- [X] T021 [P] [US3] Write tests in `tests/chat/limits.test.ts`, `conversation.test.ts` and `codex.test.ts` for `contracts/agent.md`: only Archi's tools, every other permission refused, unknown features off, no keys in the environment, no start when the agent can't list its features
+- [X] T022 [P] [US3] Write tests in `tests/chat/ending.test.ts`: nothing runs 5 seconds after closing, or after the page, the helper or the agent is ended by force
+- [X] T023 [P] [US1] Write tests in `tests/chat/sign-in.test.ts` with a pretend OpenAI: state, identity, permission for the plan, renewal, sign-out, and the file that only the user can read
+- [X] T024 [P] [US1] Write `tests/e2e/chat.spec.ts` for the scenarios of story 1, and `tests/e2e/chat-control.spec.ts` for those of story 3, with the built page and the built helper
 
 ### Implementation
 
-- [ ] T025 [US3] Open the helper's door and pair in `src/chat/door.ts`, keeping `Pairing` as in `data-model.md`, and ask in a window of the system
-- [ ] T026 [US3] End an agent and all that it started in `src/chat/processes.ts`
-- [ ] T027 [US1] Let the helper use `src/mcp/door.ts` and `src/mcp/tools.ts`, without `connect`, and pass requests on in `src/chat/tools.ts`
-- [ ] T028 [US1] Speak ACP and refuse what isn't Archi's in `src/chat/acp.ts`
-- [ ] T029 [US3] Find, limit and start Codex in `src/chat/agents/codex.ts`, with a settings folder of its own whose `config.toml` is written before the first start
-- [ ] T030 [US1] Sign in with ChatGPT, keep, renew and delete the pass in `src/chat/agents/chatgpt-sign-in.ts`, as in "Pass of the agent's service" in `data-model.md`
-- [ ] T031 [US1] Try early, with throwaway code, that a conversation goes on after the pass is renewed and Codex started again. Record it in `specs/004-assistant-chat/research.md` section 1
-- [ ] T032 [US1] Join page, agent and plan in `src/chat/conversation.ts` and `src/chat/main.ts`, one helper at a time, ending by itself
-- [ ] T033 [US1] Build `dist/archi-chat.mjs` with `vite.chat.config.ts`, and forbid imports between `src/chat` and `src/editor` or `src/ui` in `.oxlintrc.json`
-- [ ] T034 [US1] Reach the helper from the page in `src/editor/chat-link.ts`: knock, open the link, wait 10 seconds, pair, prove
-- [ ] T035 [US1] Show the conversation, writing and Stop in `src/ui/chat/ChatPanel.tsx`, `Log.tsx` and `Writing.tsx`
-- [ ] T036 [US3] Show the pairing and the approval in `src/ui/chat/Approval.tsx`
-- [ ] T037 [US3] Write the 20 attempts of SC-006 in `scripts/probe.ts`
+- [X] T025 [US3] Open the helper's door and pair in `src/chat/door.ts`, keeping `Pairing` as in `data-model.md`, and ask in a window of the system
+- [X] T026 [US3] End an agent and all that it started in `src/chat/processes.ts`
+- [X] T027 [US1] Let the helper use `src/mcp/door.ts` and `src/mcp/tools.ts`, without `connect`, and pass requests on in `src/chat/tools.ts`
+- [X] T028 [US1] Speak ACP and refuse what isn't Archi's in `src/chat/acp.ts`
+- [X] T029 [US3] Find, limit and start Codex in `src/chat/agents/codex.ts`, with a settings folder of its own whose `config.toml` is written before the first start
+- [X] T030 [US1] Sign in with ChatGPT, keep, renew and delete the pass in `src/chat/agents/chatgpt-sign-in.ts`, as in "Pass of the agent's service" in `data-model.md`
+- [X] T031 [US1] Try early, with throwaway code, that a conversation goes on after the pass is renewed and Codex started again. Record it in `specs/004-assistant-chat/research.md` section 1
+- [X] T032 [US1] Join page, agent and plan in `src/chat/conversation.ts` and `src/chat/main.ts`, one helper at a time, ending by itself
+- [X] T033 [US1] Build `dist/archi-chat.mjs` with `vite.chat.config.ts`, and forbid imports between `src/chat` and `src/editor` or `src/ui` in `.oxlintrc.json`
+- [X] T034 [US1] Reach the helper from the page in `src/editor/chat-link.ts`: knock, open the link, wait 10 seconds, pair, prove
+- [X] T035 [US1] Show the conversation, writing and Stop in `src/ui/chat/ChatPanel.tsx`, `Log.tsx` and `Writing.tsx`
+- [X] T036 [US3] Show the pairing and the approval in `src/ui/chat/Approval.tsx`
+- [X] T037 [US3] Write the 20 attempts of SC-006 in `scripts/probe.ts`
 - [ ] T038 (project owner) Use the chat with Codex, and note what happens in `specs/004-assistant-chat/validation.md`
 
 **Checkpoint**: 🛑 The owner has tried it.
@@ -143,7 +143,7 @@ any trace.
 - [ ] T047 [P] [US6] Write `tests/e2e/chat-files.spec.ts` for the scenarios of story 6: picked, dropped, pasted, removed, refused, given back
 - [ ] T048 [US6] Show and add files in `src/ui/chat/Writing.tsx` and `Log.tsx`, and ignore a file dropped anywhere else in `src/ui/App.tsx`
 - [ ] T049 [US6] Draw pictures again, smaller and without their hidden data, in `src/editor/chat-files.ts` (`File.data` in `data-model.md`)
-- [ ] T050 [US6] Pass files to the agent as content, never as a place, in `src/chat/acp.ts`
+- [ ] T050 [US6] Pass files to the agent as content, never as a place, in `src/chat/acp.ts`, and add orders in a picture and in a file to `scripts/probe.ts`
 - [ ] T051 (project owner) Try ten photos of hand-drawn plans (SC-011), and note the results in `specs/004-assistant-chat/validation.md`
 
 ---

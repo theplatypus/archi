@@ -30,13 +30,14 @@ npm install
 npm run build
 ```
 
-This makes three files in the `dist` folder:
+This makes four files in the `dist` folder:
 
 | File | Is |
 | --- | --- |
 | `archi.html` | Archi. Double-click it |
 | `archi.mcpb` | Archi's tools for Claude Desktop |
 | `archi-mcp.mjs` | The same tools for ChatGPT and other assistants |
+| `archi-chat.mjs` | Lets the chat in Archi talk to Codex. Not finished: it can't be installed yet |
 
 In Chrome and Edge, saving updates the same file. Other browsers, such as
 Safari, download a new copy each time.

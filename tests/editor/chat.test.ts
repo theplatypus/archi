@@ -93,6 +93,38 @@ describe("starting", () => {
     expect(now().state).toBe("starting");
   });
 
+  test("the Assistant panel can be looked at and closed meanwhile", () => {
+    const { editor, chat, now, plan } = start();
+    chat.open();
+    editor.toggleAssistant();
+    editor.toggleAssistant();
+    expect(now().state).toBe("starting");
+    plan.last.on.proved("Codex");
+    editor.toggleAssistant();
+    editor.toggleAssistant();
+    expect(now().state).toBe("asking");
+  });
+
+  test("the user doesn't agree in the window of the helper", () => {
+    const { chat, now, notes, helper } = start();
+    chat.open();
+    helper.last.on.pairing("K7QF");
+    helper.last.on.refused();
+    expect(now()).not.toHaveProperty("sign");
+    expect(now().state).toBe("ended");
+    expect(notes()).toEqual(["Archi Chat didn’t let this page in. Nobody saw your plan. You can start again in half a minute."]);
+  });
+
+  test("signing in again in the middle of a chat gives the request back, and the chat goes on", () => {
+    const { say, now, helper } = talking();
+    say("Add a bathroom");
+    helper.last.on.missing("sign-in");
+    expect(now()).toMatchObject({ state: "missing", missing: "sign-in", draft: { text: "Add a bathroom" } });
+    helper.last.on.said(ready);
+    expect(now().state).toBe("ready");
+    expect(now()).not.toHaveProperty("missing");
+  });
+
   test("opening twice starts once", () => {
     const { chat, helper } = start();
     chat.open();
@@ -253,6 +285,18 @@ describe("stopping and failing", () => {
     finish(outcome);
     expect(now()).toMatchObject({ state: "ready", draft: { text: "One\nTwo", files: [picture, list] } });
     expect(notes()[0]).toMatch(note);
+  });
+
+  test("an agent whose connection to the plan breaks has stopped, and nobody has refused or disconnected it", () => {
+    const working = talking();
+    working.say("One");
+    working.plan.last.on.gone();
+    expect(working.now()).toMatchObject({ state: "ended", draft: { text: "One" } });
+    const asking = start();
+    asking.chat.open();
+    asking.plan.last.on.proved("Codex");
+    asking.plan.last.on.gone();
+    for (const { notes } of [working, asking]) expect(notes()).toEqual(["Codex has stopped. Your plan is safe, with everything it had done."]);
   });
 
   test("too many files after giving back are told, and nothing is lost", () => {

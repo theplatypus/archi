@@ -12,7 +12,7 @@ Chat in the page ──WebSocket on 127.0.0.1──▶ Archi Chat ──ACP─�
 ## Starting the helper
 
 1. Only after the user has chosen "Here, next to my plan" (FR-023), the page knocks on the ports 47120 to 47124.
-2. When nothing answers, it opens `archi-chat:start`, and knocks every half second.
+2. When nothing answers, or only programs that turn out not to be the helper, it opens `archi-chat:start`, and knocks every half second.
 3. After 10 seconds without an answer, the chat says that the helper is missing.
 
 The link has no other form and no parameters. Anything else in it is ignored, because any website can open it.

@@ -5,6 +5,7 @@ import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import type { News } from "./changes";
 import { Chat, type ChatLink, type Conversation } from "./chat";
+import { browserChatLink } from "./chat-link";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
 import { type Link, browserLink } from "./link";
@@ -101,13 +102,6 @@ export const hasUnsavedChanges = ({ plan, saved }: EditorState): boolean => !sam
 
 export const projectName = ({ file }: EditorState): string => file?.name.replace(/\.archi$/i, "") ?? "Untitled";
 
-/** Until chat-link.ts is there, nothing on screen opens the chat. */
-const noChat: ChatLink = {
-  open: () => {
-    throw new Error("The chat isn't built yet");
-  },
-};
-
 export class Editor {
   #session: Session;
   #stopFollowing: () => void;
@@ -122,10 +116,10 @@ export class Editor {
   #state: EditorState;
   readonly #listeners = new Set<() => void>();
 
-  constructor(session: Session = new Session(), size: Size = { width: 1_280, height: 800 }, files: Files = browserFiles, link: Link = browserLink, chatLink: ChatLink = noChat) {
+  constructor(session: Session = new Session(), size: Size = { width: 1_280, height: 800 }, files: Files = browserFiles, link: Link = browserLink, chatLink: ChatLink = browserChatLink) {
     this.#session = session;
     this.#files = files;
-    this.assistant = new Assistant(this, link, (connection) => this.#showConnection(connection));
+    this.assistant = new Assistant(this, link, (connection, hasLeft) => this.#showConnection(connection, hasLeft));
     this.chat = new Chat(this.assistant, chatLink, (chat) => this.#set({ chat }));
     const { plan } = session;
     this.#state = {
@@ -648,10 +642,10 @@ export class Editor {
   }
 
   /** The panel has nothing left to show when an attempt or a connection ends. */
-  #showConnection(assistant: Connection): void {
+  #showConnection(assistant: Connection, hasLeft: boolean): void {
     const isOver = assistant.state === "off" && this.#state.panel === "assistant";
     this.#set({ assistant, ...(isOver && { panel: undefined }) });
-    this.chat.follow(assistant);
+    this.chat.follow(assistant, hasLeft);
   }
 
   #set(change: Partial<EditorState>): void {
@@ -661,8 +655,9 @@ export class Editor {
     // The settings are those of an opening or of a single wall.
     const hasSettings = next.opening !== undefined || next.selection.length === 1;
     this.#state = next.panel === "settings" && !hasSettings ? { ...next, panel: undefined } : next;
-    // An attempt to connect ends with its panel. The assistant then calls this again.
-    if (was === "assistant" && this.#state.panel !== was) this.assistant.closePanel();
+    // An attempt to connect ends with its panel, unless it is that of the chat. The assistant then calls this again.
+    const isOfChat = this.#state.chat.state !== "closed" && this.#state.chat.state !== "ended";
+    if (!isOfChat && was === "assistant" && this.#state.panel !== was) this.assistant.closePanel();
     for (const listener of this.#listeners) listener();
   }
 }

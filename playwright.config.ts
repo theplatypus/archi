@@ -15,11 +15,11 @@ export default defineConfig({
     { command: "npx vite --port 4180 --strictPort --bypass-lock", url: "http://localhost:4180/tests/e2e/speed.html" },
   ],
   projects: [
-    { name: "chrome", testIgnore: ["speed.spec.ts", "assistant*.spec.ts"], use: { channel: "chrome" } },
-    { name: "edge", testIgnore: ["speed.spec.ts", "assistant*.spec.ts"], use: { channel: "msedge" } },
+    { name: "chrome", testIgnore: ["speed.spec.ts", "{assistant,chat}*.spec.ts"], use: { channel: "chrome" } },
+    { name: "edge", testIgnore: ["speed.spec.ts", "{assistant,chat}*.spec.ts"], use: { channel: "msedge" } },
     // One browser after the other, because pages find the tools of all of them.
-    { name: "assistant-chrome", testMatch: "assistant*.spec.ts", workers: 1, use: { channel: "chrome" } },
-    { name: "assistant-edge", testMatch: "assistant*.spec.ts", dependencies: ["assistant-chrome"], workers: 1, use: { channel: "msedge" } },
+    { name: "assistant-chrome", testMatch: "{assistant,chat}*.spec.ts", workers: 1, use: { channel: "chrome" } },
+    { name: "assistant-edge", testMatch: "{assistant,chat}*.spec.ts", dependencies: ["assistant-chrome"], workers: 1, use: { channel: "msedge" } },
     // Alone and one at a time, so that other tests don't slow it down.
     { name: "speed", testMatch: "speed.spec.ts", dependencies: ["chrome", "edge", "assistant-edge"], workers: 1, use: { channel: "chrome" } },
     // Browsers without file access download a copy instead. Needs `npx playwright install webkit`.

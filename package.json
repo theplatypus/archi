@@ -9,9 +9,10 @@
   },
   "scripts": {
     "dev": "vite --open",
-    "build": "vite build && vite build --config vite.tools.config.ts && node scripts/pack-tools.ts",
+    "build": "vite build && vite build --config vite.tools.config.ts && vite build --config vite.chat.config.ts && node scripts/pack-tools.ts",
     "check": "tsc -p tsconfig.json && tsc -p src/core/tsconfig.json && oxlint --type-aware --deny-warnings",
     "test": "vitest run",
+    "probe": "vite build --config vite.chat.config.ts --ssr scripts/probe.ts --outDir node_modules/.cache/archi-probe --logLevel error && node node_modules/.cache/archi-probe/archi-chat.mjs",
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {

@@ -1,0 +1,150 @@
+// User story 1 of the chat: ask next to the plan.
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { expect } from "@playwright/test";
+import { openChat, test } from "./chat";
+import { pretendChat } from "./pretend-chat";
+
+// One after the other: every page finds the same helper.
+test.describe.configure({ mode: "default" });
+
+test("a request in the chat changes the plan, and one undo takes it back", async ({ page, helper }) => {
+  helper();
+  const { start, chat, press, say, field, button, errors } = await openChat(page);
+  await start();
+  await expect(chat).toContainText("Codex will send the whole plan, and the files you add, to its AI service. What may it do?");
+  await press("Look and change");
+  await expect(field).toBeFocused();
+  await expect(button).toHaveText("Codex");
+  await say("Add a bathroom");
+  await expect(chat.locator(".mine")).toHaveText("Add a bathroom");
+  await expect(chat.locator(".did")).toHaveText(["Look at the plan", "Add a bathroom"]);
+  await expect(chat.locator(".did.done")).toHaveCount(2);
+  await expect(chat).toContainText("There is a bathroom now, 3 by 2 metres.");
+  await expect(page.locator(".room").filter({ hasText: "Bathroom" })).toContainText("5.8 m²");
+  await expect(field).toHaveValue("");
+  const undo = page.getByRole("button", { name: /^Undo/ });
+  await undo.click();
+  await expect(page.locator(".room").filter({ hasText: "Bathroom" })).toHaveCount(0);
+  await expect(undo).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test("the first time, the chat shows the sign that the helper asks about, and never again", async ({ page, helper }) => {
+  const { folder } = helper();
+  const { start, chat, press } = await openChat(page);
+  await start();
+  await press("Look only");
+  await press("Close the chat");
+  await expect(chat).toHaveCount(0);
+  const sign = readFileSync(`${folder}/sign`, "utf8");
+  expect(sign).toMatch(/^[2-9A-HJ-NP-Z]{4}$/);
+  rmSync(`${folder}/sign`);
+  await start();
+  await expect(chat).toContainText("What may it do?");
+  expect(existsSync(`${folder}/sign`)).toBe(false);
+});
+
+test("what is written before Codex is ready is sent by itself", async ({ page, helper }) => {
+  helper();
+  const { start, chat, say, press } = await openChat(page);
+  await start();
+  await say("Add a bathroom");
+  await expect(chat).toContainText("Sent as soon as Codex is ready");
+  await press("Look and change");
+  await expect(chat).toContainText("There is a bathroom now");
+});
+
+test("the plan gets narrower, stays fitted, and gets its place back", async ({ page, helper }) => {
+  helper();
+  const { start, chat, press, button } = await openChat(page);
+  const canvas = page.locator(".canvas");
+  const before = await canvas.boundingBox();
+  await start();
+  const [plan, panel] = [await canvas.boundingBox(), await chat.boundingBox()];
+  expect(panel).toEqual({ x: 920, y: 0, width: 360, height: 800 });
+  expect(plan).toEqual({ x: 0, y: 0, width: 920, height: 800 });
+  // Everything on the plan is beside the chat.
+  for (const part of await page.locator(".workspace .card, .wall").all()) {
+    const box = await part.boundingBox();
+    if (box) expect(box.x + box.width).toBeLessThanOrEqual(920);
+  }
+  await press("Close the chat");
+  expect(await canvas.boundingBox()).toEqual(before);
+  await expect(button).toBeFocused();
+});
+
+test("without the helper, the chat says what is missing after a while, and can try again", async ({ page, helper }) => {
+  const { start, chat, press, field, errors } = await openChat(page);
+  // Something unsaved: opening the link of the helper must not ask about it.
+  await page.getByRole("button", { name: "Build", exact: true }).click();
+  await page.getByRole("button", { name: "L-shape" }).click();
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.type());
+    void dialog.accept();
+  });
+  await start();
+  await expect(chat).toContainText("Starting Codex…");
+  await expect(chat).toContainText("Archi Chat isn’t on this computer yet", { timeout: 15_000 });
+  await expect(field).toHaveCount(0);
+  helper();
+  await press("Try again");
+  await expect(chat).toContainText("What may it do?");
+  expect([asked, errors]).toEqual([[], []]);
+  await expect(page.locator(".unsaved[role]")).toBeVisible();
+});
+
+test("another program on a port of the helper doesn't keep it from starting", async ({ page, helper }) => {
+  const close = await pretendChat((stranger) => stranger.beStranger());
+  try {
+    const { start, chat } = await openChat(page);
+    const opened = page.waitForRequest("archi-chat:start").then(
+      () => true,
+      () => false,
+    );
+    await start();
+    expect(await Promise.race([opened, page.waitForTimeout(3_000).then(() => "nothing")])).toBe(true);
+    helper();
+    await expect(chat).toContainText("What may it do?");
+  } finally {
+    close();
+  }
+});
+
+test("the user signs in once, and the chat goes on by itself", async ({ page, helper }) => {
+  helper().set("missing", "sign-in");
+  const { start, chat, press } = await openChat(page);
+  await start();
+  await expect(chat).toContainText("Archi never sees your password.");
+  await press("Sign in");
+  await expect(chat).toContainText("What may it do?");
+});
+
+test("a request that couldn't be answered is back in the field, with the reason", async ({ page, helper }) => {
+  helper();
+  const { talk, say, chat, field } = await openChat(page);
+  await talk();
+  for (const [request, reason] of [
+    ["Reach the limit", "Codex has reached the limit of your plan, and can answer again on 1 January at"],
+    ["Lose the connection", "Codex can't be reached."],
+    ["Fail", "Codex couldn't answer."],
+  ] as const) {
+    await say(request);
+    await expect(chat.locator(".note").last()).toContainText(reason);
+    await expect(field).toHaveValue(request);
+  }
+});
+
+test("when Codex stops by itself the plan stays, and a new chat starts empty", async ({ page, helper }) => {
+  helper();
+  const { talk, say, chat, press } = await openChat(page);
+  await talk();
+  await say("Add a bathroom");
+  await expect(chat).toContainText("There is a bathroom now");
+  await say("Crash");
+  await expect(chat).toContainText("Codex has stopped. Your plan is safe, with everything it had done.");
+  await expect(page.locator(".room").filter({ hasText: "Bathroom" })).toBeVisible();
+  await press("Start a new chat");
+  await expect(chat.locator(".mine")).toHaveCount(0);
+  await expect(chat).toContainText("What may it do?");
+});

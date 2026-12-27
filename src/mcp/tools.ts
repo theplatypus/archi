@@ -4,11 +4,16 @@ import { z } from "zod";
 import { version } from "../bridge/messages";
 import { type Capability, type CommandInfo, listCommands } from "../core";
 import type { Door, Reply } from "./door";
-import { CHANGE, CHANGING, CONNECT, INSTRUCTIONS, NO_PORT, NO_VERSION, READING, type Sent, TRY, UNDO, VERSION, aboutConnecting, whyNot } from "./wording";
+import { CHANGE, CHANGING, CHAT_INSTRUCTIONS, CHAT_IS_OVER, CONNECT, INSTRUCTIONS, NO_PORT, NO_VERSION, READING, type Sent, TRY, UNDO, VERSION, aboutConnecting, whyNot } from "./wording";
 
-/** Without a door, every port was taken. The assistant is then told, rather than finding no tools. */
-export function createServer(door: Door | undefined, commands: readonly CommandInfo[] = listCommands()): McpServer {
-  const server = new McpServer({ name: "archi", title: "Archi", version }, { instructions: INSTRUCTIONS });
+/** The way to the plan. The chat's helper connects by itself, so its tools can't. */
+type Way = Pick<Door, "ask"> & Partial<Pick<Door, "connect">>;
+
+/** Without a way, every port was taken. The assistant is then told, rather than finding no tools. */
+export function createServer(door: Way | undefined, commands: readonly CommandInfo[] = listCommands()): McpServer {
+  const isChat = door !== undefined && door.connect === undefined;
+  const server = new McpServer({ name: "archi", title: "Archi", version }, { instructions: isChat ? CHAT_INSTRUCTIONS : INSTRUCTIONS });
+  const answer = (reply: Reply, sent?: Sent) => (isChat && reply.status === "not-connected" ? failure(CHAT_IS_OVER) : answerFor(reply, sent));
 
   /** How the assistant calls itself. The newer protocol says it with each request. */
   const nameOf = (context: ServerContext): string => {
@@ -18,20 +23,22 @@ export function createServer(door: Door | undefined, commands: readonly CommandI
     return client?.title ?? client?.name ?? "";
   };
 
-  server.registerTool(
-    "connect",
-    {
-      title: CONNECT.title,
-      description: CONNECT.description,
-      inputSchema: z.strictObject({ code: z.string().max(200).describe(CONNECT.code) }),
-      annotations: { readOnlyHint: true, openWorldHint: false },
-    },
-    async ({ code }, context) => {
-      if (!door) return failure(NO_PORT);
-      const { text, failed } = aboutConnecting(await door.connect(code, nameOf(context)));
-      return failed ? failure(text) : success(text);
-    },
-  );
+  if (!isChat) {
+    server.registerTool(
+      "connect",
+      {
+        title: CONNECT.title,
+        description: CONNECT.description,
+        inputSchema: z.strictObject({ code: z.string().max(200).describe(CONNECT.code) }),
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      async ({ code }, context) => {
+        if (!door?.connect) return failure(NO_PORT);
+        const { text, failed } = aboutConnecting(await door.connect(code, nameOf(context)));
+        return failed ? failure(text) : success(text);
+      },
+    );
+  }
 
   for (const { name, title, description, capability, inputSchema } of commands) {
     if (capability === "read") {
@@ -123,7 +130,7 @@ function withVersion(schema: object) {
   );
 }
 
-function answer(reply: Reply, sent?: Sent): CallToolResult {
+function answerFor(reply: Reply, sent?: Sent): CallToolResult {
   switch (reply.status) {
     case "read": {
       const { project, version: seen, selected, mayChange, plan } = reply;

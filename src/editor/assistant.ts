@@ -23,7 +23,7 @@ const WAITS_FOR = 10_000;
 export class Assistant {
   readonly #editor: Editor;
   readonly #link: Link;
-  readonly #tell: (connection: Connection) => void;
+  readonly #tell: (connection: Connection, hasLeft: boolean) => void;
   #connection: Connection = { state: "off" };
   #line: Line | undefined;
   /** Counts the attempts, so that nothing from an earlier one is heard. */
@@ -34,8 +34,8 @@ export class Assistant {
   /** The walls and openings that each of its steps has removed, and those that it created. */
   readonly #touched = new WeakMap<Step, readonly string[]>();
 
-  /** `tell` is called after every change of the connection. */
-  constructor(editor: Editor, link: Link, tell: (connection: Connection) => void) {
+  /** `tell` is called after every change of the connection. `hasLeft` when the assistant ended it, and not the user. */
+  constructor(editor: Editor, link: Link, tell: (connection: Connection, hasLeft: boolean) => void) {
     this.#editor = editor;
     this.#link = link;
     this.#tell = tell;
@@ -112,12 +112,12 @@ export class Assistant {
     this.#stopWatching?.();
     if (reason) this.#line?.close(reason);
     this.#line = undefined;
-    this.#become({ state: "off" });
+    this.#become({ state: "off" }, reason === undefined);
   }
 
-  #become(connection: Connection): void {
+  #become(connection: Connection, hasLeft = false): void {
     this.#connection = connection;
-    this.#tell(connection);
+    this.#tell(connection, hasLeft);
   }
 
   /** Before approval, nothing is answered. */

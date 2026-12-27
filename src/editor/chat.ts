@@ -12,7 +12,7 @@ export type Item =
   /** What Archi says. */
   | { readonly kind: "note"; readonly text: string };
 
-export type Missing = "helper" | "agent" | "agent-old" | "sign-in" | "other-version";
+export type Missing = "helper" | "agent" | "agent-old" | "sign-in" | "other-version" | "blocked";
 
 export interface Draft extends Prompt {
   /** Why the last file wasn't added, or the message wasn't sent. */
@@ -38,6 +38,8 @@ export interface ChatEvents {
   readonly pairing: (sign: string | undefined) => void;
   readonly missing: (what: Missing) => void;
   readonly said: (message: Extract<HelperMessage, { type: "ready" | "text" | "action" | "done" }>) => void;
+  /** The user hasn't agreed in the window of the helper. */
+  readonly refused: () => void;
   /** The agent or the helper is gone. */
   readonly ended: () => void;
 }
@@ -134,9 +136,10 @@ export class Chat {
   }
 
   /** The connection to the plan has changed. */
-  follow(connection: Connection): void {
+  follow(connection: Connection, hasLeft: boolean): void {
     if (!this.#line) return;
-    if (connection.state === "off") return this.#end();
+    // The agent may be missed here before its helper can say that it has stopped.
+    if (connection.state === "off") return hasLeft ? this.#stopped() : this.#end();
     if (connection.state === "asking") this.#change({ state: "asking", agent: connection.name });
     else if (connection.state === "on" && this.#now.state === "asking") {
       this.#change({ state: this.#isReady ? "ready" : "starting" });
@@ -165,13 +168,17 @@ export class Chat {
       }),
       missing: current((what) => this.#miss(what)),
       said: current((message) => this.#hear(message)),
-      ended: current(() => this.#end(`${this.#name} has stopped. Your plan is safe, with everything it had done.`)),
+      refused: current(() => this.#end("Archi Chat didn’t let this page in. Nobody saw your plan. You can start again in half a minute.")),
+      ended: current(() => this.#stopped()),
     });
   }
 
   #miss(missing: Missing): void {
     // The helper goes on after the user has signed in. Everything else starts again.
     if (missing !== "sign-in") this.#leave();
+    // Also in the middle of a chat, when the service doesn't accept the user any more.
+    this.#isReady = false;
+    if (this.#sent) this.#giveBack();
     const { sign: _, ...rest } = this.#now;
     this.#become({ ...rest, state: "missing", missing });
   }
@@ -250,6 +257,10 @@ export class Chat {
   }
 
   /** The conversation stays on screen. */
+  #stopped(): void {
+    this.#end(`${this.#name} has stopped. Your plan is safe, with everything it had done.`);
+  }
+
   #end(note?: string): void {
     const wasAsking = this.#now.state === "asking";
     this.#leave();

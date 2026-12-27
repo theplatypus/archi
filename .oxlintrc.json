@@ -12,6 +12,7 @@
           {
             "patterns": [
               { "group": ["**/mcp/**"], "message": "The page doesn't know the tools. They share src/bridge." },
+              { "group": ["**/src/chat/**", "../chat/**", "../../chat/**"], "message": "The page doesn't know the chat's helper. They share src/bridge." },
               { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
             ]
           }
@@ -27,7 +28,7 @@
             "paths": ["react", "react-dom", "radix-ui"],
             "patterns": [
               {
-                "group": ["**/editor/**", "**/ui/**", "**/bridge/**", "**/mcp/**"],
+                "group": ["**/editor/**", "**/ui/**", "**/bridge/**", "**/mcp/**", "**/chat/**"],
                 "message": "The core doesn't know the editor, the screen or the tools."
               }
             ]
@@ -44,6 +45,22 @@
             "paths": ["react", "react-dom", "radix-ui"],
             "patterns": [
               { "group": ["**/editor/**", "**/ui/**"], "message": "The tools don't know the page. They share src/bridge." },
+              { "group": ["**/chat/**"], "message": "The chat's helper uses the tools, not the other way round." },
+              { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/chat/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": ["react", "react-dom", "radix-ui"],
+            "patterns": [
+              { "group": ["**/editor/**", "**/ui/**"], "message": "The chat's helper doesn't know the page. They share src/bridge." },
               { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
             ]
           }
@@ -60,7 +77,7 @@
             "patterns": [
               { "group": ["node:*", "@modelcontextprotocol/*"], "message": "The bridge runs in the browser too." },
               {
-                "group": ["**/core/**", "**/editor/**", "**/ui/**", "**/mcp/**"],
+                "group": ["**/core/**", "**/editor/**", "**/ui/**", "**/mcp/**", "**/chat/**"],
                 "message": "The bridge knows nothing else of Archi."
               }
             ]

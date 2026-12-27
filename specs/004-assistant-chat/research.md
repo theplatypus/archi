@@ -27,13 +27,16 @@ There are two ways for Codex to use the plan of the user:
 - Archi registers itself during the first sign-in: no form, no key and no review. The owner signed in on OpenAI's page, and the identity could be checked.
 - Codex 0.175 answered in 5 seconds with this pass alone. With a false one it refused, and didn't fall back on the user's own sign-in.
 - "Draw a bathroom of 2 by 3 metres, with a door of 80 cm" was right in the plan after 22 seconds.
-- Codex had Archi's 20 tools and no other. It had no way to run a command, write a file or open a website.
+- Asked for its tools, Codex named Archi's 20 and no other. That was only what the model said. What was measured later is in section 4.
 - The pass lasts an hour. Renewing it worked, and gives a new renewal key each time, so only one program may renew it. Codex then has to be started again.
 - Signing out worked, and the old key was refused afterwards.
 - In an empty settings folder, Codex downloads over 100 MB of plugins, even when they are switched off at the start. A `config.toml` that switches them off, written there before the first
   start, prevents it: 3 MB in all. The helper has to write that file.
 
-Not tried: going on with the same conversation after a renewal, an account without a paid plan, and reaching the plan's limit.
+**Tried later**, with the finished helper and an AI service played by the test: after a renewal, Codex is started again with the new pass and goes on
+with the same conversation. It still has to be seen with the real service.
+
+Not tried: an account without a paid plan, and reaching the plan's limit.
 
 **Not said by the pages that were read**: whether a new free app may use A, whether an app under B has to be open source, and whether some
 countries or plans are left out. B is described as a preview. Archi will be open source, which fits B. A paid online version may follow: it would use an AI
@@ -101,6 +104,15 @@ message when none works is "Install the ChatGPT app, or update it". On Windows t
 the next update. There is no documented mode that isolates Codex completely.
 
 **Tried** in the prototype: asked for its tools, Codex named only Archi's. Asked to run a command, create a file and open a page, it had nothing to do so.
+
+**Measured** with Codex 0.175 and a pretend AI service, which sees what Codex really offers to the model:
+
+- Switching off every feature isn't enough. Patches, other agents and more come with the model, from the list of models that Codex has inside. The helper gives Codex a copy of that
+  list without them.
+- Current models call every tool from a script (`exec`). It can't be switched off, but it has no files, no programs and no network.
+- With both, only Archi's tools are left, and three that read what they offer. A patch, a command, a request to a website and a file were all refused. `tests/chat/codex.test.ts`
+  repeats this when Codex is there.
+- Not known yet: whether the real service accepts requests with the changed list (T038).
 
 **Left open**: read-only mode alone lets a command read files, so barrier 1 has to hold. What an organisation forces on Codex can't be switched off.
 `npm run probe` repeats the 20 attempts of SC-006 with each new version of Codex.

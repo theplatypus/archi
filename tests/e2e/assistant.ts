@@ -32,6 +32,8 @@ export async function openArchi(page: Page, address = pathToFileURL(resolve(fold
   /** Opens the panel and gives the code, as the user passes it on. */
   const code = async () => {
     if ((await panel.count()) === 0) await button.click();
+    const elsewhere = panel.getByRole("button", { name: "In my assistant’s app" });
+    if ((await elsewhere.count()) > 0) await elsewhere.click();
     const [, given] = /^Connect to Archi with the code (\S+)$/.exec(await panel.locator(".sentence").innerText()) ?? [];
     if (!given) throw new Error("No code is shown");
     return given;

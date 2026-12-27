@@ -16,14 +16,23 @@ export const PERMISSION_ICONS: Record<Permission, IconName> = { change: "pencil"
 /** Milliseconds during which the button says that the sentence is copied. */
 const COPIED_FOR = 2_000;
 
-export function AssistantPanel({ startChat }: { startChat?: () => void }) {
+export function AssistantPanel({ startChat }: { startChat: () => void }) {
   const editor = useEditor();
+  const chat = useEditorState((state) => state.chat.state);
   const isOpen = useEditorState((state) => state.panel === "assistant");
   const connection = useEditorState((state) => state.assistant);
   if (!isOpen || connection.state === "off") return null;
+  const isWaiting = chat === "missing" || chat === "asking";
+  if (chat === "starting" || isWaiting) {
+    return (
+      <Panel title="Assistant" onClose={() => editor.toggleAssistant()}>
+        <p>The chat is {isWaiting ? "waiting for you" : "starting"}, on the right.</p>
+      </Panel>
+    );
+  }
   return (
     <Panel title="Assistant" onClose={() => editor.toggleAssistant()}>
-      {connection.state === "code" && (startChat ? <Ways key={connection.code} startChat={startChat} code={connection} /> : <Code key={connection.code} {...connection} />)}
+      {connection.state === "code" && <Ways key={connection.code} startChat={startChat} code={connection} />}
       {connection.state === "asking" && <Asking {...connection} />}
       {connection.state === "on" && <On {...connection} />}
     </Panel>
@@ -36,11 +45,12 @@ function Ways({ startChat, code }: { startChat: () => void; code: Extract<Connec
   if (isElsewhere) {
     return (
       <>
-        <Code {...code} />
-        <p>Paste it there, then come back here and click Connect.</p>
-        <button type="button" className="tool plain wide" onClick={() => setElsewhere(false)}>
-          Back
-        </button>
+        <Code {...code}>
+          <p>Paste it there, then come back here and click Connect.</p>
+          <button type="button" className="tool plain wide" onClick={() => setElsewhere(false)}>
+            Back
+          </button>
+        </Code>
       </>
     );
   }
@@ -50,7 +60,7 @@ function Ways({ startChat, code }: { startChat: () => void; code: Extract<Connec
       <button type="button" className="choice way" onClick={startChat}>
         Here, next to my plan
         <small>Opens a chat in Archi. Nothing to copy.</small>
-        <small>You need: Codex on this computer, signed in.</small>
+        <small>You need: Codex on this computer. Archi helps you the first time.</small>
       </button>
       <button type="button" className="choice way" onClick={() => setElsewhere(true)}>
         In my assistant’s app
@@ -61,7 +71,8 @@ function Ways({ startChat, code }: { startChat: () => void; code: Extract<Connec
   );
 }
 
-function Code({ code, otherVersion, isBlocked = false }: Extract<Connection, { state: "code" }>) {
+/** What comes with it stays above the help, which can be too long for a small window. */
+function Code({ code, otherVersion, isBlocked = false, children }: Extract<Connection, { state: "code" }> & { children: ReactNode }) {
   const sentence = useRef<HTMLParagraphElement>(null);
   const [copy, setCopy] = useState("Copy");
   useEffect(() => {
@@ -100,6 +111,7 @@ function Code({ code, otherVersion, isBlocked = false }: Extract<Connection, { s
       <button type="button" className="tool primary wide" onClick={() => void copySentence()}>
         {copy}
       </button>
+      {children}
       <details>
         <summary>First time?</summary>
         <p>Add Archi’s tools once. Claude Desktop: open the file archi.mcpb. ChatGPT and others: follow the README.</p>

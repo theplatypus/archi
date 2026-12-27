@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-27. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. The foundations are built. Nothing of the chat is on screen yet.
+**Status**: in progress. The chat works with a pretend agent. With the real Codex and an account, it still has to be tried (T038).
 
 ## Before any change (T004)
 
@@ -43,3 +43,36 @@ Speed, as above. Another project was running its tests on the computer shortly b
 | A wall held at its limit | 32 ms | 34 ms | 43 ms |
 | A window along the outer wall, past others | 15 ms | 32 ms | 33 ms |
 | A door from wall to wall | 16 ms | 29 ms | 34 ms |
+
+## The working chat (T019 to T037)
+
+965 unit tests and 419 browser tests passed, 8 of them for the speed, with 10 skipped. Chrome and Edge ran the built page from disk with the built helper and a pretend agent.
+
+- **Limits**: measured with the real Codex 0.175 and a pretend AI service, see [research.md](research.md), section 4. Only Archi's tools were left.
+- **The 20 attempts of SC-006** are written (`npm run probe`). They ran only with the pretend agent, which shows that the script works and says nothing about Codex. Orders in a picture or a
+  file are added with T050.
+- **Mistakes that the tests found, now corrected**: another program on one of the helper's ports kept the helper from starting; a missing helper was told after a minute instead of 10 seconds;
+  after a crash the chat sometimes said "disconnected" or "couldn't answer" instead of "has stopped".
+- **Changed from the mockup**: "Back" is above "First time?", because in a small window the open help covered it. The mockup is changed too.
+- **Known, for later phases**: below about 1,000 pixels the top bar is cut beside the chat (T045). The missing cards have no button to a guide or a download yet (T054). The width is fixed (T044).
+- **Not tried**: the real sign-in with this code, the real service with the changed list of models, the pairing window with a real page. The window itself opened and closed.
+
+Speed, as above:
+
+| Drag | Half within | 95% within | All within |
+| --- | --- | --- | --- |
+| An outer wall that five partitions follow | 16 ms | 32 ms | 36 ms |
+| A partition that others follow | 16 ms | 33 ms | 36 ms |
+| A wall held at its limit | 31 ms | 36 ms | 42 ms |
+| A window along the outer wall, past others | 15 ms | 31 ms | 33 ms |
+| A door from wall to wall | 15 ms | 22 ms | 33 ms |
+
+## With the real Codex (T038)
+
+Until the application is there (T053), start the helper first, and choose the chat within 15 seconds:
+
+```bash
+node dist/archi-chat.mjs
+```
+
+Results: open.

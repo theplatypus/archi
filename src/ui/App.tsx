@@ -7,6 +7,7 @@ import { BuildPanel } from "./panel/BuildPanel";
 import { OpeningPanel } from "./panel/OpeningPanel";
 import { WallPanel } from "./panel/WallPanel";
 import { Rail } from "./rail/Rail";
+import { ChatPanel } from "./chat/ChatPanel";
 import { Canvas } from "./canvas/Canvas";
 import { PointerHint } from "./canvas/GestureHints";
 import { News } from "./canvas/News";
@@ -22,12 +23,15 @@ import { Scale } from "./view-bar/Scale";
 import { ViewBar } from "./view-bar/ViewBar";
 import "./theme.css";
 
-/** With `startChat`, the assistant panel also offers to talk inside the page. Only the prototype in prototype/acp-chat has it. */
-export function App({ editor, startChat }: { editor: Editor; startChat?: () => void }) {
+/** `startChat` is only for the prototype in prototype/acp-chat, which has a chat of its own. */
+export function App({ editor, startChat = () => editor.chat.open() }: { editor: Editor; startChat?: () => void }) {
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       // Already used, for example by Escape closing a menu.
       if (event.defaultPrevented) return;
+      // In the chat, only the file keys mean the plan.
+      const isInChat = event.target instanceof Element && event.target.closest(".chat") !== null;
+      if (isInChat && !isForFiles(event)) return;
       if (editor.getState().notice) {
         if (isForFiles(event)) event.preventDefault();
         return;
@@ -49,7 +53,7 @@ export function App({ editor, startChat }: { editor: Editor; startChat?: () => v
         <BuildPanel />
         <WallPanel />
         <OpeningPanel />
-        <AssistantPanel {...(startChat && { startChat })} />
+        <AssistantPanel startChat={startChat} />
         <ViewBar />
         <Scale />
         <WallToolbar />
@@ -60,6 +64,7 @@ export function App({ editor, startChat }: { editor: Editor; startChat?: () => v
         <PointerHint />
         <News />
       </div>
+      <ChatPanel />
       <ProjectDialogs />
     </EditorContext>
   );

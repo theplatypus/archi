@@ -18,6 +18,6 @@ function nameThePage(fileName: string): Plugin {
 export default defineConfig({
   plugins: [react(), viteSingleFile(), nameThePage("archi.html")],
   test: {
-    include: ["tests/{core,bridge,editor,mcp}/**/*.test.ts"],
+    include: ["tests/{core,bridge,editor,mcp,chat}/**/*.test.ts"],
   },
 });

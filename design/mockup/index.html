@@ -1109,8 +1109,8 @@ function helperPanel() {
   if (["starting", "pairing", "missing"].includes(state)) return `<p>The chat is ${state === "starting" ? "starting" : "waiting for you"}, on the right.</p>`;
   if (state === "code") return `<p>Say this to your assistant:</p><div class="say">Connect to Archi with the code <b>${helper.code}</b></div>
     <button class="tool primary wide" data-helper="copy">Copy</button>
-    <details><summary>First time?</summary><p>Give Archi's tools to your assistant once. For Claude Desktop, open the file archi.mcpb that comes with Archi. For others, see the README.</p></details>
-    <p style="margin-top:14px">Paste it there, then come back here and click Connect.</p><button class="tool plain wide" data-helper="back">Back</button>`;
+    <p style="margin-top:14px">Paste it there, then come back here and click Connect.</p><button class="tool plain wide" data-helper="back">Back</button>
+    <details><summary>First time?</summary><p>Give Archi's tools to your assistant once. For Claude Desktop, open the file archi.mcpb that comes with Archi. For others, see the README.</p></details>`;
   const choices = `<button class="choice may" data-helper="change" aria-pressed="${may === "change"}">Look and change<small>You can undo everything it does</small></button>
     <button class="choice may" data-helper="look" aria-pressed="${may === "look"}">Look only</button>`;
   if (state === "asks") return `<div class="who">${icon(PLUG)}${esc(name)} wants to connect</div>${choices}

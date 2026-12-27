@@ -147,7 +147,7 @@ export const browserLink: Link = {
 const ACCESS = ["loopback-network", "local-network-access"];
 
 /** Whether the user, or someone who manages the browser, has refused it. */
-async function isKeptOut(): Promise<boolean> {
+export async function isKeptOut(): Promise<boolean> {
   const states = ACCESS.map(async (name) => {
     try {
       return (await navigator.permissions.query({ name: name as PermissionName })).state;

@@ -86,6 +86,8 @@ test.describe("in the smallest window", () => {
     expect(await outOfReach(page)).toEqual([]);
     await room.button("Close").click();
     await room.button("Connect an AI assistant to this plan").click();
+    expect(await outOfReach(page)).toEqual([]);
+    await page.getByRole("button", { name: "In my assistant’s app" }).click();
     await page.getByText("First time?").click();
     expect(await outOfReach(page)).toEqual([]);
     await room.button("Close").click();
@@ -200,7 +202,7 @@ test.describe("with the keyboard", () => {
       const now = await focused(page);
       if (!now) continue;
       expect(now, `after ${passed.join(", ")}`).toMatchObject({ isVisible: true });
-      if (now.name === name) return;
+      if (now.name === name || now.name.startsWith(`${name}Stay in`)) return;
       passed.push(now.name);
     }
     throw new Error(`Tab never reaches ${name}, only ${passed.join(", ")}.`);
@@ -262,6 +264,9 @@ test.describe("with the keyboard", () => {
     await arrowTo(page, "Connect an AI assistant to this plan", "End");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible();
+    await expectNames(page);
+    await tabTo(page, "In my assistant’s app");
+    await page.keyboard.press("Enter");
     await expectNames(page);
     await tabTo(page, "First time?");
     room.expectNoSurprise();
