@@ -45,9 +45,9 @@ export class Assistant {
     return this.#connection;
   }
 
-  /** Shows a new code and looks for the tools. */
-  open(): void {
-    if (this.#connection.state !== "off") return;
+  /** Looks for tools that know a new code, and gives it. Without one when an assistant is there already. */
+  open(): string | undefined {
+    if (this.#connection.state !== "off") return undefined;
     const attempt = ++this.#attempt;
     const current =
       <Given extends unknown[]>(hear: (...given: Given) => void) =>
@@ -74,6 +74,7 @@ export class Assistant {
         if (was.state === "on") this.#editor.announce(`${was.name} is disconnected`);
       }),
     });
+    return code;
   }
 
   /** Ends an attempt. A connection stays. */

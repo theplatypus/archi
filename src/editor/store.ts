@@ -4,6 +4,7 @@ import { type Call, type Door, type DoorType, type InputOf, type Plan, type Poin
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import type { News } from "./changes";
+import { Chat, type ChatLink, type Conversation } from "./chat";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
 import { type Link, browserLink } from "./link";
@@ -59,7 +60,7 @@ export interface EditorState {
   readonly plan: Plan;
   readonly size: Size;
   readonly view: View;
-  /** True until the view is moved or zoomed. A fitted plan stays fitted when the window changes. */
+  /** True until the view is moved or zoomed. A fitted plan stays fitted when the workspace changes size. */
   readonly fitted: boolean;
   /** The selected walls. */
   readonly selection: readonly string[];
@@ -79,6 +80,8 @@ export interface EditorState {
   readonly refused: Refused | undefined;
   /** Outlives the project: opening another one keeps the connection. */
   readonly assistant: Connection;
+  /** Outlives the project too, but not the page. */
+  readonly chat: Conversation;
   /** What an assistant has just done. Goes away by itself. */
   readonly news: News | undefined;
 }
@@ -98,11 +101,19 @@ export const hasUnsavedChanges = ({ plan, saved }: EditorState): boolean => !sam
 
 export const projectName = ({ file }: EditorState): string => file?.name.replace(/\.archi$/i, "") ?? "Untitled";
 
+/** Until chat-link.ts is there, nothing on screen opens the chat. */
+const noChat: ChatLink = {
+  open: () => {
+    throw new Error("The chat isn't built yet");
+  },
+};
+
 export class Editor {
   #session: Session;
   #stopFollowing: () => void;
   readonly #files: Files;
   readonly assistant: Assistant;
+  readonly chat: Chat;
   /** True while a file window is open or a file is being written. */
   #isBusy = false;
   #refusedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -111,10 +122,11 @@ export class Editor {
   #state: EditorState;
   readonly #listeners = new Set<() => void>();
 
-  constructor(session: Session = new Session(), size: Size = { width: 1_280, height: 800 }, files: Files = browserFiles, link: Link = browserLink) {
+  constructor(session: Session = new Session(), size: Size = { width: 1_280, height: 800 }, files: Files = browserFiles, link: Link = browserLink, chatLink: ChatLink = noChat) {
     this.#session = session;
     this.#files = files;
     this.assistant = new Assistant(this, link, (connection) => this.#showConnection(connection));
+    this.chat = new Chat(this.assistant, chatLink, (chat) => this.#set({ chat }));
     const { plan } = session;
     this.#state = {
       plan,
@@ -132,6 +144,7 @@ export class Editor {
       notice: undefined,
       refused: undefined,
       assistant: this.assistant.connection,
+      chat: this.chat.conversation,
       news: undefined,
     };
     this.#stopFollowing = session.subscribe(() => this.#followSession());
@@ -638,6 +651,7 @@ export class Editor {
   #showConnection(assistant: Connection): void {
     const isOver = assistant.state === "off" && this.#state.panel === "assistant";
     this.#set({ assistant, ...(isOver && { panel: undefined }) });
+    this.chat.follow(assistant);
   }
 
   #set(change: Partial<EditorState>): void {

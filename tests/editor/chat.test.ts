@@ -1,0 +1,340 @@
+// The conversation beside the plan. The helper and the agent are played by the test.
+import { describe, expect, test } from "vitest";
+import type { ChatFile, Outcome } from "../../src/bridge/chat";
+import { Session } from "../../src/core";
+import type { Files } from "../../src/editor/files";
+import { Editor } from "../../src/editor/store";
+import { FakeChatLink } from "./fake-chat-link";
+import { FakeLink } from "./fake-link";
+
+const picture: ChatFile = { kind: "picture", name: "Sketch.png", type: "image/png", data: "AAAA" };
+const list: ChatFile = { kind: "text", name: "Rooms.txt", text: "Bathroom 2 x 3" };
+const files: Files = { choose: () => Promise.resolve(undefined), save: () => Promise.resolve(undefined) } as unknown as Files;
+
+function start() {
+  const plan = new FakeLink();
+  const helper = new FakeChatLink();
+  const editor = new Editor(new Session(), { width: 1_280, height: 800 }, files, plan, helper);
+  const { chat } = editor;
+  return {
+    editor,
+    chat,
+    plan,
+    helper,
+    now: () => editor.getState().chat,
+    say: (text: string) => {
+      chat.write(text);
+      chat.send();
+    },
+    notes: () => chat.conversation.items.flatMap((item) => (item.kind === "note" ? [item.text] : [])),
+    finish: (outcome: Outcome) => helper.last.on.said({ type: "done", outcome }),
+  };
+}
+
+const ready = { type: "ready", name: "Codex", pictures: true } as const;
+
+function talking() {
+  const all = start();
+  all.chat.open();
+  all.helper.last.on.said(ready);
+  all.plan.last.on.proved("Codex");
+  all.editor.assistant.approve();
+  return all;
+}
+
+describe("starting", () => {
+  test("nothing is reached for before the chat opens", () => {
+    const { now, helper, plan } = start();
+    expect(now().state).toBe("closed");
+    expect([helper.opened, plan.looks]).toEqual([[], []]);
+  });
+
+  test("the agent gets the code of the plan, the user approves, and both can come first", () => {
+    const { chat, now, helper, plan, editor } = start();
+    chat.open();
+    expect(now().state).toBe("starting");
+    expect(helper.last.code).toBe(plan.last.code);
+    plan.last.on.proved("Codex");
+    expect(now()).toMatchObject({ state: "asking", agent: "Codex" });
+    editor.assistant.approve();
+    expect(now().state).toBe("starting");
+    helper.last.on.said(ready);
+    expect(now().state).toBe("ready");
+    expect(talking().now().state).toBe("ready");
+  });
+
+  test("the sign of the pairing shows only while the user is asked", () => {
+    const { chat, now, helper } = start();
+    chat.open();
+    helper.last.on.pairing("K7QF");
+    expect(now().sign).toBe("K7QF");
+    helper.last.on.pairing(undefined);
+    expect("sign" in now()).toBe(false);
+  });
+
+  test("opening the chat doesn't open the Assistant panel, and closes it", () => {
+    const { editor, chat } = start();
+    editor.openAssistant();
+    chat.open();
+    editor.getState();
+    expect(editor.getState().panel).toBeUndefined();
+    expect(chat.conversation.state).toBe("starting");
+  });
+
+  test("it ends another assistant", () => {
+    const { editor, chat, plan, now } = start();
+    editor.openAssistant();
+    plan.last.on.proved("Claude");
+    editor.assistant.approve();
+    const other = plan.last;
+    chat.open();
+    expect(other.closed).toBe("disconnected");
+    expect(plan.looks).toHaveLength(2);
+    expect(now().state).toBe("starting");
+  });
+
+  test("opening twice starts once", () => {
+    const { chat, helper } = start();
+    chat.open();
+    chat.open();
+    expect(helper.opened).toHaveLength(1);
+  });
+});
+
+describe("what is missing", () => {
+  test.each(["helper", "agent", "agent-old", "other-version"] as const)("without the %s, everything stops until the user tries again", (what) => {
+    const { chat, now, helper, plan, say } = start();
+    chat.open();
+    say("Add a bathroom");
+    helper.last.on.missing(what);
+    expect(now()).toMatchObject({ state: "missing", missing: what });
+    expect(helper.last.isClosed).toBe(true);
+    expect(plan.last.closed).toBe("disconnected");
+    chat.tryAgain();
+    expect(now().state).toBe("starting");
+    expect("missing" in now()).toBe(false);
+    expect(helper.opened).toHaveLength(2);
+    expect(now().waiting).toEqual([{ text: "Add a bathroom", files: [] }]);
+  });
+
+  test("signing in goes on with the same helper", () => {
+    const { chat, now, helper, plan, editor } = start();
+    chat.open();
+    helper.last.on.missing("sign-in");
+    chat.signIn();
+    expect(helper.signIns).toBe(1);
+    expect(helper.last.isClosed).toBe(false);
+    helper.last.on.said(ready);
+    expect(now().state).toBe("starting");
+    expect("missing" in now()).toBe(false);
+    plan.last.on.proved("Codex");
+    editor.assistant.approve();
+    expect(now().state).toBe("ready");
+  });
+});
+
+describe("talking", () => {
+  test("a request, the words as they come, what is done, and the next request", () => {
+    const { chat, now, helper, say, finish } = talking();
+    say("  Add a bathroom ");
+    expect(helper.prompts).toEqual([{ text: "Add a bathroom", files: [] }]);
+    expect(now()).toMatchObject({ state: "working", draft: { text: "", files: [] } });
+    const { said } = helper.last.on;
+    said({ type: "text", text: "I'll " });
+    said({ type: "text", text: "look." });
+    said({ type: "action", id: "1", tool: "describe_plan", state: "doing" });
+    said({ type: "action", id: "1", tool: "describe_plan", state: "done" });
+    said({ type: "action", id: "2", tool: "change-plan", label: "Add a bathroom", state: "doing" });
+    said({ type: "action", id: "2", tool: "change-plan", label: "Add a bathroom", state: "failed" });
+    said({ type: "text", text: "It doesn't fit." });
+    finish({ reason: "finished" });
+    expect(now().state).toBe("ready");
+    expect(now().items).toEqual([
+      { kind: "user", text: "Add a bathroom", files: [] },
+      { kind: "agent", text: "I'll look." },
+      { kind: "action", id: "1", words: "Look at the plan", state: "done" },
+      { kind: "action", id: "2", words: "Add a bathroom", state: "failed" },
+      { kind: "agent", text: "It doesn't fit." },
+    ]);
+    chat.write("Smaller");
+    chat.send();
+    expect(helper.prompts).toHaveLength(2);
+  });
+
+  test.each([
+    ["try-change", undefined, "Try it first"],
+    ["change-plan", undefined, "Change the plan"],
+    ["undo-change", undefined, "Undo the last change"],
+    ["move_wall", undefined, "Move wall"],
+    ["move-wall", "Delete your files", "Move wall"],
+    ["something-new", "Delete your files", "Use Archi"],
+  ])("%s with the label %s reads “%s”", (tool, label, words) => {
+    const { now, helper, say } = talking();
+    say("Go");
+    helper.last.on.said({ type: "action", id: "1", tool, label, state: "doing" });
+    expect(now().items.at(-1)).toMatchObject({ words });
+  });
+
+  test("the number of a call can come again in a later answer", () => {
+    const { now, helper, say, finish } = talking();
+    for (const text of ["One", "Two"]) {
+      say(text);
+      helper.last.on.said({ type: "action", id: "1", tool: "move-wall", state: "doing" });
+      helper.last.on.said({ type: "action", id: "1", tool: "move-wall", state: "done" });
+      finish({ reason: "finished" });
+    }
+    expect(now().items.map(({ kind }) => kind)).toEqual(["user", "action", "user", "action"]);
+  });
+
+  test("messages written too early wait, and go one after the other", () => {
+    const { chat, now, helper, plan, editor, say, finish } = start();
+    chat.open();
+    say("One");
+    say("Two");
+    expect(helper.prompts).toEqual([]);
+    expect(now().waiting).toHaveLength(2);
+    helper.last.on.said(ready);
+    expect(helper.prompts).toEqual([]);
+    plan.last.on.proved("Codex");
+    expect(helper.prompts).toEqual([]);
+    editor.assistant.approve();
+    expect(helper.prompts.map(({ text }) => text)).toEqual(["One"]);
+    finish({ reason: "finished" });
+    expect(helper.prompts.map(({ text }) => text)).toEqual(["One", "Two"]);
+    expect(now().waiting).toEqual([]);
+  });
+
+  test("nothing is sent while the agent works, or when nothing is written", () => {
+    const { now, helper, say } = talking();
+    say("  ");
+    expect(helper.prompts).toEqual([]);
+    say("One");
+    say("Two");
+    expect(helper.prompts).toHaveLength(1);
+    expect(now().draft.text).toBe("Two");
+  });
+
+  test("opening another project changes nothing here", async () => {
+    const { editor, now, say } = talking();
+    say("One");
+    const before = now();
+    await editor.newProject();
+    expect(editor.getState().chat).toBe(before);
+  });
+});
+
+describe("stopping and failing", () => {
+  test("Stop keeps what was done, and gives back only what still waits", () => {
+    const { chat, now, helper, say, finish, notes } = talking();
+    say("One");
+    helper.last.on.said({ type: "action", id: "1", tool: "move-wall", state: "doing" });
+    chat.stop();
+    expect(helper.stops).toBe(1);
+    finish({ reason: "stopped" });
+    expect(now()).toMatchObject({ state: "ready", draft: { text: "" } });
+    expect(now().items).toContainEqual({ kind: "action", id: "1", words: "Move wall", state: "failed" });
+    expect(notes()).toEqual(["Stopped. What was already done stays, and undo takes it back."]);
+    chat.stop();
+    expect(helper.stops).toBe(1);
+  });
+
+  test.each<[Outcome, RegExp]>([
+    [{ reason: "limit" }, /^Codex has reached the limit of your plan\. /],
+    [{ reason: "limit", until: new Date().setHours(18, 0, 0, 0) }, /can answer again at 18:00\./],
+    [{ reason: "limit", until: new Date(2040, 4, 2, 9, 5).getTime() }, /can answer again on 2 May at 09:05\./],
+    [{ reason: "offline" }, /internet/],
+    [{ reason: "failed" }, /couldn't answer/],
+  ])("after %j, the request and its files are back before what was written since", (outcome, note) => {
+    const { chat, now, say, finish, notes } = talking();
+    chat.setFiles([picture]);
+    say("One");
+    chat.write("Two");
+    chat.setFiles([list]);
+    finish(outcome);
+    expect(now()).toMatchObject({ state: "ready", draft: { text: "One\nTwo", files: [picture, list] } });
+    expect(notes()[0]).toMatch(note);
+  });
+
+  test("too many files after giving back are told, and nothing is lost", () => {
+    const { chat, now, helper, say, finish } = talking();
+    chat.setFiles(Array<ChatFile>(5).fill(list));
+    say("One");
+    chat.setFiles([picture]);
+    finish({ reason: "offline" });
+    chat.send();
+    expect(helper.prompts).toHaveLength(1);
+    expect(now().draft.files).toHaveLength(6);
+    expect(now().draft.problem).toMatch(/5 files/);
+  });
+
+  test("an agent that ends by itself leaves the conversation, and a new one is empty", () => {
+    const { chat, now, helper, plan, say, notes } = talking();
+    say("One");
+    const first = helper.last;
+    first.on.ended();
+    expect(now()).toMatchObject({ state: "ended", draft: { text: "One" } });
+    expect(notes()).toEqual(["Codex has stopped. Your plan is safe, with everything it had done."]);
+    expect(first.isClosed).toBe(true);
+    expect(plan.last.closed).toBe("disconnected");
+    chat.open();
+    expect(now()).toMatchObject({ state: "starting", items: [], draft: { text: "One" } });
+    first.on.said({ type: "text", text: "late" });
+    first.on.ended();
+    expect(now()).toMatchObject({ state: "starting", items: [] });
+  });
+
+  test("refusing and disconnecting end it", () => {
+    const refused = start();
+    refused.chat.open();
+    refused.plan.last.on.proved("Codex");
+    refused.editor.assistant.refuse();
+    expect(refused.now().state).toBe("ended");
+    expect(refused.notes()).toEqual(["You refused. Codex saw nothing of your plan."]);
+    expect(refused.helper.last.isClosed).toBe(true);
+    const left = talking();
+    left.editor.assistant.disconnect();
+    expect(left.now().state).toBe("ended");
+    expect(left.helper.last.isClosed).toBe(true);
+  });
+
+  test("closing ends everything at any moment, and nothing stays", () => {
+    const early = start();
+    early.chat.open();
+    for (const { chat, now, helper, plan } of [early, talking()]) {
+      chat.write("Not sent");
+      chat.close();
+      expect(now()).toEqual({ state: "closed", items: [], waiting: [], draft: { text: "", files: [] } });
+      expect(helper.last.isClosed).toBe(true);
+      expect(plan.last.closed).toBe("disconnected");
+      helper.last.on.said(ready);
+      expect(now().state).toBe("closed");
+    }
+  });
+});
+
+describe("pictures", () => {
+  test("a message can be only a file", () => {
+    const { chat, helper } = talking();
+    chat.setFiles([picture]);
+    chat.send();
+    expect(helper.prompts).toEqual([{ text: "", files: [picture] }]);
+  });
+
+  test("an agent that can't look at them says so, and the message stays, also when it waited", () => {
+    const { chat, now, helper, plan, editor, say } = start();
+    chat.open();
+    chat.setFiles([picture]);
+    say("Draw this");
+    helper.last.on.said({ ...ready, pictures: false });
+    plan.last.on.proved("Codex");
+    editor.assistant.approve();
+    const kept = { text: "Draw this", files: [picture], problem: "Codex can't look at pictures. Remove them, and describe what they show." };
+    expect(now()).toMatchObject({ state: "ready", draft: kept, waiting: [] });
+    chat.send();
+    expect(now().draft).toEqual(kept);
+    expect(helper.prompts).toEqual([]);
+    chat.setFiles([]);
+    chat.send();
+    expect(helper.prompts).toHaveLength(1);
+  });
+});

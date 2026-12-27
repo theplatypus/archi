@@ -44,9 +44,10 @@ function gripAt(target: EventTarget): { grip: Held; cursor: string } | undefined
   return { grip: { kind, id }, cursor: isFree ? "grabbing" : getComputedStyle(element).cursor };
 }
 
+/** The canvas starts in the top left corner of the window. */
 const at = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
 
-const isInsideWindow = ({ x, y }: Point) => x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+const isInside = ({ clientWidth, clientHeight }: Element, { x, y }: Point) => x >= 0 && y >= 0 && x < clientWidth && y < clientHeight;
 
 export function useGestures() {
   const editor = useEditor();
@@ -125,7 +126,7 @@ export function useGestures() {
       onPointerUp(event: PointerEvent<SVGSVGElement>) {
         const current = press.current;
         if (current?.pointer !== event.pointerId) return;
-        if (current.grip && !isInsideWindow(at(event))) return interrupt();
+        if (current.grip && !isInside(event.currentTarget, at(event))) return interrupt();
         end();
         if (current.moving) editor.drop();
         else if (current.size) editor.openSize(current.size, toPlan(editor.getState().view, current.start));

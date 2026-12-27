@@ -54,6 +54,7 @@ describe("a proof", () => {
   test.each<[string, Partial<Facts>]>([
     ["code", { code: "K7QF2M9XPD4S" }],
     ["role", { role: "page" }],
+    ["program", { program: "archi-chat" }],
     ["number of the page", { pageNonce: "ab".repeat(16) }],
     ["number of the tools", { toolsNonce: "ab".repeat(16) }],
     ["port", { port: 47_101 }],

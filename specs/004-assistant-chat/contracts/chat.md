@@ -44,13 +44,13 @@ JSON, checked with a schema at both ends. Anything unknown closes the connection
 | Helper | `text` | A piece of the answer |
 | Helper | `action` | `id`, `tool`, `label`, `state` |
 | Page | `stop` | |
-| Helper | `done` | `reason`: `finished`, `stopped`, `limit` with `until`, `offline`, `failed` |
+| Helper | `done` | `reason`: `finished`, `stopped`, `limit` with `until` when the service says it, `offline`, `failed` |
 | Helper | `ended` | The agent has stopped by itself |
 
 ## Proof and pairing
 
 - The proof is the one of [bridge.md](../../003-mcp-server/contracts/bridge.md#proof), with the key of the pairing in place of the code, and
-  `archi-chat` in place of `archi`.
+  `archi-chat` in place of `archi`. The helper has the role `tools`.
 - To pair, the helper shows a window of the system: "Let Archi use the AI assistant on this computer? Only agree if you have just asked for a chat in Archi, and it
   shows **K7QF**." The answer that does nothing is the one that Return chooses. Only one such window at a time, and none for 30 seconds after a refusal.
 - `missing` and everything after it only come after the proof, so that nobody else learns what is installed.

@@ -49,6 +49,14 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+/* The plan and everything on it. Keeps the top left corner of the window, which the canvas counts on. */
+.workspace {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
 .card {
   position: absolute;
   border-radius: 12px;
@@ -291,7 +299,7 @@ input:focus-visible {
 
 /* With its help open, the code of the assistant is the only panel that can be too long. It stops above the view bar. */
 .panel:has(.sentence) {
-  max-height: calc(100vh - 152px);
+  max-height: calc(100% - 152px);
   overflow-y: auto;
 }
 

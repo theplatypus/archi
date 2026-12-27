@@ -13,7 +13,8 @@ The plan and the project file don't change. The connection to the plan, its perm
 | `agent` | Name of the agent: plain text, at most 40 characters |
 | `items` | What was said and done, in order |
 | `waiting` | Messages written before the agent was ready, in order |
-| `draft` | The text and the files that aren't sent yet |
+| `draft` | The text and the files that aren't sent yet, and why a file or the message was refused |
+| `sign` | Only while the user is asked in the window of the helper: the four characters that it shows too |
 | `missing` | Only in `missing`: `helper`, `agent`, `agent-old`, `sign-in`, `other-version` |
 
 ```text
@@ -32,6 +33,8 @@ The plan and the project file don't change. The connection to the plan, its perm
 - Starting ends any other assistant (FR-003). Another assistant that connects ends the chat.
 - Closing ends everything, also from `starting`. Reloading the page does the same, and nothing is left.
 - Opening another project changes nothing here.
+- Messages that wait go one after the other. When one isn't done, it and those after it go back to the draft, before what was written since. After Stop, only those after it do.
+- A new conversation is empty, but keeps the draft.
 
 ## Item
 
@@ -57,7 +60,7 @@ The words of an `action` come from Archi, never from the agent, except the label
 | Field | Rule |
 | --- | --- |
 | `name` | Without the folder. At most 100 characters |
-| `kind` | `picture` (PNG, JPEG, WebP, GIF) or `text` (TXT, CSV, Markdown), found from the content for pictures and from the name for text |
+| `kind` | `picture` (PNG, JPEG, WebP, GIF) or `text` (TXT, CSV, Markdown), found from the content for pictures and from the name for text. Text that isn't UTF-8 is read as Excel saves it |
 | `data` | Pictures: drawn again, at most 2,048 pixels on the long side. Text: UTF-8 |
 
 At most 5 in a message, 10 MB each as given. All texts together: at most 200,000 characters. Files are dropped when they are sent and shown, or

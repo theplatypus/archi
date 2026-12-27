@@ -42,22 +42,24 @@ export function App({ editor, startChat }: { editor: Editor; startChat?: () => v
   }, [editor]);
   return (
     <EditorContext value={editor}>
-      <Canvas />
-      <TopBar />
-      <Rail />
-      <BuildPanel />
-      <WallPanel />
-      <OpeningPanel />
-      <AssistantPanel {...(startChat && { startChat })} />
-      <ViewBar />
-      <Scale />
-      <WallToolbar />
-      <OpeningToolbar />
-      <SizeField />
-      <OpeningSizeField />
-      <NameField />
-      <PointerHint />
-      <News />
+      <div className="workspace">
+        <Canvas />
+        <TopBar />
+        <Rail />
+        <BuildPanel />
+        <WallPanel />
+        <OpeningPanel />
+        <AssistantPanel {...(startChat && { startChat })} />
+        <ViewBar />
+        <Scale />
+        <WallToolbar />
+        <OpeningToolbar />
+        <SizeField />
+        <OpeningSizeField />
+        <NameField />
+        <PointerHint />
+        <News />
+      </div>
       <ProjectDialogs />
     </EditorContext>
   );

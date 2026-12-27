@@ -15,7 +15,7 @@ export function SizeField() {
 /** With a reason, so that the field covers nothing when one appears. */
 const HEIGHT = 212;
 const AWAY = 18;
-/** Kept clear for the top bar and the edges of the window. */
+/** Kept clear for the top bar and the edges of the workspace. */
 const EDGE = { top: 70, others: 12 };
 
 function OpenField({ mode }: { mode: Sizing }) {

@@ -6,20 +6,20 @@ import { marksEnd } from "../canvas/OpeningMarks";
 
 /** Of a toolbar that follows the selection. */
 export const HEIGHT = 44;
-/** Kept clear for the bars and the edge of the window. */
+/** Kept clear for the bars and the edge of the workspace. */
 const EDGE = { top: 70, right: 12, bottom: 72 };
 
 /** The place nearest to the wanted one that covers neither the bars nor an open panel. */
-export const keepInside = ({ x, y }: Point, width: number, window: Size, leftEdge: number, height = HEIGHT): Point => ({
-  x: Math.max(leftEdge, Math.min(window.width - width - EDGE.right, x)),
-  y: Math.max(EDGE.top, Math.min(window.height - height - EDGE.bottom, y)),
+export const keepInside = ({ x, y }: Point, width: number, workspace: Size, leftEdge: number, height = HEIGHT): Point => ({
+  x: Math.max(leftEdge, Math.min(workspace.width - width - EDGE.right, x)),
+  y: Math.max(EDGE.top, Math.min(workspace.height - height - EDGE.bottom, y)),
 });
 
 const PAST_SIZES = 10;
 /** From a wall whose own sizes are on that side. */
 const AWAY = 42;
 const PAST_SWING = 14;
-/** Pixels the window can push it before the other side of the wall is better. */
+/** Pixels the edge can push it before the other side of the wall is better. */
 const PUSHED = 4;
 
 interface Box extends Size {
@@ -27,8 +27,8 @@ interface Box extends Size {
   readonly along: number;
 }
 
-/** Past the swing of a door, otherwise beside the sizes. Where the window ends too soon, on the other side of the wall. */
-export function besideOpening(plan: Plan, opening: Opening, view: View, window: Size, leftEdge: number, { along, width, height }: Box): Point {
+/** Past the swing of a door, otherwise beside the sizes. Where the workspace ends too soon, on the other side of the wall. */
+export function besideOpening(plan: Plan, opening: Opening, view: View, workspace: Size, leftEdge: number, { along, width, height }: Box): Point {
   const { on, faces, direction, across } = placesOn(plan, opening.wall);
   const isUpright = Math.abs(direction.y) > Math.abs(direction.x);
   const spot = (side: Side, away: number) => {
@@ -37,7 +37,7 @@ export function besideOpening(plan: Plan, opening: Opening, view: View, window: 
     const wanted = isUpright
       ? { x: at.x - (outwards.x > 0 ? 0 : width), y: at.y - height / 2 }
       : { x: at.x - width / 2, y: at.y - (outwards.y > 0 ? 0 : height) };
-    const place = keepInside(wanted, width, window, leftEdge, height);
+    const place = keepInside(wanted, width, workspace, leftEdge, height);
     return { place, pushed: isUpright ? Math.abs(place.x - wanted.x) : Math.abs(place.y - wanted.y) };
   };
   const sizes = sizesSide(plan, opening);

@@ -22,7 +22,9 @@ export function readCode(text: string): string | undefined {
 export const makeNonce = (): string => toHex(crypto.getRandomValues(new Uint8Array(16)));
 
 export interface Facts {
-  /** Without its dashes. */
+  /** What the two ends are for: the plan, or the chat. A proof for one is none for the other. */
+  readonly program?: "archi" | "archi-chat";
+  /** Without its dashes. For the chat, the key of the pairing. */
   readonly code: string;
   /** Who proves it. Otherwise one side could send back the proof of the other. */
   readonly role: "page" | "tools";
@@ -42,8 +44,8 @@ export async function isProof(proof: string, facts: Facts): Promise<boolean> {
   return crypto.subtle.verify("HMAC", await keyOf(facts), bytes, linesOf(facts));
 }
 
-const linesOf = ({ role, pageNonce, toolsNonce, port }: Facts) =>
-  new TextEncoder().encode(["archi", role, pageNonce, toolsNonce, port].join("\n"));
+const linesOf = ({ program = "archi", role, pageNonce, toolsNonce, port }: Facts) =>
+  new TextEncoder().encode([program, role, pageNonce, toolsNonce, port].join("\n"));
 
 const keyOf = ({ code }: Facts) =>
   crypto.subtle.importKey("raw", new TextEncoder().encode(code), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);

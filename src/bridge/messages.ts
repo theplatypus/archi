@@ -12,13 +12,13 @@ export const ports: readonly number[] = Array.from({ length: 10 }, (_, index) =>
 export const largestMessage = 1_000_000;
 
 /** One line of plain text, without characters that can't be seen, and cut when it is too long. */
-function plain(text: string, longest: number): string {
+export function plain(text: string, longest: number): string {
   const characters = Array.from(text.replace(/\s+/g, " ").replace(/\p{C}/gu, "").trim());
   return characters.length > longest ? `${characters.slice(0, longest - 1).join("")}…` : characters.join("");
 }
 
-const nonce = z.string().regex(/^[0-9a-f]{32}$/);
-const proof = z.string().regex(/^[0-9a-f]{64}$/);
+export const nonce = z.string().regex(/^[0-9a-f]{32}$/);
+export const proof = z.string().regex(/^[0-9a-f]{64}$/);
 const id = z.int().positive();
 const permission = z.enum(["change", "look"]);
 /** The session and revision of a plan, in one text. */

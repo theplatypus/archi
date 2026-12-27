@@ -1,4 +1,4 @@
-// Zooming and moving the view with the wheel and trackpad, and following the size of the window.
+// Zooming and moving the view with the wheel and trackpad, and following the size of the workspace.
 import { type RefObject, useLayoutEffect } from "react";
 import { pan, zoomTo } from "../../editor/view";
 import { useEditor } from "../useEditor";
