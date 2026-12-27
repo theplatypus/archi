@@ -75,4 +75,5 @@ Until the application is there (T053), start the helper first, and choose the ch
 node dist/archi-chat.mjs
 ```
 
-Results: open.
+- **2026-12-27, first trial by the owner**: the page paired, the sign-in worked and Codex read the plan. It couldn't change it: "The edit was canceled". Archi had switched off the feature through which
+  Codex asks before a change. Corrected, and now covered by the test with the real Codex, which had only read the plan before. To be tried again.

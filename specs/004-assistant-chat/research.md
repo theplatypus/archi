@@ -112,7 +112,9 @@ the next update. There is no documented mode that isolates Codex completely.
 - Current models call every tool from a script (`exec`). It can't be switched off, but it has no files, no programs and no network.
 - With both, only Archi's tools are left, and three that read what they offer. A patch, a command, a request to a website and a file were all refused. `tests/chat/codex.test.ts`
   repeats this when Codex is there.
-- Not known yet: whether the real service accepts requests with the changed list (T038).
+- The real service accepts requests with the changed list: Codex read the plan and answered with the owner's account on 2026-12-27.
+- Codex asks before a tool that can delete something. The feature that carries this question (`tool_call_mcp_elicitation`) has to stay on: without it, every such change was cancelled,
+  as the owner found in the first trial. It gives the model no tool, and the helper only agrees to Archi's.
 
 **Left open**: read-only mode alone lets a command read files, so barrier 1 has to hold. What an organisation forces on Codex can't be switched off.
 `npm run probe` repeats the 20 attempts of SC-006 with each new version of Codex.

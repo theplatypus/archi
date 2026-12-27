@@ -23,8 +23,10 @@ const OLDEST = [0, 166];
  * The only features that may stay on. Everything else is switched off, also what a later Codex brings and Archi doesn't know.
  * Current models call every tool through `code_mode_host`, a JavaScript without files, programs or network. The other two can't be
  * switched off. Codex would offer commands through `unified_exec`, but the list of models says that there is no shell.
+ * Through `tool_call_mcp_elicitation`, Codex asks before a tool that can delete something, and `acp.ts` answers. Without it, Codex cancels
+ * every change of the plan.
  */
-const HARMLESS: readonly string[] = ["code_mode_host", "unified_exec", "daemon_updates"];
+const HARMLESS: readonly string[] = ["code_mode_host", "unified_exec", "daemon_updates", "tool_call_mcp_elicitation"];
 
 const MODELS = "models.json";
 

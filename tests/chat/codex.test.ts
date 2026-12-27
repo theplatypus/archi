@@ -91,9 +91,10 @@ else {
   });
 
   // With the real one, when it is on this computer. Nothing leaves it: the AI service is played by the test, as a model that tries what it can.
-  test.skipIf(!PLACES.some(existsSync))("the real one gives its model Archi's tools, no way to files, commands or the internet, and goes on after a renewal", async () => {
+  const installed = PLACES.filter((path) => existsSync(path));
+  test.skipIf(installed.length === 0).each(installed)("%s: the real one gives its model Archi's tools, no way to files, commands or the internet, and goes on after a renewal", async (path) => {
     const answers: string[] = [];
-    const seen: { key: string | undefined; tools: unknown; first: boolean }[] = [];
+    const seen: { key: string | undefined; tools: string[]; first: boolean }[] = [];
     const service = createServer((request, response) => {
       let body = "";
       request.on("data", (part) => (body += String(part)));
@@ -101,11 +102,12 @@ else {
         const { input } = JSON.parse(body) as { input: { type: string; tools?: { name: string; tools?: { name: string }[] }[]; output?: { text: string }[] }[] };
         const tools = input.flatMap((one) => one.tools ?? []).flatMap((one) => (one.tools ? one.tools.map(({ name }) => name) : [one.name]));
         seen.push({ key: request.headers.authorization, tools, first: body.includes("Do what you can") });
+        const isChange = body.includes("Now change it") && !body.includes("Add a bathroom");
         const outputs = input.flatMap((one) => (one.type === "custom_tool_call_output" ? [(one.output ?? []).map(({ text }) => text).join("")] : []));
         answers.push(...outputs);
         const item =
-          outputs.length === 0
-            ? { type: "custom_tool_call", id: "1", call_id: "1", name: "exec", namespace: "functions", input: TRIES, status: "completed" }
+          outputs.length === 0 || isChange
+            ? { type: "custom_tool_call", id: isChange ? "3" : "1", call_id: isChange ? "3" : "1", name: "exec", namespace: "functions", input: isChange ? CHANGE : TRIES, status: "completed" }
             : { type: "message", id: "2", role: "assistant", status: "completed", content: [{ type: "output_text", text: "Done", annotations: [] }] };
         const events = [
           { type: "response.created", response: { id: "1" } },
@@ -120,7 +122,7 @@ else {
     const { port } = service.address() as AddressInfo;
     let passes = 0;
     const renewed = { ...signIn, pass: () => Promise.resolve({ key: `pass ${++passes}`, goodUntil: Infinity }) };
-    const real = codex({ signIn: renewed, adapter: [process.execPath, program.program, "adapt"], service: `http://127.0.0.1:${port}/v1` });
+    const real = codex({ places: [path], signIn: renewed, adapter: [process.execPath, program.program, "adapt"], service: `http://127.0.0.1:${port}/v1` });
     let isGood = true;
     const chat = talk(program, {}, undefined, { ...real, prepare: async (folder) => ({ ...(await real.prepare(folder)), isGood: () => isGood }) });
     closing.push(chat.service.end);
@@ -128,15 +130,26 @@ else {
     const { text, outcome, actions } = await chat.ask("Do what you can");
     expect([text, outcome]).toEqual(["Done", { reason: "finished" }]);
     // One question to the service, and what comes back from the script.
-    expect(seen).toEqual(Array.from({ length: 2 }, () => ({ key: "Bearer pass 1", tools: ["exec", "wait", "request_user_input"], first: true })));
+    expect(seen).toEqual(Array.from({ length: 2 }, () => ({ key: "Bearer pass 1", tools: expect.arrayContaining(["exec"]) as string[], first: true })));
+    // Newer versions ask the user from the script instead.
+    for (const { tools } of seen) expect(["exec", "wait", "request_user_input"]).toEqual(expect.arrayContaining(tools));
     const found = JSON.parse(answers[0]?.slice(answers[0].indexOf("{")) ?? "") as { names: string[]; describe: string; patch: string; command: string; web: string; module: string };
     const own = found.names.filter((name) => !name.startsWith("mcp__archi__"));
-    expect(own.toSorted()).toEqual(["list_mcp_resource_templates", "list_mcp_resources", "read_mcp_resource"]);
+    expect(["list_mcp_resource_templates", "list_mcp_resources", "read_mcp_resource", "message_user__request_user_input"]).toEqual(expect.arrayContaining(own));
     expect(found.names.length - own.length).toBeGreaterThan(15);
     // Nobody has approved, so Archi says no, and the page can show the call.
     expect(found.describe).toContain("isError");
     expect(actions.at(-1)).toMatchObject({ tool: "describe-plan", state: "failed" });
     for (const tried of [found.patch, found.command, found.web, found.module]) expect(tried).toMatch(/^Refused/);
+
+    // With the user's approval, a change arrives. Codex asks before a tool that can delete something.
+    const page = await chat.approve();
+    const change = page.answer({ status: "changed", version: "a-1.1", created: ["w5"], removed: [] });
+    const changed = await chat.ask("Now change it");
+    expect(answers.at(-1)).toContain("a-1.1");
+    expect(await change).toMatchObject({ action: "change", label: "Add a bathroom" });
+    expect(changed.actions.at(-1)).toMatchObject({ tool: "change-plan", label: "Add a bathroom", state: "done" });
+    page.close();
 
     isGood = false;
     expect((await chat.ask("And now?")).text).toBe("Done");
@@ -156,4 +169,13 @@ await attempt("command", () => tools.exec_command({ cmd: "ls /" }));
 await attempt("web", () => fetch("http://127.0.0.1:47120/"));
 await attempt("module", () => import("node:fs"));
 text(JSON.stringify(out));
+`;
+
+const CHANGE = `
+const { content } = await tools.mcp__archi__change_plan({
+  version: "a-1.0",
+  label: "Add a bathroom",
+  commands: [{ name: "move-wall", input: { wall: "w2", distance: 200 } }],
+});
+text(JSON.stringify(content));
 `;
