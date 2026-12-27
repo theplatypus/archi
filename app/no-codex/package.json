@@ -1,0 +1,6 @@
+{
+  "name": "@openai/codex",
+  "version": "0.180.0",
+  "description": "Stands in for the copy of Codex that the adapter would bring along, over 100 MB. Archi Chat uses the Codex of the user.",
+  "private": true
+}

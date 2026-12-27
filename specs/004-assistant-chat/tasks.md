@@ -76,7 +76,7 @@ any trace.
 
 - [X] T016 Add the pairing and the buttons of the missing card to the chat in `design/mockup/index.html` and `design/README.md`, as in `contracts/editor.md`
 - [X] T017 (project owner) Approve that change of `design/mockup/index.html`
-- [ ] T018 Add the two packages of `research.md`, "New dependencies", in exactly those versions to `package.json`, and look at what else `package-lock.json` brings in
+- [X] T018 Add the two packages of `research.md`, "New dependencies", in exactly those versions to `package.json`, and look at what else `package-lock.json` brings in
 
 ### Tests
 

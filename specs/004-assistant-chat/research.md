@@ -161,7 +161,9 @@ The project owner agreed to them (D2). All go into the helper, and none into `ar
 | Package | Used for | Licence | Size, and what it brings |
 | --- | --- | --- | --- |
 | `@agentclientprotocol/sdk` 2.16.1 | Speaking ACP | Apache-2.0 | 5.8 MB, nothing else |
-| `@agentclientprotocol/codex-acp` 2.18.0 | From ACP to Codex | Apache-2.0 | 2.4 MB, with six small packages. Its own copy of Codex is left out |
+| `@agentclientprotocol/codex-acp` 2.18.0 | From ACP to Codex | Apache-2.0 | 2.4 MB, with small packages, most of them to open a browser. Its own copy of Codex is left out |
+
+The lock file gains 17 packages, all MIT, BSD or Apache, none with a script that runs at installing. `app/no-codex` stands in for the copy of Codex, which would be over 100 MB.
 
 ## Sources
 
