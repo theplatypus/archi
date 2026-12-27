@@ -151,12 +151,12 @@ The stories are those of the [specification](spec.md).
 1. **Core first**: the piece, the kinds, the rule, following walls, coverings, the four commands and format 3. The format comes now, so that no version of
    Archi ever saves a plan without its furniture. Random edits mix walls, openings and pieces from the first day. The time of a blocked
    movement is measured here, before anything is built on it.
-2. **Placing**: Furnish, the signs, selecting, deleting, undo.
-3. **Moving, turning, resizing**: the gestures and snapping, copy, quarter turn.
+2. **Placing**: Furnish, the signs, snapping, selecting, deleting, undo.
+3. **Moving and turning**: the gestures, copy, quarter turn.
 4. **Covering an opening**: marks, labels, reasons in both settings. Before the walls, because it is what the feature was asked for.
 5. **Walls that reach pieces**: reshaping on screen with pieces in place. The project owner tries steps 2 to 5 against the mockup here.
-6. **Typed sizes and settings**.
-7. **Saving and reopening**, on screen and offline.
+6. **Saving and reopening**, on screen and offline.
+7. **Real sizes**: handles on the sides, typed sizes and settings.
 8. **Assistants**: messages, warnings, wording, the selected piece, two at work.
 9. **Final checks**: speed with 60 pieces in a browser, 10,000 random edits, quickstart, trials with people and an assistant, README.
 
