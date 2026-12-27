@@ -1,0 +1,62 @@
+.chat {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  bottom: 76px;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  z-index: 5;
+}
+.chat h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.chat .said {
+  flex: 1;
+  overflow-y: auto;
+}
+.chat p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.chat .user {
+  margin-left: 32px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--paper);
+}
+.chat :is(.note, .tool-use) {
+  color: var(--muted);
+  font-size: 12px;
+}
+.chat .tool-use::before {
+  content: "… ";
+}
+.chat .tool-use.completed::before {
+  content: "✓ ";
+}
+.chat .tool-use.failed::before {
+  content: "✕ ";
+}
+.chat form {
+  display: flex;
+  gap: 6px;
+}
+.chat input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+}
+.chat .wide {
+  width: 100%;
+}

@@ -1,0 +1,15 @@
+{
+  "name": "archi-acp-chat-prototype",
+  "private": true,
+  "type": "module",
+  "description": "A chat in Archi, answered by the user's own agent over ACP. Not part of the product.",
+  "scripts": {
+    "build": "vite build --config vite.page.config.ts && vite build --config vite.node.config.ts",
+    "start": "npm run build && node out/helper.mjs",
+    "probe": "npm run build && node probe.ts"
+  },
+  "dependencies": {
+    "@agentclientprotocol/codex-acp": "2.18.0",
+    "@agentclientprotocol/sdk": "2.16.1"
+  }
+}
