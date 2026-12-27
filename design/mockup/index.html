@@ -20,6 +20,9 @@
   #plan { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
   .card { position: absolute; background: var(--sheet); border-radius: 12px; box-shadow: 0 1px 2px #26324a26, 0 6px 18px #26324a1a; }
 
+  #page { position: fixed; inset: 0; display: flex; }
+  #space { position: relative; flex: 1; min-width: 0; overflow: hidden; isolation: isolate; container: space / inline-size; }
+
   /* Zone 1: top bar */
   #top { top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; height: 48px; padding: 0 6px; white-space: nowrap; }
   #top > * + * { margin-left: 2px; }
@@ -115,7 +118,7 @@
   #helper .icon { flex: none; }
   #helper.asks { color: var(--mark); }
   #helper.on { color: var(--guide); font-weight: 600; }
-  #news { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); max-width: min(520px, 60vw); padding: 7px 14px; border-radius: 8px; background: var(--guide); color: #fff; pointer-events: none; z-index: 4; }
+  #news { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, 100% - 24px); padding: 7px 14px; border-radius: 8px; background: var(--guide); color: #fff; pointer-events: none; z-index: 4; }
   #news[hidden] { display: none; }
   #panel .say { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; color: var(--ink); user-select: text; -webkit-user-select: text; }
   #panel .say b { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -128,6 +131,49 @@
   @keyframes fade { 60% { opacity: 1; } to { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .lock.flash circle { animation: none; } .fresh { animation-timing-function: step-end; } }
 
+  #panel .way { display: block; margin: 10px 0 0; font-weight: 600; }
+  #panel .way small { display: block; margin: 4px 0 0; font-weight: 500; }
+
+  /* A narrower workspace keeps every control: first the words beside the icons go, then those of the assistant. */
+  @container space (max-width: 640px) { #top .label { display: none; } #top .name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; } }
+  @container space (max-width: 540px) { #top .sep { margin: 0 2px; } #helper { width: 36px; justify-content: center; } #helper span { display: none; } #zoom { width: 100px; } }
+
+  /* Zone 5: chat panel, only while it is used. It never covers the workspace, which keeps at least 480 pixels. */
+  #chat { position: relative; flex: none; display: flex; flex-direction: column; gap: 10px; width: clamp(280px, var(--width, 360px), max(280px, 100vw - 480px)); padding: 12px 14px 14px; border-left: 1px solid #aab4c3; background: var(--sheet); }
+  #chat[hidden] { display: none; }
+  #edge { position: absolute; top: 0; bottom: 0; left: -5px; width: 9px; cursor: col-resize; touch-action: none; z-index: 1; }
+  #edge::before, #edge::after { content: ""; position: absolute; left: 3px; width: 3px; border-radius: 2px; }
+  #edge::before { top: calc(50% - 18px); height: 36px; background: #aab4c3; }
+  #edge:is(:hover, :active, :focus-visible)::after { top: 0; bottom: 0; background: var(--guide); }
+  #edge:focus-visible { outline: none; }
+  #chat header { display: flex; justify-content: space-between; align-items: center; margin-right: -6px; }
+  #chat h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  #log { flex: 1; margin-right: -10px; padding-right: 10px; overflow-y: auto; user-select: text; -webkit-user-select: text; }
+  #log p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #log .mine { width: fit-content; max-width: calc(100% - 32px); margin-left: auto; padding: 7px 10px; border-radius: 10px; background: var(--paper); }
+  #log :is(.did, .note) { color: var(--muted); font-size: 13px; }
+  #log .did::before { content: "… "; } #log .did.done::before { content: "✓ "; } #log .did.failed::before { content: "✕ "; }
+  #log .ask { padding: 12px; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; }
+  #log .ask .wide { width: 100%; height: 38px; margin-top: 4px; } #log .plain { border: 1px solid var(--line); }
+  #log .ask small { display: block; margin: 2px 0 6px; color: var(--muted); font-size: 12px; text-align: center; }
+  #log .sent { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0 0 6px 32px; }
+  .file { position: relative; display: flex; align-items: center; gap: 7px; max-width: 190px; height: 44px; padding: 0 10px 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); font-size: 12px; }
+  .file img { width: 34px; height: 34px; border-radius: 5px; object-fit: cover; background: var(--paper); } .file .icon { flex: none; color: var(--muted); }
+  .file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file button { flex: none; width: 24px; height: 24px; margin-right: -5px; padding: 0; border: 0; border-radius: 6px; background: none; } .file button:hover { background: var(--paper); }
+  .file button .icon { width: 16px; height: 16px; margin: auto; }
+  #log .sent img { width: 120px; height: 90px; border: 1px solid var(--line); border-radius: 8px; object-fit: cover; }
+  #files { display: flex; flex-wrap: wrap; gap: 6px; } #files:empty { display: none; } #files p { width: 100%; margin: 0; color: var(--mark); font-size: 13px; }
+  #drop { position: absolute; inset: 8px; z-index: 2; display: none; place-items: center; padding: 20px; border: 2px dashed var(--guide); border-radius: 12px; background: #fffffff0; color: var(--guide); font-weight: 600; text-align: center; pointer-events: none; }
+  #chat.over #drop { display: grid; }
+  #say .add { min-width: 38px; border: 1px solid var(--line); }
+  #say { display: flex; gap: 6px; }
+  #say input { flex: 1; min-width: 0; padding: 0 10px; height: 38px; border: 1px solid #aab4c3; border-radius: 8px; user-select: text; -webkit-user-select: text; }
+  #say button { height: 38px; min-width: 62px; } #say .stop { border: 1px solid var(--line); }
+  #cheat { padding: 8px 10px; border: 2px dashed var(--muted); border-radius: 12px; background: #fffbe9; font-size: 12px; }
+  #cheat summary { cursor: pointer; font-weight: 600; } #cheat label { display: block; margin: 8px 0 2px; color: var(--muted); }
+  #cheat select { width: 100%; height: 28px; padding: 0 6px; border: 1px solid #cfc7a4; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
+
   /* Not part of Archi: stands in for the assistant's own window */
   #pretend { position: absolute; right: 12px; bottom: 12px; width: 232px; padding: 12px; border: 2px dashed var(--muted); border-radius: 12px; background: #fffbe9; font-size: 13px; z-index: 5; }
   #pretend[hidden] { display: none; }
@@ -139,6 +185,7 @@
 </style>
 </head>
 <body>
+<div id="page"><div id="space">
 <svg id="plan" aria-label="Floor plan"></svg>
 
 <div id="top" class="card" role="toolbar" aria-label="Project">
@@ -146,10 +193,10 @@
   <button class="tool" id="undo" title="Undo (⌘Z)" aria-label="Undo"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <button class="tool" id="redo" title="Redo (⇧⌘Z)" aria-label="Redo"><svg class="icon" viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
   <span class="sep"></span>
-  <button class="tool" id="magnet" aria-pressed="true" title="Snap to alignments and right angles. Hold Alt to turn it off for one gesture.">
-    <svg class="icon" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4"/></svg>Snap</button>
-  <button class="tool" id="ruler" aria-pressed="true" title="Show all measurements, or only those of the selected wall">
-    <svg class="icon" viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg>Sizes</button>
+  <button class="tool" id="magnet" aria-label="Snap" aria-pressed="true" title="Snap to alignments and right angles. Hold Alt to turn it off for one gesture.">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4"/></svg><span class="label">Snap</span></button>
+  <button class="tool" id="ruler" aria-label="Sizes" aria-pressed="true" title="Show all measurements, or only those of the selected wall">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span class="label">Sizes</span></button>
   <span class="sep"></span><span class="total" id="total"></span><span class="sep"></span>
   <button class="tool" id="helper" aria-expanded="false"></button>
 </div>
@@ -179,6 +226,20 @@
 <div id="hint" role="status" hidden></div>
 <div id="news" role="status" hidden></div>
 <section id="pretend" aria-label="Mockup only: the assistant" hidden></section>
+</div>
+<aside id="chat" aria-label="Chat" hidden>
+  <div id="edge" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the chat" aria-valuemin="280" aria-valuemax="900" title="Drag to resize. Double-click for the usual width"></div>
+  <header><h2>Chat with Codex</h2><button class="tool" id="leave" aria-label="Close the chat" title="Close the chat and disconnect"><svg class="icon" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></header>
+  <div id="log" role="log"></div>
+  <details id="cheat" open><summary>Mockup only</summary>
+    <label for="setup">When the chat starts</label>
+    <select id="setup"><option value="ready">Everything is ready</option><option value="helper">Archi’s chat program is missing</option><option value="agent">Codex is missing</option><option value="login">Codex isn’t signed in</option></select>
+    <label for="tries">Try a request</label><select id="tries"></select>
+  </details>
+  <div id="files"></div><input type="file" id="pick" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.csv,.md">
+  <form id="say"><button type="button" class="tool add" id="add" aria-label="Add pictures or text files" title="Add pictures or text files. You can also drop or paste them here"><svg class="icon" viewBox="0 0 24 24"><path d="m20 11-8.500 8.500a5 5 0 0 1-7-7L13 4a3.300 3.300 0 0 1 4.700 4.700l-8.500 8.500a1.600 1.600 0 0 1-2.300-2.300L14.500 7.300"/></svg></button><input id="text" aria-label="Message" placeholder="Ask for a change" autocomplete="off"><button class="tool primary">Send</button></form>
+  <div id="drop">Drop pictures or text files to add them to your message</div>
+</aside></div>
 
 <script id="geometry">
 /* Throwaway geometry for the mockup. Lengths in cm, y points down.
@@ -599,7 +660,7 @@
 })(this);
 </script>
 <script>
-const G = Geo, $ = id => document.getElementById(id), svg = $("plan");
+const G = Geo, $ = id => document.getElementById(id), svg = $("plan"), space = $("space");
 const RECT = [[0, 0], [1000, 0], [1000, 800], [0, 800]];
 const ELL = [[0, 0], [1000, 0], [1000, 400], [500, 400], [500, 900], [0, 900]];
 const LOCK = '<path d="M-3.500 -.5v-2a3.500 3.500 0 0 1 7 0v2M-5 -.5h10v6h-10z"/>';
@@ -611,6 +672,7 @@ let sel = [], cam = { x: 0, y: 0 }, z = 0.6;
 let mode = "select", draw = null, split = null, drag = null, size = null;
 let op = null, put = null;                            // selected opening, and the one being placed
 let fresh = null, news = null;                         // what the assistant just changed, and the message about it
+let fitted = true;                                      // until the user zooms or moves the view
 let snapOn = true, allSizes = true, panel = null, guides = [], angleAt = null, flash = null, pointer = { x: 0, y: 0 };
 const thick = { wall: 30, partition: 7 };
 const OPS = {
@@ -871,7 +933,7 @@ svg.addEventListener("pointermove", e => {
   if (drag) {
     if (!drag.live && G.dist(pointer, drag.screen) < 3) return;
     drag.live = true;
-    if (drag.kind === "pan") cam = { x: drag.cam.x - (pointer.x - drag.screen.x) / z, y: drag.cam.y - (pointer.y - drag.screen.y) / z };
+    if (drag.kind === "pan") fitted = false, cam = { x: drag.cam.x - (pointer.x - drag.screen.x) / z, y: drag.cam.y - (pointer.y - drag.screen.y) / z };
     else {
       if (drag.kind === "wall") { sel = [drag.wall]; dragWall(e, at); } else if (drag.kind === "op") dragOp(e, at); else if (drag.kind === "jamb") dragJamb(e, at); else dragNode(e, at);
       flash = drag.blocked?.reason === "Locked wall" ? drag.blocked.wall : null;
@@ -893,7 +955,7 @@ svg.addEventListener("pointercancel", () => { if (drag) { cancel(); render(); } 
 svg.addEventListener("wheel", e => {
   e.preventDefault();
   if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) >= 40 && !e.deltaX) zoomTo(z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), { x: e.clientX, y: e.clientY });
-  else { cam.x += e.deltaX / z; cam.y += e.deltaY / z; render(); }
+  else { fitted = false; cam.x += e.deltaX / z; cam.y += e.deltaY / z; render(); }
 }, { passive: false });
 addEventListener("keydown", e => {
   const typing = e.target.matches("input:not([type=range]):not([type=checkbox])");
@@ -922,17 +984,18 @@ function removeWalls() {
 function blink(w) { flash = w; render(); setTimeout(() => { flash = null; render(); }, 900); }
 function setMode(next, kind) { cancelAll(); mode = next; if (next === "draw") { draw = { kind, from: null, to: null, typed: "" }; sel = []; op = null; } if (next === "put") { put = { kind }; sel = []; op = null; } render(); }
 function cancelAll() { while (cancel()); }
-function zoomTo(next, about = { x: innerWidth / 2, y: innerHeight / 2 }) {
-  const w = toW(about); z = Math.min(4, Math.max(0.05, next));
+function zoomTo(next, about = { x: space.clientWidth / 2, y: space.clientHeight / 2 }) {
+  fitted = false; const w = toW(about); z = Math.min(4, Math.max(0.05, next));
   cam = { x: w.x - about.x / z, y: w.y - about.y / z }; render();
 }
 function fit() {
+  fitted = true;
   const pts = Object.values(plan.nodes);
   const xs = pts.length ? pts.map(p => p.x) : [0, 1000], ys = pts.length ? pts.map(p => p.y) : [0, 800];
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const box = { l: innerWidth > 1100 ? 400 : 170, r: innerWidth > 1100 ? 290 : 90, t: 130, b: 130 };   // clear of the left panel, and of the pretend assistant, when there is room
-  z = Math.min(2, (innerWidth - box.l - box.r) / Math.max(200, x1 - x0), (innerHeight - box.t - box.b) / Math.max(200, y1 - y0));
-  cam = { x: (x0 + x1) / 2 - (innerWidth + box.l - box.r) / 2 / z, y: (y0 + y1) / 2 - (innerHeight + box.t - box.b) / 2 / z };
+  const wide = space.clientWidth, box = { l: wide > 1100 ? 400 : wide > 700 ? 170 : 150, r: wide > 1100 ? 290 : wide > 700 ? 90 : 60, t: 130, b: 130 };   // clear of the left panel, and of the pretend assistant, when there is room
+  z = Math.min(2, (space.clientWidth - box.l - box.r) / Math.max(200, x1 - x0), (space.clientHeight - box.t - box.b) / Math.max(200, y1 - y0));
+  cam = { x: (x0 + x1) / 2 - (space.clientWidth + box.l - box.r) / 2 / z, y: (y0 + y1) / 2 - (space.clientHeight + box.t - box.b) / 2 / z };
   render();
 }
 
@@ -1025,7 +1088,7 @@ function openRename(i) {
 
 /* ---------- the assistant ---------- */
 const PLUG = '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>', PENCIL = '<path d="m4 20 1-5L16 4l4 4L9 19zM13 7l4 4"/>', EYE = '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.500"/>';
-const helper = { state: "off", name: "Claude", may: "change", code: "", seen: false, answer: "" };   // off, code, asks, on
+const helper = { state: "off", way: null, name: "Claude", may: "change", code: "", seen: false, answer: "" };   // off, choose, code, starting, missing, asks, on. The way is "app" or "here"
 const newCode = () => Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 32)]).join("")).join("-");
 const sentence = () => `Connect to Archi with the code ${helper.code}`;
 function drawHelper() {
@@ -1039,9 +1102,14 @@ function drawHelper() {
 }
 function helperPanel() {
   const { state, name, may } = helper;
+  if (state === "choose") return `<p>Ask for changes in your own words. Where do you want to talk?</p>
+    <button class="choice way" data-helper="here">Here, next to my plan<small>Opens a chat in Archi. Nothing to copy.</small><small>You need: Codex on this computer. Archi helps you the first time.</small></button>
+    <button class="choice way" data-helper="app">In my assistant’s app<small>Stay in ChatGPT or Claude. You paste one sentence there.</small><small>You need: its app on this computer, with Archi’s tools.</small></button>`;
+  if (state === "starting" || state === "missing") return `<p>The chat is ${state === "starting" ? "starting" : "waiting for you"}, on the right.</p>`;
   if (state === "code") return `<p>Say this to your assistant:</p><div class="say">Connect to Archi with the code <b>${helper.code}</b></div>
     <button class="tool primary wide" data-helper="copy">Copy</button>
-    <details><summary>First time?</summary><p>Give Archi's tools to your assistant once. For Claude Desktop, open the file archi.mcpb that comes with Archi. For others, see the README.</p></details>`;
+    <details><summary>First time?</summary><p>Give Archi's tools to your assistant once. For Claude Desktop, open the file archi.mcpb that comes with Archi. For others, see the README.</p></details>
+    <p style="margin-top:14px">Paste it there, then come back here and click Connect.</p><button class="tool plain wide" data-helper="back">Back</button>`;
   const choices = `<button class="choice may" data-helper="change" aria-pressed="${may === "change"}">Look and change<small>You can undo everything it does</small></button>
     <button class="choice may" data-helper="look" aria-pressed="${may === "look"}">Look only</button>`;
   if (state === "asks") return `<div class="who">${icon(PLUG)}${esc(name)} wants to connect</div>${choices}
@@ -1053,6 +1121,10 @@ function helperPanel() {
 }
 function helperAct(act, b) {
   if (act === "copy") { navigator.clipboard?.writeText(sentence()).then(() => { b.textContent = "Copied"; }, () => { b.textContent = "Select the text to copy it"; }); return; }
+  if (act === "here") { startChat(); return; }
+  if (act === "app") Object.assign(helper, { state: "code", way: "app", name: "Claude", code: newCode() });
+  if (act === "back") helper.state = "choose";
+  if (act === "no" && helper.way === "here") { panel = null; endChat("Disconnected"); return; }
   if (act === "change" || act === "look") helper.may = act;
   if (act === "yes") { helper.state = "on"; helper.answer = "Connected."; }
   if (act === "no") { helper.state = "off"; helper.may = "change"; helper.answer = ""; panel = null; }
@@ -1061,21 +1133,22 @@ function helperAct(act, b) {
 $("helper").onclick = () => {
   cancelAll();
   if (panel === "helper") panel = null;
-  else { panel = "helper"; helper.seen = true; if (helper.state === "off") Object.assign(helper, { state: "code", code: newCode() }); }
+  else { panel = "helper"; helper.seen = true; if (helper.state === "off") helper.state = "choose"; }
   render(); drawPretend();
 };
 
 /* ---------- mockup only: what stands in for the assistant ---------- */
 function drawPretend() {
   const box = $("pretend"), { state } = helper;
-  box.hidden = !helper.seen;
-  const list = { off: [], code: [["code", "Say the sentence with the code"]], asks: [],
+  box.hidden = !helper.seen || !$("chat").hidden;
+  if (box.hidden) return;
+  const list = { off: [], choose: [], code: [["code", "Say the sentence with the code"]], asks: [],
     on: [["bath", "Add a bathroom with a door"], ["window", "Put a window in this wall"], ["move", "Move this wall by 50 cm"], ["back", "Take back your last change"]] }[state];
-  const text = { off: "Not connected.", code: "Do what you would do in the assistant's window:", asks: "Waiting for your answer in Archi, on the left.", on: "Ask it to:" }[state];
+  const text = { off: "Not connected.", choose: "Choose in Archi, on the left, where you want to talk.", code: "Do what you would do in the assistant's window:", asks: "Waiting for your answer in Archi, on the left.", on: "Ask it to:" }[state];
   box.innerHTML = `<h2>Mockup only: the assistant</h2><p>${text}</p>` + list.map(([k, t]) => `<button data-ask="${k}">${t}</button>`).join("")
     + (state === "on" ? `<label><input type="checkbox" id="later" ${helper.later ? "checked" : ""}> Wait 3 seconds, to try while dragging</label>` : "") + `<output>${esc(helper.answer)}</output>`;
 }
-const answer = text => { helper.answer = text; drawPretend(); };
+const answer = text => { if (helper.way === "here") { hear?.(text); return; } helper.answer = text; drawPretend(); };
 $("pretend").onchange = e => { if (e.target.id === "later") helper.later = e.target.checked; };
 $("pretend").onclick = e => {
   const ask = e.target.closest("[data-ask]")?.dataset.ask; if (!ask) return;
@@ -1096,13 +1169,13 @@ function request(ask, since = performance.now()) {
     if (!last?.by) { answer(last ? "Refused: the last change is yours." : "Refused: nothing to take back."); return; }
     travel(past, future); answer("Done."); return;
   }
-  const made = { bath: addBathroom, window: addWindow, move: moveIt }[ask]();
+  const made = { bath: addBathroom, window: addWindow, move: moveIt, door: resizeDoor }[ask]();
   if (!made.plan) { answer(made.why); return; }
   const before = plan, typed = size;
   commit(made.plan, made.label, helper.name);
   const line = (P, w) => { const d = G.dirOf(P, w), n = G.normal(d); return [d.x, d.y, G.dot(G.pos(P, P.walls[w].a), n)]; };
   const moved = w => !before.walls[w] || line(before, w).some((v, i) => Math.abs(v - line(plan, w)[i]) > 0.01);
-  const mine = fresh = { since: performance.now(), walls: Object.keys(plan.walls).filter(moved), openings: Object.keys(plan.openings).filter(id => !before.openings[id]) };
+  const mine = fresh = { since: performance.now(), walls: Object.keys(plan.walls).filter(moved), openings: Object.keys(plan.openings).filter(id => before.openings[id]?.width !== plan.openings[id].width) };
   news = `${helper.name}: ${made.label}`;
   setTimeout(() => { if (fresh === mine) { fresh = news = null; render(); } }, 4000);
   if (typed) preview(); else if (mode === "put") put.plan = null;
@@ -1142,6 +1215,151 @@ function moveIt() {
   for (const by of [50, -50]) { const next = G.carry(G.offsetWall(plan, w, by), plan); p = G.problem(next, plan); if (!p) return { plan: next, label: "Move a wall by 50 cm" }; }
   return { why: reasonFor(p) };
 }
+
+function resizeDoor() {
+  const o = plan.openings[op]; if (o?.kind !== "door") return { why: "It asks: which door? Select one in the plan." };
+  const next = G.clone(plan); next.openings[op].width = o.width === 70 ? 80 : 70;
+  const p = G.problem(next, plan); return p ? { why: reasonFor(p) } : { plan: next, label: "Resize a door" };
+}
+
+/* ---------- the chat ---------- */
+/* Everything here is Archi's, except that a few fixed answers stand in for the agent. */
+const said = [];                                       // what is shown: { who: "mine" | "agent" | "note" | "did", text, state }
+let waiting = [], turn = null, hear = null;            // messages sent too early, the request at work, and who listens to its result
+const TRIES = { bath: "Add a bathroom with a door", window: "Put a window in this wall", door: "Make this door 70 cm wide", move: "Move this wall by 50 cm", back: "Take back your last change",
+  long: "Explain this plan in detail", sketch: "Draw the plan in this picture", limit: "Ask when the limit is reached", crash: "Ask when Codex stops" };
+const MISSING = {
+  helper: ["One thing to install first", "The chat needs a small program that comes with Archi and lets this page talk to Codex. Install it once, then come back here.", "Show me how"],
+  agent: ["Codex isn’t on this computer yet", "Codex is the assistant that answers here. Install it, sign in with your ChatGPT account, then come back.", "Get Codex"],
+  login: ["Codex isn’t signed in", "Sign in to it with your ChatGPT account, then come back. Archi never sees your password.", "Show me how"],
+};
+/* A file is { name, url } for a picture, and { name } for a text. */
+let files = [], refusal = "";
+const MOST = { files: 5, size: 10e6 }, isPicture = f => /^image\/(png|jpeg|webp|gif)$/.test(f.type), isText = f => /\.(txt|csv|md)$/i.test(f.name);
+const SKETCH = { name: "my sketch.png", url: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><path fill="#fffdf5" d="M0 0h120v90H0z"/><path fill="none" stroke="#345" stroke-width="2" stroke-linejoin="round" d="m15 14 91 2-1 60-90-2zM62 15l1 33 42 1M62 60v14"/><g font-family="cursive" font-size="8" fill="#345"><text x="26" y="46">living</text><text x="74" y="34">bed</text><text x="42" y="86">9 m</text></g></svg>') };
+const PAGE = '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>', CROSS = '<path d="m7 7 10 10M17 7 7 17"/>';
+const chip = (f, i) => `<div class="file">${f.url ? `<img src="${f.url}" alt="">` : icon(PAGE)}<span title="${esc(f.name)}">${esc(f.name)}</span>${i === undefined ? "" : `<button type="button" data-drop="${i}" aria-label="Remove ${esc(f.name)}">${icon(CROSS)}</button>`}</div>`;
+function drawFiles() { $("files").innerHTML = files.map(chip).join("") + (refusal ? `<p role="alert">${esc(refusal)}</p>` : ""); }
+function addFiles(list) {
+  refusal = "";
+  for (const f of list) {
+    if (!isPicture(f) && !isText(f)) refusal = /\.pdf$/i.test(f.name) ? "Codex can’t read a PDF here. Take a picture of the page, and add that." : `“${f.name}” can’t be read here. Add a picture or a text file.`;
+    else if (f.size > MOST.size) refusal = `“${f.name}” is too big. The limit is 10 MB.`;
+    else if (files.length >= MOST.files) refusal = "Up to 5 files in one message.";
+    else files.push({ name: f.name, ...(isPicture(f) && { url: URL.createObjectURL(f) }) });
+  }
+  drawFiles(); $("text").focus();
+}
+const pause = ms => new Promise(done => setTimeout(done, ms));
+const width = { min: 280, usual: 360, max: 900 };
+
+function drawChat() {
+  const { state } = helper, log = $("log"), isLow = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  let html = said.map(({ who, text, state, files }) => (files?.length ? `<div class="sent">${files.map(f => f.url ? `<img src="${f.url}" alt="${esc(f.name)}" title="${esc(f.name)}">` : chip(f)).join("")}</div>` : "") + (text || !files ? `<p class="${who} ${state || ""}">${esc(text)}</p>` : "")).join("");
+  if (state === "starting") html += '<p class="note">Starting Codex…</p>';
+  if (state === "missing") {
+    const [title, text, act] = MISSING[$("setup").value];
+    html += `<div class="ask" role="alert"><p><b>${title}</b></p><p>${text}</p><button class="tool plain wide" data-chat="how">${act}</button><button class="tool primary wide" data-chat="again">Try again</button></div>`;
+  }
+  if (state === "asks") html += `<div class="ask" role="alert"><p>Codex will send the whole plan, and the files you add, to its AI service. What may it do?</p>
+    <button class="tool primary wide" data-chat="change">Look and change</button><small>You can undo everything it does</small><button class="tool plain wide" data-chat="look">Look only</button><button class="tool plain wide" data-chat="refuse">Refuse</button></div>`;
+  if (state === "off") html += '<button class="tool plain" data-chat="again" style="width:100%;height:38px">Start a new chat</button>';
+  if (waiting.length) html += '<p class="note">Sent as soon as Codex is ready</p>';
+  if (turn) html += '<p class="note">Working…</p>';
+  if (log.dataset.html !== html) { log.innerHTML = log.dataset.html = html; if (isLow) log.scrollTop = log.scrollHeight; }
+  const b = $("say").lastElementChild;
+  b.textContent = turn ? "Stop" : "Send"; b.className = turn ? "tool stop" : "tool primary"; b.type = turn ? "button" : "submit";
+  $("say").hidden = state === "off" || state === "missing"; $("say").style.display = $("files").style.display = $("say").hidden ? "none" : "";
+}
+/** After the workspace got wider or narrower. */
+function makeRoom() { if (fitted) fit(); else render(); $("edge").setAttribute("aria-valuenow", $("chat").offsetWidth); }
+async function startChat() {
+  cancelAll(); said.length = 0; waiting = []; turn = null; panel = null;
+  Object.assign(helper, { state: "starting", way: "here", name: "Codex", may: "change" });
+  $("chat").hidden = false; drawPretend(); drawChat(); makeRoom(); $("text").focus();
+  const mine = startChat.last = {}; await pause(1500);
+  if (startChat.last !== mine || helper.state !== "starting") return;
+  helper.state = $("setup").value === "ready" ? "asks" : "missing"; drawChat(); render();
+}
+function endChat(why) {
+  if (panel === "helper") panel = null;
+  startChat.last = turn = hear = null; waiting = []; Object.assign(helper, { state: "off", may: "change" });
+  for (const one of said) if (one.who === "did" && !one.state) one.state = "failed";
+  said.push({ who: "note", text: why }); drawChat(); render();
+}
+function leaveChat() { endChat(""); $("text").value = ""; files = []; refusal = ""; drawFiles(); $("chat").hidden = true; helper.way = null; drawPretend(); makeRoom(); $("helper").focus(); }
+function send(text) {
+  const message = { who: "mine", text, files }; files = []; refusal = ""; drawFiles();
+  said.push(message);
+  if (helper.state === "on") work(message); else waiting.push(message);
+  drawChat(); $("log").scrollTop = $("log").scrollHeight;
+}
+async function work({ text, files: given }) {
+  const mine = turn = {}, isOver = () => turn !== mine, ask = Object.keys(TRIES).find(k => TRIES[k] === text)
+    || [["bath", /bath/i], ["window", /window/i], ["door", /door/i], ["move", /move/i], ["back", /undo|back/i], ["long", /explain|describe/i]].find(([, like]) => like.test(text))?.[0];
+  const step = async (doing, make) => {
+    const one = { who: "did", text: doing }; said.push(one); drawChat();
+    const result = await make(); if (isOver()) return null;
+    one.state = result.failed ? "failed" : "done"; drawChat(); return result;
+  };
+  const speak = async words => {
+    const one = { who: "agent", text: "" }; said.push(one);
+    for (const word of words.split(/(?<= )/)) { one.text += word; drawChat(); await pause(35); if (isOver()) return; }
+  };
+  drawChat(); await pause(500); if (isOver()) return;
+  if (ask === "limit") { turn = null; said.push({ who: "note", text: "Codex has reached the limit of your ChatGPT plan, and can answer again at 18:00. Your request is back in the field below." }); $("text").value = text; files = given; drawFiles(); drawChat(); return; }
+  if (ask === "crash") { endChat("Codex has stopped. Your plan is safe, with everything it had done."); return; }
+  if (!await step("Look at the plan", () => pause(700).then(() => ({})))) return;
+  if (given.length) {
+    const what = given.length > 1 ? `your ${given.length} files` : `“${given[0].name}”`;
+    if (!await step(`Look at ${what}`, () => pause(900).then(() => ({})))) return;
+    await speak(given.some(f => f.url) ? "I see an outline with a living room, a bedroom and one length, 9 m. The other lengths are read from the drawing, so they are only close. Shall I draw it, in place of this plan?\n\n(Mockup: always the same answer.)" : "I have read it. What would you like me to do with it?\n\n(Mockup: always the same answer.)");
+  } else if (!ask) await speak("I only know the requests in the yellow box: this is a mockup.");
+  else if (ask === "long") {
+    const rooms = G.faces(plan).filter(f => f.inner);
+    await speak(`This level has ${rooms.length} room${rooms.length === 1 ? "" : "s"} and ${m2(rooms.reduce((sum, f) => sum + f.area, 0))} m² in all.\n\n` + "The outer walls are 30 cm thick and the partitions 7 cm. Nothing is locked unless you see a padlock on it, so you can drag any wall. ".repeat(4));
+  } else {
+    const DOES = { bath: "Add a bathroom with a door", window: "Add a window", door: "Change the width of the door", move: "Move the wall", back: "Undo the last change" };
+    const result = await step(DOES[ask], () => new Promise(done => {
+      hear = text => { if (isOver() || !/…$/.test(text)) { hear = null; done({ text, failed: text !== "Done." }); } };
+      setTimeout(() => isOver() ? done({ failed: true }) : request(ask), 600);
+    }));
+    if (!result) return;
+    const DONE = { bath: "I added a bathroom of 2 by 3 m in a corner, with an 80 cm door. Drag its walls if you want it bigger.", window: "I put a window of 120 cm in the wall you selected.", door: "The door is now " + plan.openings[op]?.width + " cm wide.", move: "I moved the wall by 50 cm.", back: "I took back my last change." };
+    const why = result.text.replace(/^(It asks|Refused): /, "");
+    await speak(!result.failed ? DONE[ask] : helper.may === "look" ? "I can only look at this plan. To let me change it, open Codex at the top and choose Look and change." : result.text.startsWith("Refused") ? "I couldn’t do it: " + why : why[0].toUpperCase() + why.slice(1));
+  }
+  if (isOver()) return;
+  turn = null; const next = waiting.shift(); if (next) work(next); else drawChat();
+}
+$("tries").innerHTML = '<option value="">Choose one to send it</option>' + Object.entries(TRIES).map(([k, text]) => `<option value="${k}">${text}</option>`).join("");
+$("tries").onchange = e => { const k = e.target.value; e.target.value = ""; if (!k || turn || $("say").hidden) return; if (k === "sketch") files = [SKETCH]; send(TRIES[k]); };
+$("setup").onchange = startChat;
+$("say").onsubmit = e => { e.preventDefault(); const box = $("text"); if (turn || !box.value.trim() && !files.length) return; const text = box.value.trim(); box.value = ""; send(text); };
+$("say").lastElementChild.onclick = e => { if (!turn) return; e.preventDefault(); turn = hear = null; for (const one of said) if (one.who === "did" && !one.state) one.state = "failed"; said.push({ who: "note", text: "Stopped. What was already done stays, and undo takes it back." }); drawChat(); };
+$("log").onclick = e => {
+  const act = e.target.closest("[data-chat]")?.dataset.chat; if (!act) return;
+  if (act === "again") { startChat(); return; }
+  if (act === "how") { e.target.textContent = "Opens the instructions, not in this mockup"; return; }
+  if (act === "refuse") { endChat("You refused. Codex saw nothing of your plan."); return; }
+  Object.assign(helper, { state: "on", may: act }); $("text").focus(); render();
+  const next = waiting.shift(); if (next) work(next); else drawChat();
+};
+$("add").onclick = () => $("pick").click();
+$("pick").onchange = e => { addFiles([...e.target.files]); e.target.value = ""; };
+$("files").onclick = e => { const b = e.target.closest("[data-drop]"); if (b) { files.splice(+b.dataset.drop, 1); refusal = ""; drawFiles(); $("text").focus(); } };
+$("text").onpaste = e => { const list = [...e.clipboardData.files]; if (list.length) { e.preventDefault(); addFiles(list); } };
+const canDrop = e => !$("say").hidden && e.target.closest?.("#chat") && e.dataTransfer.types.includes("Files");
+addEventListener("dragover", e => { e.preventDefault(); $("chat").classList.toggle("over", !!canDrop(e)); if (!canDrop(e)) e.dataTransfer.dropEffect = "none"; });   // a file beside the chat must not replace the page
+addEventListener("dragleave", e => { if (!e.relatedTarget) $("chat").classList.remove("over"); });
+addEventListener("drop", e => { e.preventDefault(); $("chat").classList.remove("over"); if (canDrop(e)) addFiles([...e.dataTransfer.files]); });
+$("leave").onclick = leaveChat;
+$("chat").onkeydown = e => { e.stopPropagation(); };   // the shortcuts of the plan don't apply here
+const widen = to => { $("chat").style.setProperty("--width", Math.min(width.max, Math.max(width.min, to)) + "px"); makeRoom(); };
+$("edge").onpointerdown = e => { if (e.button === 0) $("edge").setPointerCapture(e.pointerId); };
+$("edge").onpointermove = e => { if ($("edge").hasPointerCapture(e.pointerId)) widen(innerWidth - e.clientX); };
+$("edge").ondblclick = () => widen(width.usual);
+$("edge").onkeydown = e => { const by = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (by) { e.preventDefault(); widen($("chat").offsetWidth + by); } };
 
 /* ---------- drawing the screen ---------- */
 function dimension(a, b, off, value, o = {}) {
@@ -1303,7 +1521,7 @@ function controls(P, rooms) {
   document.querySelectorAll("#rail button").forEach(b => b.setAttribute("aria-pressed", b.dataset.cat === panel));
   drawPanel(P);
 
-  const edge = panel ? 344 : 106;   // what follows the selection never covers the panel
+  const edge = Math.min(panel ? 344 : 106, space.clientWidth - 180);   // what follows the selection never covers the panel
   const bar = $("actions"), forOp = op && mode === "select" && !drag?.live && !size, show = sel.length && mode === "select" && !drag?.live && !size;
   bar.hidden = !show && !forOp;
   bar.setAttribute("aria-label", forOp ? "Selected " + OPS[P.openings[op].kind].name.toLowerCase() : "Selected wall");
@@ -1322,7 +1540,7 @@ function controls(P, rooms) {
     const spot = (way, reach) => {
       const n = G.mul(G.normal(d), way), c = toS(G.add(G.add(G.pos(P, W.a), G.mul(d, o.at)), G.mul(n, way > 0 ? W.p : W.m))), x = c.x + n.x * reach, y = c.y + n.y * reach;
       const at = { x: upright ? (n.x > 0 ? x : x - wide) : x - wide / 2, y: upright ? y - 22 : (n.y > 0 ? y : y - 44) };
-      const kept = { x: Math.max(edge, Math.min(innerWidth - wide - 12, at.x)), y: Math.max(70, Math.min(innerHeight - 116, at.y)) };
+      const kept = { x: Math.max(edge, Math.min(space.clientWidth - wide - 12, at.x)), y: Math.max(70, Math.min(space.clientHeight - 116, at.y)) };
       return { ...kept, off: upright ? Math.abs(kept.x - at.x) : Math.abs(kept.y - at.y) };
     };
     // Past the swing of a door. Where the window ends too soon, on its other side, past the sizes.
@@ -1342,12 +1560,12 @@ function controls(P, rooms) {
     const c = toS(tall ? G.add(top, G.mul(G.sub(low, top), 0.24)) : G.mul(G.add(a, b), 0.5)), k = 38 + Math.min(P.walls[w].p, P.walls[w].m) * z;
     let x = c.x + n.x * k, y = c.y + n.y * k;
     x = upright ? (n.x > 0 ? x : x - 156) : x - 78; y = upright ? y - 22 : (n.y > 0 ? y : y - 44);
-    bar.style.left = Math.max(edge, Math.min(innerWidth - 168, x)) + "px"; bar.style.top = Math.max(70, Math.min(innerHeight - 116, y)) + "px";
+    bar.style.left = Math.max(edge, Math.min(space.clientWidth - 168, x)) + "px"; bar.style.top = Math.max(70, Math.min(space.clientHeight - 116, y)) + "px";
   }
   $("size").hidden = !size;
   if (size) {
-    const h = $("size").offsetHeight, below = size.at.y + 18 + h < innerHeight - 12;
-    $("size").style.left = Math.max(edge, Math.min(innerWidth - 268, size.at.x - 128)) + "px";
+    const h = $("size").offsetHeight, below = size.at.y + 18 + h < space.clientHeight - 12;
+    $("size").style.left = Math.max(edge, Math.min(space.clientWidth - 268, size.at.x - 128)) + "px";
     $("size").style.top = Math.max(70, below ? size.at.y + 18 : size.at.y - 18 - h) + "px";
   }
   let text = "", bad = false;
@@ -1357,13 +1575,13 @@ function controls(P, rooms) {
   else if (mode === "split") text = split ? "Click to split. Esc to cancel" : "Point at a wall to split it";
   const hint = $("hint"); hint.hidden = !text; hint.className = bad ? "bad" : "";
   if (hint.textContent !== text) hint.textContent = text;
-  hint.style.left = Math.min(innerWidth - 220, pointer.x + 16) + "px"; hint.style.top = pointer.y + 20 + "px";
+  hint.style.left = Math.min(space.clientWidth - 220, pointer.x + 16) + "px"; hint.style.top = pointer.y + 20 + "px";
 }
 function drawPanel(P) {
   const box = $("panel"), w = sel[0];
-  if (panel !== "helper" && (helper.state === "code" || helper.state === "asks")) helper.state = "off";   // a code only works while it is shown
+  if (panel !== "helper" && ["choose", "code", "asks"].includes(helper.state) && !(helper.way === "here" && !$("chat").hidden)) helper.state = "off";   // a code only works while it is shown
   if (panel === "wall" && !w && !op) panel = null;
-  box.hidden = !panel || ((mode === "draw" || mode === "put") && innerWidth <= 1100);   // out of the way while drawing in a small window
+  box.hidden = !panel || ((mode === "draw" || mode === "put") && space.clientWidth <= 1100);   // out of the way while drawing in a small window
   const head = t => `<header><h2>${t}</h2><button class="tool" data-act="close" aria-label="Close">${icon('<path d="m7 7 10 10M17 7 7 17"/>')}</button></header>`;
   let html = "";
   if (panel === "build") html = head("Build")

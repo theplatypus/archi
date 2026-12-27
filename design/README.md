@@ -2,6 +2,8 @@
 
 Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows) approved the same day.
 [The assistant](#the-assistant) was approved on 2026-12-24.
+[The chat](#the-chat), which adds a zone, was approved on 2026-12-27.
+
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
 
@@ -18,6 +20,7 @@ Nothing is saved, so reloading starts again.
 | Left panel | One panel at a time: a rail category, the settings of the selected wall, or the assistant |
 | Canvas | The plan |
 | View bar (bottom) | Zoom, Fit, 2D, 3D |
+| Chat panel (right) | The chat with the user's own agent. Only there while it is used |
 
 Two things follow the selection and may only hold actions on it: its toolbar and the size field.
 
@@ -72,6 +75,35 @@ in for the assistant's own window, so that the mockup can be tried without one.
 
 In Archi, the project menu will also have "Connect an assistant", which opens the same panel. The mockup has no project
 menu.
+
+## The chat
+
+It adds one zone, the chat panel, for [spec 004](../specs/004-assistant-chat/spec.md). The Assistant
+panel stays on the left and starts with a choice. The yellow box in the chat isn't part of Archi: it tries what is hard to
+provoke, such as a missing program or a limit that is reached.
+
+25. The Assistant panel first asks where the user wants to talk: "Here, next to my plan" or "In my assistant's app". Each says in
+    one sentence what happens and in another what it needs. The second one leads to the sentence with the code, with a way
+    back.
+26. The chat panel takes the right side over the full height, flat against the edge of the window, unlike the cards that float on
+    the plan. The workspace gets narrower, and its bars stay in the middle of it.
+27. Dragging the left edge of the panel changes its width, and so do the arrow keys. A double click gives the usual width back. It
+    stops at 280 pixels, and where the workspace would have less than 480. It never covers the workspace: when that gets
+    narrow, Snap and Sizes show only their icons, and then the assistant button too.
+28. A plan that is fitted stays fitted when the chat opens, closes or changes width. A view that the user has chosen stays as
+    it is.
+29. The chat asks for approval itself, with the same choice as for any assistant. Afterwards the button in the top bar shows the
+    agent, and its panel changes what it may do.
+30. The user can write at once. What is sent too early waits, and the chat says so.
+31. What the agent does to the plan is a line of its own, in plain words, with a tick or a cross. The plan shows it as for any
+    assistant, with the outline and the message.
+32. Send becomes Stop while the agent works. What was already done stays, and undo takes it back.
+33. When something is missing, the chat says which one thing to do next, and offers to try again. When the limit is reached,
+    the request goes back into the field.
+34. Closing the panel disconnects. A new chat starts empty.
+35. Pictures and text files are added with the paper clip, by dropping them on the chat or by pasting them. They wait above the
+    field, with a cross to remove each one, and are sent with the message.
+36. What the agent can't read is refused at once, in one sentence that says what to do instead.
 
 ## Planned for later
 

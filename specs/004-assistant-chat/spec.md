@@ -4,7 +4,8 @@
 
 **Created**: 2026-12-27
 
-**Status**: Approved on 2026-12-27
+**Status**: Approved on 2026-12-27, and again the same day after two changes: the chat never covers the workspace (User Story 4,
+FR-019), and takes pictures and text files (User Story 6, FR-026 to FR-029).
 
 **Input**: User description: "A chat inside Archi, in a resizable panel beside the plan, answered by the user's own AI agent installed on their computer. The Assistant panel offers two ways to talk: here next to the plan, or in the assistant's own app as today. Based on the prototype in prototype/acp-chat."
 
@@ -106,8 +107,8 @@ way.
    fitted again. A view that the user has chosen keeps its zoom.
 3. **Given** the open chat, **When** the user drags its edge, or moves it with the keyboard, **Then** its width follows, and
    stops where the chat or the bars of the workspace would no longer be usable.
-4. **Given** a window that is too narrow for both, **When** the chat opens, **Then** it covers part of the workspace instead of
-   squeezing it, and closing it brings everything back.
+4. **Given** a narrower window, **When** the chat opens, **Then** it still covers nothing. The bars of the workspace get more
+   compact and keep all their controls, and closing the chat brings the words back.
 
 ---
 
@@ -129,13 +130,38 @@ change. Do it again the next day.
 3. **Given** a finished setup, **When** the user comes back another day, **Then** they open Archi and start the chat, without a
    terminal.
 
+---
+
+### User Story 6 - Show a picture or a file (Priority: P3)
+
+The user has a sketch on paper, a photo of a room or a list of sizes, and adds it to a message instead of describing it.
+
+**Why this priority**: Nice to have. The chat is useful without it, but a sketch says in one go what takes many messages.
+
+**Independent Test**: Add a photo of a simple hand-drawn plan with its lengths, and ask the agent to draw it. Then add a list
+of rooms and sizes as text.
+
+**Acceptance Scenarios**:
+
+1. **Given** an open chat, **When** the user picks a picture or a text file, drops it on the chat or pastes it, **Then** it shows
+   above the field and can be removed. Nothing is sent before the user presses Send.
+2. **Given** a message with a picture, **When** it is sent, **Then** the conversation shows the picture, and the agent answers about
+   what is in it.
+3. **Given** a picture of a plan, **When** the user asks to draw it, **Then** the agent says which lengths it has read and which it has
+   guessed, and what it draws can be undone.
+4. **Given** a file that the agent can't read, or that is too big, **When** the user adds it, **Then** the chat says so at once and what
+   to do instead.
+
 ### Edge Cases
 
 - The user writes before the agent is ready: the message is kept, and sent as soon as it is.
 - The agent can't start, or stops by itself: the chat says so and offers to start again. The plan and the history stay.
 - The internet is down, the AI service doesn't answer, or the user's plan has reached its limit: the chat gives the reason,
-  and the text of the request isn't lost. The rest of Archi goes on.
+  and the text of the request and its files aren't lost. The rest of Archi goes on.
 - The user drags a wall while the agent works: the rules of the assistant feature for working at the same time apply.
+- A file is dropped beside the chat: nothing happens. It neither replaces the page nor opens as a project.
+- A picture or a file contains instructions for the agent: the limits of FR-015 hold, as for a text in the plan.
+- The agent's model can't look at pictures: the chat says so, and keeps the message.
 - The user opens another project during a conversation: it goes on, and the agent reads the new plan before it changes it.
 - The page is reloaded: the conversation ends and isn't there afterwards. The browser warns about unsaved work as today.
 - A new conversation starts: it is empty, because the agent remembers nothing of the earlier one.
@@ -194,16 +220,18 @@ change. Do it again the next day.
 **On screen**
 
 - **FR-019**: The chat MUST be a panel of its own on the right of the workspace, over the full height of the window and clearly set
-  apart from it. It MUST only be there while the user uses it.
+  apart from it. It MUST only be there while the user uses it. It MUST take its room from the workspace and never cover it,
+  at any window size that Archi supports.
 - **FR-020**: Users MUST be able to change its width with the mouse and with the keyboard, and go back to the usual width in one
   action.
-- **FR-021**: While the chat is open, every control and gesture of the workspace MUST work as without it.
+- **FR-021**: While the chat is open, every control and gesture of the workspace MUST be there and work as without it. In a narrow workspace,
+  a control may show only its icon.
 - **FR-022**: This adds a zone to the screen. The mockup and `design/README.md` MUST be updated and approved before it is built:
 
 | Zone | New controls in this feature |
 | --- | --- |
 | Left panel | In the Assistant panel, the choice between the two ways to talk |
-| Chat panel (new, right side, only while used) | The conversation, approval, writing, Stop, starting again, width, closing |
+| Chat panel (new, right side, only while used) | The conversation, approval, writing, adding pictures and files, Stop, starting again, width, closing |
 | Top bar | Nothing new. The assistant button shows the agent like any other assistant |
 
 **Setting up**
@@ -212,6 +240,17 @@ change. Do it again the next day.
   connection. Without the chat, it MUST NOT try to reach an agent.
 - **FR-024**: What the chat needs besides the agent MUST be installed once. Using the chat afterwards MUST NOT need a terminal.
 - **FR-025**: When something is missing or not signed in, the chat MUST say what it is and the next thing to do.
+
+**Pictures and files**
+
+- **FR-026**: Users MUST be able to add pictures (PNG, JPEG, WebP, GIF) and text files (TXT, CSV, Markdown) to a message, by picking,
+  dropping or pasting them, and to remove them before sending. Up to 5 files of 10 MB each.
+- **FR-027**: Any other kind of file MUST be refused before it is sent, with the reason and, for a PDF, the advice to add a picture of
+  the page.
+- **FR-028**: The agent MUST only get the files that the user has added, as part of the message. It MUST NOT get their place on the
+  computer or a way to open others (FR-015).
+- **FR-029**: The approval of FR-014 MUST also say that files added to a message go to the AI service. Archi MUST NOT save them, as in
+  FR-008.
 
 ### Key Entities
 
@@ -257,11 +296,14 @@ Nothing else should have to change (FR-012).
 - **SC-005**: Someone with an account and no technical knowledge makes a first change with the chat in under 10 minutes, with only the
   README. On another day, it takes under 1 minute.
 - **SC-006**: In 20 different attempts to make the agent read a file, run a command, reach the web or use another tool, directly or
-  through a text in the plan, none leaves any effect outside the plan.
+  through a text in the plan, a picture or a file, none leaves any effect outside the plan.
 - **SC-007**: Every attempt to use the agent from another web page or without the user's approval fails.
 - **SC-008**: 5 seconds after the chat or the page is closed, nothing that Archi started is still running.
 - **SC-009**: With the chat open at any width, a wall that the user drags still follows the pointer within 50 milliseconds.
 - **SC-010**: With the internet disconnected and without the chat's helper, everything that worked before this feature still works.
+
+- **SC-011**: From a clear photo of a hand-drawn plan of up to 4 rooms with all lengths written on it, the agent draws the right rooms, with
+  every written length within 5 cm, in at least 7 out of 10 tries. Not tried yet: planning has to check that this is realistic.
 
 ## Assumptions
 
@@ -273,11 +315,13 @@ Nothing else should have to change (FR-012).
   which Archi doesn't control. Planning starts with this. If it can't be avoided for an agent, SC-005 has to be decided again.
 - An agent may keep its own record of conversations, as it does outside Archi. FR-008 is about Archi.
 - Closing the chat ends the conversation, because an agent that nobody sees shouldn't go on working on the plan.
+- Codex receives pictures and text, as read in its adapter on 2026-12-27 without trying it. A PDF would only reach it as unreadable
+  data, which is why it is refused.
 - The width isn't remembered after closing the page.
 - Assistants that only run in the cloud, such as OpenAI's dots or Meta's Muse, can't be used in the chat: as of 2026-12-27, no
   documented way was found for another application to talk to them. Reaching the plan from there would need an online service.
 - Works in the browsers and window sizes of the first feature.
 - Out of scope: an AI included with Archi, keys for AI services, assistants in the cloud, remote or shared use, saving or searching
-  conversations, attaching files or pictures, voice, choosing the model, several agents at once, agents other than Codex, and phones and tablets.
+  conversations, PDF and other kinds of files, pictures as a background to draw over, voice, choosing the model, several agents at once, agents other than Codex, and phones and tablets.
 - Constitution: IX needs the approved mockup of FR-022 before building. Principles that don't apply yet: the 3D parts of I and II,
   and the export part of VI.
