@@ -148,15 +148,15 @@ export class Chat {
   }
 
   #start(conversation: Conversation): void {
+    // Its own agent first, so that only another assistant is said to give way.
+    this.#leave();
     const attempt = ++this.#attempt;
     const current =
       <Given extends unknown[]>(hear: (...given: Given) => void) =>
       (...given: Given) => {
         if (attempt === this.#attempt) hear(...given);
       };
-    // Both do nothing without an assistant.
-    this.#assistant.disconnect();
-    this.#assistant.closePanel();
+    this.#assistant.giveWay();
     this.#isReady = false;
     this.#become(conversation);
     const code = this.#assistant.open();

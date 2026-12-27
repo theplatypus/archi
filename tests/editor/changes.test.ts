@@ -16,6 +16,7 @@ function connected(plan: Plan = rectangle) {
   const link = new FakeLink();
   const editor = new Editor(new Session(plan), undefined, undefined, link);
   editor.openAssistant();
+  editor.connectApp();
   link.last.on.proved("Claude");
   editor.assistant.approve();
   const send = (label: string | undefined, ...commands: Command[]) => {
@@ -165,6 +166,7 @@ describe("the news", () => {
     const link = new FakeLink();
     const editor = new Editor(undefined, undefined, undefined, link);
     editor.openAssistant();
+    editor.connectApp();
     link.last.on.proved("Claude");
     link.last.on.gone();
     expect(editor.getState().news).toBeUndefined();

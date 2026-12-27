@@ -76,4 +76,5 @@ node dist/archi-chat.mjs
 ```
 
 - **2026-12-27, first trial by the owner**: the page paired, the sign-in worked and Codex read the plan. It couldn't change it: "The edit was canceled". Archi had switched off the feature through which
-  Codex asks before a change. Corrected, and now covered by the test with the real Codex, which had only read the plan before. To be tried again.
+  Codex asks before a change. Corrected, and now covered by the test with the real Codex, which had only read the plan before.
+- **2026-12-28, second trial by the owner**: passed.

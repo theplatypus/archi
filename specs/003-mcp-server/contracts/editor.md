@@ -9,7 +9,7 @@ Zones and rules 19 to 24 are those of [design/README.md](../../../design/README.
 | Top bar | Undo, redo | Their tooltip and accessible name give the step: "Undo: Add a bathroom, by Claude (⌘Z)" |
 | Left panel | **Assistant** panel | See below |
 | Canvas | Highlight | A green outline that fades within 4 seconds. Without movement for people who prefer less of it |
-| Canvas | Message under the top bar | "Claude: Add a bathroom", for 4 seconds, read out by screen readers. Also "Claude is disconnected" when the other side ends it |
+| Canvas | Message under the top bar | "Claude: Add a bathroom", for 4 seconds, read out by screen readers. Also "Claude is disconnected" when the other side ends it, and "Claude is disconnected. The chat takes its place" when the user starts the chat |
 
 ## The panel
 

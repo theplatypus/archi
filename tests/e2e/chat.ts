@@ -14,6 +14,7 @@ export async function openChat(page: Page) {
     field,
     /** In the chat. */
     press,
+    pressInPanel: archi.press,
     start: async () => {
       if ((await archi.panel.count()) === 0) await archi.button.click();
       await archi.press("Here, next to my plan");

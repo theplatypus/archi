@@ -21,7 +21,7 @@ export function AssistantPanel({ startChat }: { startChat: () => void }) {
   const chat = useEditorState((state) => state.chat.state);
   const isOpen = useEditorState((state) => state.panel === "assistant");
   const connection = useEditorState((state) => state.assistant);
-  if (!isOpen || connection.state === "off") return null;
+  if (!isOpen) return null;
   const isWaiting = chat === "missing" || chat === "asking";
   if (chat === "starting" || isWaiting) {
     return (
@@ -32,7 +32,7 @@ export function AssistantPanel({ startChat }: { startChat: () => void }) {
   }
   return (
     <Panel title="Assistant" onClose={() => editor.toggleAssistant()}>
-      {connection.state === "code" && <Ways key={connection.code} startChat={startChat} code={connection} />}
+      {(connection.state === "off" || connection.state === "code") && <Ways startChat={startChat} {...(connection.state === "code" && { code: connection })} />}
       {connection.state === "asking" && <Asking {...connection} />}
       {connection.state === "on" && <On {...connection} />}
     </Panel>
@@ -40,18 +40,24 @@ export function AssistantPanel({ startChat }: { startChat: () => void }) {
 }
 
 /** Where the user wants to talk: beside the plan, or in the app of their assistant. */
-function Ways({ startChat, code }: { startChat: () => void; code: Extract<Connection, { state: "code" }> }) {
-  const [isElsewhere, setElsewhere] = useState(false);
-  if (isElsewhere) {
+function Ways({ startChat, code }: { startChat: () => void; code?: Extract<Connection, { state: "code" }> }) {
+  const editor = useEditor();
+  const elsewhere = useRef<HTMLButtonElement>(null);
+  const wasElsewhere = useRef(false);
+  const isElsewhere = code !== undefined;
+  // The button that had the keyboard is gone after Back. Code does the same for the way there.
+  useEffect(() => {
+    if (wasElsewhere.current && !isElsewhere) elsewhere.current?.focus();
+    wasElsewhere.current = isElsewhere;
+  }, [isElsewhere]);
+  if (code) {
     return (
-      <>
-        <Code {...code}>
-          <p>Paste it there, then come back here and click Connect.</p>
-          <button type="button" className="tool plain wide" onClick={() => setElsewhere(false)}>
-            Back
-          </button>
-        </Code>
-      </>
+      <Code key={code.code} {...code}>
+        <p>Paste it there, then come back here and click Connect.</p>
+        <button type="button" className="tool plain wide" onClick={() => editor.chooseAgain()}>
+          Back
+        </button>
+      </Code>
     );
   }
   return (
@@ -62,7 +68,7 @@ function Ways({ startChat, code }: { startChat: () => void; code: Extract<Connec
         <small>Opens a chat in Archi. Nothing to copy.</small>
         <small>You need: Codex on this computer. Archi helps you the first time.</small>
       </button>
-      <button type="button" className="choice way" onClick={() => setElsewhere(true)}>
+      <button type="button" className="choice way" ref={elsewhere} onClick={() => editor.connectApp()}>
         In my assistant’s app
         <small>Stay in ChatGPT or Claude. You paste one sentence there.</small>
         <small>You need: its app on this computer, with Archi’s tools.</small>
@@ -74,6 +80,8 @@ function Ways({ startChat, code }: { startChat: () => void; code: Extract<Connec
 /** What comes with it stays above the help, which can be too long for a small window. */
 function Code({ code, otherVersion, isBlocked = false, children }: Extract<Connection, { state: "code" }> & { children: ReactNode }) {
   const sentence = useRef<HTMLParagraphElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => copyButton.current?.focus(), []);
   const [copy, setCopy] = useState("Copy");
   useEffect(() => {
     if (copy !== "Copied") return;
@@ -108,7 +116,7 @@ function Code({ code, otherVersion, isBlocked = false, children }: Extract<Conne
       <p className="sentence" ref={sentence}>
         Connect to Archi with the code <b>{code}</b>
       </p>
-      <button type="button" className="tool primary wide" onClick={() => void copySentence()}>
+      <button type="button" className="tool primary wide" ref={copyButton} onClick={() => void copySentence()}>
         {copy}
       </button>
       {children}

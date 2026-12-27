@@ -97,6 +97,18 @@ export class Assistant {
     if (this.#connection.state === "on") this.#end("disconnected");
   }
 
+  /** Ends whatever is there, because the chat takes its place, and says so. */
+  giveWay(): void {
+    const { state } = this.#connection;
+    if (state === "on" || state === "asking") {
+      const { name } = this.#connection as Extract<Connection, { name: string }>;
+      this.#editor.announce(`${name} is disconnected. The chat takes its place`);
+    }
+    this.disconnect();
+    this.closePanel();
+    this.#editor.closeAssistant();
+  }
+
   setPermission(permission: Permission): void {
     const { state } = this.#connection;
     if (state !== "asking" && state !== "on") return;

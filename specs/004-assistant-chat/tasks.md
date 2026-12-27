@@ -102,7 +102,7 @@ any trace.
 - [X] T035 [US1] Show the conversation, writing and Stop in `src/ui/chat/ChatPanel.tsx`, `Log.tsx` and `Writing.tsx`
 - [X] T036 [US3] Show the pairing and the approval in `src/ui/chat/Approval.tsx`
 - [X] T037 [US3] Write the 20 attempts of SC-006 in `scripts/probe.ts`
-- [ ] T038 (project owner) Use the chat with Codex, and note what happens in `specs/004-assistant-chat/validation.md`
+- [X] T038 (project owner) Use the chat with Codex, and note what happens in `specs/004-assistant-chat/validation.md`
 
 **Checkpoint**: 🛑 The owner has tried it.
 
@@ -114,9 +114,9 @@ any trace.
 
 **Independent Test**: Show the panel to someone who has never seen it, and ask what each choice does and needs.
 
-- [ ] T039 [P] [US2] Write `tests/e2e/chat-choice.spec.ts` for the scenarios of story 2, and that the page makes no request before the choice (FR-023)
-- [ ] T040 [US2] Offer both ways in `src/ui/panel/AssistantPanel.tsx`, with a way back, as in the mockup
-- [ ] T041 [US2] End the other assistant in `src/editor/assistant.ts` and `src/editor/chat.ts` when one starts, and say so
+- [X] T039 [P] [US2] Write `tests/e2e/chat-choice.spec.ts` for the scenarios of story 2, and that the page makes no request before the choice (FR-023)
+- [X] T040 [US2] Offer both ways in `src/ui/panel/AssistantPanel.tsx`, with a way back, as in the mockup
+- [X] T041 [US2] End the other assistant in `src/editor/assistant.ts` and `src/editor/chat.ts` when one starts, and say so
 
 ---
 

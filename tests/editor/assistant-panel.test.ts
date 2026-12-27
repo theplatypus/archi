@@ -12,9 +12,15 @@ function start() {
   return { link, editor, panel, state };
 }
 
+/** Opens the panel, and chooses the app of the assistant. */
+function showCode(editor: Editor): void {
+  editor.openAssistant();
+  editor.connectApp();
+}
+
 function connected() {
   const all = start();
-  all.editor.toggleAssistant();
+  showCode(all.editor);
   all.link.last.on.proved("Claude");
   all.editor.assistant.approve();
   return all;
@@ -31,7 +37,7 @@ describe("the Assistant panel", () => {
 
   test("says when the browser keeps Archi from this computer, and only while it does", () => {
     const { link, editor } = start();
-    editor.toggleAssistant();
+    showCode(editor);
     const before = editor.getState();
     link.last.on.blocked(false);
     expect(editor.getState()).toBe(before);
@@ -46,19 +52,20 @@ describe("the Assistant panel", () => {
 
   test("shows a code, and another one each time", () => {
     const { link, editor, panel } = start();
-    editor.toggleAssistant();
+    showCode(editor);
     expect(panel()).toBe("assistant");
     expect(editor.getState().assistant).toEqual({ state: "code", code: link.last.code });
     editor.toggleAssistant();
-    editor.toggleAssistant();
+    showCode(editor);
     expect(link.looks).toHaveLength(2);
     expect(link.looks[0]?.code).not.toBe(link.last.code);
   });
 
   test("never closes with two opened at once: opening from the menu keeps it open", () => {
     const { link, editor, panel } = start();
+    showCode(editor);
     editor.openAssistant();
-    editor.openAssistant();
+    editor.connectApp();
     expect(panel()).toBe("assistant");
     expect(link.looks).toHaveLength(1);
   });
@@ -70,7 +77,7 @@ describe("the Assistant panel", () => {
   ])("closing it with %s ends the attempt", (_name, close) => {
     for (const isAsking of [false, true]) {
       const { link, editor, panel, state } = start();
-      editor.toggleAssistant();
+      showCode(editor);
       if (isAsking) link.last.on.proved("Claude");
       close(editor);
       expect(panel()).not.toBe("assistant");
@@ -91,7 +98,7 @@ describe("the Assistant panel", () => {
   test("closes when the user refuses or disconnects, or when the tools leave", () => {
     for (const end of ["refuse", "disconnect", "gone"] as const) {
       const { link, editor, panel, state } = start();
-      editor.toggleAssistant();
+      showCode(editor);
       link.last.on.proved("Claude");
       if (end !== "refuse") editor.assistant.approve();
       if (end === "gone") link.last.on.gone();
@@ -121,7 +128,7 @@ describe("the Assistant panel", () => {
 
   test("a project that opens while a code is shown leaves the panel open", async () => {
     const { link, editor, panel, state } = start();
-    editor.toggleAssistant();
+    showCode(editor);
     await editor.newProject();
     expect(panel()).toBe("assistant");
     expect(state()).toBe("code");
@@ -137,13 +144,26 @@ describe("the Assistant panel", () => {
     expect(panel()).toBe("assistant");
   });
 
-  test("listeners are never told about an open panel whose attempt is over", () => {
-    const { editor } = start();
-    const seen: string[] = [];
-    editor.subscribe(() => seen.push(`${editor.getState().panel} ${editor.getState().assistant.state}`));
-    editor.toggleAssistant();
-    editor.escape();
-    expect(seen).not.toContain("assistant off");
-    expect(seen.at(-1)).toBe("undefined off");
+  test("asks where to talk before anything is looked for, and Back asks again", () => {
+    const { link, editor, panel, state } = start();
+    editor.openAssistant();
+    expect([panel(), state(), link.looks.length]).toEqual(["assistant", "off", 0]);
+    editor.connectApp();
+    expect(state()).toBe("code");
+    const first = link.last;
+    editor.chooseAgain();
+    expect([panel(), state(), first.closed]).toEqual(["assistant", "off", "disconnected"]);
+    editor.connectApp();
+    expect(link.last.code).not.toBe(first.code);
+    // Not once an assistant has used the code, which would end it without asking.
+    link.last.on.proved("Claude");
+    editor.chooseAgain();
+    expect(state()).toBe("asking");
+  });
+
+  test("nobody is let in without the panel", () => {
+    const { link, editor } = start();
+    editor.connectApp();
+    expect(link.looks).toHaveLength(0);
   });
 });

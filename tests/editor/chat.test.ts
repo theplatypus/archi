@@ -75,6 +75,7 @@ describe("starting", () => {
   test("opening the chat doesn't open the Assistant panel, and closes it", () => {
     const { editor, chat } = start();
     editor.openAssistant();
+    editor.connectApp();
     chat.open();
     editor.getState();
     expect(editor.getState().panel).toBeUndefined();
@@ -84,12 +85,58 @@ describe("starting", () => {
   test("it ends another assistant", () => {
     const { editor, chat, plan, now } = start();
     editor.openAssistant();
+    editor.connectApp();
     plan.last.on.proved("Claude");
     editor.assistant.approve();
     const other = plan.last;
     chat.open();
     expect(other.closed).toBe("disconnected");
+    expect(editor.getState().news?.message).toBe("Claude is disconnected. The chat takes its place");
+    expect(editor.getState().panel).toBeUndefined();
     expect(plan.looks).toHaveLength(2);
+    expect(now().state).toBe("starting");
+  });
+
+  test("it refuses an assistant that is still waiting for an answer, and an unused code without a word", () => {
+    const { editor, chat, plan } = start();
+    editor.openAssistant();
+    editor.connectApp();
+    plan.last.on.proved("Claude");
+    const other = plan.last;
+    chat.open();
+    expect(other.closed).toBe("refused");
+    expect(editor.getState().news?.message).toContain("Claude is disconnected");
+    const again = start();
+    again.editor.openAssistant();
+    again.editor.connectApp();
+    again.chat.open();
+    expect(again.editor.getState().news).toBeUndefined();
+  });
+
+  test("trying again after a missing sign-in doesn't say that Codex gives way to itself", () => {
+    const { editor, chat, now, helper } = talking();
+    const line = helper.last;
+    line.on.missing("sign-in");
+    expect(now().state).toBe("missing");
+    chat.tryAgain();
+    expect(now().state).toBe("starting");
+    expect(helper.last).not.toBe(line);
+    expect(editor.getState().news).toBeUndefined();
+  });
+
+  test("after the chat has ended, another assistant can come, and a new chat ends it again", () => {
+    const { editor, chat, plan, now, notes } = talking();
+    editor.assistant.disconnect();
+    expect(notes()).toEqual(["Codex is disconnected."]);
+    editor.openAssistant();
+    editor.connectApp();
+    plan.last.on.proved("Claude");
+    editor.assistant.approve();
+    expect(now().state).toBe("ended");
+    expect(editor.getState().assistant).toMatchObject({ state: "on", name: "Claude" });
+    const other = plan.last;
+    chat.open();
+    expect(other.closed).toBe("disconnected");
     expect(now().state).toBe("starting");
   });
 

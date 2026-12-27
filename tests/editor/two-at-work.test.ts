@@ -33,6 +33,7 @@ class TwoAtWork {
   constructor(plan: Plan) {
     this.editor = new Editor(new Session(plan), undefined, undefined, this.link);
     this.editor.openAssistant();
+    this.editor.connectApp();
     this.link.last.on.proved("Claude");
     this.editor.assistant.approve();
     this.known = this.read();
