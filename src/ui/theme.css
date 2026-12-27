@@ -428,6 +428,18 @@ input:focus-visible {
   margin: 0;
 }
 
+.choice.way {
+  display: block;
+  margin: 10px 0 0;
+  font-weight: 600;
+}
+
+.choice.way small {
+  display: block;
+  margin: 4px 0 0;
+  font-weight: 500;
+}
+
 .panel .sides button {
   font-size: 13px;
 }

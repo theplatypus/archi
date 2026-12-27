@@ -1,22 +1,89 @@
-.chat {
+/* The workspace keeps the top left corner of the window, which the canvas counts on. */
+.page {
   position: fixed;
-  top: 76px;
-  right: 16px;
-  bottom: 76px;
-  width: 300px;
+  inset: 0;
+  display: flex;
+}
+.workspace {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+.chat {
+  position: relative;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
-  z-index: 5;
+  /* Archi's top bar needs 740 pixels. */
+  width: clamp(280px, var(--width), max(280px, 100vw - 740px));
+  padding: 12px 14px 14px;
+  border-left: 1px solid var(--field);
+  background: var(--sheet);
+}
+/* Without room for both, the chat covers the workspace instead of squeezing it. */
+@media (max-width: 1020px) {
+  .chat {
+    position: absolute;
+    inset: 0 0 0 auto;
+    box-shadow: 0 0 24px #26324a40;
+  }
+}
+.chat .edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+/* A short grip in the middle, and the whole edge while it is used. */
+.chat .edge::before,
+.chat .edge::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  width: 3px;
+  border-radius: 2px;
+}
+.chat .edge::before {
+  top: calc(50% - 18px);
+  height: 36px;
+  background: var(--field);
+}
+.chat .edge:is(:hover, :active, :focus-visible)::after {
+  top: 0;
+  bottom: 0;
+  background: var(--guide);
+}
+.chat .edge:focus-visible {
+  outline: none;
+}
+.chat header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-right: -6px;
 }
 .chat h2 {
   margin: 0;
   font-size: 15px;
+  font-weight: 600;
+}
+.chat .plain {
+  border: 1px solid var(--line);
+}
+.chat .ask .wide {
+  margin-bottom: 8px;
 }
 .chat .said {
   flex: 1;
   overflow-y: auto;
+  user-select: text;
+  -webkit-user-select: text;
 }
 .chat p {
   margin: 0 0 8px;

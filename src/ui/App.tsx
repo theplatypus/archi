@@ -22,7 +22,8 @@ import { Scale } from "./view-bar/Scale";
 import { ViewBar } from "./view-bar/ViewBar";
 import "./theme.css";
 
-export function App({ editor }: { editor: Editor }) {
+/** With `startChat`, the assistant panel also offers to talk inside the page. Only the prototype in prototype/acp-chat has it. */
+export function App({ editor, startChat }: { editor: Editor; startChat?: () => void }) {
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       // Already used, for example by Escape closing a menu.
@@ -47,7 +48,7 @@ export function App({ editor }: { editor: Editor }) {
       <BuildPanel />
       <WallPanel />
       <OpeningPanel />
-      <AssistantPanel />
+      <AssistantPanel {...(startChat && { startChat })} />
       <ViewBar />
       <Scale />
       <WallToolbar />

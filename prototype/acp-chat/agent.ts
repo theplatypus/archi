@@ -1,6 +1,6 @@
 // Starts the user's own Codex over ACP, with Archi's tools and nothing else. Any other ACP agent could take its place:
 // only `codex()` below knows Codex.
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -26,11 +26,14 @@ interface Program {
   readonly env: Readonly<Record<string, string>>;
 }
 
+/** npm puts the adapter's own Codex first, which is left out when installing. */
+const find = (program: string) => spawnSync("which", ["-a", program], { encoding: "utf8" }).stdout.split("\n").find((path) => path && !path.includes("node_modules"));
+
 /** Codex with everything switched off that isn't Archi's: shell, web, files, apps, plugins and the user's own MCP servers. */
 function codex(): Program {
-  // npm puts the adapter's own Codex first, which is left out when installing.
-  const path = execFileSync("which", ["-a", "codex"], { encoding: "utf8" }).split("\n").find((found) => found && !found.includes("node_modules"));
-  if (!path) throw new Error("Codex isn't installed");
+  const path = find("codex");
+  if (!path) throw new Error("Codex isn't on this computer yet. Install it from openai.com/codex, sign in, then start again.");
+  if (spawnSync(path, ["login", "status"]).status !== 0) throw new Error("Codex isn't signed in. Open a terminal, type: codex login. Then start again.");
   const listed = JSON.parse(execFileSync(path, ["mcp", "list", "--json", "--disable", "plugins", "--disable", "apps"], { encoding: "utf8" })) as { name: string }[];
   const off = [
     "shell_tool", "unified_exec", "apps", "plugins", "hooks", "image_generation", "view_image", "multi_agent", "goals",

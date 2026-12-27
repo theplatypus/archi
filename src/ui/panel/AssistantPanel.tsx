@@ -16,17 +16,48 @@ export const PERMISSION_ICONS: Record<Permission, IconName> = { change: "pencil"
 /** Milliseconds during which the button says that the sentence is copied. */
 const COPIED_FOR = 2_000;
 
-export function AssistantPanel() {
+export function AssistantPanel({ startChat }: { startChat?: () => void }) {
   const editor = useEditor();
   const isOpen = useEditorState((state) => state.panel === "assistant");
   const connection = useEditorState((state) => state.assistant);
   if (!isOpen || connection.state === "off") return null;
   return (
     <Panel title="Assistant" onClose={() => editor.toggleAssistant()}>
-      {connection.state === "code" && <Code key={connection.code} {...connection} />}
+      {connection.state === "code" && (startChat ? <Ways key={connection.code} startChat={startChat} code={connection} /> : <Code key={connection.code} {...connection} />)}
       {connection.state === "asking" && <Asking {...connection} />}
       {connection.state === "on" && <On {...connection} />}
     </Panel>
+  );
+}
+
+/** Where the user wants to talk: beside the plan, or in the app of their assistant. */
+function Ways({ startChat, code }: { startChat: () => void; code: Extract<Connection, { state: "code" }> }) {
+  const [isElsewhere, setElsewhere] = useState(false);
+  if (isElsewhere) {
+    return (
+      <>
+        <Code {...code} />
+        <p>Paste it there, then come back here and click Connect.</p>
+        <button type="button" className="tool plain wide" onClick={() => setElsewhere(false)}>
+          Back
+        </button>
+      </>
+    );
+  }
+  return (
+    <>
+      <p>Ask for changes in your own words. Where do you want to talk?</p>
+      <button type="button" className="choice way" onClick={startChat}>
+        Here, next to my plan
+        <small>Opens a chat in Archi. Nothing to copy.</small>
+        <small>You need: Codex on this computer, signed in.</small>
+      </button>
+      <button type="button" className="choice way" onClick={() => setElsewhere(true)}>
+        In my assistant’s app
+        <small>Stay in ChatGPT or Claude. You paste one sentence there.</small>
+        <small>You need: its app on this computer, with Archi’s tools.</small>
+      </button>
+    </>
   );
 }
 

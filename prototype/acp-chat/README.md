@@ -20,17 +20,23 @@ npm install --omit=optional --ignore-scripts       # leaves out a second copy of
 npm start
 ```
 
-Open the address that it prints, with the part after `#`. `ARCHI_LOG=1 npm start` shows what the agent does.
+Open the address that it prints, with the part after `#`. Click **Assistant**, then **Here, next to my plan**. The chat opens in
+its own panel. Drag its left edge to resize it, use the arrow keys on it, or double-click it for the usual width.
+`ARCHI_LOG=1 npm start` shows what the agent does.
 `npm run probe` asks the agent which tools it has, and to try others.
 
 ## Files
 
 | File | Does |
 | --- | --- |
-| `Chat.tsx`, `page.tsx` | Archi as it is, and the chat beside it |
+| `Chat.tsx`, `page.tsx` | Archi, and the chat in a panel beside it |
 | `helper.ts` | Serves the page on this computer only, and holds the connection to the plan |
 | `agent.ts` | Starts the agent and speaks ACP. Only `codex()` and `isArchi()` know Codex |
 | `tools.ts` | Archi's MCP tools, which pass requests on to the helper |
+
+Archi itself only has one addition: with `startChat`, its Assistant panel offers both ways to talk (`Ways` in
+`src/ui/panel/AssistantPanel.tsx`). The published Archi doesn't pass it, and stays as it was. The approved mockup in `design/` doesn't
+show the chat or this choice yet.
 
 ## Learned
 
