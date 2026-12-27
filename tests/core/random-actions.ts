@@ -4,12 +4,17 @@ import { expect } from "vitest";
 import {
   type Call,
   type Opening,
+  type Piece,
+  type PieceKind,
   type Plan,
   LIMITS,
+  PIECE_KINDS,
   Session,
   add,
+  boxOf,
   call,
   computed,
+  coveringsIn,
   cornerOf,
   directionOf,
   distance as distanceBetween,
@@ -19,23 +24,26 @@ import {
   endsOf,
   isFree,
   nearestPlace,
+  nearestPlaceFor,
   otherEnd,
   reach,
   readProject,
   rightOf,
+  roomAround,
   samePlan,
   scale,
   spaceOf,
   subtract,
   unit,
   wallOf,
+  wallUnder,
   wallsAt,
   writeProject,
 } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
 import { contains } from "../../src/core/plan/vector";
 import { problemIn } from "../../src/core/plan/rules";
-import { LEFT, TOP, partitioned, withOpening, withWall } from "./build";
+import { LEFT, TOP, partitioned, withOpening, withPiece, withWall } from "./build";
 
 export const plans: Plan[] = [
   startingPlan("rectangle"),
@@ -46,6 +54,8 @@ export const plans: Plan[] = [
   withWall(withWall(partitioned(), "q", [0, 3_000, LEFT], [2_000, 3_000]), "r", [6_000, 2_000], [8_000, 5_000], { kind: "partition", thickness: 70 }),
   withWall(withWall(withWall(startingPlan("blank"), "q", [0, 0], [4_000, 0]), "r", "q-b", [4_000, 3_000]), "s", "r-b", [500, 3_000]),
   withOpening(withOpening(withOpening(partitioned(), "o1", TOP, 2_000), "o2", TOP, 7_000, "door"), "o3", "p", 4_000, "plain"),
+  // Furnished, with a piece at an angle, one in front of a window and one outside.
+  withPiece(withPiece(withPiece(withPiece(withOpening(partitioned(), "o1", TOP, 2_000), "f1", 2_000, 300), "f2", 7_000, 4_000, { angle: 35, name: "Old one" }), "f3", 9_700, 1_000, { angle: 90 }), "f4", 12_000, 4_000),
 ];
 
 const reopened = (plan: Plan) => {
@@ -187,13 +197,55 @@ const setAny = fc
   });
 const deleteOpeningAny = fc.nat().map((pick) => (plan: Plan) => call("delete-openings", { openings: [openingOf(plan, pick)?.id ?? "none"] }));
 
-const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 5, arbitrary: attachAny }, { weight: 3, arbitrary: thicknessAny }, { weight: 1, arbitrary: lockAny }, { weight: 2, arbitrary: deleteAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny }, { weight: 9, arbitrary: placeAny }, { weight: 4, arbitrary: slideAny }, { weight: 3, arbitrary: setAny }, { weight: 1, arbitrary: deleteOpeningAny });
+const pieceKindsSeen = Object.keys(PIECE_KINDS) as PieceKind[];
+const inOrder = (plan: Plan, pick: number): Piece | undefined => [...plan.pieces.values()][pick % (plan.pieces.size || 1)];
+const anyAngle = fc.oneof(fc.constantFrom(0, 90, 180, 270), fc.double({ min: 0, max: 720, noNaN: true }));
+const anySize = fc.oneof(fc.integer({ min: 100, max: 2_500 }), fc.double({ min: 90, max: 10_010, noNaN: true }));
+/** Somewhere in or around the home, mostly brought to the nearest possible place as the editor does, or against a wall. */
+const anyPiecePlace = fc.record({
+  x: fc.noBias(fc.double({ min: -2_000, max: 12_000, noNaN: true })),
+  y: fc.noBias(fc.double({ min: -2_000, max: 10_000, noNaN: true })),
+  angle: anyAngle,
+  how: fc.constantFrom("nearest" as const, "nearest" as const, "nearest" as const, "wall" as const, "exactly" as const),
+  onto: fc.nat(),
+  side: fc.constantFrom("left" as const, "right" as const),
+});
+function piecePlaceFor(plan: Plan, { x, y, angle, how, onto, side }: typeof anyPiecePlace extends fc.Arbitrary<infer T> ? T : never, size: Pick<Piece, "width" | "depth">) {
+  const wall = [...plan.walls.values()][onto % (plan.walls.size || 1)];
+  if (how === "wall" && wall) return { wall: wall.id, side, at: distanceBetween(...endsOf(plan, wall)) / 2 };
+  const piece: Piece = { id: "f", kind: "other", x, y, angle, height: 1_000, aboveFloor: 0, ...size };
+  return { ...(how === "nearest" ? (nearestPlaceFor(plan, piece, piece) ?? { x, y }) : { x, y }), angle };
+}
+const furnishAny = fc.record({ place: anyPiecePlace, kind: fc.constantFrom(...pieceKindsSeen), pick: fc.nat() }).map(({ place, kind, pick }) => (plan: Plan) => {
+  // A home stays small enough to check after every edit.
+  if (plan.pieces.size >= 8) return call("delete-pieces", { pieces: [inOrder(plan, pick)?.id ?? "none"] });
+  const [width, depth] = PIECE_KINDS[kind].first;
+  return call("place-piece", { kind, place: piecePlaceFor(plan, place, { width, depth }) });
+});
+const movePieceAny = fc.record({ pick: fc.nat(), place: anyPiecePlace }).map(({ pick, place }) => (plan: Plan) => {
+  const piece = inOrder(plan, pick);
+  return call("move-piece", { piece: piece?.id ?? "none", place: piecePlaceFor(plan, place, piece ?? { width: 600, depth: 600 }) });
+});
+const setPieceAny = fc
+  .record({
+    pick: fc.nat(),
+    width: fc.option(anySize, { nil: undefined }),
+    depth: fc.option(anySize, { nil: undefined }),
+    height: fc.option(fc.integer({ min: 10, max: 3_000 }), { nil: undefined }),
+    aboveFloor: fc.option(fc.integer({ min: 0, max: 2_000 }), { nil: undefined }),
+    name: fc.option(fc.constantFrom("Old one", ""), { nil: undefined }),
+    keeps: fc.option(fc.constantFrom("middle" as const, "left" as const, "right" as const, "back" as const, "front" as const), { nil: undefined }),
+  })
+  .map(({ pick, ...rest }) => (plan: Plan) => call("set-piece", { piece: inOrder(plan, pick)?.id ?? "none", ...rest }));
+const deletePieceAny = fc.nat().map((pick) => (plan: Plan) => call("delete-pieces", { pieces: [inOrder(plan, pick)?.id ?? "none"] }));
+
+const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 5, arbitrary: attachAny }, { weight: 3, arbitrary: thicknessAny }, { weight: 1, arbitrary: lockAny }, { weight: 2, arbitrary: deleteAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny }, { weight: 9, arbitrary: placeAny }, { weight: 4, arbitrary: slideAny }, { weight: 3, arbitrary: setAny }, { weight: 1, arbitrary: deleteOpeningAny }, { weight: 6, arbitrary: furnishAny }, { weight: 4, arbitrary: movePieceAny }, { weight: 3, arbitrary: setPieceAny }, { weight: 1, arbitrary: deletePieceAny });
 export const anyAction: fc.Arbitrary<Action> = fc.oneof(
   { weight: 8, arbitrary: anyCall },
   { weight: 1, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
 );
 
-export const nothingSeen = () => ({ asked: 0, changed: 0, refused: 0, joined: 0, deleted: 0, stuck: 0, placed: 0, slid: 0, resized: 0, kept: 0, pushed: 0 });
+export const nothingSeen = () => ({ asked: 0, changed: 0, refused: 0, joined: 0, deleted: 0, stuck: 0, placed: 0, slid: 0, resized: 0, kept: 0, pushed: 0, furnished: 0, carried: 0, changedPieces: 0, stayed: 0, aside: 0, covering: 0 });
 
 const OPENING_COMMANDS = ["place-opening", "move-opening", "set-opening", "delete-openings"];
 /**
@@ -290,6 +342,81 @@ function expectOpeningsFollow(before: Plan, after: Plan, { name, input }: Call, 
   }
 }
 
+const PIECE_COMMANDS = ["place-piece", "move-piece", "set-piece", "delete-pieces"];
+
+/** FR-008 and FR-009, from the walls as they are drawn instead of the shapes that the rule uses. */
+function expectOutOfWalls(plan: Plan, piece: Piece) {
+  for (const size of [piece.width, piece.depth]) must(size >= LIMITS.piece.min && size <= LIMITS.piece.max, "The size is allowed", piece);
+  must(piece.height >= LIMITS.pieceHeight.min && piece.height <= LIMITS.pieceHeight.max, "The height is allowed", piece);
+  must(piece.angle >= 0 && piece.angle < 360, "The angle is allowed", piece);
+  // Points inside its box, a little further from its sides than it may go into a wall.
+  const [a, b, , d] = boxOf({ ...piece, width: piece.width - 3, depth: piece.depth - 3 });
+  const parts = [0, 0.25, 0.5, 0.75, 1];
+  const points = parts.flatMap((i) => parts.map((j) => add(a, add(scale(subtract(b, a), i), scale(subtract(d, a), j)))));
+  const far = piece.width + piece.depth;
+  for (const { wall, points: outline } of computed(plan).walls.values()) {
+    const isFar = [Math.min, Math.max].some((most, i) =>
+      (["x", "y"] as const).some((axis) => {
+        const edge = most(...outline.map((point) => point[axis]));
+        return i === 0 ? edge > piece[axis] + far : edge < piece[axis] - far;
+      }),
+    );
+    if (!isFar) must(!points.some((point) => contains(outline, point)), "The piece is out of the wall", piece, wall);
+  }
+}
+
+/** FR-010, from points in front of each opening instead of the shapes that the core compares. */
+function expectCoverings(plan: Plan) {
+  const found = new Set(coveringsIn(plan).map(({ piece, opening }) => `${piece} ${opening}`));
+  for (const opening of plan.openings.values()) {
+    const wall = wallOf(plan, opening.wall);
+    const direction = directionOf(plan, wall);
+    const { left, right } = reach(wall);
+    const bottom = opening.kind === "window" ? opening.aboveFloor : 0;
+    // A little inside the zones, which are 100 deep.
+    const points = [right + 2, right + 50, right + 98, -left - 2, -left - 50, -left - 98].flatMap((away) =>
+      [-0.5, -0.25, 0, 0.25, 0.5].map((part) =>
+        add(cornerOf(plan, wall.start), add(scale(direction, opening.at + part * (opening.width - 4)), scale(rightOf(direction), away))),
+      ),
+    );
+    for (const piece of plan.pieces.values()) {
+      const isMarked = found.has(`${piece.id} ${opening.id}`);
+      const isSameHeight = piece.aboveFloor + piece.height > bottom + 0.01 && piece.aboveFloor < bottom + opening.height - 0.01;
+      if (isMarked) must(isSameHeight, "Marked pieces are at the same height", piece, opening);
+      else must(!isSameHeight || !points.some((point) => contains(boxOf(piece), point)), "A piece in front is marked", piece, opening);
+    }
+  }
+}
+
+/** Pieces only disappear when asked, and only move when asked or when a wall reaches them. */
+function expectPiecesFollow(before: Plan, after: Plan, { name, input }: Call, seen: ReturnType<typeof nothingSeen>) {
+  if (name === "start-plan") return;
+  const named = input as { pieces?: string[]; piece?: string };
+  const isAboutPieces = PIECE_COMMANDS.includes(name);
+  if (isAboutPieces) must(after.walls === before.walls && after.corners === before.corners && after.openings === before.openings && after.rooms === before.rooms, "Nothing else changes", name);
+  for (const piece of before.pieces.values()) {
+    const now = after.pieces.get(piece.id);
+    if (!now) {
+      must(name === "delete-pieces" && named.pieces?.includes(piece.id) === true, "Pieces only disappear when asked", name, input, piece);
+      continue;
+    }
+    if (isAboutPieces) {
+      must(now === piece || named.piece === piece.id, "Other pieces stay", name, input, piece);
+      continue;
+    }
+    must(JSON.stringify({ ...now, x: 0, y: 0 }) === JSON.stringify({ ...piece, x: 0, y: 0 }), "Only the place changes", name, piece, now);
+    const wasInRoom = roomAround(before, piece) !== undefined;
+    const isInRoom = roomAround(after, now) !== undefined;
+    if (wasInRoom && name !== "delete-walls") must(isInRoom, "A piece in a room stays in a room", name, input, piece, now);
+    if (now.x === piece.x && now.y === piece.y) {
+      seen.stayed += 1;
+      continue;
+    }
+    seen.aside += 1;
+    must(wallUnder(after, piece) !== undefined || (wasInRoom && roomAround(after, piece) === undefined), "Only moves when a wall reaches it", name, input, piece, now);
+  }
+}
+
 /** Does one thing, checks everything that has to stay true, and counts what happened in `seen`. */
 export function act(session: Session, action: Action, seen: ReturnType<typeof nothingSeen>) {
   seen.asked += 1;
@@ -305,7 +432,11 @@ export function act(session: Session, action: Action, seen: ReturnType<typeof no
       if (command.name === "place-opening") seen.placed += 1;
       if (command.name === "move-opening") seen.slid += 1;
       if (command.name === "set-opening") seen.resized += 1;
+      if (command.name === "place-piece") seen.furnished += 1;
+      if (command.name === "move-piece") seen.carried += 1;
+      if (command.name === "set-piece") seen.changedPieces += 1;
       expectOpeningsFollow(plan, session.plan, command, seen);
+      expectPiecesFollow(plan, session.plan, command, seen);
     }
     if (command.name !== "set-locked" && command.name !== "start-plan") expectSameLocks(plan, session.plan);
     if (answer.status !== "accepted") {
@@ -318,6 +449,9 @@ export function act(session: Session, action: Action, seen: ReturnType<typeof no
   expect(session.revision).toBe(revision + 1);
   expect(problemIn(session.plan)).toBeUndefined();
   for (const opening of session.plan.openings.values()) expectRoomFor(session.plan, opening);
+  for (const piece of session.plan.pieces.values()) expectOutOfWalls(session.plan, piece);
+  expectCoverings(session.plan);
+  if (coveringsIn(session.plan).length > 0) seen.covering += 1;
   for (const { outline } of computed(session.plan).rooms) {
     expect(session.plan.rooms.filter((named) => contains(outline, named)).length).toBeLessThanOrEqual(1);
   }

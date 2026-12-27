@@ -59,8 +59,8 @@ export interface Refused {
 export function refusedBy(answer: Answer): Refused | undefined {
   if (answer.status === "accepted") return undefined;
   if (answer.status === "outdated" || answer.refusal.code !== "impossible") return { reason: "Not possible" };
-  const { reason, wall } = answer.refusal;
-  return { reason: REASONS[reason], ...(reason === "locked" ? { lock: wall } : {}) };
+  const { reason, wall, message } = answer.refusal;
+  return { reason: message.replace(/\.$/, ""), ...(reason === "locked" && wall !== undefined ? { lock: wall } : {}) };
 }
 
 /** Asks the session what a command would give, without changing anything. */

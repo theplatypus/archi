@@ -1,5 +1,6 @@
 // Small helpers to describe plans in tests. Lengths in millimetres.
-import { type Corner, type Opening, type Plan, type Wall, startingPlan } from "../../src/core/plan/model";
+import { PIECE_KINDS } from "../../src/core/plan/kinds";
+import { type Corner, type Opening, type Piece, type Plan, type Wall, startingPlan } from "../../src/core/plan/model";
 
 export const rectangle = startingPlan("rectangle");
 /** Walls of the starting rectangle. */
@@ -61,4 +62,17 @@ export function withOpening(plan: Plan, id: string, wall: string, at: number, ki
         ? { ...base, kind, height: 1_200, aboveFloor: 900 }
         : { ...base, kind, height: 2_100 };
   return { ...plan, openings: new Map(plan.openings).set(id, opening) };
+}
+
+/** A wardrobe of 150 x 60 cm with its back towards the top, unless something else is asked for. */
+export function withPiece(plan: Plan, id: string, x: number, y: number, given: Partial<Piece> = {}): Plan {
+  const { first, height, aboveFloor } = PIECE_KINDS[given.kind ?? "wardrobe"];
+  const piece: Piece = { id, kind: "wardrobe", x, y, angle: 0, width: first[0], depth: first[1], height, aboveFloor, ...given };
+  return { ...plan, pieces: new Map(plan.pieces).set(id, piece) };
+}
+
+export function pieceOf(plan: Plan, id: string): Piece {
+  const piece = plan.pieces.get(id);
+  if (!piece) throw new Error(`The plan has no piece ${id}.`);
+  return piece;
 }

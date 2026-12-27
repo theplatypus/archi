@@ -13,7 +13,7 @@ async function begin(page: Page, start: Start) {
   const assistant = await start("Claude");
   await connect(archi, assistant);
   await archi.panel.getByRole("button", { name: "Close" }).click();
-  const read = async () => JSON.parse((await assistant.ask("describe-plan")).text) as { version: string; totalArea: number; walls: { id: string; locked: boolean }[] };
+  const read = async () => JSON.parse((await assistant.ask("describe-plan")).text) as { version: string; totalArea: number; walls: { id: string; locked: boolean }[]; pieces: object[] };
   const change = async (label: string, commands: Command[]) => assistant.ask("change-plan", { version: (await read()).version, label, commands });
   /** Everything that is drawn, without the highlight that fades. */
   const drawn = async () => (await page.locator(".canvas").innerHTML()).replaceAll(/<path class="fresh"[^>]*><\/path>/g, "");
@@ -145,6 +145,13 @@ const CALLS: Record<string, [possible: object, impossible: object]> = {
   "move-opening": [{ opening: "o", at: 8_000 }, { opening: "o", at: 100 }],
   "set-opening": [{ opening: "o", width: 1_500 }, { opening: "o", width: 9_000 }],
   "delete-openings": [{ openings: ["o"] }, { openings: ["o9"] }],
+  "place-piece": [
+    { kind: "sofa", place: { wall: "w3", side: "right", at: 3_000 } },
+    { kind: "sofa", place: { x: 4_000, y: 2_000 } },
+  ],
+  "move-piece": [{ piece: "f", place: { x: 8_000, y: 6_000, angle: 30 } }, { piece: "f", place: { x: 0, y: 6_000 } }],
+  "set-piece": [{ piece: "f", width: 2_000 }, { piece: "f", width: 50 }],
+  "delete-pieces": [{ pieces: ["f"] }, { pieces: ["f9"] }],
   "name-room": [{ x: 5_000, y: 7_000, name: "Living room" }, { x: -5_000, y: 0, name: "Garden" }],
 };
 
@@ -158,19 +165,22 @@ test("every tool that changes the plan works on screen, can be undone, and refus
   const { failed, text } = await change("Prepare", [
     { name: "add-wall", input: { from: { wall: "w1", distance: 4_000 }, to: { x: 4_000, y: 5_000, newCorner: "end" }, kind: "partition", newWall: "p" } },
     { name: "place-opening", input: { wall: "w1", at: 7_000, kind: "window", newOpening: "o" } },
+    { name: "place-piece", input: { kind: "table", place: { x: 7_000, y: 5_000 }, newPiece: "f" } },
   ]);
   expect(failed, text).toBe(false);
   await expect(page.locator(".opening")).toHaveCount(1);
-  const before = await drawn();
+  /** Furniture isn't drawn yet, so it comes from what the assistant reads. */
+  const seen = async () => `${await drawn()} ${JSON.stringify((await read()).pieces)}`;
+  const before = await seen();
   for (const [name, [possible, impossible]] of Object.entries(CALLS)) {
     const refused = await assistant.ask(name, { ...impossible, version: (await read()).version });
     expect(refused, name).toMatchObject({ failed: true, text: expect.stringContaining(`${name} was refused, and nothing has changed: `) });
-    expect(await drawn(), `${name}, refused`).toBe(before);
+    expect(await seen(), `${name}, refused`).toBe(before);
 
     const accepted = await assistant.ask(name, { ...possible, version: (await read()).version });
     expect(accepted.failed, `${name}: ${accepted.text}`).toBe(false);
-    await expect.poll(drawn, `${name}, accepted`).not.toBe(before);
+    await expect.poll(seen, `${name}, accepted`).not.toBe(before);
     await undo.click();
-    await expect.poll(drawn, `${name}, undone`).toBe(before);
+    await expect.poll(seen, `${name}, undone`).toBe(before);
   }
 });

@@ -12,7 +12,7 @@ test("random edits keep the plan possible, respect locks and add none, reopen id
       for (const action of actions) act(session, action, seen);
       expectAllUndone(session, start);
     }),
-    { numRuns: 1_500 },
+    { numRuns: 2_500 },
   );
   // Guards against a test that only ever sees refusals, or none.
   expect(seen.changed).toBeGreaterThan(4_000);
@@ -24,6 +24,13 @@ test("random edits keep the plan possible, respect locks and add none, reopen id
   expect(seen.resized).toBeGreaterThan(75);
   expect(seen.kept).toBeGreaterThan(1_500);
   expect(seen.pushed).toBeGreaterThan(50);
+  expect(seen.furnished).toBeGreaterThan(500);
+  expect(seen.carried).toBeGreaterThan(200);
+  expect(seen.changedPieces).toBeGreaterThan(100);
+  expect(seen.stayed).toBeGreaterThan(1_500);
+  expect(seen.aside).toBeGreaterThan(100);
+  // FR-010: covering an opening is never a reason to refuse.
+  expect(seen.covering).toBeGreaterThan(200);
   // Only when another wall ends inside the joint that loses a wall, about once in a thousand.
   expect(seen.stuck).toBeLessThan(10);
 });

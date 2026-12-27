@@ -79,7 +79,7 @@ describe("the list", () => {
     const { tools } = await client.listTools();
     const having = (hint: "readOnlyHint" | "destructiveHint") => tools.filter(({ annotations }) => annotations?.[hint]).map(({ name }) => name).toSorted();
     expect(having("readOnlyHint")).toEqual(["connect", "describe-plan", "try-change"]);
-    expect(having("destructiveHint")).toEqual(["change-plan", "delete-openings", "delete-walls", "start-plan", "undo-change"]);
+    expect(having("destructiveHint")).toEqual(["change-plan", "delete-openings", "delete-pieces", "delete-walls", "start-plan", "undo-change"]);
     for (const { annotations } of tools) if (!annotations?.readOnlyHint) expect(annotations?.destructiveHint).toBeTypeOf("boolean");
   });
 

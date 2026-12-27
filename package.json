@@ -1,6 +1,6 @@
 {
   "name": "archi",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Draw, reshape and furnish a home",
   "private": true,
   "type": "module",

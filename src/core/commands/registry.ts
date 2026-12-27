@@ -3,20 +3,25 @@ import { z } from "zod";
 import { type Plan, samePlan } from "../plan/model";
 import { keepNames } from "../plan/names";
 import { followWalls } from "../plan/openings";
-import { lockBroken, problemIn, turnedOver } from "../plan/rules";
-import { type Capability, type Command, type Refusal, impossible } from "./command";
+import { followPieces } from "../plan/pieces";
+import { lockBroken, turnedOver, wallProblem } from "../plan/rules";
+import { type Capability, type Command, type Refusal, refusedFor } from "./command";
 import { addWall } from "./add-wall";
 import { attachEnd } from "./attach-end";
 import { deleteOpenings } from "./delete-openings";
+import { deletePieces } from "./delete-pieces";
 import { deleteWalls } from "./delete-walls";
 import { describePlan } from "./describe-plan";
 import { moveCorner } from "./move-corner";
 import { moveOpening } from "./move-opening";
+import { movePiece } from "./move-piece";
 import { moveWall } from "./move-wall";
 import { nameRoom } from "./name-room";
 import { placeOpening } from "./place-opening";
+import { placePiece } from "./place-piece";
 import { setLocked } from "./set-locked";
 import { setOpening } from "./set-opening";
+import { setPiece } from "./set-piece";
 import { setSize } from "./set-size";
 import { setThickness } from "./set-thickness";
 import { settle } from "./settle";
@@ -39,6 +44,10 @@ const COMMANDS = [
   moveOpening,
   setOpening,
   deleteOpenings,
+  placePiece,
+  movePiece,
+  setPiece,
+  deletePieces,
   nameRoom,
 ] as const;
 
@@ -104,14 +113,17 @@ export function runCommand(before: Plan, { name, input = {} }: Call): Ran {
   }
   const problem =
     (command.capability === "replace" ? undefined : lockBroken(before, after)) ??
-    problemIn(after) ??
+    wallProblem(after) ??
     (command.moves ? turnedOver(before, after) : undefined);
-  if (problem) return impossible(problem.reason, problem.wall, problem.opening);
-  return { plan: keepNames(before, after), result: changes(before, after) };
+  if (problem) return refusedFor(problem, after);
+  // Deleting walls opens rooms, so what was in them may end up outside.
+  const followed = followPieces(before, after, { opensRooms: command.capability === "delete" || command.capability === "replace" });
+  if ("problem" in followed) return refusedFor(followed.problem, after);
+  return { plan: keepNames(before, followed.plan), result: changes(before, followed.plan) };
 }
 
 function changes(before: Plan, after: Plan): CommandResult {
   const onlyIn = (a: Plan, b: Plan) =>
-    (["corners", "walls", "openings"] as const).flatMap((list) => [...a[list].keys()].filter((id) => !b[list].has(id)));
+    (["corners", "walls", "openings", "pieces"] as const).flatMap((list) => [...a[list].keys()].filter((id) => !b[list].has(id)));
   return { created: onlyIn(after, before), removed: onlyIn(before, after) };
 }

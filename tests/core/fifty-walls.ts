@@ -1,6 +1,6 @@
-// A large home: 50 walls and 30 openings.
-import type { Plan } from "../../src/core";
-import { BOTTOM, LEFT, RIGHT, TOP, rectangle, withOpening, withWall } from "./build";
+// A large home: 50 walls and 30 openings. A second one also has 60 pieces of furniture.
+import { type PieceKind, type Plan, computed, nearestPlaceFor } from "../../src/core";
+import { BOTTOM, LEFT, RIGHT, TOP, pieceOf, rectangle, withOpening, withPiece, withWall } from "./build";
 
 const partition = { kind: "partition", thickness: 70 } as const;
 
@@ -34,3 +34,24 @@ function withThirtyOpenings(plan: Plan): Plan {
 }
 
 export const large = withThirtyOpenings(fiftyWalls());
+
+const SMALL: readonly PieceKind[] = ["bedside-table", "chair", "base-cabinet", "wall-cabinet", "office-chair", "bookcase"];
+
+/** In each room a piece or two, at the back or on the side, and some at an angle. */
+function withSixtyPieces(plan: Plan): Plan {
+  const { rooms } = computed(plan);
+  let furnished = plan;
+  for (let i = 0; i < 60; i++) {
+    const room = rooms[i % rooms.length];
+    const kind = SMALL[i % SMALL.length];
+    if (!room || !kind) throw new Error("A room or a kind is missing.");
+    const wanted = { x: room.labelAt.x + (i % 3) * 300 - 300, y: room.labelAt.y - 300 + Math.floor(i / rooms.length) * 200 };
+    const next = withPiece(furnished, `f${i + 1}`, wanted.x, wanted.y, { kind, angle: i % 4 === 0 ? 20 : (i % 4) * 90 });
+    const place = nearestPlaceFor(next, pieceOf(next, `f${i + 1}`), wanted, { inRoom: true });
+    if (!place) throw new Error(`There is no place for piece ${i + 1}.`);
+    furnished = { ...next, pieces: new Map(next.pieces).set(`f${i + 1}`, { ...pieceOf(next, `f${i + 1}`), ...place }) };
+  }
+  return furnished;
+}
+
+export const furnished = withSixtyPieces(large);

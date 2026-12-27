@@ -1,10 +1,10 @@
 // The content of a project file. See contracts/project-file.md.
 import { z } from "zod";
-import { aboveFloor, alongWall, doorType, hinges, id, openingSize, opensTo, position } from "./commands/command";
-import { type Corner, LIMITS, type Opening, type Plan, type Wall } from "./plan/model";
+import { aboveFloor, alongWall, doorType, hinges, id, openingSize, opensTo, pieceHeight, pieceKind, pieceSize, position } from "./commands/command";
+import { type Corner, LIMITS, type Opening, type Piece, type Plan, type Wall } from "./plan/model";
 import { problemIn } from "./plan/rules";
 
-const VERSION = 2;
+const VERSION = 3;
 
 const openingFields = { id, wall: id, at: alongWall, width: openingSize, height: openingSize };
 
@@ -31,10 +31,24 @@ const projectFile = z.strictObject({
       z.strictObject({ ...openingFields, kind: z.literal("plain") }),
     ]),
   ),
+  pieces: z.array(
+    z.strictObject({
+      id,
+      kind: pieceKind,
+      name: z.exactOptional(z.string().min(1).max(LIMITS.pieceName.max)),
+      x: position,
+      y: position,
+      angle: z.number().min(0).lt(360),
+      width: pieceSize,
+      depth: pieceSize,
+      height: pieceHeight,
+      aboveFloor,
+    }),
+  ),
   rooms: z.array(z.strictObject({ name: z.string().min(1).max(LIMITS.roomName.max), x: position, y: position })),
 });
 
-/** One line for each corner, wall, opening and room, so that two versions of a project are easy to compare. */
+/** One line for each corner, wall, opening, piece and room, so that two versions of a project are easy to compare. */
 export function writeProject(plan: Plan): string {
   const list = (name: string, items: readonly object[]) =>
     items.length === 0 ? `  "${name}": []` : `  "${name}": [\n${items.map((item) => `    ${oneLine(item)}`).join(",\n")}\n  ]`;
@@ -50,6 +64,18 @@ export function writeProject(plan: Plan): string {
   }));
   const rooms = plan.rooms.map(({ name, x, y }) => ({ name, x, y }));
   const openings = [...plan.openings.values()].map(writeOpening);
+  const pieces = [...plan.pieces.values()].map(({ id, kind, name, x, y, angle, width, depth, height, aboveFloor: above }) => ({
+    id,
+    kind,
+    name,
+    x,
+    y,
+    angle,
+    width,
+    depth,
+    height,
+    aboveFloor: above,
+  }));
   const parts = [
     '  "format": "archi"',
     `  "version": ${VERSION}`,
@@ -57,6 +83,7 @@ export function writeProject(plan: Plan): string {
     list("corners", corners),
     list("walls", walls),
     list("openings", openings),
+    list("pieces", pieces),
     list("rooms", rooms),
   ];
   return `{\n${parts.join(",\n")}\n}\n`;
@@ -101,10 +128,14 @@ function parse(text: string): unknown {
   }
 }
 
-function planOf({ corners, walls, openings, rooms }: z.infer<typeof projectFile>): Plan | undefined {
-  const plan: Plan = { corners: byId<Corner>(corners), walls: byId<Wall>(walls), openings: byId<Opening>(openings), rooms };
+function planOf({ corners, walls, openings, pieces, rooms }: z.infer<typeof projectFile>): Plan | undefined {
+  const plan: Plan = { corners: byId<Corner>(corners), walls: byId<Wall>(walls), openings: byId<Opening>(openings), pieces: byId<Piece>(pieces), rooms };
   const isWhole =
-    plan.corners.size === corners.length && plan.walls.size === walls.length && plan.openings.size === openings.length && isConnected(plan);
+    plan.corners.size === corners.length &&
+    plan.walls.size === walls.length &&
+    plan.openings.size === openings.length &&
+    plan.pieces.size === pieces.length &&
+    isConnected(plan);
   return isWhole && !problemIn(plan) ? plan : undefined;
 }
 

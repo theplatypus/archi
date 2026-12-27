@@ -20,4 +20,7 @@ test("10,000 edits in a row, on one plan and in one session", { timeout: 30_000 
   // SC-004 of doors-and-windows: walls and openings are mixed.
   expect(seen.placed + seen.slid + seen.resized).toBeGreaterThan(1_000);
   expect(seen.kept).toBeGreaterThan(2_000);
+  // SC-006 of furniture: so are pieces.
+  expect(seen.furnished + seen.carried + seen.changedPieces).toBeGreaterThan(1_000);
+  expect(seen.aside).toBeGreaterThan(200);
 });

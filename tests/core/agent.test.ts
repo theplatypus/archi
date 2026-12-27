@@ -12,6 +12,11 @@ const Description = z.object({
   walls: z.array(z.object({ id: z.string(), start: z.string(), end: z.string(), thickness: z.number(), locked: z.boolean() })),
   openings: z.array(z.object({ id: z.string(), wall: z.string(), kind: z.string(), at: z.number(), width: z.number(), before: z.number(), after: z.number() })),
   freeSpaces: z.array(z.object({ wall: z.string(), from: z.number(), to: z.number() })),
+  pieces: z.array(
+    z.object({ id: z.string(), kind: z.string(), x: z.number(), y: z.number(), angle: z.number(), width: z.number(), depth: z.number(), height: z.number(), aboveFloor: z.number(), room: z.string().optional() }),
+  ),
+  coverings: z.array(z.object({ piece: z.string(), opening: z.string(), message: z.string() })),
+  pieceKinds: z.array(z.object({ kind: z.string(), sizes: z.array(z.tuple([z.number(), z.number()])), height: z.number(), aboveFloor: z.number() })),
   rooms: z.array(
     z.object({
       name: z.string(),
@@ -74,8 +79,8 @@ const statusOf = ({ status }: Answer) => status;
 describe("an agent, without a screen", () => {
   test("finds every command, with a description and a JSON Schema", () => {
     const list = overWire(listCommands());
-    expect(list).toHaveLength(16);
-    expect(list.map(({ name }) => name)).toEqual(expect.arrayContaining(["place-opening", "move-opening", "set-opening", "delete-openings"]));
+    expect(list).toHaveLength(20);
+    expect(list.map(({ name }) => name)).toEqual(expect.arrayContaining(["place-opening", "move-opening", "set-opening", "delete-openings", "place-piece", "move-piece", "set-piece", "delete-pieces"]));
     for (const { name, title, description, capability, inputSchema } of list) {
       expect(name).toMatch(/^[a-z]+(-[a-z]+)*$/);
       expect(title).not.toBe("");
@@ -249,5 +254,83 @@ describe("an agent, without a screen", () => {
     const reading = readProject(writeProject(session.plan));
     expect("plan" in reading && samePlan(reading.plan, session.plan)).toBe(true);
     expect("plan" in reading && [...reading.plan.openings.values()]).toEqual([...session.plan.openings.values()]);
+  });
+
+  test("places a wardrobe against a wall and a bed by its middle, and is refused inside a wall", () => {
+    const session = new Session();
+    const agent = agentOn(session);
+    agent.change(...twoRooms(agent));
+    const wardrobe = agent.look().pieceKinds.find(({ kind }) => kind === "wardrobe");
+    expect(wardrobe?.sizes[0]).toEqual([1_500, 600]);
+    const wall = agent.across("top");
+    agent.change(ask("place-piece", { kind: "wardrobe", place: { wall, side: "right", at: 2_000 }, newPiece: "wardrobe" }));
+    agent.change(ask("place-piece", { kind: "double-bed", place: { x: 8_000, y: 6_000, angle: 180 }, newPiece: "bed" }));
+    expect(agent.look().pieces).toMatchObject([
+      { id: "wardrobe", x: 2_000, y: 300, angle: 0, room: "Kitchen" },
+      { id: "bed", x: 8_000, y: 6_000, angle: 180, room: "Living room" },
+    ]);
+
+    const { plan } = session;
+    for (const command of [
+      ask("place-piece", { kind: "wardrobe", place: { x: 2_000, y: 100 } }),
+      ask("move-piece", { piece: "bed", place: { x: 8_000, y: 0 } }),
+      ask("set-piece", { piece: "wardrobe", depth: 700, keeps: "front" }),
+    ]) {
+      const answer = overWire(agent.run([command]));
+      expect(answer).toMatchObject({ status: "refused", refusal: { code: "impossible", reason: "no-space-piece", wall, piece: expect.any(String) as string, message: expect.stringMatching(/^No space for the /) as string } });
+    }
+    expect(session.plan).toBe(plan);
+  });
+
+  test("puts a cabinet of 90 cm under a window at 70 cm, and reads that it covers it", () => {
+    const session = new Session();
+    const agent = agentOn(session);
+    const wall = agent.across("top");
+    agent.change(
+      ask("place-opening", { wall, at: 5_000, kind: "window", aboveFloor: 700, newOpening: "view" }),
+      ask("place-piece", { kind: "base-cabinet", place: { wall, side: "right", at: 5_000 }, newPiece: "cabinet" }),
+    );
+    expect(agent.look().coverings).toEqual([{ piece: "cabinet", opening: "view", message: "The base cabinet is 90 cm high, the window starts at 70 cm" }]);
+    agent.change(ask("set-opening", { opening: "view", aboveFloor: 900 }));
+    expect(agent.look().coverings).toEqual([]);
+  });
+
+  test("moves a wall into a piece, which moves aside, until there is no space left", () => {
+    const session = new Session();
+    const agent = agentOn(session);
+    const wall = agent.across("top");
+    agent.change(ask("place-piece", { kind: "wardrobe", place: { wall, side: "right", at: 5_000 }, newPiece: "wardrobe" }));
+    const step = session.plan;
+    agent.change(ask("move-wall", { wall, distance: 1_000 }));
+    expect(agent.look().pieces).toMatchObject([{ id: "wardrobe", x: 5_000, y: 1_300 }]);
+    session.undo();
+    expect(session.plan).toBe(step);
+    // The room is 8 m deep, and the wardrobe needs 60 cm.
+    const answer = overWire(agent.run([ask("move-wall", { wall, distance: 7_500 })]));
+    expect(answer).toMatchObject({ status: "refused", refusal: { reason: "no-space-piece", piece: "wardrobe", message: "No space for the wardrobe." } });
+    expect(session.plan).toBe(step);
+  });
+
+  test("furnishes in one transaction, which one undo removes, and the saved project reopens identical", () => {
+    const session = new Session();
+    const agent = agentOn(session);
+    const before = session.plan;
+    const wall = agent.across("bottom");
+    const results = agent.change(
+      ask("place-piece", { kind: "double-bed", place: { wall, side: "right", at: 5_000 }, name: "Our bed" }),
+      ask("place-piece", { kind: "bedside-table", place: { wall, side: "right", at: 3_800 } }),
+      ask("place-piece", { kind: "bedside-table", place: { wall, side: "right", at: 6_200 } }),
+      ask("place-piece", { kind: "armchair", place: { x: 2_000, y: 2_000, angle: 100 / 3 } }),
+    );
+    expect(results.flatMap(({ created }) => created)).toEqual(agent.look().pieces.map(({ id }) => id));
+    const after = session.plan;
+    const reading = readProject(writeProject(after));
+    expect("plan" in reading && samePlan(reading.plan, after)).toBe(true);
+    expect("plan" in reading && [...reading.plan.pieces.values()]).toEqual([...after.pieces.values()]);
+    agent.change(ask("delete-pieces", { pieces: ["f2", "f3"] }));
+    expect(agent.look().pieces.map(({ id }) => id)).toEqual(["f1", "f4"]);
+    session.undo();
+    session.undo();
+    expect(session.plan).toBe(before);
   });
 });

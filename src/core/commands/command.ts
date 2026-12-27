@@ -1,7 +1,10 @@
 // What a command is. See contracts/commands.md.
 import { z } from "zod";
-import { type DoorType, ID_PATTERN, LIMITS, type Opening, type Plan } from "../plan/model";
+import { type PieceKind, pieceKinds } from "../plan/kinds";
+import { type DoorType, ID_PATTERN, LIMITS, type Opening, type Plan, cornerOf, directionOf, reach } from "../plan/model";
+import { angleFacing, calledPiece, normalAngle, roundPlace } from "../plan/pieces";
 import { type Problem, REASONS } from "../plan/rules";
+import { type Point, add, rightOf, scale } from "../plan/vector";
 
 export type Capability = "read" | "edit" | "lock" | "delete" | "replace";
 
@@ -46,6 +49,31 @@ export const doorType = z.enum(["single", "double", "sliding"] satisfies DoorTyp
 export const hinges = z.enum(["start", "end"]);
 export const opensTo = z.enum(["left", "right"]);
 
+export const pieceKind = z.enum(pieceKinds as [PieceKind, ...PieceKind[]]);
+export const pieceSize = z.number().min(LIMITS.piece.min).max(LIMITS.piece.max);
+export const pieceHeight = z.number().min(LIMITS.pieceHeight.min).max(LIMITS.pieceHeight.max);
+export const pieceName = z.string().trim().max(LIMITS.pieceName.max);
+/** Where a piece goes: its middle, or its back against a side of a wall. */
+export const piecePlace = z.union([
+  z.strictObject({ x: position, y: position, angle: z.number().optional() }),
+  z.strictObject({ wall: id, side: z.enum(["left", "right"]), at: alongWall }),
+]);
+
+/** The middle and the angle that a place gives a piece. Only a way to say where: the piece isn't attached to the wall. */
+export function placeOf(
+  plan: Plan,
+  place: z.infer<typeof piecePlace>,
+  { depth, angle }: { readonly depth: number; readonly angle: number },
+): (Point & { readonly angle: number }) | { readonly refusal: Refusal } {
+  if (!("wall" in place)) return { ...roundPlace(place), angle: normalAngle(place.angle ?? angle) };
+  const wall = plan.walls.get(place.wall);
+  if (!wall) return unknownElement("wall", place.wall);
+  const direction = directionOf(plan, wall);
+  const front = place.side === "right" ? rightOf(direction) : scale(rightOf(direction), -1);
+  const face = add(cornerOf(plan, wall.start), scale(direction, place.at));
+  return { ...roundPlace(add(face, scale(front, reach(wall)[place.side] + depth / 2))), angle: angleFacing(front) };
+}
+
 /** Leaves out what is there but undefined, so that it can't erase a value. */
 export const onlyGiven = <T extends object>(fields: T): { [K in keyof T]: Exclude<T[K], undefined> } =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as { [K in keyof T]: Exclude<T[K], undefined> };
@@ -54,10 +82,19 @@ export const idInUse = (name: string): { readonly refusal: Refusal } => ({
   refusal: { code: "invalid-input", message: `The id ${name} is already in use.`, issues: [`${name} is already in use`] },
 });
 
-export const impossible = (reason: Problem["reason"], wall: string, opening?: string): { readonly refusal: Refusal } => ({
-  refusal: { code: "impossible", message: `${REASONS[reason]}.`, reason, wall, ...(opening === undefined ? {} : { opening }) },
+export const impossible = (reason: Problem["reason"], wall: string, opening?: string): { readonly refusal: Refusal } =>
+  refused({ reason, wall, ...(opening === undefined ? {} : { opening }) });
+
+const refused = (problem: Problem, message: string = REASONS[problem.reason]): { readonly refusal: Refusal } => ({
+  refusal: { code: "impossible", message: `${message}.`, ...problem },
 });
 
-export const unknownElement = (kind: "wall" | "corner" | "opening", name: string): { readonly refusal: Refusal } => ({
+/** The same, for a problem found in a plan. Calls a piece by its name. */
+export function refusedFor(problem: Problem, plan: Plan): { readonly refusal: Refusal } {
+  const piece = plan.pieces.get(problem.piece ?? "");
+  return piece ? refused(problem, `No space for ${calledPiece(piece)}`) : refused(problem);
+}
+
+export const unknownElement = (kind: "wall" | "corner" | "opening" | "piece", name: string): { readonly refusal: Refusal } => ({
   refusal: { code: "unknown-element", message: `The plan has no ${kind} ${name}.`, id: name },
 });

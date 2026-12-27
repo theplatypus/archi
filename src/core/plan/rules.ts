@@ -2,6 +2,7 @@
 import { computed } from "./computed";
 import { LIMITS, type Plan, type Wall, cornerOf, directionOf, distanceAlong, endsOf, otherEnd, wallOf } from "./model";
 import { openingProblem } from "./openings";
+import { pieceProblem } from "./pieces";
 import { type Point, cross, distance, dot, length, rightOf, subtract, unit } from "./vector";
 
 export const REASONS = {
@@ -16,20 +17,27 @@ export const REASONS = {
   "no-space-window": "No space for the window",
   "no-space-plain": "No space for the opening",
   "in-the-way": "There is an opening here",
+  "no-space-piece": "No space for the piece",
 } as const;
 
 export interface Problem {
   readonly reason: keyof typeof REASONS;
-  readonly wall: string;
+  /** Always there, except when a wall leaves no space for a piece. */
+  readonly wall?: string;
   /** The opening that is the cause, if one is. */
   readonly opening?: string;
+  /** The piece that has no space, if that is the reason. */
+  readonly piece?: string;
 }
 
 const TOUCHING = 1;
 const ON_THE_LINE = 0.05;
 const CLOSEST_ANGLE = Math.cos((5 * Math.PI) / 180);
 
-export function problemIn(plan: Plan): Problem | undefined {
+export const problemIn = (plan: Plan): Problem | undefined => wallProblem(plan) ?? pieceProblem(plan);
+
+/** Only about walls and openings. Pieces move aside once these are possible. */
+export function wallProblem(plan: Plan): Problem | undefined {
   const walls = [...plan.walls.values()];
   for (const wall of walls) {
     const [start, end] = endsOf(plan, wall);

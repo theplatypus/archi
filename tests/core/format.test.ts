@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { type Plan, computed, readProject, samePlan, writeProject } from "../../src/core";
+import { type Plan, computed, coveringsIn, readProject, samePlan, writeProject } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
-import { LEFT, TOP, partitioned, withLock, withOpening } from "./build";
+import { LEFT, TOP, partitioned, withLock, withOpening, withPiece } from "./build";
 
-const contracts = resolve(import.meta.dirname, "../../specs/002-doors-and-windows/contracts");
+const contracts = resolve(import.meta.dirname, "../../specs/005-furniture/contracts");
 const earlier = readFileSync(resolve(contracts, "../../001-draw-and-reshape/contracts/example.archi"), "utf8");
+const openingsOnly = readFileSync(resolve(contracts, "../../002-doors-and-windows/contracts/example.archi"), "utf8");
 const example = readFileSync(resolve(contracts, "example.archi"), "utf8");
 const schema = z.fromJSONSchema(JSON.parse(readFileSync(resolve(contracts, "project-file.schema.json"), "utf8")));
 
@@ -23,6 +24,7 @@ describe("saving and opening", () => {
     ["a blank plan", startingPlan("blank")],
     ["a partition, a lock, a long number and a strange name", awkward],
     ["a door, a window and a plain opening", withOpening(withOpening(withOpening(awkward, "o1", TOP, 2_000 / 3 + 1_000, "door"), "o2", TOP, 5_000.123_456), "o3", LEFT, 4_000, "plain")],
+    ["pieces at an angle, with a strange name, and in front of a window", withPiece(withPiece(withPiece(withOpening(awkward, "o1", TOP, 2_000), "f1", 2_000, 300, { height: 2_000 }), "f2", 2_000.123_456, 5_000, { angle: 100 / 3, name: 'Léa\'s "bed"\n— 床', kind: "single-bed" }), "f3", 20_000, 0)],
   ])("%s comes back identical, and matches the documented schema", (_name, plan) => {
     const text = writeProject(plan);
     expect(schema.safeParse(JSON.parse(text)).success).toBe(true);
@@ -37,8 +39,10 @@ describe("saving and opening", () => {
     expect(writeProject(reading.plan)).toBe(example);
     expect(reading.plan.walls.get("w4")?.locked).toBe(true);
     expect([...reading.plan.openings.values()].map((opening) => (opening.kind === "door" ? opening.type : opening.kind))).toEqual(["single", "sliding", "double", "window", "window", "plain"]);
+    expect([...reading.plan.pieces.values()].map(({ kind, name }) => name ?? kind)).toEqual(["sink-unit", "base-cabinet", "wall-cabinet", "Grandmother's table", "chair", "double-bed", "wardrobe", "Outside"]);
+    expect(coveringsIn(reading.plan).map(({ piece, opening }) => [piece, opening])).toEqual([["f2", "o4"]]);
     const rooms = computed(reading.plan).rooms.map(({ name, area }) => [name, (area / 1e6).toFixed(1)]);
-    expect(rooms).toEqual(expect.arrayContaining([["Kitchen", "31.7"], ["Living room", "47.7"]]));
+    expect(rooms).toEqual(expect.arrayContaining([["Kitchen", "31.7"], ["Bedroom", "47.7"]]));
   });
 });
 
@@ -50,6 +54,7 @@ interface Content extends Item {
   corners: Item[];
   walls: Item[];
   openings: Item[];
+  pieces: Item[];
   rooms: Item[];
 }
 
@@ -59,7 +64,7 @@ function broken(change: (content: Content) => void): string {
   change(content);
   return JSON.stringify(content);
 }
-const set = (list: "corners" | "walls" | "openings" | "rooms", index: number, values: Item) =>
+const set = (list: "corners" | "walls" | "openings" | "pieces" | "rooms", index: number, values: Item) =>
   broken((content) => Object.assign(content[list][index] ?? {}, values));
 
 describe("refusals", () => {
@@ -76,13 +81,14 @@ describe("refusals", () => {
     expect(readProject(text)).toEqual({ problem: NOT_A_PROJECT });
   });
 
-  test.each([0, 1, 99])("format %d isn't supported, whatever else is in the file", (version) => {
-    const problem = `This project uses format ${version}. This version of Archi opens format 2.`;
+  test.each([0, 1, 2, 99])("format %d isn't supported, whatever else is in the file", (version) => {
+    const problem = `This project uses format ${version}. This version of Archi opens format 3.`;
     expect(readProject(broken((content) => Object.assign(content, { version, corners: "new" })))).toEqual({ problem });
   });
 
-  test("a project of the first format isn't supported", () => {
-    expect(readProject(earlier)).toEqual({ problem: "This project uses format 1. This version of Archi opens format 2." });
+  test("projects of the earlier formats aren't supported", () => {
+    expect(readProject(earlier)).toEqual({ problem: "This project uses format 1. This version of Archi opens format 3." });
+    expect(readProject(openingsOnly)).toEqual({ problem: "This project uses format 2. This version of Archi opens format 3." });
   });
 
   test.each([
@@ -113,6 +119,21 @@ describe("refusals", () => {
     ["a locked opening", set("openings", 5, { locked: true })],
     ["an opening that is too narrow", set("openings", 5, { width: 299 })],
     ["an opening that is too high", set("openings", 5, { height: 10_001 })],
+    ["no list of pieces", broken((content) => delete (content as Item)["pieces"])],
+    ["a piece inside a wall", set("pieces", 0, { y: 290 })],
+    ["a piece through a partition", set("pieces", 3, { x: 4_000 })],
+    ["an unknown kind of piece", set("pieces", 0, { kind: "throne" })],
+    ["a piece that is too narrow", set("pieces", 0, { width: 99 })],
+    ["a piece that is too wide", set("pieces", 7, { width: 10_001 })],
+    ["a piece that is too deep", set("pieces", 7, { depth: 10_001 })],
+    ["a piece that is too flat", set("pieces", 0, { height: 9 })],
+    ["a piece below the floor", set("pieces", 0, { aboveFloor: -1 })],
+    ["a full turn", set("pieces", 3, { angle: 360 })],
+    ["a negative angle", set("pieces", 3, { angle: -1 })],
+    ["an empty piece name", set("pieces", 0, { name: "" })],
+    ["a long piece name", set("pieces", 0, { name: "x".repeat(61) })],
+    ["a locked piece", set("pieces", 0, { locked: true })],
+    ["two pieces with one id", set("pieces", 1, { id: "f1" })],
     ["an empty room name", set("rooms", 0, { name: "" })],
     ["a long room name", set("rooms", 0, { name: "x".repeat(61) })],
     ["two corners with one id", set("corners", 1, { id: "c1" })],

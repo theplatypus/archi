@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { computed } from "../plan/computed";
-import type { Opening, Plan } from "../plan/model";
+import { coveringsIn } from "../plan/coverings";
+import { PIECE_KINDS, pieceKinds } from "../plan/kinds";
+import type { Opening, Piece, Plan } from "../plan/model";
 import { edgesOf, freeSpaces, spaceOf } from "../plan/openings";
+import { roomAround } from "../plan/pieces";
 import { DEFAULT_ROOM_NAME, type Face } from "../plan/rooms";
 import { defineCommand } from "./command";
 
@@ -23,6 +26,19 @@ function describeOpening(plan: Plan, opening: Opening) {
   return { ...opening, before: round(from - space.from, 0.01), after: round(space.to - to, 0.01) };
 }
 
+/** With the name of its room, or without one outside. */
+function describePiece(plan: Plan, piece: Piece) {
+  const room = roomAround(plan, piece);
+  return { ...piece, ...(room ? { room: room.name ?? DEFAULT_ROOM_NAME } : {}) };
+}
+
+/** Sizes are pairs of width and depth, with the first choice first. */
+const describedKinds = pieceKinds.map((kind) => {
+  const { sizes, first, height, aboveFloor } = PIECE_KINDS[kind];
+  const others = sizes.filter(([width, depth]) => width !== first[0] || depth !== first[1]);
+  return { kind, sizes: [first, ...others].map(([width, depth]) => [width, depth]), height, aboveFloor };
+});
+
 export function describe(plan: Plan) {
   const { rooms, outside, totalArea } = computed(plan);
   return {
@@ -33,6 +49,9 @@ export function describe(plan: Plan) {
     freeSpaces: [...plan.walls.keys()].flatMap((wall) =>
       freeSpaces(plan, wall).map(({ from, to }) => ({ wall, from: round(from, 0.01), to: round(to, 0.01) })),
     ),
+    pieces: [...plan.pieces.values()].map((piece) => describePiece(plan, piece)),
+    coverings: coveringsIn(plan).map((covering) => ({ ...covering })),
+    pieceKinds: describedKinds,
     rooms: rooms.map((room) => ({
       name: room.name ?? DEFAULT_ROOM_NAME,
       area: squareMetres(room.area),
@@ -48,12 +67,16 @@ export const describePlan = defineCommand({
   name: "describe-plan",
   title: "Describe plan",
   description:
-    "Reads the whole plan: corners, walls, doors, windows and plain openings, rooms with their area in square metres, and the size of every wall face " +
+    "Reads the whole plan: corners, walls, doors, windows and plain openings, furniture, rooms with their area in square metres, and the size of every wall face " +
     "seen from each room and from outside. Lengths and positions are in millimetres. x grows to the right and y " +
     "grows downwards. A wall's left and right are those of someone facing from its start to its end. A corner with " +
     "attachedTo sits along that wall. The place of an opening, called at, goes from the start of its wall to the middle of the opening. before and after " +
     "are its distances to its neighbours, a corner, a wall or another opening, towards the start and the end of the wall. " +
-    "freeSpaces lists where openings can still go on each wall. The point called inside is always in its room. Changes nothing.",
+    "freeSpaces lists where openings can still go on each wall. " +
+    "pieces lists the furniture: x and y are the middle of a piece, and at an angle of 0 its back is towards the top of the plan. The angle " +
+    "is in degrees and grows when the piece turns to the right. room is the name of the room it is in. coverings lists the pieces in front of an " +
+    "opening at the same height, which is only a warning. pieceKinds lists the kinds that place-piece accepts, with their usual sizes as " +
+    "width and depth, the first choice first. The point called inside is always in its room. Changes nothing.",
   capability: "read",
   input: z.strictObject({}),
   run: (plan) => ({ plan, data: describe(plan) }),

@@ -1,5 +1,5 @@
 // Everything that follows from a plan, worked out once per plan.
-import type { Opening, Plan } from "./model";
+import type { Opening, Piece, Plan } from "./model";
 import { type Outlines, outlinesOf } from "./outlines";
 import { type Spaces, spacesOf } from "./rooms";
 
@@ -10,9 +10,13 @@ export interface Computed extends Outlines, Spaces {
 
 const known = new WeakMap<Plan, Computed>();
 
-/** The same plan with other openings. What was worked out stays true, because nothing here depends on openings. */
-export function withOpenings(plan: Plan, openings: ReadonlyMap<string, Opening>): Plan {
-  const next = { ...plan, openings };
+/** The same plan with other openings. What was worked out stays true, because nothing here depends on openings or pieces. */
+export const withOpenings = (plan: Plan, openings: ReadonlyMap<string, Opening>): Plan => keepComputed(plan, { ...plan, openings });
+
+/** The same for pieces. */
+export const withPieces = (plan: Plan, pieces: ReadonlyMap<string, Piece>): Plan => keepComputed(plan, { ...plan, pieces });
+
+function keepComputed(plan: Plan, next: Plan): Plan {
   const result = known.get(plan);
   if (result) known.set(next, result);
   return next;

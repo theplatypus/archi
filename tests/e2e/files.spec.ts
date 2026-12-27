@@ -5,8 +5,10 @@ import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 import { centreOf, openRoom } from "./plan-on-screen";
 
-const EXAMPLE = resolve(import.meta.dirname, "../../specs/002-doors-and-windows/contracts/example.archi");
+const EXAMPLE = resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi");
 const example = readFileSync(EXAMPLE, "utf8");
+/** Saved before furniture. */
+const openingsOnly = readFileSync(resolve(import.meta.dirname, "../../specs/002-doors-and-windows/contracts/example.archi"), "utf8");
 /** Saved before doors and windows. */
 const earlier = readFileSync(resolve(import.meta.dirname, "../../specs/001-draw-and-reshape/contracts/example.archi"), "utf8");
 
@@ -111,7 +113,7 @@ test.describe("with file access", () => {
     await expect(room.unsaved).toHaveCount(0);
     await expect(room.name).toHaveText("House");
     const first = await room.read("House.archi");
-    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 2, unit: "mm" });
+    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 3, unit: "mm" });
 
     await room.pull(1, 2);
     await expect(room.unsaved).toHaveCount(1);
@@ -161,7 +163,7 @@ test.describe("with file access", () => {
     await room.choose("Open…");
     await expect(room.name).toHaveText("Example");
     await expect(page.locator(".canvas")).toContainText("Kitchen");
-    await expect(page.locator(".canvas")).toContainText("Living room");
+    await expect(page.locator(".canvas")).toContainText("Bedroom");
     // The plan can be edited straight away, except for its locked wall.
     await room.grab(5_000, 4_000);
     await room.drop();
@@ -207,7 +209,7 @@ test.describe("with file access", () => {
     const before = await room.walls();
     for (const [text, reason] of [
       ["Dear diary", "This file isn't an Archi project."],
-      [example.replace('"version": 2', '"version": 99'), "This project uses format 99. This version of Archi opens format 2."],
+      [example.replace('"version": 3', '"version": 99'), "This project uses format 99. This version of Archi opens format 3."],
       [example.replace('"end": "c2"', '"end": "c9"'), "This project is damaged and can't be opened."],
     ] as const) {
       await room.put("Bad.archi", text);
@@ -292,7 +294,10 @@ test.describe("with file access", () => {
     for (const [text, reason] of [
       [example.replace('"wall": "w1", "at": 2000', '"wall": "w1", "at": 9500'), damaged],
       [example.replace('"wall": "w5", "at": 2000', '"wall": "w5", "at": 5500'), damaged],
-      [earlier, "This project uses format 1. This version of Archi opens format 2."],
+      [earlier, "This project uses format 1. This version of Archi opens format 3."],
+      [openingsOnly, "This project uses format 2. This version of Archi opens format 3."],
+      // A cabinet inside the top wall.
+      [example.replace('"x": 1700, "y": 300', '"x": 1700, "y": 200'), damaged],
     ] as const) {
       expect(text).not.toBe(example);
       await room.put("Bad.archi", text);

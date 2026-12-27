@@ -1,4 +1,5 @@
 // The plan: a graph of corners and straight walls. See data-model.md. A plan is never changed in place.
+import type { PieceKind } from "./kinds";
 import { type Point, dot, rightOf, scale, subtract, unit } from "./vector";
 
 export type WallKind = "wall" | "partition";
@@ -53,6 +54,21 @@ export interface PlainOpening extends OpeningBase {
 
 export type Opening = Door | Window | PlainOpening;
 
+/** A piece of furniture. It belongs to no wall and to no room. Its x and y are those of its middle. */
+export interface Piece extends Point {
+  readonly id: string;
+  readonly kind: PieceKind;
+  readonly name?: string;
+  /** In degrees, from 0 up to 360. At 0 its back is towards the top of the plan. It grows when the piece turns to the right. */
+  readonly angle: number;
+  readonly width: number;
+  /** From back to front. */
+  readonly depth: number;
+  readonly height: number;
+  /** From the floor to its underside. */
+  readonly aboveFloor: number;
+}
+
 export interface NamedRoom extends Point {
   readonly name: string;
 }
@@ -61,6 +77,7 @@ export interface Plan {
   readonly corners: ReadonlyMap<string, Corner>;
   readonly walls: ReadonlyMap<string, Wall>;
   readonly openings: ReadonlyMap<string, Opening>;
+  readonly pieces: ReadonlyMap<string, Piece>;
   readonly rooms: readonly NamedRoom[];
 }
 
@@ -70,6 +87,9 @@ export const LIMITS = {
   size: { max: 100_000 },
   opening: { min: 300, max: 10_000 },
   aboveFloor: { min: 0, max: 10_000 },
+  piece: { min: 100, max: 10_000 },
+  pieceHeight: { min: 10, max: 10_000 },
+  pieceName: { max: 60 },
   roomName: { max: 60 },
   position: { max: 10_000_000 },
 } as const;
@@ -114,6 +134,7 @@ export function startingPlan(shape: Shape): Plan {
       }),
     ),
     openings: new Map(),
+    pieces: new Map(),
     rooms: [],
   };
 }
@@ -131,9 +152,9 @@ export function wallOf(plan: Plan, id: string): Wall {
 }
 
 /** The next unused id, such as "w5". A number is used again only when nothing after it is left. */
-export function freeId(plan: Plan, letter: "c" | "w" | "o"): string {
-  const ids = [...{ c: plan.corners, w: plan.walls, o: plan.openings }[letter].keys()];
-  const numbers = ids.map((id) => Number(/^[cwo](\d{1,9})$/.exec(id)?.[1] ?? 0));
+export function freeId(plan: Plan, letter: "c" | "w" | "o" | "f"): string {
+  const ids = [...{ c: plan.corners, w: plan.walls, o: plan.openings, f: plan.pieces }[letter].keys()];
+  const numbers = ids.map((id) => Number(/^[cwof](\d{1,9})$/.exec(id)?.[1] ?? 0));
   return `${letter}${Math.max(0, ...numbers) + 1}`;
 }
 
@@ -179,6 +200,7 @@ export function samePlan(a: Plan, b: Plan): boolean {
     sameItems([...a.corners.values()], [...b.corners.values()]) &&
     sameItems([...a.walls.values()], [...b.walls.values()]) &&
     sameItems([...a.openings.values()], [...b.openings.values()]) &&
+    sameItems([...a.pieces.values()], [...b.pieces.values()]) &&
     sameItems(a.rooms, b.rooms)
   );
 }
