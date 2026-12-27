@@ -14,8 +14,7 @@ Zones and rules 25 to 36 are those of [design/README.md](../../../design/README.
 | Chat panel | **Start a new chat** | After the end of one |
 | Top bar | Assistant button | Unchanged. In a narrow workspace, Snap, Sizes and then this button show only their icons, and keep their names for screen readers |
 
-- **Not in the mockup yet**: the pairing, and the buttons of the missing card with these names. They stay inside the chat panel, so no zone changes. The mockup gets them
-  before they are built.
+- **In the mockup**: the pairing and the missing cards, approved on 2026-12-27 (rule 33). They stay inside the chat panel, so no zone changes.
 - **Workspace**: everything that was placed in the window is placed in the workspace. Without the chat, nothing moves by a pixel.
 - **View**: a plan that is fitted is fitted again when the width changes. Another view keeps its zoom and its top left corner.
 - **Keys**: with the focus in the chat, only the keys for files work as in the workspace. Delete, undo and Escape never reach the plan.

@@ -155,6 +155,7 @@
   #log .did::before { content: "… "; } #log .did.done::before { content: "✓ "; } #log .did.failed::before { content: "✕ "; }
   #log .ask { padding: 12px; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; }
   #log .ask .wide { width: 100%; height: 38px; margin-top: 4px; } #log .plain { border: 1px solid var(--line); }
+  #log .ask .sign { margin: 6px 0; font-size: 24px; font-weight: 600; letter-spacing: .18em; text-align: center; }
   #log .ask small { display: block; margin: 2px 0 6px; color: var(--muted); font-size: 12px; text-align: center; }
   #log .sent { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0 0 6px 32px; }
   .file { position: relative; display: flex; align-items: center; gap: 7px; max-width: 190px; height: 44px; padding: 0 10px 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); font-size: 12px; }
@@ -233,7 +234,7 @@
   <div id="log" role="log"></div>
   <details id="cheat" open><summary>Mockup only</summary>
     <label for="setup">When the chat starts</label>
-    <select id="setup"><option value="ready">Everything is ready</option><option value="helper">Archi’s chat program is missing</option><option value="agent">Codex is missing</option><option value="login">Codex isn’t signed in</option></select>
+    <select id="setup"><option value="ready">Everything is ready</option><option value="pair">It is the first time</option><option value="helper">Archi Chat is missing</option><option value="agent">Codex is missing</option><option value="old">Codex is too old</option><option value="login">Codex isn’t signed in</option><option value="version">Archi Chat is of another version</option></select>
     <label for="tries">Try a request</label><select id="tries"></select>
   </details>
   <div id="files"></div><input type="file" id="pick" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.csv,.md">
@@ -1105,7 +1106,7 @@ function helperPanel() {
   if (state === "choose") return `<p>Ask for changes in your own words. Where do you want to talk?</p>
     <button class="choice way" data-helper="here">Here, next to my plan<small>Opens a chat in Archi. Nothing to copy.</small><small>You need: Codex on this computer. Archi helps you the first time.</small></button>
     <button class="choice way" data-helper="app">In my assistant’s app<small>Stay in ChatGPT or Claude. You paste one sentence there.</small><small>You need: its app on this computer, with Archi’s tools.</small></button>`;
-  if (state === "starting" || state === "missing") return `<p>The chat is ${state === "starting" ? "starting" : "waiting for you"}, on the right.</p>`;
+  if (["starting", "pairing", "missing"].includes(state)) return `<p>The chat is ${state === "starting" ? "starting" : "waiting for you"}, on the right.</p>`;
   if (state === "code") return `<p>Say this to your assistant:</p><div class="say">Connect to Archi with the code <b>${helper.code}</b></div>
     <button class="tool primary wide" data-helper="copy">Copy</button>
     <details><summary>First time?</summary><p>Give Archi's tools to your assistant once. For Claude Desktop, open the file archi.mcpb that comes with Archi. For others, see the README.</p></details>
@@ -1228,10 +1229,13 @@ const said = [];                                       // what is shown: { who: 
 let waiting = [], turn = null, hear = null;            // messages sent too early, the request at work, and who listens to its result
 const TRIES = { bath: "Add a bathroom with a door", window: "Put a window in this wall", door: "Make this door 70 cm wide", move: "Move this wall by 50 cm", back: "Take back your last change",
   long: "Explain this plan in detail", sketch: "Draw the plan in this picture", limit: "Ask when the limit is reached", crash: "Ask when Codex stops" };
+/* Title, text, button, and what the button says here. */
 const MISSING = {
-  helper: ["One thing to install first", "The chat needs a small program that comes with Archi and lets this page talk to Codex. Install it once, then come back here.", "Show me how"],
-  agent: ["Codex isn’t on this computer yet", "Codex is the assistant that answers here. Install it, sign in with your ChatGPT account, then come back.", "Get Codex"],
-  login: ["Codex isn’t signed in", "Sign in to it with your ChatGPT account, then come back. Archi never sees your password.", "Show me how"],
+  helper: ["Archi Chat isn’t on this computer yet", "It is a small program that lets this page talk to Codex. You install it once, with one command.", "How to install it", "Opens the README, not in this mockup"],
+  agent: ["Codex isn’t on this computer yet", "Codex is the assistant that answers here. It comes with the ChatGPT app.", "Get the ChatGPT app", "Opens OpenAI’s page, not in this mockup"],
+  old: ["Codex is too old for this chat", "Update the ChatGPT app, then come back here.", "Update the ChatGPT app", "Opens OpenAI’s page, not in this mockup"],
+  login: ["Sign in with ChatGPT", "The chat uses your own ChatGPT plan. You sign in on OpenAI’s page, and Archi never sees your password.", "Sign in", ""],
+  version: ["Archi and Archi Chat don’t match", "They come from different versions. Install Archi Chat again, from the same version as this page.", "How to install it", "Opens the README, not in this mockup"],
 };
 /* A file is { name, url } for a picture, and { name } for a text. */
 let files = [], refusal = "";
@@ -1258,9 +1262,10 @@ function drawChat() {
   let html = said.map(({ who, text, state, files }) => (files?.length ? `<div class="sent">${files.map(f => f.url ? `<img src="${f.url}" alt="${esc(f.name)}" title="${esc(f.name)}">` : chip(f)).join("")}</div>` : "") + (text || !files ? `<p class="${who} ${state || ""}">${esc(text)}</p>` : "")).join("");
   if (state === "starting") html += '<p class="note">Starting Codex…</p>';
   if (state === "missing") {
-    const [title, text, act] = MISSING[$("setup").value];
-    html += `<div class="ask" role="alert"><p><b>${title}</b></p><p>${text}</p><button class="tool plain wide" data-chat="how">${act}</button><button class="tool primary wide" data-chat="again">Try again</button></div>`;
+    const why = $("setup").value, [title, text, act] = MISSING[why], isLogin = why === "login";
+    html += `<div class="ask" role="alert"><p><b>${title}</b></p><p>${text}</p><button class="tool ${isLogin ? "primary" : "plain"} wide" data-chat="${isLogin ? "login" : "how"}">${act}</button>${isLogin ? "" : '<button class="tool primary wide" data-chat="again">Try again</button>'}</div>`;
   }
+  if (state === "pairing") html += `<div class="ask" role="alert"><p><b>Is this you?</b></p><p>Archi Chat has opened a window and asks if this page may use it. Agree there if it shows this too:</p><p class="sign">K7QF</p><small>Only the first time</small></div>`;
   if (state === "asks") html += `<div class="ask" role="alert"><p>Codex will send the whole plan, and the files you add, to its AI service. What may it do?</p>
     <button class="tool primary wide" data-chat="change">Look and change</button><small>You can undo everything it does</small><button class="tool plain wide" data-chat="look">Look only</button><button class="tool plain wide" data-chat="refuse">Refuse</button></div>`;
   if (state === "off") html += '<button class="tool plain" data-chat="again" style="width:100%;height:38px">Start a new chat</button>';
@@ -1279,7 +1284,9 @@ async function startChat() {
   $("chat").hidden = false; drawPretend(); drawChat(); makeRoom(); $("text").focus();
   const mine = startChat.last = {}; await pause(1500);
   if (startChat.last !== mine || helper.state !== "starting") return;
-  helper.state = $("setup").value === "ready" ? "asks" : "missing"; drawChat(); render();
+  const why = $("setup").value;
+  if (why === "pair") { helper.state = "pairing"; drawChat(); await pause(5000); if (startChat.last !== mine) return; }
+  helper.state = MISSING[why] ? "missing" : "asks"; drawChat(); render();
 }
 function endChat(why) {
   if (panel === "helper") panel = null;
@@ -1340,7 +1347,11 @@ $("say").lastElementChild.onclick = e => { if (!turn) return; e.preventDefault()
 $("log").onclick = e => {
   const act = e.target.closest("[data-chat]")?.dataset.chat; if (!act) return;
   if (act === "again") { startChat(); return; }
-  if (act === "how") { e.target.textContent = "Opens the instructions, not in this mockup"; return; }
+  if (act === "how") { e.target.textContent = MISSING[$("setup").value][3]; return; }
+  if (act === "login") {
+    e.target.textContent = "Waiting for OpenAI’s page…"; e.target.disabled = true; const mine = startChat.last;
+    pause(2500).then(() => { if (startChat.last === mine && helper.state === "missing") { helper.state = "asks"; drawChat(); render(); } }); return;
+  }
   if (act === "refuse") { endChat("You refused. Codex saw nothing of your plan."); return; }
   Object.assign(helper, { state: "on", may: act }); $("text").focus(); render();
   const next = waiting.shift(); if (next) work(next); else drawChat();

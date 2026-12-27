@@ -98,7 +98,8 @@ provoke, such as a missing program or a limit that is reached.
 31. What the agent does to the plan is a line of its own, in plain words, with a tick or a cross. The plan shows it as for any
     assistant, with the outline and the message.
 32. Send becomes Stop while the agent works. What was already done stays, and undo takes it back.
-33. When something is missing, the chat says which one thing to do next, and offers to try again. When the limit is reached,
+33. When something is missing, the chat says which one thing to do next, and offers to try again. The first time, it shows four
+    characters: the user agrees in the window of Archi Chat, which shows the same. After signing in, it goes on by itself. When the limit is reached,
     the request goes back into the field.
 34. Closing the panel disconnects. A new chat starts empty.
 35. Pictures and text files are added with the paper clip, by dropping them on the chat or by pasting them. They wait above the
