@@ -3,6 +3,7 @@
 Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows) approved the same day.
 [The assistant](#the-assistant) was approved on 2026-12-24.
 [The chat](#the-chat), which adds a zone, was approved on 2026-12-27.
+[Furniture](#furniture) was approved on 2026-12-27.
 
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
@@ -17,7 +18,7 @@ Nothing is saved, so reloading starts again.
 | --- | --- |
 | Top bar | Level name, undo, redo, Snap, Sizes, total area, assistant |
 | Left rail | Build, Furnish, Decorate, Networks |
-| Left panel | One panel at a time: a rail category, the settings of the selected wall, or the assistant |
+| Left panel | One panel at a time: a rail category, the settings of what is selected, or the assistant |
 | Canvas | The plan |
 | View bar (bottom) | Zoom, Fit, 2D, 3D |
 | Chat panel (right) | The chat with the user's own agent. Only there while it is used |
@@ -106,6 +107,31 @@ provoke, such as a missing program or a limit that is reached.
     field, with a cross to remove each one, and are sent with the message.
 36. What the agent can't read is refused at once, in one sentence that says what to do instead.
 
+## Furniture
+
+No zone changes. Furnish, already in the rail, gets its content for [spec 005](../specs/005-furniture/spec.md), and the settings
+use the left panel. The yellow button "open a furnished example" isn't part of Archi: it opens two rooms to try things in, with a
+low window and a cabinet that is too high for it.
+
+37. Furnish first shows the types of room, then the pieces that are usual there. Each piece has its usual sizes as buttons: one
+    click picks the piece and its size. Any piece can go in any room.
+38. A piece shows at its real size, with its distances to the walls. A click places it and leaves it selected. Near a wall it turns its
+    back to it, and it lines up with its neighbours, so that a kitchen has no gaps. Alt stops both.
+39. Dragging it moves it freely. At a wall it slides along it, and goes to the other side once the pointer is there. It stays
+    where it was when there is no place near the pointer.
+40. The handles on its sides change its width and depth. The round one turns it, and a button does a quarter turn. Another button
+    copies it beside itself.
+41. When a wall reaches it, it moves aside, and goes back if the wall does. When a wall leaves, it stays. A partition can be dragged past
+    it. The drag stops only when there is no space left, and says so.
+42. A piece less than 10 cm from the wall, in front of a window, may be too high for it. That is never refused: the piece and the
+    window both get amber stripes, a thick amber line and a sign with "!", during the drag too. A label by the pointer says why, and
+    the settings of both repeat it. Doors and plain openings work in the same way.
+43. The marks go away by themselves once the heights or the places fit. Amber means only this. Orange-red stays for
+    what is selected and what is impossible.
+44. A piece that isn't on the floor, such as a wall cabinet, has a dashed outline. Where pieces are one above the other, a click selects the highest one,
+    and clicking again the next one below.
+45. Pieces may overlap, as a chair does under a table. They have no lock.
+
 ## Planned for later
 
 **Networks** (low priority) switches the plan to a technical view, electricity or plumbing, drawn over
@@ -116,5 +142,5 @@ A quantities menu was considered and dropped: it isn't needed any time soon.
 
 ## Not in the mockup
 
-3D, furniture, saving, several levels, printing. Two separate walls can still overlap by
+3D, saving, several levels, printing. Two separate walls can still overlap by
 their thickness, because only their reference lines are checked for crossing.
