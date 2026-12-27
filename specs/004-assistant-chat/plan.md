@@ -21,19 +21,12 @@ What the page adds is the conversation, the panel, and a workspace that makes ro
 
 | # | Still open | Recommended | Until then |
 | --- | --- | --- | --- |
-| D1 | How Codex uses the user's ChatGPT plan ([research](research.md#1-may-archi-use-the-users-chatgpt-plan-fr-013)) | "Sign in with ChatGPT" for Archi, which is free for the user and made for open-source local apps. Ask OpenAI to confirm, because a paid online version may follow | Tried in step 1. Development uses Codex's own sign-in, on the owner's computer only. **Nothing is released** |
+| D1 | How Codex uses the user's ChatGPT plan ([research](research.md#1-may-archi-use-the-users-chatgpt-plan-fr-013)) | "Sign in with ChatGPT" for Archi, which is free for the user and made for open-source local apps. Ask OpenAI to confirm, because a paid online version may follow | The trial of step 1 worked. Development uses Codex's own sign-in, on the owner's computer only. **Nothing is released** |
 | D2 | The two new packages ([research](research.md#new-dependencies)) | Yes | None is installed in the product |
 | D3 | The licence. Without one, nobody may reuse the code | MIT if anyone may host a paid Archi. AGPL if they then have to publish their changes | Nothing is published |
 
-### Changes that the specification needs
-
-Not made yet. Each needs the owner's approval.
-
-| Where | Today | Proposed |
-| --- | --- | --- |
-| FR-010 | Archi keeps no passwords or keys | Archi Chat may keep the pass that the AI service gives it after the user has signed in there. Never a password. Only if D1 is answered as recommended |
-| SC-005, and story 5 | A first change in under 10 minutes without technical knowledge | Under 20 minutes for someone who can follow a README and paste a command. On another day still under 1 minute, without a terminal |
-| FR-026 | Text files of 10 MB each | 200,000 characters for all text files of a message, which is what an agent can read |
+The specification was changed to match, with the owner's approval on 2026-12-27: FR-010 (the helper may keep a pass, never a password), FR-026 (200,000 characters of text) and SC-005 (20
+minutes for someone who can paste a command).
 
 ## Technical Context
 
@@ -76,7 +69,7 @@ conversation saved
 
 **Result**: no violation. Only the 3D parts of I and II and the export part of VI don't apply yet.
 
-**Open against the specification, not the constitution**: the three changes above, and FR-013 until D1 is answered. FR-024 is met: installing
+**Open against the specification, not the constitution**: FR-013, until D1 is answered. FR-024 is met: installing
 once may need a terminal, and using the chat afterwards doesn't.
 
 **Checks the constitution requires**: changes through the chat seen in the editor and undone, one refused; saving and reopening; drags with a real pointer beside the chat; an offline run without
@@ -153,7 +146,7 @@ Oxlint checks. The prototype is read, not imported. It is deleted at the end, wi
 1. **The riskiest first**, before anything rests on it, with throwaway code:
    - Archi Chat as an application with its link, started from a page opened from disk, in Chrome and Edge. What the browser asks, and whether it remembers.
    - "Sign in with ChatGPT" with Codex, Archi's tools and an empty settings folder.
-   - The owner answers D1 to D3 and approves the changes of the specification with these results. **If neither route is allowed, the feature stops here.**
+   - The owner answers D1 to D3 with these results. **If neither route is allowed, the feature stops here.**
 2. **Foundations**: the workspace in place of the window, without any visible change; messages, conversation and files with a fake link; the pretend agent.
 3. **Stories 1 and 3** together: a request, its answer, its change; approval, Stop, and all the limits. The chat isn't used without them. The owner tries it here with Codex.
 4. **Story 2**: the choice, and one assistant at a time.
@@ -169,7 +162,8 @@ Each step ends with all tests passing, a commit and a light tag.
 | Risk | Answer |
 | --- | --- |
 | OpenAI doesn't allow it, or changes its mind | D1 before any release. Only `agents/codex.ts` knows how Codex signs in |
-| "Sign in with ChatGPT" is a preview, and hasn't been tried | Step 1. Route A stays for development |
+| "Sign in with ChatGPT" is a preview, and can change | It worked in step 1. Route A stays for development |
+| The pass ends after an hour, in the middle of a conversation | The helper renews it between two requests, starts Codex again and goes on with the same conversation. Tried early in step 3 |
 | Installing is too hard for people who don't use a terminal | Accepted for this version. They can still connect their assistant's app. A signed application to download can come later without a change in the helper |
 | The user updates or removes Node, and Archi Chat doesn't start | It says so, and to run `npm run install-chat` again |
 | A new Codex brings a tool that Archi doesn't know | Everything not on Archi's list is off, and the helper refuses the rest. `npm run probe` for each new version |

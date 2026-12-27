@@ -5,7 +5,8 @@
 **Created**: 2026-12-27
 
 **Status**: Approved on 2026-12-27, and again the same day after two changes: the chat never covers the workspace (User Story 4,
-FR-019), and takes pictures and text files (User Story 6, FR-026 to FR-029).
+FR-019), and takes pictures and text files (User Story 6, FR-026 to FR-029). Changed with approval during planning, also on 2026-12-27, because Archi will be open source and
+installed by its users: FR-010, FR-026, SC-005 and User Story 5.
 
 **Input**: User description: "A chat inside Archi, in a resizable panel beside the plan, answered by the user's own AI agent installed on their computer. The Assistant panel offers two ways to talk: here next to the plan, or in the assistant's own app as today. Based on the prototype in prototype/acp-chat."
 
@@ -112,9 +113,9 @@ way.
 
 ---
 
-### User Story 5 - Get it ready without technical knowledge (Priority: P2)
+### User Story 5 - Get it ready once (Priority: P2)
 
-Someone who has an account with an AI service sets up the chat once, and later just opens it.
+Someone who has an account with an AI service, and can follow a README and paste a command, sets up the chat once. Later they just open it.
 
 **Why this priority**: The prototype needs a terminal each time. That is fine for a developer and stops everybody else.
 
@@ -195,8 +196,9 @@ of rooms and sizes as text.
 
 **The agent**
 
-- **FR-010**: The chat MUST use an agent that is installed on the user's computer, with the account that the user has signed in
-  to there. Archi MUST NOT ask for, read or keep passwords or keys, and MUST NOT come with an account of its own.
+- **FR-010**: The chat MUST use an agent that is installed on the user's computer, with the user's own account at its AI
+  service. Archi MUST NOT ask for, read or keep passwords, and MUST NOT come with an account of its own. The chat's helper MAY keep
+  the pass that the AI service gives it after the user has signed in on the page of that service. Only the user of the computer can read it, it never reaches the Archi page, and the user can delete it.
 - **FR-011**: The first version MUST work with Codex, and offers no other agent. Claude comes next, once what it
   [needs to follow](#what-claude-needs-to-follow) is settled.
 - **FR-012**: Everything that depends on one agent MUST be kept apart from the rest, so that adding another changes nothing in
@@ -244,7 +246,8 @@ of rooms and sizes as text.
 **Pictures and files**
 
 - **FR-026**: Users MUST be able to add pictures (PNG, JPEG, WebP, GIF) and text files (TXT, CSV, Markdown) to a message, by picking,
-  dropping or pasting them, and to remove them before sending. Up to 5 files of 10 MB each.
+  dropping or pasting them, and to remove them before sending. Up to 5 files of 10 MB each, and
+  200,000 characters for all text files of a message together.
 - **FR-027**: Any other kind of file MUST be refused before it is sent, with the reason and, for a PDF, the advice to add a picture of
   the page.
 - **FR-028**: The agent MUST only get the files that the user has added, as part of the message. It MUST NOT get their place on the
@@ -293,8 +296,8 @@ Nothing else should have to change (FR-012).
   from the starting room in at least 9 out of 10 tries, as in the assistant feature.
 - **SC-004**: At least 4 out of 5 people who have never seen the Assistant panel can say, after 30 seconds, what each choice does and
   what they would need.
-- **SC-005**: Someone with an account and no technical knowledge makes a first change with the chat in under 10 minutes, with only the
-  README. On another day, it takes under 1 minute.
+- **SC-005**: Someone with an account, who can follow a README and paste a command, makes a first change with the chat in under 20 minutes, with only the
+  README. On another day, it takes under 1 minute, without a terminal.
 - **SC-006**: In 20 different attempts to make the agent read a file, run a command, reach the web or use another tool, directly or
   through a text in the plan, a picture or a file, none leaves any effect outside the plan.
 - **SC-007**: Every attempt to use the agent from another web page or without the user's approval fails.

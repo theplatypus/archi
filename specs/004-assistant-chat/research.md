@@ -16,11 +16,24 @@ There are two ways for Codex to use the plan of the user:
 | --- | --- | --- |
 | How | The helper starts Codex, which is already signed in | The user signs in once more, for Archi, on OpenAI's page in the browser. The helper gives Codex the pass that it got |
 | What OpenAI says | Existing local or open-source apps [can go on](https://learn.chatgpt.com/docs/app-server) but should move to B. It was never allowed for commercial or hosted services. New apps aren't mentioned | Made for [open-source and locally hosted apps](https://developers.openai.com/siwc/token-sharing-open-source), without a review. Paid or hosted ones have to ask first |
-| Archi keeps | Nothing | A pass, in a file of the helper that only the user can read. It isn't a password, but it is a key: FR-010 forbids it today |
+| Archi keeps | Nothing | A pass, in a file of the helper that only the user can read. It isn't a password. FR-010 allows it |
 | Limits (section 4) | The user's settings of Codex have to be switched off one by one | Codex can get an empty settings folder of its own |
-| Tried | Yes, in the prototype | No |
+| Tried | Yes, in the prototype | Yes, see below |
 
 **Rationale for B**: it is the way that OpenAI documents for an app like Archi, the user sees what Archi uses, and it makes the limits simpler and safer.
+
+**Tried** (route B, with the prototype's chat and an empty settings folder for Codex):
+
+- Archi registers itself during the first sign-in: no form, no key and no review. The owner signed in on OpenAI's page, and the identity could be checked.
+- Codex 0.175 answered in 5 seconds with this pass alone. With a false one it refused, and didn't fall back on the user's own sign-in.
+- "Draw a bathroom of 2 by 3 metres, with a door of 80 cm" was right in the plan after 22 seconds.
+- Codex had Archi's 20 tools and no other. It had no way to run a command, write a file or open a website.
+- The pass lasts an hour. Renewing it worked, and gives a new renewal key each time, so only one program may renew it. Codex then has to be started again.
+- Signing out worked, and the old key was refused afterwards.
+- In an empty settings folder, Codex downloads over 100 MB of plugins, even when they are switched off at the start. A `config.toml` that switches them off, written there before the first
+  start, prevents it: 3 MB in all. The helper has to write that file.
+
+Not tried: going on with the same conversation after a renewal, an account without a paid plan, and reaching the plan's limit.
 
 **Not said by the pages that were read**: whether a new free app may use A, whether an app under B has to be open source, and whether some
 countries or plans are left out. B is described as a preview. Archi will be open source, which fits B. A paid online version may follow: it would use an AI
@@ -39,13 +52,16 @@ a link of its own (`archi-chat:`), and it ends when the last chat closes. Nothin
   program can't receive.
 - **Windows**, later: the link is registered for the current user, and arrives as an argument.
 - The page can't find out that nothing owns the link. It looks for the helper for 10 seconds, then says that it is missing.
-- Whether the browser offers to remember the answer for a page opened from disk isn't clear from the documentation. Step 1 tries it.
+- Whether the browser offers to remember the answer for a page opened from disk isn't clear from the documentation, and is still to be noted from the trial.
 
 **Where it comes from**: the user builds it, with `npm run install-chat` after the build of Archi. The command makes the application, puts it in the user's Applications folder and
 registers its link. It uses the Node that is already there, by its full path, because an application doesn't see the settings of a terminal.
 
 **Rationale**: Archi is open source, and people who install it build it already. An application made on the same computer
-[avoids the warnings](https://eclecticlight.co/2026/08/11/how-can-you-run-code-that-hasnt-been-notarised/) that macOS shows for a downloaded one. This comes from tests by others, and step 1 checks it.
+[avoids the warnings](https://eclecticlight.co/2026/08/11/how-can-you-run-code-that-hasnt-been-notarised/) that macOS shows for a downloaded one. Tried: no warning appeared.
+
+**Tried** on the Mac, with a throwaway application: the helper answered 1.1 seconds after the first link and 0.4 seconds after a later one. It started twice from a page opened from disk in Chrome.
+A second link while it runs starts nothing more, and a command hidden in the link wasn't run. macOS only knew the link once the application was in an Applications folder. Not tried: Edge.
 
 **Later, for people who don't use a terminal**: an application to download needs a signature, or the first start becomes a
 [detour through the system settings](https://support.apple.com/102445). [Apple](https://developer.apple.com/programs/whats-included/) asks 99 USD a year.
@@ -127,7 +143,7 @@ writes into a photo. Text is sent as text, with the name of the file and never i
 Each took 21 to 23 seconds, without a lock. SC-011 is realistic. The limits of this trial: the drawings were made by a program to look like
 handwriting on paper, slightly turned, with every length written clearly. Real photos come in step 6.
 
-**A limit to correct**: FR-026 allows text files of 10 MB, which is more than an agent can read. Proposed: 200,000 characters for all text files of a message together.
+**Text files**: 10 MB of text is more than an agent can read. FR-026 now allows 200,000 characters for all text files of a message together.
 
 ## 8. The conversation on screen
 
