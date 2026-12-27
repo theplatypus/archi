@@ -6,7 +6,7 @@
 
 **Status**: Approved on 2026-12-27, and again the same day after two changes: the chat never covers the workspace (User Story 4,
 FR-019), and takes pictures and text files (User Story 6, FR-026 to FR-029). Changed with approval during planning, also on 2026-12-27, because Archi will be open source and
-installed by its users: FR-010, FR-026, SC-005 and User Story 5.
+installed by its users: FR-010, FR-026, SC-005 and User Story 5. Validated as a whole on 2026-12-27.
 
 **Input**: User description: "A chat inside Archi, in a resizable panel beside the plan, answered by the user's own AI agent installed on their computer. The Assistant panel offers two ways to talk: here next to the plan, or in the assistant's own app as today. Based on the prototype in prototype/acp-chat."
 

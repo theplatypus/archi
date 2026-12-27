@@ -8,7 +8,7 @@ still apply.
 
 ## 1. May Archi use the user's ChatGPT plan? (FR-013)
 
-**Decision**: open, for the project owner. It is decision D1 of the [plan](plan.md#decisions-for-the-project-owner). Recommended: route B.
+**Decision**: route B. It is decision D1 of the [plan](plan.md#decisions-for-the-project-owner).
 
 There are two ways for Codex to use the plan of the user:
 
@@ -52,7 +52,8 @@ a link of its own (`archi-chat:`), and it ends when the last chat closes. Nothin
   program can't receive.
 - **Windows**, later: the link is registered for the current user, and arrives as an argument.
 - The page can't find out that nothing owns the link. It looks for the helper for 10 seconds, then says that it is missing.
-- Whether the browser offers to remember the answer for a page opened from disk isn't clear from the documentation, and is still to be noted from the trial.
+- Tried in Chrome, with a page opened from disk: it asks "Open Archi Chat?" at each start, and offers a box to always allow it. Whether it remembers the box for such a page is still
+  to be tried. The box would count for every page opened from disk, so Archi doesn't tell the user to tick it.
 
 **Where it comes from**: the user builds it, with `npm run install-chat` after the build of Archi. The command makes the application, puts it in the user's Applications folder and
 registers its link. It uses the Node that is already there, by its full path, because an application doesn't see the settings of a terminal.
@@ -155,7 +156,7 @@ workspace has to keep its top left corner.
 
 ## New dependencies
 
-They need the project owner's agreement (D2). All go into the helper, and none into `archi.html`.
+The project owner agreed to them (D2). All go into the helper, and none into `archi.html`.
 
 | Package | Used for | Licence | Size, and what it brings |
 | --- | --- | --- | --- |
