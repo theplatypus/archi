@@ -33,7 +33,7 @@ In windows of 1,100 pixels or less, the left panel is hidden while placing, as f
 | Drag a handle on a side | `set-piece`, keeping the opposite side |
 | Drag the round handle | `move-piece` with another angle |
 | Turn | `move-piece`, a quarter turn to the right, at the nearest place |
-| Copy | `place-piece` beside the original, then selects the copy |
+| Copy | `place-piece` beside the original, where no piece is at its height, then selects the copy |
 | Click a size of the selected piece | Opens its size field |
 
 | Distance | |

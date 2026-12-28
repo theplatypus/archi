@@ -3,7 +3,7 @@ import { type Angle, type Plan, type Point, add, angleAt, boxOf, computed, scale
 import type { Drawing } from "../../editor/drawing";
 import type { Dragging, Splitting } from "../../editor/modes";
 import { type Placing, placesOn, sizesSide } from "../../editor/openings";
-import type { Furnishing } from "../../editor/pieces";
+import type { Furnishing, MovingPiece } from "../../editor/pieces";
 import type { Guide } from "../../editor/snapping";
 import { type View, toScreen } from "../../editor/view";
 import { useEditorState } from "../useEditor";
@@ -62,11 +62,11 @@ export function AngleMark({ plan, corner, angle, view }: AngleMarkProps) {
   );
 }
 
-function helpFor(mode: Dragging | Splitting | Drawing | Placing | Furnishing): string | undefined {
+function helpFor(mode: Dragging | Splitting | Drawing | Placing | Furnishing | MovingPiece): string | undefined {
   if (mode.kind === "splitting") return mode.cut ? "Click to split. Esc to cancel" : "Point at a wall to split it";
   if (mode.kind === "placing") return mode.place ? "Click to place. Esc to cancel" : "Point at a wall";
   if (mode.kind === "furnishing") return mode.place ? "Click to place. Esc to cancel" : undefined;
-  if (mode.kind === "dragging") return undefined;
+  if (mode.kind === "dragging" || mode.kind === "moving-piece") return undefined;
   if (!mode.start) return "Click to start";
   if (mode.typed === "") return "Click, or type a length. Esc to stop";
   return mode.next ? `${mode.typed} cm, press Enter` : `${mode.typed} cm. Point where the wall goes`;
@@ -97,13 +97,13 @@ export function PointerHint() {
   const mode = useEditorState((state) => state.mode);
   const view = useEditorState((state) => state.view);
   const { width, height } = useEditorState((state) => state.size);
-  if ((mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing" && mode.kind !== "furnishing") || !mode.pointer) return null;
+  if ((mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing" && mode.kind !== "furnishing" && mode.kind !== "moving-piece") || !mode.pointer) return null;
   const typed = mode.kind === "drawing" && mode.typed !== "" ? `${mode.typed} cm. ` : "";
   const text = mode.reason ? typed + mode.reason : helpFor(mode);
   if (text === undefined) return null;
   const { x, y } = toScreen(view, mode.pointer);
   // Further away with a tool, to leave the lengths beside the wall readable.
-  const away = mode.kind === "dragging" ? { x: 16, y: 20 } : { x: 44, y: 52 };
+  const away = mode.kind === "dragging" || mode.kind === "moving-piece" ? { x: 16, y: 20 } : { x: 44, y: 52 };
   const sizes = mode.kind === "placing" ? sizesBeside(mode, view) : undefined;
   // On the other side of the pointer when there is no room on its right.
   const isOnLeft = x + away.x + HINT_WIDTH > width;

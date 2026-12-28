@@ -1,6 +1,6 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Call, type Door, type DoorType, type InputOf, PIECE_KINDS, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
+import { type Call, type Door, type DoorType, type InputOf, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Transaction, type WallKind, call, calledPiece, computed, readProject, samePlan, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import type { News } from "./changes";
@@ -11,7 +11,7 @@ import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from
 import { type Link, browserLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
-import { type Furnishing, aimPiece, piecesAt, startFurnishing } from "./pieces";
+import { type Furnishing, type MovingPiece, type PieceGrip, aimPiece, copyOf, dragPiece, grabPiece, piecesAt, quarterTurn, startFurnishing } from "./pieces";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
@@ -34,10 +34,10 @@ const NEWS_FOR = 4_000;
 export type Panel = "build" | "furnish" | "settings" | "assistant";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece;
 
 /** What can be dragged. */
-export type Held = Grip | OpeningGrip;
+export type Held = Grip | OpeningGrip | PieceGrip;
 
 const IDLE: Mode = { kind: "idle" };
 
@@ -50,7 +50,7 @@ function afterEdit(mode: Mode): Mode {
 
 /** Whether something is held, or being drawn. Changes by an assistant wait for its end. */
 export const isGesture = (mode: Mode): boolean =>
-  mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || (mode.kind === "drawing" && mode.start !== undefined);
+  mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "moving-piece" || (mode.kind === "drawing" && mode.start !== undefined);
 
 /** A dialog about the project. Never opens during a gesture. */
 export type Notice =
@@ -341,6 +341,30 @@ export class Editor {
     if (piece !== undefined) this.#ask(call("delete-pieces", { pieces: [piece] }));
   }
 
+  /** Turns the selected piece by a quarter to the right. A wall in the way moves it aside. */
+  turnPiece(): void {
+    this.#changePiece(quarterTurn);
+  }
+
+  /** Puts the same piece beside the selected one, and selects it. */
+  copyPiece(): void {
+    const { plan: before } = this.session;
+    this.#changePiece(copyOf);
+    const { plan } = this.session;
+    const copy = [...plan.pieces.keys()].find((id) => !before.pieces.has(id));
+    if (copy !== undefined) this.#set({ selection: [], piece: copy });
+  }
+
+  #changePiece(change: (plan: Plan, piece: Piece) => Transaction | undefined): void {
+    this.finishTyping();
+    const { plan, piece: id } = this.#state;
+    const piece = plan.pieces.get(id ?? "");
+    if (!piece) return;
+    const transaction = change(plan, piece);
+    const refused = transaction ? refusedBy(this.session.run(transaction)) : { reason: `No space for ${calledPiece(piece)}` };
+    if (refused) this.#refuse(refused);
+  }
+
   /** A door with the usual width of its old type takes that of the new one, if there is space. */
   setDoorType(type: DoorType): void {
     this.#changeDoor(() => ({ type }));
@@ -481,12 +505,13 @@ export class Editor {
     if (kind === "thickness" || kind === "opening-setting") this.cancel();
   }
 
-  /** Starts dragging a wall, a corner, an opening or one of its edges, from a point of the plan. */
+  /** Starts dragging a wall, a corner, an opening or one of its edges, a piece or its round handle, from a point of the plan. */
   grab({ kind, id }: Held, at: Point): void {
     const { plan } = this.#state;
     let mode: Mode | undefined;
     // It may have been deleted since it was pressed.
     if (kind === "wall" || kind === "corner") mode = (kind === "wall" ? plan.walls : plan.corners).has(id) ? grab(plan, { kind, id }, at) : undefined;
+    else if (kind === "piece" || kind === "turn") mode = grabPiece(plan, { kind, id }, at);
     else mode = grabOpening(plan, { kind, id }, at);
     if (mode) this.#set({ mode });
   }
@@ -496,6 +521,7 @@ export class Editor {
     const { mode, view } = this.#state;
     if (mode.kind === "dragging") this.#set({ mode: drag(this.session, mode, at, this.#reaches(freely)) });
     if (mode.kind === "widening") this.#set({ mode: widen(this.session, mode, at) });
+    if (mode.kind === "moving-piece") this.#set({ mode: dragPiece(this.session, mode, at, this.#pieceReach(freely)) });
     if (mode.kind !== "sliding") return;
     const reach = { within: this.#reach(freely), leaving: LEAVE_REACH / view.scale, joining: CHANGE_REACH / view.scale };
     this.#set({ mode: slide(this.session, mode, at, reach) });
@@ -504,7 +530,7 @@ export class Editor {
   /** Ends the drag. The whole gesture is one step to undo. */
   drop(): void {
     const { mode } = this.#state;
-    if (mode.kind !== "dragging" && mode.kind !== "sliding" && mode.kind !== "widening") return;
+    if (mode.kind !== "dragging" && mode.kind !== "sliding" && mode.kind !== "widening" && mode.kind !== "moving-piece") return;
     this.cancel();
     if (mode.transaction) this.session.run(mode.transaction);
   }

@@ -1,7 +1,7 @@
 // The acceptance scenarios of furniture, with real pointer gestures.
 import { type Page, expect, test } from "@playwright/test";
 import { FURNITURE_BY_ROOM, PIECE_KINDS, type PieceKind } from "../../src/core/plan/kinds";
-import { openRoom } from "./plan-on-screen";
+import { centreOf, openRoom } from "./plan-on-screen";
 import { expectNames, outOfReach, zones } from "./whole-screen";
 
 async function open(page: Page) {
@@ -158,6 +158,170 @@ for (const [way, remove] of [
     room.expectNoSurprise();
   });
 }
+
+test("dragging 1 and 2. a piece follows the pointer with its distances, turns to a wall with a guide, and lines up with another one", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Living room", "Sofa", 3_000, 5_000);
+  await room.put("Living room", "Armchair", 7_000, 3_000);
+  const armchair = await room.chosenPlace();
+  // From where it is held, not by its middle.
+  await room.grab(3_500, 5_200);
+  await room.move(5_500, 5_700);
+  expect(await room.chosenPlace()).toMatchObject({ x: 5_000, y: 5_500, angle: 0 });
+  await expect(room.chosen).toHaveAttribute("data-kind", "sofa");
+  const [left = 0, right = 0] = (await room.marks()).away;
+  expect(left + right).toBe(1_000 - 200);
+  await room.move(9_850, 5_700);
+  expect((await room.chosenPlace()).angle).toBe(90);
+  expect((await room.marks()).away).toHaveLength(3);
+  await expect(room.guides.first()).toBeAttached();
+  // Its left side on that of the armchair.
+  const inLine = armchair.x - armchair.width / 2 + 1_000;
+  await room.move(inLine + 40 + 500, 4_700);
+  expect(await room.chosenPlace()).toMatchObject({ x: inLine, angle: 0 });
+  await expect(room.guides).toHaveCount(1);
+  await room.drop();
+  await expect(room.guides).toHaveCount(0);
+  room.expectNoSurprise();
+});
+
+test("dragging 3. it slides along a wall, then is in the other room, and three undos bring everything back", async ({ page }) => {
+  const room = await open(page);
+  await room.button("Build").click();
+  await page.getByRole("button", { name: /^Partition/ }).click();
+  await room.click(5_000, 100);
+  await room.click(5_000, 7_900);
+  await page.keyboard.press("Escape");
+  await room.put("Living room", "Sofa", 2_500, 4_000);
+  const start = await room.chosenPlace();
+  await room.grab(2_500, 4_000);
+  await room.move(4_900, 4_000);
+  const before = await room.chosenPlace();
+  expect(before.x).toBeLessThan(5_000);
+  await room.move(4_950, 5_500);
+  const along = await room.chosenPlace();
+  expect(along.x).toBe(before.x);
+  expect(along.y).toBeGreaterThan(5_300);
+  await room.move(5_080, 5_500);
+  expect((await room.chosenPlace()).x).toBeGreaterThan(5_000);
+  await room.drop();
+  await room.button("Turn by a quarter").click();
+  await room.grab(6_000, 5_500);
+  await room.move(7_500, 5_500);
+  await room.drop();
+  for (let i = 0; i < 3; i++) await room.undo.click();
+  expect(await room.chosenPlace()).toEqual(start);
+  room.expectNoSurprise();
+});
+
+test("dragging 4. the button makes a quarter turn, and the round handle gives any angle", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Living room", "Sofa", 5_000, 4_000);
+  for (const angle of [90, 180]) {
+    await room.button("Turn by a quarter").click();
+    expect(await room.chosenPlace()).toMatchObject({ x: 5_000, y: 4_000, angle });
+  }
+  const [handle, middle] = [await centreOf(page.locator(".handle.turn .knob")), await centreOf(room.chosen.locator(".body"))];
+  const turnBy = async (degrees: number) => {
+    const turn = (degrees * Math.PI) / 180;
+    const [x, y] = [handle.x - middle.x, handle.y - middle.y];
+    await page.mouse.move(middle.x + x * Math.cos(turn) - y * Math.sin(turn), middle.y + x * Math.sin(turn) + y * Math.cos(turn), { steps: 6 });
+  };
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await turnBy(43);
+  expect((await room.chosenPlace()).angle).toBe(225);
+  await page.keyboard.down("Alt");
+  await turnBy(37);
+  expect((await room.chosenPlace()).angle).toBe(217);
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  expect(await room.chosenPlace()).toMatchObject({ x: 5_000, y: 4_000, angle: 217 });
+  await room.undo.click();
+  expect((await room.chosenPlace()).angle).toBe(180);
+  room.expectNoSurprise();
+});
+
+test("dragging 5. a copy of a chair is beside it and selected, and can be copied again", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Dining room", "Chair", 5_000, 5_500);
+  const first = await room.chosenPlace();
+  for (const times of [1, 2]) {
+    await room.button("Copy").click();
+    await expect(room.pieces).toHaveCount(1 + times);
+    await expect(room.chosen).toHaveCount(1);
+    expect(await room.chosenPlace()).toEqual({ ...first, x: first.x + times * first.width });
+  }
+  await room.undo.click();
+  await expect(room.pieces).toHaveCount(2);
+  room.expectNoSurprise();
+});
+
+test("dragging 6. Escape puts it back, and there is nothing more to undo", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Living room", "Sofa", 5_000, 3_000);
+  const place = await room.chosenPlace();
+  const grabs = [
+    async () => room.grab(5_000, 3_000),
+    async () => {
+      const { x, y } = await centreOf(page.locator(".handle.turn .knob"));
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+    },
+  ];
+  for (const grab of grabs) {
+    await grab();
+    await room.move(3_000, 5_500);
+    expect(await room.chosenPlace()).not.toEqual(place);
+    await page.keyboard.press("Escape");
+    expect(await room.chosenPlace()).toEqual(place);
+    await room.drop();
+    expect(await room.chosenPlace()).toEqual(place);
+  }
+  await room.undo.click();
+  await expect(room.pieces).toHaveCount(0);
+  await expect(room.undo).toBeDisabled();
+  room.expectNoSurprise();
+});
+
+test("a piece can be dragged out from under another one, also by the name of the room", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Dining room", "Chair", 5_000, 4_000);
+  const chair = await room.chosenPlace();
+  await room.put("Dining room", "Table", 5_000, 4_000);
+  await room.click(1_000, 7_000);
+  // The chair is the highest, then comes the table under it.
+  await room.click(5_000, 4_000);
+  await expect(room.chosen).toHaveAttribute("data-kind", "chair");
+  await room.click(5_000, 4_000);
+  await expect(room.chosen).toHaveAttribute("data-kind", "table");
+  await room.grab(5_000, 4_000);
+  await room.move(5_000, 6_000);
+  await room.drop();
+  await expect(room.chosen).toHaveAttribute("data-kind", "table");
+  expect(await room.chosenPlace()).toMatchObject({ x: 5_000, y: 6_000 });
+  await room.click(5_000, 4_000);
+  await expect(room.chosen).toHaveAttribute("data-kind", "chair");
+  expect(await room.chosenPlace()).toEqual(chair);
+  await expect(page.getByRole("textbox", { name: "Room name" })).toHaveCount(0);
+});
+
+test("the round handle covers no size of the piece, however small it is", async ({ page }) => {
+  const room = await open(page);
+  for (const [type, name] of [["Dining room", "Chair"], ["Bedroom", "Bedside table"], ["Living room", "TV unit"], ["Living room", "Sofa"], ["Bedroom", "Double bed"]] as const) {
+    await room.put(type, name, 5_000, 4_000);
+    const knob = await page.locator(".handle.turn .knob").boundingBox();
+    const others = [...(await page.locator(".piece-sizes .size.chip rect").all()), page.getByRole("toolbar", { name: /^Selected/ })];
+    expect(others).toHaveLength(3);
+    for (const other of others) {
+      const box = await other.boundingBox();
+      if (!knob || !box) throw new Error("Not on screen.");
+      const apart = knob.x >= box.x + box.width || box.x >= knob.x + knob.width || knob.y >= box.y + box.height || box.y >= knob.y + knob.height;
+      expect(apart, `${name}: ${await other.getAttribute("class")}`).toBe(true);
+    }
+    await page.keyboard.press("Delete");
+  }
+});
 
 for (const { room: type, kinds } of FURNITURE_BY_ROOM) {
   test(`every usual size of ${type} takes one click, and the plan shows it in that size with its sign`, async ({ page }) => {

@@ -1,7 +1,8 @@
-// The width and depth of the selected or placed piece, and how far the walls are straight ahead of its sides.
+// The width and depth of the selected or placed piece, how far the walls are straight ahead of its sides, and its round handle.
 import { type Piece, type Plan, type Point, add, boxOf, directionsOf, distanceToWall, scale } from "../../core";
 import { type View, toScreen } from "../../editor/view";
 import { SizeLine } from "./Sizes";
+import { gripAttributes } from "./useGestures";
 
 /** Pixels between the piece and the line of its own sizes. */
 const AWAY = 22;
@@ -38,6 +39,24 @@ export function PieceMarks({ plan, piece, view }: { plan: Plan; piece: Piece; vi
       {own.map(({ name, ends: [from, to], length }) => (
         <SizeLine key={name} from={toScreen(view, from)} to={toScreen(view, to)} away={AWAY} length={length} look="chip" />
       ))}
+    </g>
+  );
+}
+
+/** Pixels from the sides of the piece to the round handle, and from its middle, where it clears the sizes of a small piece. */
+const PAST_SIDE = 14;
+const CLEAR = 40;
+
+/** Turns the piece. It is past the corner on the right of the front, and stays there while it turns. */
+export function TurnHandle({ piece, view }: { piece: Piece; view: View }) {
+  const { across, front } = directionsOf(piece);
+  const away = (size: number) => Math.max((size / 2) * view.scale + PAST_SIDE, CLEAR);
+  const { x, y } = add(toScreen(view, piece), add(scale(across, away(piece.width)), scale(front, away(piece.depth))));
+  return (
+    <g className="handle turn" {...gripAttributes({ kind: "turn", id: piece.id })} transform={`translate(${x} ${y})`}>
+      <circle r={13} />
+      <circle className="knob" r={9} />
+      <path d="M-4 1a4 4 0 1 1 2 3M-6 -1l2 2.5 2.5-2" />
     </g>
   );
 }

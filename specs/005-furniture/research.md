@@ -160,7 +160,9 @@ home.
 nearest wall, the room.
 
 - **Quarter turn**: the nearest place at the new angle, in a room if the piece was in one.
-- **Copy**: beside the original, on the first side with no wall and no piece, up to six places away. Otherwise the nearest possible place.
+- **Copy**: beside the original, on the first side with no wall and no piece at its height, up to six places away. Otherwise the nearest possible place.
+  Pieces entirely above or below it don't count, so that the copy of a wall cabinet stays in its row above the base cabinets. The project
+  owner asked for this on 2026-12-28, after the mockup, where every piece counts.
 - **Handles**: the search by halves stops where a wall is reached. It checks the piece alone, not the whole plan.
 - **Drag**: a dry run of `move-piece` at the nearest place. If that is further from the pointer than half the longest side of the piece plus 40 cm,
   the piece stays where it was.

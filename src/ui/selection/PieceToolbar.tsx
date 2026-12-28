@@ -12,19 +12,29 @@ export function PieceToolbar() {
   const size = useEditorState((state) => state.size);
   const leftEdge = useLeftEdge();
   const piece = useEditorState((state) => state.plan.pieces.get(state.piece ?? ""));
+  const refused = useEditorState((state) => state.refused);
   const isShown = useEditorState(({ mode }) => mode.kind === "idle");
   if (!piece || !isShown) return null;
   const { x, y } = besidePiece(piece, view, size, leftEdge, BUTTONS * BUTTON + EDGES);
   return (
     <Toolbar.Root className="card selection-toolbar" aria-label={`Selected ${calledPiece(piece).replace(/^the /, "")}`} style={{ left: x, top: y }}>
+      <Toolbar.Button className="tool" aria-label="Turn by a quarter" title="Turn by a quarter" onClick={() => editor.turnPiece()}>
+        <Icon name="turn" />
+      </Toolbar.Button>
+      <Toolbar.Button className="tool" aria-label="Copy" title="Copy" onClick={() => editor.copyPiece()}>
+        <Icon name="copy" />
+      </Toolbar.Button>
       <Toolbar.Button className="tool danger" aria-label="Delete" title="Delete" onClick={() => editor.deletePiece()}>
         <Icon name="delete" />
       </Toolbar.Button>
+      <span className="refused-click" role="status">
+        {refused && <span className="hint reason">{refused.reason}</span>}
+      </span>
     </Toolbar.Root>
   );
 }
 
-const BUTTONS = 1;
+const BUTTONS = 3;
 /** Pixels, as in theme.css. */
 const BUTTON = 36;
 const EDGES = 8;

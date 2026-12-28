@@ -12,7 +12,7 @@ import { Handles } from "./Handles";
 import { Locks } from "./Locks";
 import { OpeningHandles, OpeningMarks } from "./OpeningMarks";
 import { Openings } from "./Openings";
-import { PieceMarks } from "./PieceMarks";
+import { PieceMarks, TurnHandle } from "./PieceMarks";
 import { PieceNames, Pieces } from "./Pieces";
 import { RoomLabel } from "./RoomLabel";
 import { Sizes } from "./Sizes";
@@ -39,6 +39,7 @@ export function Canvas() {
   const isAiming = mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing" || mode.kind === "furnishing";
   const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness";
   const hasOpeningHandles = mode.kind === "idle" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "opening-setting";
+  const hasPieceHandles = mode.kind === "idle" || mode.kind === "moving-piece";
   const { rooms } = computed(plan);
   const { cursor, handlers } = useGestures();
   useView(canvas);
@@ -81,6 +82,7 @@ export function Canvas() {
       {mode.kind === "drawing" && <DrawingPreview drawing={mode} view={view} />}
       {hasHandles && <Handles plan={plan} view={view} selection={selection} />}
       {hasOpeningHandles && opening && <OpeningHandles plan={plan} opening={opening} view={view} />}
+      {hasPieceHandles && piece && <TurnHandle piece={piece} view={view} />}
     </svg>
   );
 }

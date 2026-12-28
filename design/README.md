@@ -120,7 +120,7 @@ low window and a cabinet that is too high for it.
 39. Dragging it moves it freely. At a wall it slides along it, and goes to the other side once the pointer is there. It stays
     where it was when there is no place near the pointer.
 40. The handles on its sides change its width and depth. The round one turns it, and a button does a quarter turn. Another button
-    copies it beside itself.
+    copies it beside itself. Pieces entirely above or below don't count as in the way.
 41. When a wall reaches it, it moves aside, and goes back if the wall does. When a wall leaves, it stays. A partition can be dragged past
     it. The drag stops only when there is no space left, and says so.
 42. A piece less than 10 cm from the wall, in front of a window, may be too high for it. That is never refused: the piece and the

@@ -28,7 +28,6 @@ interface Press {
   readonly name: Point | undefined;
   /** Whether the press is on the piece that was selected already. A click then selects the one below. */
   readonly isAgain: boolean;
-  readonly isOnPiece: boolean;
   readonly cursor: string;
   readonly moving: boolean;
 }
@@ -36,15 +35,15 @@ interface Press {
 /** Attributes for an element that can be dragged. */
 export const gripAttributes = ({ kind, id }: Held) => ({ "data-grip": kind, "data-id": id });
 
-const KINDS: readonly string[] = ["wall", "corner", "opening", "start-edge", "end-edge"] satisfies Held["kind"][];
+const KINDS: readonly string[] = ["wall", "corner", "opening", "start-edge", "end-edge", "piece", "turn"] satisfies Held["kind"][];
 const isKind = (kind: string | undefined): kind is Held["kind"] => kind !== undefined && KINDS.includes(kind);
 
 function gripAt(target: EventTarget): { grip: Held; cursor: string } | undefined {
   const element = target instanceof Element ? target.closest<SVGElement>("[data-grip]") : null;
   const { grip: kind, id } = element?.dataset ?? {};
   if (!element || !id || !isKind(kind)) return undefined;
-  // These two can go anywhere.
-  const isFree = kind === "corner" || kind === "opening";
+  // These can go anywhere.
+  const isFree = kind === "corner" || kind === "opening" || kind === "turn";
   return { grip: { kind, id }, cursor: isFree ? "grabbing" : getComputedStyle(element).cursor };
 }
 
@@ -108,16 +107,16 @@ export function useGestures() {
         const place = toPlan(view, at(event));
         const pieces = event.button === 0 && isOnFurniture(event.target) ? piecesAt(plan, place) : [];
         if (pieces.length > 0) editor.selectPieceAt(place);
+        const { piece } = editor.getState();
         press.current = {
           pointer: event.pointerId,
           start: at(event),
           last: at(event),
-          grip: held?.grip,
+          grip: pieces.length > 0 && piece !== undefined ? { kind: "piece", id: piece } : held?.grip,
           size: event.button === 0 ? sizeAt(event.target) : undefined,
           openingSize: event.button === 0 ? openingSizeAt(event.target) : undefined,
           name: event.button === 0 && pieces.length === 0 ? nameAt(event.target) : undefined,
           isAgain: pieces.some(({ id }) => id === selected),
-          isOnPiece: pieces.length > 0,
           cursor: held?.cursor ?? "grabbing",
           moving: false,
         };
@@ -148,7 +147,7 @@ export function useGestures() {
         else if (current.openingSize) editor.openOpeningSize(current.openingSize, toPlan(editor.getState().view, current.start));
         else if (current.name) editor.openName(current.name);
         else if (current.isAgain) editor.selectPieceBelow(toPlan(editor.getState().view, current.start));
-        else if (!current.grip && !current.isOnPiece && event.button === 0) editor.select([]);
+        else if (!current.grip && event.button === 0) editor.select([]);
       },
       // Also follows a normal release, when nothing is held any more.
       onLostPointerCapture: interrupt,

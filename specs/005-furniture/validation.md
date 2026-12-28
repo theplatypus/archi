@@ -99,3 +99,25 @@ screen although the piece had been moved away from them, they noticed the other 
 "The plan gets narrower" and the speed "beside the widest chat" failed once each, then passed 15 and 6 times in a row, and with their
 whole files. For up to two frames after the chat changes its width, the plan is still drawn at its old place, and a test that reads it at
 once finds it there. The commit before this phase does the same. The tests should wait for the plan; they aren't changed here.
+
+## Phase 4: try another layout
+
+2026-12-28. `npm run check` passes.
+
+| | Result |
+| --- | --- |
+| `npm test` | 1,215 tests pass |
+| Page in Chrome, Edge and WebKit | 299 pass, 10 skipped as before |
+| Assistant and chat, Chrome then Edge | 100 and 100 pass |
+| `tests/e2e/speed.spec.ts`, still without pieces | 10 pass, 95% within 16 to 43 ms |
+
+The browser tests ran from a copy that also had two corrections of the chat's tests, `0ff28f0` and `150d4f9` of `prototype/acp-chat`.
+Without them, two tests sometimes read the plan too early, and where the real Archi Chat is installed, Chrome asks whether to open it and
+takes every click. They aren't in this branch before the chat is merged.
+
+`screen.spec.ts` opens the Assistant panel and looks for tools on ports 47100 to 47109, so the page tests can't run beside other tests
+that use these ports either.
+
+The code was broken on purpose in 22 ways. The tests noticed 21, and the last one after a test was added.
+
+A copy ignores the pieces that are entirely above or below it, as the project owner asked. In the mockup, every piece counts.

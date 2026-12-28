@@ -6,7 +6,7 @@ account, no server, no internet connection. Projects are files on your own compu
 An AI assistant that you already use, such as ChatGPT or Claude, can also look at your plan and change it, if you
 [connect it](#use-archi-with-an-assistant). Archi works without one.
 
-3D is planned, and not there yet. Furniture can be placed and deleted; moving and turning it comes next.
+3D is planned, and not there yet. Furniture can be placed, moved, turned and copied; changing its sizes comes next.
 
 ## What it does
 

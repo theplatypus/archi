@@ -113,15 +113,15 @@ the start.
 
 ### Tests
 
-- [ ] T038 [P] [US2] Write tests in `tests/editor/moving-pieces.test.ts`: along a wall and to its other side, staying at the last place with a reason and following again, the earlier angle when leaving a wall, the round handle with and without Snap, a quarter turn beside a wall, a copy beside, further away and without any place, Escape and interruption, and nothing changed by a click
-- [ ] T039 [P] [US2] Add the six acceptance scenarios to `tests/e2e/furniture.spec.ts`, and a piece dragged out of a stack
+- [X] T038 [P] [US2] Write tests in `tests/editor/moving-pieces.test.ts`: along a wall and to its other side, staying at the last place with a reason and following again, the earlier angle when leaving a wall, the round handle with and without Snap, a quarter turn beside a wall, a copy beside, further away and without any place, Escape and interruption, and nothing changed by a click
+- [X] T039 [P] [US2] Add the six acceptance scenarios to `tests/e2e/furniture.spec.ts`, and a piece dragged out of a stack
 
 ### Implementation
 
-- [ ] T040 [US2] Implement moving in `src/editor/pieces.ts` and `src/editor/store.ts`: a dry run per movement, one transaction on release, counted as a gesture for which assistants wait (FR-014, FR-015, FR-026)
-- [ ] T041 [US2] Implement turning with the handle and by a quarter in `src/editor/pieces.ts` and `src/editor/store.ts` (FR-017)
-- [ ] T042 [US2] Copy to the nearest free side in `src/editor/pieces.ts` and `src/editor/store.ts`, as in `research.md` section 10 (FR-007)
-- [ ] T043 [US2] Show the round handle in `src/ui/canvas/PieceMarks.tsx`, drag pieces and the handle in `src/ui/canvas/useGestures.ts`, and add Turn and Copy to `src/ui/selection/PieceToolbar.tsx`
+- [X] T040 [US2] Implement moving in `src/editor/pieces.ts` and `src/editor/store.ts`: a dry run per movement, one transaction on release, counted as a gesture for which assistants wait (FR-014, FR-015, FR-026)
+- [X] T041 [US2] Implement turning with the handle and by a quarter in `src/editor/pieces.ts` and `src/editor/store.ts` (FR-017)
+- [X] T042 [US2] Copy to the nearest free side in `src/editor/pieces.ts` and `src/editor/store.ts`, as in `research.md` section 10 (FR-007)
+- [X] T043 [US2] Show the round handle in `src/ui/canvas/PieceMarks.tsx`, drag pieces and the handle in `src/ui/canvas/useGestures.ts`, and add Turn and Copy to `src/ui/selection/PieceToolbar.tsx`
 
 **Checkpoint**: Stories 1 and 2 work, together and alone.
 
