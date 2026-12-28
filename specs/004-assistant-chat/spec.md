@@ -12,7 +12,7 @@ installed by its users: FR-010, FR-026, SC-005 and User Story 5. Validated as a 
 
 **Builds on**: [MCP Server](../003-mcp-server/spec.md), called "the assistant feature" below. Its requirements still apply to
 what an assistant may do, whether it is reached from the chat or from its own app. This feature replaces only its
-assumption that Archi has no chat. The prototype (deleted since, in the history of the project until commit `f1dd4c9`) showed that it works; its code isn't
+assumption that Archi has no chat. The prototype (deleted since, in the history of the project until commit `c4b6c30`) showed that it works; its code isn't
 part of the product.
 
 **Words used here**: an *agent* is an AI program that is installed on the user's computer, uses the user's own account, and

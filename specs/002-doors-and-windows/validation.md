@@ -100,7 +100,7 @@ download, because it can't use the system's file window. That window was confirm
 
 ## Before this feature
 
-Measured on 2026-12-23, on the project owner's computer, at commit `9b58b79` (T001).
+Measured on 2026-12-23, on the project owner's computer, at commit `989d9a0` (T001).
 
 | Check | Result |
 | --- | --- |
