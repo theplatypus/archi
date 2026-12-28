@@ -158,7 +158,7 @@ any trace.
 - [X] T053 [US5] Make, install and remove the application in `scripts/install-chat.ts` and `app/`, and add `npm run install-chat` to `package.json`
 - [X] T054 [US5] Show what is missing in `src/ui/chat/Missing.tsx`
 - [X] T055 [US5] Explain the chat, its limits and its removal in `README.md`
-- [ ] T056 (project owner) Choose the licence (D3). Then add `LICENSE` before publishing. AGPL was chosen on 2026-12-28, and nothing has to be asked of OpenAI (D1). `LICENSE` was added the same day, as `AGPL-3.0-only`. Still to do before publishing: who holds the copyright, the licence and the notices of the packages inside the built files, and what [research.md](research.md), section 1, lists for OpenAI's terms
+- [ ] T056 (project owner) Choose the licence (D3). Then add `LICENSE` before publishing. AGPL was chosen on 2026-12-28, and nothing has to be asked of OpenAI (D1). `LICENSE` was added the same day, as `AGPL-3.0-only`. The copyright is Nicolas Bloyet's (`NOTICE`), and the build puts all licences into the built files (`scripts/notices.ts`). Still to do before publishing: where people find the source, in `NOTICE`, and what [research.md](research.md), section 1, lists for OpenAI's terms
 - [ ] T057 (project owner) Time a first and a second use (SC-005), and note them in `specs/004-assistant-chat/validation.md`
 
 ---

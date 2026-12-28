@@ -1,7 +1,9 @@
 import { defineConfig } from "vite";
+import { addNotices } from "./scripts/notices.ts";
 
 // Archi Chat: one program that needs nothing but Node and the agent.
 export default defineConfig({
+  plugins: [addNotices()],
   ssr: { noExternal: true },
   build: {
     ssr: "src/chat/main.ts",

@@ -33,6 +33,7 @@ const description = {
     "To connect, open Archi, click **Assistant** at the top, and give Claude the sentence that is shown. Then approve it in Archi.\n\n" +
     "Once connected, Claude reads the whole plan, and may send it to the AI service it uses. You can undo everything it does.",
   author: { name: "Archi" },
+  license: "AGPL-3.0-only",
   icon: "icon.png",
   server: {
     type: "node",

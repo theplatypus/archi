@@ -21,6 +21,7 @@ const Manifest = z.strictObject({
   description: text.max(120),
   long_description: text,
   author: z.strictObject({ name: text }),
+  license: z.literal("AGPL-3.0-only"),
   icon: z.string().endsWith(".png"),
   server: z.strictObject({
     type: z.literal("node"),

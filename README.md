@@ -223,6 +223,9 @@ Archi is specified before it is built, with [Spec Kit](https://github.com/github
 
 ## Licence
 
+Copyright © 2026 Nicolas Bloyet.
+
 Archi is free software under the [GNU Affero General Public License, version 3](LICENSE). You may use it, change it, share it, sell it
 and host it. If you pass it on, or let people use your changed version over a network, you have to offer them its source under the same
-licence. It comes without any warranty. The packages that Archi uses keep their own licences.
+licence. It comes without any warranty. The packages that Archi uses keep their own licences,
+which are at the top of each built file.

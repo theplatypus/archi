@@ -2,6 +2,7 @@
   "name": "archi",
   "version": "0.2.0",
   "description": "Draw, reshape and furnish a home",
+  "author": "Nicolas Bloyet <nicolas.bloyet@gmail.com>",
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
