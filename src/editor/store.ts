@@ -1,6 +1,6 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Call, type Door, type DoorType, type InputOf, type Plan, type Point, Session, type Shape, REASONS, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
+import { type Call, type Door, type DoorType, type InputOf, PIECE_KINDS, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type WallKind, call, computed, readProject, samePlan, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import type { News } from "./changes";
@@ -11,6 +11,7 @@ import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from
 import { type Link, browserLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
+import { type Furnishing, aimPiece, piecesAt, startFurnishing } from "./pieces";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
@@ -22,16 +23,18 @@ const PLACE_REACH = 26;
 /** Pixels outside its wall before a dragged opening looks for another one, and from that one to move there. */
 const LEAVE_REACH = 24;
 const CHANGE_REACH = 14;
+/** Pixels between the back of a piece and a wall within which it turns to it. */
+const TURN_REACH = 14;
 /** Milliseconds during which a refused click says why. */
 const REFUSED_FOR = 1_500;
 /** Milliseconds during which a change by an assistant is pointed out. As long as it takes to fade in theme.css. */
 const NEWS_FOR = 4_000;
 
 /** The open category of the rail, the settings of the selected wall or opening, or the assistant. */
-export type Panel = "build" | "settings" | "assistant";
+export type Panel = "build" | "furnish" | "settings" | "assistant";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing;
 
 /** What can be dragged. */
 export type Held = Grip | OpeningGrip;
@@ -41,6 +44,7 @@ const IDLE: Mode = { kind: "idle" };
 /** Undoing ends a chain of walls, and anything else in progress. A tool stays on. */
 function afterEdit(mode: Mode): Mode {
   if (mode.kind === "drawing") return startDrawing(mode.wallKind);
+  if (mode.kind === "furnishing") return startFurnishing(mode.pieceKind, mode.size);
   return mode.kind === "placing" ? startPlacing(mode.openingKind) : IDLE;
 }
 
@@ -67,7 +71,11 @@ export interface EditorState {
   readonly selection: readonly string[];
   /** The selected door, window or plain opening. Never together with walls. */
   readonly opening: string | undefined;
+  /** The selected piece of furniture. Never together with walls or an opening. */
+  readonly piece: string | undefined;
   readonly panel: Panel | undefined;
+  /** The one that is open in Furnish. Stays while the page is open. */
+  readonly roomType: string | undefined;
   readonly snap: boolean;
   /** Whether every size is shown, or only those of the selected wall. */
   readonly allSizes: boolean;
@@ -90,7 +98,7 @@ export interface EditorState {
 /** The plan to draw: the one of the gesture or size in progress, or the real one. */
 export function shownPlan({ mode, plan }: EditorState): Plan {
   if ("preview" in mode) return mode.preview;
-  if (mode.kind === "placing") return mode.place?.preview ?? plan;
+  if (mode.kind === "placing" || mode.kind === "furnishing") return mode.place?.preview ?? plan;
   return (mode.kind === "drawing" && mode.next?.preview) || plan;
 }
 
@@ -129,7 +137,9 @@ export class Editor {
       fitted: true,
       selection: [],
       opening: undefined,
+      piece: undefined,
       panel: undefined,
+      roomType: undefined,
       snap: true,
       allSizes: true,
       mode: IDLE,
@@ -177,8 +187,8 @@ export class Editor {
   }
 
   /**
-   * Lets an assistant change the plan, and keeps what the user is typing or aiming at. `goneIn` gives the walls and openings
-   * that aren't there any more, even if others have their ids now.
+   * Lets an assistant change the plan, and keeps what the user is typing or aiming at. `goneIn` gives the walls, openings
+   * and pieces that aren't there any more, even if others have their ids now.
    */
   letAssistant<Answer>(change: () => Answer, goneIn: (answer: Answer) => readonly string[]): Answer {
     const before = this.session.plan;
@@ -192,19 +202,34 @@ export class Editor {
     const { plan } = this.session;
     if (plan === before) return answer;
     const gone = goneIn(answer);
-    const { mode, selection, opening, view } = this.#state;
-    const reach = { ...this.#reaches(false), placing: PLACE_REACH / view.scale };
+    const { mode, selection, opening, piece, view } = this.#state;
+    const reach = { ...this.#reaches(false), placing: PLACE_REACH / view.scale, turning: this.#pieceReach(false).turning };
     this.#set({
       plan,
       mode: carryOn(mode, { session: this.session, before, gone, reach }),
       selection: selection.filter((wall) => plan.walls.has(wall) && !gone.includes(wall)),
       opening: opening !== undefined && plan.openings.has(opening) && !gone.includes(opening) ? opening : undefined,
+      piece: piece !== undefined && plan.pieces.has(piece) && !gone.includes(piece) ? piece : undefined,
     });
     return answer;
   }
 
   selectOpening(opening: string): void {
     if (this.#state.plan.openings.has(opening)) this.#set({ selection: [], opening });
+  }
+
+  /** Selects the highest piece at a point of the plan. The selected one stays selected when it is there too. */
+  selectPieceAt(at: Point): void {
+    const under = piecesAt(this.#state.plan, at);
+    const [highest] = under;
+    if (highest && !under.some(({ id }) => id === this.#state.piece)) this.#set({ selection: [], piece: highest.id });
+  }
+
+  /** Goes from the selected piece to the next one below it at this point, then to the highest again. */
+  selectPieceBelow(at: Point): void {
+    const under = piecesAt(this.#state.plan, at);
+    const next = under[(under.findIndex(({ id }) => id === this.#state.piece) + 1) % under.length];
+    if (next) this.#set({ selection: [], piece: next.id });
   }
 
   toggleSnap(): void {
@@ -219,6 +244,18 @@ export class Editor {
   toggleBuild(): void {
     this.cancel();
     this.#set({ panel: this.#state.panel === "build" ? undefined : "build" });
+  }
+
+  /** Opens or closes the Furnish panel, with the type of room that was open. */
+  toggleFurnish(): void {
+    this.cancel();
+    this.#set({ panel: this.#state.panel === "furnish" ? undefined : "furnish" });
+  }
+
+  /** Shows the pieces of a type of room, or all types of room. */
+  openRoomType(roomType: string | undefined): void {
+    this.cancel();
+    this.#set({ roomType });
   }
 
   /** Opens the Assistant panel. Nothing is looked for before the user has chosen where to talk. */
@@ -299,6 +336,11 @@ export class Editor {
     if (opening !== undefined) this.#ask(call("delete-openings", { openings: [opening] }));
   }
 
+  deletePiece(): void {
+    const { piece } = this.#state;
+    if (piece !== undefined) this.#ask(call("delete-pieces", { pieces: [piece] }));
+  }
+
   /** A door with the usual width of its old type takes that of the new one, if there is space. */
   setDoorType(type: DoorType): void {
     this.#changeDoor(() => ({ type }));
@@ -342,6 +384,29 @@ export class Editor {
     this.cancel();
     this.session.run(mode.place.transaction);
     this.selectOpening(mode.place.opening);
+  }
+
+  /** Takes a piece of furniture in a size, by default its first one, or puts it back. */
+  toggleFurnishing(kind: PieceKind, size: PieceSize = PIECE_KINDS[kind].first): void {
+    const { mode } = this.#state;
+    const isHeld = mode.kind === "furnishing" && mode.pieceKind === kind && mode.size.join() === size.join();
+    if (isHeld) this.cancel();
+    else this.#set({ mode: startFurnishing(kind, size), selection: [] });
+  }
+
+  /** Shows the piece that a click would add. `freely` stops it from turning to walls and lining up. */
+  aimPiece(at: Point, { freely = false } = {}): void {
+    const { mode } = this.#state;
+    if (mode.kind === "furnishing") this.#set({ mode: aimPiece(this.session, mode, at, this.#pieceReach(freely)) });
+  }
+
+  /** Adds the piece that is shown, selects it and ends the tool. Without one, it keeps the tool. */
+  placePiece(): void {
+    const { mode } = this.#state;
+    if (mode.kind !== "furnishing" || !mode.place) return;
+    this.cancel();
+    this.session.run(mode.place.transaction);
+    if (this.#state.plan.pieces.has(mode.place.piece)) this.#set({ selection: [], piece: mode.place.piece });
   }
 
   /** Takes a drawing tool, or puts it back. */
@@ -645,14 +710,20 @@ export class Editor {
     return { within: this.#reach(freely), touching: JOIN_REACH / this.#state.view.scale };
   }
 
+  #pieceReach(freely: boolean): { within: number; turning: number } {
+    const { snap, view } = this.#state;
+    return { within: this.#reach(freely), turning: snap && !freely ? TURN_REACH / view.scale : 0 };
+  }
+
   #followSession(): void {
     const { plan } = this.session;
-    const { mode: was, selection, opening } = this.#state;
+    const { mode: was, selection, opening, piece } = this.#state;
     this.#set({
       mode: afterEdit(was),
       plan,
       selection: selection.filter((wall) => plan.walls.has(wall)),
       opening: opening !== undefined && plan.openings.has(opening) ? opening : undefined,
+      piece: piece !== undefined && plan.pieces.has(piece) ? piece : undefined,
     });
   }
 
@@ -665,8 +736,8 @@ export class Editor {
 
   #set(change: Partial<EditorState>): void {
     const { panel: was } = this.#state;
-    // Selecting walls, or nothing, leaves the opening.
-    const next = { ...this.#state, ...(change.selection ? { opening: undefined } : {}), ...change };
+    // Selecting walls, or nothing, leaves the opening and the piece.
+    const next = { ...this.#state, ...(change.selection ? { opening: undefined, piece: undefined } : {}), ...change };
     // The settings are those of an opening or of a single wall.
     const hasSettings = next.opening !== undefined || next.selection.length === 1;
     this.#state = next.panel === "settings" && !hasSettings ? { ...next, panel: undefined } : next;

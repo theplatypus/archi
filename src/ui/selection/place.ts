@@ -1,5 +1,5 @@
 // Where what follows the selection goes on screen.
-import { type Opening, type Plan, type Point, add, scale } from "../../core";
+import { type Opening, type Piece, type Plan, type Point, add, boxOf, scale } from "../../core";
 import { type Side, doorReach, placesOn, sizesSide } from "../../editor/openings";
 import { type Size, type View, toScreen } from "../../editor/view";
 import { marksEnd } from "../canvas/OpeningMarks";
@@ -48,4 +48,18 @@ export function besideOpening(plan: Plan, opening: Opening, view: View, workspac
       ? [spot(other, doorReach(opening) * view.scale + PAST_SWING), spot(sizes, away)]
       : [spot(sizes, away), spot(other, AWAY)];
   return first.pushed > PUSHED && second.pushed < first.pushed ? second.place : first.place;
+}
+
+/** Pixels between a piece and its toolbar, for the sizes of the piece. */
+const PAST_PIECE = 44;
+
+/** Under a piece, or above it when there is no room under it. */
+export function besidePiece(piece: Piece, view: View, workspace: Size, leftEdge: number, width: number): Point {
+  const box = boxOf(piece).map((corner) => toScreen(view, corner));
+  const [xs, ys] = [box.map(({ x }) => x), box.map(({ y }) => y)];
+  const x = (Math.min(...xs) + Math.max(...xs) - width) / 2;
+  const under = { x, y: Math.max(...ys) + PAST_PIECE };
+  const above = { x, y: Math.min(...ys) - PAST_PIECE - HEIGHT };
+  const [first, second] = [under, above].map((wanted) => ({ wanted, place: keepInside(wanted, width, workspace, leftEdge) }));
+  return first && second && first.place.y !== first.wanted.y && second.place.y === second.wanted.y ? second.place : (first?.place ?? under);
 }

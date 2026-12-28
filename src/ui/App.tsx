@@ -4,6 +4,7 @@ import { isForFiles, press } from "../editor/shortcuts";
 import type { Editor } from "../editor/store";
 import { AssistantPanel } from "./panel/AssistantPanel";
 import { BuildPanel } from "./panel/BuildPanel";
+import { FurnishPanel } from "./panel/FurnishPanel";
 import { OpeningPanel } from "./panel/OpeningPanel";
 import { WallPanel } from "./panel/WallPanel";
 import { Rail } from "./rail/Rail";
@@ -14,6 +15,7 @@ import { News } from "./canvas/News";
 import { NameField } from "./canvas/RoomLabel";
 import { OpeningToolbar } from "./selection/OpeningToolbar";
 import { OpeningSizeField } from "./selection/OpeningSizeField";
+import { PieceToolbar } from "./selection/PieceToolbar";
 import { SizeField } from "./selection/SizeField";
 import { WallToolbar } from "./selection/WallToolbar";
 import { ProjectDialogs } from "./top-bar/ProjectDialogs";
@@ -51,6 +53,7 @@ export function App({ editor, startChat = () => editor.chat.open() }: { editor: 
         <TopBar />
         <Rail />
         <BuildPanel />
+        <FurnishPanel />
         <WallPanel />
         <OpeningPanel />
         <AssistantPanel startChat={startChat} />
@@ -58,6 +61,7 @@ export function App({ editor, startChat = () => editor.chat.open() }: { editor: 
         <Scale />
         <WallToolbar />
         <OpeningToolbar />
+        <PieceToolbar />
         <SizeField />
         <OpeningSizeField />
         <NameField />

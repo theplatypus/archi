@@ -18,11 +18,12 @@ export function press(editor: Editor, pressed: Key): boolean {
   }
   if (!metaKey && !ctrlKey) {
     if (editor.isTypingLength) return pressLength(editor, pressed);
-    const { mode, selection, opening } = editor.getState();
+    const { mode, selection, opening, piece } = editor.getState();
     if ((key !== "Delete" && key !== "Backspace") || mode.kind !== "idle") return false;
-    if (selection.length === 0 && opening === undefined) return false;
-    if (opening === undefined) editor.deleteWalls();
-    else editor.deleteOpening();
+    if (piece !== undefined) editor.deletePiece();
+    else if (opening !== undefined) editor.deleteOpening();
+    else if (selection.length > 0) editor.deleteWalls();
+    else return false;
     return true;
   }
   switch (key.toLowerCase()) {

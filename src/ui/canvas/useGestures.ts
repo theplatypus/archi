@@ -3,6 +3,7 @@ import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Point, distance } from "../../core";
 import type { SizeName } from "../../editor/modes";
 import type { OpeningPart } from "../../editor/openings";
+import { piecesAt } from "../../editor/pieces";
 import type { Held } from "../../editor/store";
 import { pan, toPlan } from "../../editor/view";
 import { useEditor } from "../useEditor";
@@ -25,6 +26,9 @@ interface Press {
   readonly openingSize: OpeningPart | undefined;
   /** Room name under the pointer, by its place in the plan. A click opens it. */
   readonly name: Point | undefined;
+  /** Whether the press is on the piece that was selected already. A click then selects the one below. */
+  readonly isAgain: boolean;
+  readonly isOnPiece: boolean;
   readonly cursor: string;
   readonly moving: boolean;
 }
@@ -43,6 +47,9 @@ function gripAt(target: EventTarget): { grip: Held; cursor: string } | undefined
   const isFree = kind === "corner" || kind === "opening";
   return { grip: { kind, id }, cursor: isFree ? "grabbing" : getComputedStyle(element).cursor };
 }
+
+/** Whether a press goes to the furniture at that point, also when the name of a room is over it. */
+const isOnFurniture = (target: EventTarget) => target instanceof Element && target.closest("[data-piece], [data-name-x]") !== null;
 
 /** The canvas starts in the top left corner of the window. */
 const at = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
@@ -71,6 +78,7 @@ export function useGestures() {
       const freely = event.altKey;
       if (mode.kind === "drawing") editor.aimWall(point, { freely });
       if (mode.kind === "placing") editor.aimOpening(point, { freely });
+      if (mode.kind === "furnishing") editor.aimPiece(point, { freely });
       if (mode.kind !== "splitting") return;
       const under = gripAt(event.target)?.grip;
       editor.aimCut(under?.kind === "wall" ? under.id : undefined, point, { freely });
@@ -80,10 +88,11 @@ export function useGestures() {
       onPointerDown(event: PointerEvent<SVGSVGElement>) {
         if (press.current || event.button > 1) return;
         const { mode } = editor.getState();
-        if ((mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing") && event.button === 0) {
+        if ((mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing" || mode.kind === "furnishing") && event.button === 0) {
           aim(event);
           if (mode.kind === "splitting") editor.cut();
           else if (mode.kind === "placing") editor.placeOpening();
+          else if (mode.kind === "furnishing") editor.placePiece();
           else editor.placeEnd();
           aim(event);
           return;
@@ -95,6 +104,10 @@ export function useGestures() {
         const held = event.button === 0 ? gripAt(event.target) : undefined;
         if (held?.grip.kind === "wall") editor.select([held.grip.id]);
         if (held?.grip.kind === "opening") editor.selectOpening(held.grip.id);
+        const { plan, view, piece: selected } = editor.getState();
+        const place = toPlan(view, at(event));
+        const pieces = event.button === 0 && isOnFurniture(event.target) ? piecesAt(plan, place) : [];
+        if (pieces.length > 0) editor.selectPieceAt(place);
         press.current = {
           pointer: event.pointerId,
           start: at(event),
@@ -102,7 +115,9 @@ export function useGestures() {
           grip: held?.grip,
           size: event.button === 0 ? sizeAt(event.target) : undefined,
           openingSize: event.button === 0 ? openingSizeAt(event.target) : undefined,
-          name: event.button === 0 ? nameAt(event.target) : undefined,
+          name: event.button === 0 && pieces.length === 0 ? nameAt(event.target) : undefined,
+          isAgain: pieces.some(({ id }) => id === selected),
+          isOnPiece: pieces.length > 0,
           cursor: held?.cursor ?? "grabbing",
           moving: false,
         };
@@ -132,7 +147,8 @@ export function useGestures() {
         else if (current.size) editor.openSize(current.size, toPlan(editor.getState().view, current.start));
         else if (current.openingSize) editor.openOpeningSize(current.openingSize, toPlan(editor.getState().view, current.start));
         else if (current.name) editor.openName(current.name);
-        else if (!current.grip && event.button === 0) editor.select([]);
+        else if (current.isAgain) editor.selectPieceBelow(toPlan(editor.getState().view, current.start));
+        else if (!current.grip && !current.isOnPiece && event.button === 0) editor.select([]);
       },
       // Also follows a normal release, when nothing is held any more.
       onLostPointerCapture: interrupt,

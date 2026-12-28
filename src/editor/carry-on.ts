@@ -4,6 +4,7 @@ import { type Plan, type Session, computed, contains, distance } from "../core";
 import { aimWall, startDrawing } from "./drawing";
 import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, typeSize, typeThickness } from "./modes";
 import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
+import { aimPiece, startFurnishing } from "./pieces";
 import { wallNear } from "./snapping";
 import type { Mode } from "./store";
 
@@ -16,10 +17,10 @@ interface Change {
   /** Has the new plan. */
   readonly session: Session;
   readonly before: Plan;
-  /** Walls and openings that aren't there any more, even if others have their ids now. */
+  /** Walls, openings and pieces that aren't there any more, even if others have their ids now. */
   readonly gone: readonly string[];
-  /** In millimetres: of snapping, of corners and walls when drawing, and of walls when placing. */
-  readonly reach: { readonly within: number; readonly touching: number; readonly placing: number };
+  /** In millimetres: of snapping, of corners and walls when drawing, of walls when placing, and of walls behind a piece. */
+  readonly reach: { readonly within: number; readonly touching: number; readonly placing: number; readonly turning: number };
 }
 
 /** Changes wait for the end of gestures, so these don't come here. If one did, it would end. */
@@ -45,6 +46,8 @@ export function carryOn(mode: Mode, change: Change): Mode {
       const ready = startPlacing(mode.openingKind);
       return mode.pointer ? aimOpening(session, ready, mode.pointer, { within: reach.within, touching: reach.placing }) : ready;
     }
+    case "furnishing":
+      return mode.pointer ? aimPiece(session, mode, mode.pointer, reach) : startFurnishing(mode.pieceKind, mode.size);
     case "splitting":
       return mode.pointer ? aimCut(session, wallNear(plan, mode.pointer, UNDER)?.wall, mode.pointer, reach.within) : mode;
     default:

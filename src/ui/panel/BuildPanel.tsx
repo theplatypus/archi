@@ -21,7 +21,7 @@ const SHAPES = [
 ] as const;
 
 /** Up to this width, the panel gives its place to the plan while drawing or placing. */
-const NARROW = 1_100;
+export const NARROW = 1_100;
 
 export function BuildPanel() {
   const editor = useEditor();

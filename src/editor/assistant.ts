@@ -265,8 +265,8 @@ function forbidden(request: Request, permission: Permission): Result | undefined
   return locks > 0 && locks < capabilities.length ? { status: "lock-apart" } : undefined;
 }
 
-/** Another wall or opening can take one of these ids later. */
-const idsOf = ({ walls, openings }: Plan): string[] => [...walls.keys(), ...openings.keys()];
+/** Another wall, opening or piece can take one of these ids later. */
+const idsOf = ({ walls, openings, pieces }: Plan): string[] => [...walls.keys(), ...openings.keys(), ...pieces.keys()];
 
 /** The session and revision in the version of a plan. Nothing when it isn't one that Archi has given. */
 function readVersion(text: string): { sessionId: string; baseRevision: number } | undefined {

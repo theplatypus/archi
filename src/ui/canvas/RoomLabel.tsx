@@ -1,6 +1,7 @@
 // The name and area of a room. Clicking the name opens a field in its place.
 import { type KeyboardEvent, useEffect } from "react";
-import { DEFAULT_ROOM_NAME, LIMITS, type Point, type Room, contains, formatArea } from "../../core";
+import { DEFAULT_ROOM_NAME, LIMITS, type Plan, type Point, type Room, contains, formatArea } from "../../core";
+import { piecesAt } from "../../editor/pieces";
 import { type View, toScreen } from "../../editor/view";
 import { useEditor, useEditorState } from "../useEditor";
 import { useFollowingText } from "../useFollowingText";
@@ -17,13 +18,14 @@ export function nameAt(target: EventTarget): Point | undefined {
 }
 
 interface RoomLabelProps {
+  readonly plan: Plan;
   readonly room: Room;
   readonly view: View;
   /** Place of the name being typed, which the field shows instead. */
   readonly naming: Point | undefined;
 }
 
-export function RoomLabel({ room, view, naming }: RoomLabelProps) {
+export function RoomLabel({ plan, room, view, naming }: RoomLabelProps) {
   const { labelAt, outline, area, name = DEFAULT_ROOM_NAME } = room;
   if (area * view.scale ** 2 < SMALLEST_NAMED) return null;
   const { x, y } = toScreen(view, labelAt);
@@ -33,7 +35,7 @@ export function RoomLabel({ room, view, naming }: RoomLabelProps) {
   const half = Math.max(50, (text.length * LETTER) / 2 + 8);
   const isNaming = naming !== undefined && contains(outline, naming);
   return (
-    <g className="room" data-name-x={labelAt.x} data-name-y={labelAt.y}>
+    <g className={piecesAt(plan, labelAt).length > 0 ? "room over-piece" : "room"} data-name-x={labelAt.x} data-name-y={labelAt.y}>
       <title>{`${name}. Click to rename`}</title>
       <rect x={x - half} y={y - 21} width={half * 2} height={42} rx={6} />
       {!isNaming && (

@@ -8,6 +8,7 @@
   --line: #d5dce5;
   --mark: #c8401a;
   --mark-soft: #fbe9e2;
+  --furniture: #f0f3f7;
   --field: #aab4c3;
   --guide: #0b8080;
   --font: "Avenir Next", "Segoe UI", system-ui, sans-serif;
@@ -324,8 +325,8 @@ input:focus-visible {
   padding: 14px;
 }
 
-/* With its help open, the code of the assistant is the only panel that can be too long. It stops above the view bar. */
-.panel:has(.sentence) {
+/* Furniture and the code of the assistant with its help can be too long. They stop above the view bar. */
+.panel:has(.sentence, .room-type, .kind) {
   max-height: calc(100% - 152px);
   overflow-y: auto;
 }
@@ -335,6 +336,76 @@ input:focus-visible {
   align-items: center;
   justify-content: space-between;
   margin: -4px -6px 10px 0;
+}
+
+/* Still there to close a long list. */
+.panel:has(.room-type, .kind) header {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  padding-top: 4px;
+  background: var(--sheet);
+}
+
+.panel:has(.room-type, .kind) {
+  scrollbar-width: thin;
+}
+
+.panel .back {
+  margin: 0 0 8px -7px;
+}
+
+.kind {
+  margin-bottom: 10px;
+}
+
+.kind .choice {
+  margin: 0;
+}
+
+.kind small,
+.usual button {
+  white-space: nowrap;
+}
+
+.usual {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.usual button {
+  min-width: 34px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.usual button:hover {
+  border-color: var(--ink);
+}
+
+.usual button[aria-pressed="true"] {
+  border-color: var(--mark);
+  background: var(--mark-soft);
+}
+
+.small-sign {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.small-sign :is(rect, path) {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
 .panel h2 {
@@ -562,6 +633,62 @@ input:focus-visible {
 
 .floor {
   fill: var(--sheet);
+}
+
+.piece :is(rect, path) {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.piece .body {
+  fill: var(--furniture);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.piece .sign {
+  pointer-events: none;
+}
+
+/* Not on the floor */
+.piece.hung .body {
+  fill-opacity: 0.63;
+  stroke-dasharray: 6 4;
+}
+
+.piece.hung .sign {
+  stroke-dasharray: 4 4;
+}
+
+.piece.selected .body {
+  stroke: var(--mark);
+  stroke-width: 2.5;
+}
+
+.piece-name {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+/* Readable over furniture */
+.piece-name,
+.room text,
+.size:not(.chip) text {
+  paint-order: stroke;
+  stroke: #ffffffd0;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* Thinner, because sizes are close to walls. */
+.size:not(.chip) text {
+  stroke-width: 2px;
 }
 
 .wall {
@@ -988,6 +1115,15 @@ input:focus-visible {
 
 .room:hover rect {
   fill: var(--paper);
+}
+
+/* A press there is for the piece. */
+.room.over-piece rect {
+  cursor: default;
+}
+
+.room.over-piece:hover rect {
+  fill: transparent;
 }
 
 .name-field {

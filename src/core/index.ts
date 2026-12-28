@@ -19,7 +19,7 @@ export type { Corner, Door, DoorType, NamedRoom, Opening, Piece, Plan, Reference
 export { LIMITS, THICKNESS, USUAL_SIZES, cornerOf, directionOf, distanceAlong, endsOf, isFree, otherEnd, reach, samePlan, wallOf, wallsAt } from "./plan/model";
 export { type Space, edgesOf, freeSpaces, nearestPlace, spaceOf } from "./plan/openings";
 export { type Angle, type Joint, type Outline, angleAt, angleBeside } from "./plan/outlines";
-export { angleFacing, boxOf, directionsOf, distanceToWall, nearestPlaceFor, normalAngle, roomAround, wallUnder } from "./plan/pieces";
+export { angleFacing, boxOf, calledPiece, directionsOf, distanceToWall, nearestPlaceFor, normalAngle, roomAround, wallUnder } from "./plan/pieces";
 export { DEFAULT_ROOM_NAME, type Face, type Room } from "./plan/rooms";
 export { REASONS } from "./plan/rules";
 export { type Point, add, contains, cross, distance, dot, meet, rightOf, scale, subtract, unit } from "./plan/vector";

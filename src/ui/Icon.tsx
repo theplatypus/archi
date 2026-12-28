@@ -1,6 +1,8 @@
 const PATHS = {
   build: "M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6",
   close: "m7 7 10 10M17 7 7 17",
+  furnish: "M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v6H3zM5 18v2M19 18v2",
+  back: "m14 8-4 4 4 4",
   wall: "M3 6h18v12H3zM3 12h18M9 6v6M15 12v6",
   partition: "M3 10h18v4H3z",
   door: "M2 20h3M19 20h3M5 20V6a14 14 0 0 1 14 14",

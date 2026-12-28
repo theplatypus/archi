@@ -86,20 +86,20 @@ the start.
 
 ### Tests
 
-- [ ] T027 [P] [US1] Write tests in `tests/editor/furnishing.test.ts`: turning to a wall and back, corners, slanted walls, sides of neighbours, whole centimetres, Snap off and Alt, the other side of a wall, no place near the pointer, Escape, and selection after the click
-- [ ] T028 [P] [US1] Write `tests/e2e/furniture.spec.ts` with real pointer gestures for the six acceptance scenarios, two clicks at most for any usual size (SC-002), and no dialog (SC-005)
+- [X] T027 [P] [US1] Write tests in `tests/editor/furnishing.test.ts`: turning to a wall and back, corners, slanted walls, sides of neighbours, whole centimetres, Snap off and Alt, the other side of a wall, no place near the pointer, Escape, and selection after the click
+- [X] T028 [P] [US1] Write `tests/e2e/furniture.spec.ts` with real pointer gestures for the six acceptance scenarios, two clicks at most for any usual size (SC-002), and no dialog (SC-005)
 
 ### Implementation
 
-- [ ] T029 [US1] Find where a piece lands, its angle and its guide in `src/editor/piece-snapping.ts`, with the distances of `contracts/editor.md` (FR-015, FR-016)
-- [ ] T030 [US1] Implement the Furnishing mode in `src/editor/pieces.ts` (FR-005, FR-006)
-- [ ] T031 [US1] Hold one selected piece, exclusive with walls and openings, the Furnish panel and its type of room in `src/editor/store.ts`. Take and leave the tool, place, select and delete (FR-007, FR-026, FR-033). Drop a piece that an assistant removed, keep the tool in `src/editor/carry-on.ts`, and delete with the keyboard in `src/editor/shortcuts.ts`
-- [ ] T032 [P] [US1] Draw one sign for each of the 39 kinds in `src/ui/canvas/signs.tsx`, with a test in `tests/e2e/furniture.spec.ts` that none is missing (FR-032)
-- [ ] T033 [US1] Draw the pieces from the lowest top to the highest, with names and dashed outlines, in `src/ui/canvas/Pieces.tsx`, and keep names of rooms readable over them in `src/ui/canvas/RoomLabel.tsx` (FR-032)
-- [ ] T034 [P] [US1] Show width, depth and distances to walls in `src/ui/canvas/PieceMarks.tsx`, also when Sizes is off (FR-005, FR-019)
-- [ ] T035 [US1] Add both to `src/ui/canvas/Canvas.tsx`, follow the pointer with the tool, select with a click and go down a stack with the next ones in `src/ui/canvas/useGestures.ts`, and show the labels and guides in `src/ui/canvas/GestureHints.tsx`
-- [ ] T036 [P] [US1] Add Furnish to `src/ui/rail/Rail.tsx` and `src/ui/Icon.tsx`, and build the types of room, pieces and usual sizes in `src/ui/panel/FurnishPanel.tsx` (FR-002 to FR-004, FR-034)
-- [ ] T037 [US1] Build the piece toolbar with Delete in `src/ui/selection/PieceToolbar.tsx`, place it with `src/ui/selection/place.ts`, and add the toolbar and the panel to `src/ui/App.tsx` and `src/ui/theme.css`
+- [X] T029 [US1] Find where a piece lands, its angle and its guide in `src/editor/piece-snapping.ts`, with the distances of `contracts/editor.md` (FR-015, FR-016)
+- [X] T030 [US1] Implement the Furnishing mode in `src/editor/pieces.ts` (FR-005, FR-006)
+- [X] T031 [US1] Hold one selected piece, exclusive with walls and openings, the Furnish panel and its type of room in `src/editor/store.ts`. Take and leave the tool, place, select and delete (FR-007, FR-026, FR-033). Drop a piece that an assistant removed, keep the tool in `src/editor/carry-on.ts`, and delete with the keyboard in `src/editor/shortcuts.ts`
+- [X] T032 [P] [US1] Draw one sign for each of the 39 kinds in `src/ui/canvas/signs.tsx`, with a test in `tests/e2e/furniture.spec.ts` that none is missing (FR-032)
+- [X] T033 [US1] Draw the pieces from the lowest top to the highest, with names and dashed outlines, in `src/ui/canvas/Pieces.tsx`, and keep names of rooms readable over them in `src/ui/canvas/RoomLabel.tsx` (FR-032)
+- [X] T034 [P] [US1] Show width, depth and distances to walls in `src/ui/canvas/PieceMarks.tsx`, also when Sizes is off (FR-005, FR-019)
+- [X] T035 [US1] Add both to `src/ui/canvas/Canvas.tsx`, follow the pointer with the tool, select with a click and go down a stack with the next ones in `src/ui/canvas/useGestures.ts`, and show the labels and guides in `src/ui/canvas/GestureHints.tsx`
+- [X] T036 [P] [US1] Add Furnish to `src/ui/rail/Rail.tsx` and `src/ui/Icon.tsx`, and build the types of room, pieces and usual sizes in `src/ui/panel/FurnishPanel.tsx` (FR-002 to FR-004, FR-034)
+- [X] T037 [US1] Build the piece toolbar with Delete in `src/ui/selection/PieceToolbar.tsx`, place it with `src/ui/selection/place.ts`, and add the toolbar and the panel to `src/ui/App.tsx` and `src/ui/theme.css`
 
 **Checkpoint**: A room can be furnished. This is the smallest version worth trying.
 

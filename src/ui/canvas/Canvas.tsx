@@ -12,6 +12,8 @@ import { Handles } from "./Handles";
 import { Locks } from "./Locks";
 import { OpeningHandles, OpeningMarks } from "./OpeningMarks";
 import { Openings } from "./Openings";
+import { PieceMarks } from "./PieceMarks";
+import { PieceNames, Pieces } from "./Pieces";
 import { RoomLabel } from "./RoomLabel";
 import { Sizes } from "./Sizes";
 import { SplitPreview } from "./SplitPreview";
@@ -32,7 +34,9 @@ export function Canvas() {
   const drawn = mode.kind === "drawing" ? mode.next?.wall : undefined;
   const selectedOpening = useEditorState((state) => state.opening);
   const opening = plan.openings.get((mode.kind === "placing" ? mode.place?.opening : selectedOpening) ?? "");
-  const isAiming = mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing";
+  const selectedPiece = useEditorState((state) => state.piece);
+  const piece = plan.pieces.get((mode.kind === "furnishing" ? mode.place?.piece : selectedPiece) ?? "");
+  const isAiming = mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing" || mode.kind === "furnishing";
   const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness";
   const hasOpeningHandles = mode.kind === "idle" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "opening-setting";
   const { rooms } = computed(plan);
@@ -52,12 +56,14 @@ export function Canvas() {
         {rooms.map((room, i) => (
           <path key={i} className="floor" d={pathOf(room.outline)} />
         ))}
+        <Pieces plan={plan} selected={piece?.id} scale={view.scale} />
         <Walls plan={plan} selection={drawn === undefined ? selection : [drawn]} />
         <Openings plan={plan} selected={opening?.id} />
         {news && <Fresh plan={plan} news={news} />}
       </g>
+      <PieceNames plan={plan} view={view} />
       {rooms.map((room, i) => (
-        <RoomLabel key={i} room={room} view={view} naming={mode.kind === "naming" ? mode.at : undefined} />
+        <RoomLabel key={i} plan={plan} room={room} view={view} naming={mode.kind === "naming" ? mode.at : undefined} />
       ))}
       <Sizes
         plan={plan}
@@ -68,6 +74,7 @@ export function Canvas() {
         replaced={opening && replacedFace(plan, opening)}
       />
       {opening && <OpeningMarks plan={plan} opening={opening} view={view} canType={mode.kind !== "placing"} />}
+      {piece && <PieceMarks plan={plan} piece={piece} view={view} />}
       <Locks plan={plan} view={view} lit={lit} />
       {cut && <SplitPreview cut={cut} view={view} />}
       <GestureMarks view={view} />

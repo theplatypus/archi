@@ -77,3 +77,25 @@ Coverings take 0.3 ms. SC-007 has to be confirmed in the browser once pieces are
 | Page in Chrome, Edge and WebKit | 245 pass, 10 skipped as before |
 | Assistant and chat, Chrome then Edge | 100 and 100 pass |
 | `tests/e2e/speed.spec.ts` | 10 pass, 95% within 17 to 36 ms |
+
+## Phase 3: furnish a room
+
+2026-12-28. `npm run check` passes.
+
+| | Result |
+| --- | --- |
+| `npm test` | 1,185 tests pass |
+| Page in Chrome, Edge and WebKit | 285 pass, 10 skipped as before |
+| Assistant and chat, Chrome then Edge | 99 of 100, then 100 pass. The one that failed passes when repeated, see below |
+| `tests/e2e/speed.spec.ts`, still without pieces | 9 of 10 pass. Repeated in full, 10 pass, 95% within 18 to 41 ms |
+
+Every usual size of the 39 kinds was picked and shown in its size in both browsers. All signs were also looked at beside the mockup.
+
+The editor's part was broken on purpose in 17 ways. The tests noticed 11. After more tests, and a correction of guides that stayed on
+screen although the piece had been moved away from them, they noticed the other 6 too.
+
+### Two tests of the chat that sometimes read too early
+
+"The plan gets narrower" and the speed "beside the widest chat" failed once each, then passed 15 and 6 times in a row, and with their
+whole files. For up to two frames after the chat changes its width, the plan is still drawn at its old place, and a test that reads it at
+once finds it there. The commit before this phase does the same. The tests should wait for the plan; they aren't changed here.

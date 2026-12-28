@@ -1,8 +1,9 @@
 // What helps during a gesture: the angle at the corner, the lines that attract, and a few words by the pointer.
-import { type Angle, type Plan, type Point, add, angleAt, computed, scale } from "../../core";
+import { type Angle, type Plan, type Point, add, angleAt, boxOf, computed, scale } from "../../core";
 import type { Drawing } from "../../editor/drawing";
 import type { Dragging, Splitting } from "../../editor/modes";
 import { type Placing, placesOn, sizesSide } from "../../editor/openings";
+import type { Furnishing } from "../../editor/pieces";
 import type { Guide } from "../../editor/snapping";
 import { type View, toScreen } from "../../editor/view";
 import { useEditorState } from "../useEditor";
@@ -11,6 +12,7 @@ import { marksEnd } from "./OpeningMarks";
 const FAR = 10_000;
 const HINT_WIDTH = 220;
 const HINT_HEIGHT = 25;
+const PAST_CORNER = 12;
 
 export function GestureMarks({ view }: { view: View }) {
   const mode = useEditorState((state) => state.mode);
@@ -60,9 +62,10 @@ export function AngleMark({ plan, corner, angle, view }: AngleMarkProps) {
   );
 }
 
-function helpFor(mode: Dragging | Splitting | Drawing | Placing): string | undefined {
+function helpFor(mode: Dragging | Splitting | Drawing | Placing | Furnishing): string | undefined {
   if (mode.kind === "splitting") return mode.cut ? "Click to split. Esc to cancel" : "Point at a wall to split it";
   if (mode.kind === "placing") return mode.place ? "Click to place. Esc to cancel" : "Point at a wall";
+  if (mode.kind === "furnishing") return mode.place ? "Click to place. Esc to cancel" : undefined;
   if (mode.kind === "dragging") return undefined;
   if (!mode.start) return "Click to start";
   if (mode.typed === "") return "Click, or type a length. Esc to stop";
@@ -80,12 +83,21 @@ function sizesBeside({ place }: Placing, view: View) {
   return { towards, end, isUpright: Math.abs(direction.y) > Math.abs(direction.x) };
 }
 
+/** Past a corner of the piece being placed, because its own sizes are beside its sides. */
+function cornerOf({ place }: Furnishing, view: View) {
+  const piece = place?.preview.pieces.get(place.piece);
+  if (!piece) return undefined;
+  const box = boxOf(piece).map((corner) => toScreen(view, corner));
+  const xs = box.map(({ x }) => x);
+  return { left: Math.min(...xs) - PAST_CORNER, right: Math.max(...xs) + PAST_CORNER, bottom: Math.max(...box.map(({ y }) => y)) + PAST_CORNER };
+}
+
 /** A few words by the pointer: why the plan stops following, or what the tool expects. */
 export function PointerHint() {
   const mode = useEditorState((state) => state.mode);
   const view = useEditorState((state) => state.view);
-  const { width } = useEditorState((state) => state.size);
-  if ((mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing") || !mode.pointer) return null;
+  const { width, height } = useEditorState((state) => state.size);
+  if ((mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing" && mode.kind !== "furnishing") || !mode.pointer) return null;
   const typed = mode.kind === "drawing" && mode.typed !== "" ? `${mode.typed} cm. ` : "";
   const text = mode.reason ? typed + mode.reason : helpFor(mode);
   if (text === undefined) return null;
@@ -98,7 +110,12 @@ export function PointerHint() {
   const past = sizes?.isUpright && sizes.towards.x > 0 !== isOnLeft ? Math.abs(sizes.end.x - x) : 0;
   const sideways = Math.max(away.x, past);
   const isAbove = sizes?.isUpright === false && sizes.towards.y > 0;
-  const place = {
+  const corner = mode.kind === "furnishing" ? cornerOf(mode, view) : undefined;
+  const beside = corner && {
+    ...(corner.right + HINT_WIDTH > width ? { right: width - corner.left } : { left: corner.right }),
+    top: Math.min(corner.bottom, height - HINT_HEIGHT),
+  };
+  const place = beside ?? {
     ...(isOnLeft ? { right: width - x + sideways } : { left: x + sideways }),
     top: isAbove ? Math.max(0, y - away.y - HINT_HEIGHT) : y + away.y,
   };
