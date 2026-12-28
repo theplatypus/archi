@@ -4,7 +4,7 @@
 
 ## Before furniture
 
-Commit `18747dc`, 2026-12-28, on a computer where other programs were running (load 14 to 16).
+Commit `daafbe7`, 2026-12-28, on a computer where other programs were running (load 14 to 16).
 
 | | Result |
 | --- | --- |
@@ -22,7 +22,7 @@ Commit `18747dc`, 2026-12-28, on a computer where other programs were running (l
 | An outer wall, while an assistant works | 17 ms | 33 ms | 47 ms |
 | A wall held at its limit, while an assistant works | 31 ms | 43 ms | 47 ms |
 
-The project owner agreed on 2026-12-28 to start before the chat is merged. The branch starts from `18747dc`, with phase 3 of the chat but not
+The project owner agreed on 2026-12-28 to start before the chat is merged. The branch starts from `daafbe7`, with phase 3 of the chat but not
 phase 4. All files that [plan.md](plan.md) names exist there, so neither the plan nor the tasks had to change.
 
 The assistant and chat tests weren't run completely on the unchanged code.
@@ -69,7 +69,7 @@ Coverings take 0.3 ms. SC-007 has to be confirmed in the browser once pieces are
 
 ## The chat's phases 4 and 5, merged
 
-2026-12-28, merge `93deeb4`, without conflicts. `npm run check` passes.
+2026-12-28, merge `cfca1ca`, without conflicts. `npm run check` passes.
 
 | | Result |
 | --- | --- |
@@ -111,7 +111,7 @@ once finds it there. The commit before this phase does the same. The tests shoul
 | Assistant and chat, Chrome then Edge | 100 and 100 pass |
 | `tests/e2e/speed.spec.ts`, still without pieces | 10 pass, 95% within 16 to 43 ms |
 
-The browser tests ran from a copy that also had two corrections of the chat's tests, `0ff28f0` and `150d4f9` of `prototype/acp-chat`.
+The browser tests ran from a copy that also had two corrections of the chat's tests, `4069b8f` and `d8a422c` of `prototype/acp-chat`.
 Without them, two tests sometimes read the plan too early, and where the real Archi Chat is installed, Chrome asks whether to open it and
 takes every click. They aren't in this branch before the chat is merged.
 
@@ -312,3 +312,13 @@ The rare case of two names in one room, described in phase 7, didn't come up. It
 | Feel, people | For the project owner: T077 to T079 |
 
 In check 17, two of the four walls were dragged before the bed had no space left.
+
+### Trials by the project owner
+
+| Task | Result so far |
+| --- | --- |
+| T077, an assistant furnishes a bedroom (SC-009) | 2026-12-28 and 29, with Codex 0.175.0 and GPT-6.2-Sol at medium effort. Fewer than 10 tries, all good: "Impressive!" Open until there are 10 |
+| T078, people who have never used Archi (SC-001, SC-003, SC-010) | Not done yet |
+| T079, the feel beside the mockup (SC-011) | Not done yet |
+
+The bedroom is 420 by 360 cm, with a window of 120 cm that starts at 60 cm, and a door in the opposite wall.
