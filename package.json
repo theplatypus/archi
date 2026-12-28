@@ -14,6 +14,7 @@
     "test": "vitest run",
     "install-chat": "node scripts/install-chat.ts",
     "probe": "vite build --config vite.chat.config.ts --ssr scripts/probe.ts --outDir node_modules/.cache/archi-probe --logLevel error && node node_modules/.cache/archi-probe/archi-chat.mjs",
+    "time": "npm run build && playwright test --config scripts/time/config.ts",
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {

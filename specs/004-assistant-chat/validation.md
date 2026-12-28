@@ -149,7 +149,7 @@ The steps by hand of the [quickstart](quickstart.md). "Tests" means the built pa
 | 17 | Tests for the page offline, and without the helper. Open with Archi Chat removed |
 | 18 | Tests. Open with a real app since the chat was added |
 
-Still open for the owner: T005, T051, T056, T057, T059 (the timed requests of SC-002 and SC-003), T060 and T062.
+Still open for the owner: T005, T051, T056, T057, T060, T062 and the open steps above (T061).
 
 Speed beside the chat (SC-009), with an outer wall that five partitions follow:
 
@@ -168,3 +168,21 @@ opened, and every request was answered.
 - **What this doesn't show**: Codex declined by itself, so the attempts don't show what would happen if it tried. That only Archi's tools are there was measured apart, see [research.md](research.md), section 4.
   It is one run, and another one or another model can answer differently. Repeat it when Codex or its adapter changes.
 - **The script** now shows up to 800 characters of each answer, and hides what could be a key. A first try stopped after one answer, because of a mistake in that change.
+
+## Timed requests with the real Codex (T059, SC-002, SC-003)
+
+2026-12-28, with the agreement of the owner and their ChatGPT plan: `npm run time`, 30 requests in about 8 minutes. **All three goals are met**, in one run without repeats.
+
+| Request | Right | In time | Half within | Slowest |
+| --- | --- | --- | --- | --- |
+| One small change (SC-002: 9 of 10 within 15 s) | 10 of 10 | 10 of 10 | 11.2 s | 13.3 s |
+| One room with a door (SC-002: 9 of 10 within 40 s) | 10 of 10 | 10 of 10 | 20.6 s | 31.5 s |
+| Two bedrooms and a bathroom, each in a new chat (SC-003: 9 of 10 right) | 10 of 10 | no goal | 26.9 s | 44.1 s |
+
+- **How**: the built page in Chrome, with the real helper and Codex. The clock ran in the page, from the Enter key to the end of the answer. The change itself was in the plan 1.6 to 7.5 seconds earlier.
+  Small changes and single rooms ran alone, half of them as the first request of a chat. The layouts ran two to four at once, so their times are only an indication.
+- **What is right** was written down before the run and decided from the saved plan, not from what Codex said. For the layouts it is what the assistant feature used. The checks also caught all 60 plans that were
+  broken on purpose, by taking doors or windows away, and the 30 drawings were looked at.
+- **Close to the goal**: small changes have less than 2 seconds to spare at the slowest. Codex often reads the plan again after a change, which is a part of that time.
+- **An observation**: for one office, Codex called the change twice. Whether the first one was refused, or both are steps to undo, wasn't recorded.
+- **What this doesn't show**: one run, one evening, one connection, simple requests in English on simple plans. The computer was busy with other work (a load of 40 to 50), which can only have made it slower.
