@@ -42,7 +42,7 @@ Use `dist/archi.html`, opened with a double click, with the ChatGPT app installe
 | 11 | Add a photo of a hand-drawn plan, ask to draw it | The rooms are right. It says what it guessed |
 | 12 | Add a PDF | Refused, with the advice |
 | 13 | Turn off the internet, ask for something | The reason, and the request is back in the field |
-| 14 | Connect ChatGPT the other way meanwhile | The chat ends and says so |
+| 14 | Disconnect Codex in the Assistant panel, connect ChatGPT from its own app, then click "Start a new chat" | The chat says that Codex is disconnected. Then Archi says that ChatGPT is, and that the chat takes its place |
 | 15 | Close the chat, look at the running programs | Nothing of Archi Chat or its agent |
 | 16 | Save, close, reopen | The changes are there, the conversation isn't |
 | 17 | Remove Archi Chat, turn off the internet, draw, save, reopen | Everything works as before (SC-010) |

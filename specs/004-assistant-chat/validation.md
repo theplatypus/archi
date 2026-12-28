@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-27. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. The chat works with a pretend agent. With the real Codex and an account, it still has to be tried (T038).
+**Status**: in progress. The chat works with a pretend agent, and with the real Codex and the account of the owner (T038).
 
 ## Before any change (T004)
 
@@ -76,4 +76,22 @@ node dist/archi-chat.mjs
 ```
 
 - **2026-12-27, first trial by the owner**: the page paired, the sign-in worked and Codex read the plan. It couldn't change it: "The edit was canceled". Archi had switched off the feature through which
-  Codex asks before a change. Corrected, and now covered by the test with the real Codex, which had only read the plan before. To be tried again.
+  Codex asks before a change. Corrected, and now covered by the test with the real Codex, which had only read the plan before.
+- **2026-12-28, second trial by the owner**: passed.
+
+## Choosing where to talk, and room for the plan (T039 to T046)
+
+2026-12-28. 970 unit tests and 455 browser tests passed, 10 of them for the speed, with 10 skipped, after both phases.
+
+- **Phase 4 alone**: two chat tests failed in Edge in its first full run, while another copy of Archi ran its own tests and helpers on the same ports. They passed again without it, with all other
+  assistant and chat tests in Edge and the speed. Only one copy can run these tests at a time.
+- **Mistakes that were found, now corrected**: when Codex stopped while the user was typing, the next key meant the plan, and Backspace could delete a selected wall; "Try again" could have said that
+  Codex gives way to itself.
+- **Not tried**: the new edge and the narrow bars by a person, or with a real screen reader.
+
+Speed beside the chat (SC-009), with an outer wall that five partitions follow:
+
+| Chat | Half within | 95% within | All within |
+| --- | --- | --- | --- |
+| 280 pixels | 16 ms | 32 ms | 34 ms |
+| 900 pixels | 16 ms | 18 ms | 18 ms |

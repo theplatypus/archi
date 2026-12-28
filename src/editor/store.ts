@@ -221,17 +221,32 @@ export class Editor {
     this.#set({ panel: this.#state.panel === "build" ? undefined : "build" });
   }
 
-  /** Opens the Assistant panel, with a new code when no assistant is connected. */
+  /** Opens the Assistant panel. Nothing is looked for before the user has chosen where to talk. */
   openAssistant(): void {
     this.cancel();
-    this.assistant.open();
+    this.#set({ panel: "assistant" });
+  }
+
+  /** Waits for an assistant in its own app, with a new code that the panel shows. */
+  connectApp(): void {
+    if (this.#state.panel === "assistant") this.assistant.open();
+  }
+
+  /** Back to the choice. The code isn't worth anything any more. */
+  chooseAgain(): void {
+    if (this.#state.assistant.state !== "code") return;
+    this.assistant.closePanel();
     this.#set({ panel: "assistant" });
   }
 
   /** Closing the panel ends an attempt to connect, but not a connection. */
   toggleAssistant(): void {
-    if (this.#state.panel === "assistant") this.#set({ panel: undefined });
+    if (this.#state.panel === "assistant") this.closeAssistant();
     else this.openAssistant();
+  }
+
+  closeAssistant(): void {
+    if (this.#state.panel === "assistant") this.#set({ panel: undefined });
   }
 
   /** Points out what an assistant did, for a moment. */

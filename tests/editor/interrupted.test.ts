@@ -14,6 +14,7 @@ function connected(plan: Plan = rectangle) {
   const link = new FakeLink();
   const editor = new Editor(new Session(plan), undefined, undefined, link);
   editor.openAssistant();
+  editor.connectApp();
   link.last.on.proved("Claude");
   editor.assistant.approve();
   const version = () => `${editor.session.id}.${editor.session.revision}`;

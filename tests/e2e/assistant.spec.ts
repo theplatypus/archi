@@ -184,6 +184,11 @@ test("Archi only looks for tools while the panel is open", async ({ page }) => {
   await page.getByRole("button", { name: "Rectangle" }).click();
   await page.waitForTimeout(1_200);
   expect(archi.tries).toEqual([]);
+  // Not even before the user has chosen where to talk.
+  await archi.button.click();
+  await expect(archi.panel).toContainText("Where do you want to talk?");
+  await page.waitForTimeout(1_200);
+  expect(archi.tries).toEqual([]);
   await archi.code();
   await expect.poll(() => archi.tries.length).toBeGreaterThanOrEqual(10);
   await archi.button.click();

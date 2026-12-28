@@ -1,8 +1,10 @@
 // SC-005 of the first feature: with 50 walls and 30 openings, each movement is shown within 50 ms. Measured with the development build of React, which
 // is slower than the real one, from the pointer event to the frame that shows it.
+// SC-009 of the chat: the same beside it.
 // SC-003 and SC-008 of the MCP server: the same with an assistant at work, and how soon its changes are on screen.
 import { type Page, expect } from "@playwright/test";
-import { connect, openArchi, test } from "./assistant";
+import { connect, openArchi } from "./assistant";
+import { openChat, test } from "./chat";
 
 const LIMIT = 50;
 
@@ -78,6 +80,30 @@ for (const { name, from, to } of drags) {
     const times = await timeDrag(page, { from, to });
     expect(times.length).toBeGreaterThan(20);
     expect(report(name, "movements", times)).toBeLessThan(LIMIT);
+  });
+}
+
+// SC-009 of the chat. The width changes how much of the plan is drawn, and what the chat costs doesn't depend on the agent.
+for (const [size, key] of [
+  ["narrowest", "ArrowRight"],
+  ["widest", "ArrowLeft"],
+] as const) {
+  test(`${drags[0].name}, beside the ${size} chat`, async ({ page, helper }) => {
+    helper();
+    await page.setViewportSize({ width: 1440, height: 800 });
+    const archi = await openChat(page, PAGE);
+    await expectFullPlan(page);
+    await archi.talk();
+    // There is no room for one here, so the plan stays, and the chat has something to show.
+    await archi.say("Add a bathroom");
+    await expect(archi.chat).toContainText("There is a bathroom now");
+    await expectFullPlan(page);
+    await archi.chat.getByRole("separator").focus();
+    for (let i = 0; i < 40; i++) await page.keyboard.press(key);
+    await expect(archi.chat).toHaveCSS("width", size === "widest" ? "900px" : "280px");
+    const times = await timeDrag(page, drags[0]);
+    expect(times.length).toBeGreaterThan(20);
+    expect(report(`${drags[0].name}, beside the ${size} chat`, "movements", times)).toBeLessThan(LIMIT);
   });
 }
 

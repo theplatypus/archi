@@ -16,6 +16,7 @@ function connected(plan: Plan = withOpening(rectangle, "o", TOP, 5_000, "door"))
   const link = new FakeLink();
   const editor = new Editor(new Session(plan), undefined, undefined, link);
   editor.openAssistant();
+  editor.connectApp();
   link.last.on.proved("Claude");
   editor.assistant.approve();
   let sent = 0;
