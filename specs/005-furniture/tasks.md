@@ -235,10 +235,10 @@ The project owner chose on 2026-12-28 to build phase 8 before this trial, and ap
 
 ## Phase 10: Polish and final checks
 
-- [ ] T073 Compare every zone with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, and correct what differs
-- [ ] T074 [P] Run 10,000 random edits with `tests/core/random-edits.test.ts` and record the result in `specs/005-furniture/validation.md` (SC-006)
-- [ ] T075 [P] Describe furniture in `README.md`, and that projects saved before can't be opened
-- [ ] T076 Go through `specs/005-furniture/quickstart.md`, except the parts for people, and record it in `specs/005-furniture/validation.md`
+- [X] T073 Compare every zone with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, and correct what differs
+- [X] T074 [P] Run 10,000 random edits with `tests/core/random-edits.test.ts` and record the result in `specs/005-furniture/validation.md` (SC-006)
+- [X] T075 [P] Describe furniture in `README.md`, and that projects saved before can't be opened
+- [X] T076 Go through `specs/005-furniture/quickstart.md`, except the parts for people, and record it in `specs/005-furniture/validation.md`
 - [ ] T077 (project owner) Ask an assistant 10 times to furnish a bedroom with a low window (SC-009), and note the results in `specs/005-furniture/validation.md`. If fewer than 9 succeed, give the nearest place in refusals
 - [ ] T078 (project owner) Time a bedroom and a kitchen with people who have never used Archi, and show the marks to five (SC-001, SC-003, SC-010). Note the results in `specs/005-furniture/validation.md`
 - [ ] T079 (project owner) Compare the feel with the mockup and with walls before this feature (SC-011), and note it in `specs/005-furniture/feel-review.md`

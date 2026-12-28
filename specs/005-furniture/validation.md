@@ -252,3 +252,63 @@ Good to know:
   deleted one covered it too.
 - The version stays 0.3.0, which only this branch has had. Tools built from it before this phase refuse the new answers, so `archi-mcp.mjs` or
   `archi.mcpb` has to be replaced together with `archi.html`.
+
+## Phase 10: the last checks
+
+2026-12-28. `npm run check` passes.
+
+| | Result |
+| --- | --- |
+| `npm test` | 1,361 tests pass |
+| Page in Chrome, Edge and WebKit | 363 pass, 12 skipped as before |
+| Assistant and chat, Chrome then Edge | 104 and 104 pass |
+| `tests/e2e/speed.spec.ts` | 18 pass, 95% within 17 to 41 ms |
+
+### Beside the mockup
+
+A new test in `tests/e2e/screen.spec.ts` opens the mockup beside Archi at 1,440 and 1,000 pixels, does the same in both, and compares the words, the
+places, the letters and the colours: the rail, the title of each panel, the eight types of room, their pieces with their signs and usual sizes, the settings
+of a piece, and the reason why it is too high. The plan with its amber marks was compared on screenshots.
+
+Corrected:
+
+- The settings of a piece had larger names, further apart. Units were lighter, also in the settings of walls and openings.
+- The title of a panel moved by 4 pixels between Build and Furnish.
+- Going back with Shift+Tab could leave a control under the title of a panel that scrolls, in the furniture list since phase 3. The first round of
+  tests found it in the settings. `tests/e2e/furniture.spec.ts` now checks it in both.
+
+Different on purpose:
+
+- The usual size of a piece is at the right of its button and stays on one line, as in Build.
+- The rail has no Decorate and no Networks, and the view bar no 2D and 3D, until they do something. The top bar has the menu of the project.
+- In a wide window, the mockup leaves space on the right for its own pretend assistant, so its plan is a little smaller.
+- The button of the settings stays dark while they are open.
+- Around a selected piece that covers something, the amber line stays visible. The label by the pointer and the round handle leave its sizes readable.
+- A copy ignores the pieces that are entirely above or below, as noted in phase 4.
+
+The code was broken on purpose in 4 ways, and the test noticed each.
+
+### Random edits (SC-006)
+
+The test of `tests/core/random-edits.test.ts` ran 4 times with 10,000 series of 5 to 40 edits, instead of its usual 2,500. No failure.
+
+| Run | Edits asked | Accepted | Refused | Pieces placed | Pieces moved aside | Plans where something is covered |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 121,607 | 59,716 | 45,875 | 7,387 | 1,640 | 6,877 |
+| 2 | 123,789 | 60,581 | 47,040 | 7,474 | 1,625 | 6,637 |
+| 3 | 122,193 | 59,983 | 46,180 | 7,564 | 1,585 | 6,514 |
+| 4 | 122,601 | 60,016 | 46,214 | 7,609 | 1,602 | 6,649 |
+
+The rare case of two names in one room, described in phase 7, didn't come up. It is still there.
+
+### Quickstart
+
+| Part | Result |
+| --- | --- |
+| Check the shared layer | `npm test -- agent`: 17 tests pass |
+| Check by hand, 1 to 21 | All as expected, by a script with real pointer gestures, on `dist/archi.html` opened as a file. No dialog |
+| Saving, offline | 3 and 4 by the same script: only the base cabinet and its window are marked, and the example of openings is refused with "This project uses format 2. This version of Archi opens format 3." 1 and 2 are "furniture 1" in `tests/e2e/files.spec.ts` |
+| With an assistant | Each request is made by a test client, in `assistant-changes`, `assistant-selection` and `assistant-control`. Not tried with a real assistant |
+| Feel, people | For the project owner: T077 to T079 |
+
+In check 17, two of the four walls were dragged before the bed had no space left.

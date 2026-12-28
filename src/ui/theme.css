@@ -331,25 +331,24 @@ input:focus-visible {
 .panel:has(.sentence, .room-type, .kind, .reasons, .settings) {
   max-height: calc(100% - 152px);
   overflow-y: auto;
+  /* What gets the focus stays clear of the title, which doesn't scroll. */
+  scroll-padding: 46px 0 14px;
 }
 
+/* Still there to close a long list. */
 .panel header {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin: -4px -6px 10px 0;
-}
-
-/* Still there to close a long list. */
-.panel:has(.room-type, .kind) header {
-  position: sticky;
-  top: -14px;
-  z-index: 1;
   padding-top: 4px;
   background: var(--sheet);
 }
 
-.panel:has(.room-type, .kind) {
+.panel:has(.room-type, .kind, .settings) {
   scrollbar-width: thin;
 }
 
@@ -506,7 +505,17 @@ input:focus-visible {
   grid-auto-flow: dense;
   gap: 10px 8px;
   align-items: end;
-  margin-top: 14px;
+  margin-top: 12px;
+}
+
+/* A piece has more settings than the rest, so they are a little closer to each other. */
+.panel .settings {
+  margin-top: 12px;
+}
+
+.panel .settings .setting {
+  gap: 4px;
+  font-size: 12px;
 }
 
 .panel .two .setting {
@@ -596,7 +605,7 @@ input:focus-visible {
 
 .panel .field {
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .shapes {

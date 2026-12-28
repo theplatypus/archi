@@ -1,5 +1,5 @@
 // Checks of the whole screen: its zones, and that every control can be reached and has a name.
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 
 export const CONTROLS = "button, input, [role=menuitem]";
 const ZONES = { "top bar": ".top-bar", rail: ".rail", "view bar": ".view-bar", scale: ".scale" };
@@ -10,6 +10,24 @@ export async function zones(page: Page) {
   for (const [name, selector] of Object.entries(ZONES)) places[name] = await page.locator(selector).boundingBox();
   return places;
 }
+
+const LOOKS = ["words", "place", "fontSize", "fontWeight", "color", "backgroundColor", "borderColor", "borderRadius"] as const;
+export type Look = (typeof LOOKS)[number];
+
+/** What a person sees of each element: its words, its place in whole pixels, its letters and its colours. */
+export const looksOf = (locator: Locator, only: readonly Look[] = LOOKS) =>
+  locator.filter({ visible: true }).evaluateAll((elements, wanted) => {
+    const lookOf = (element: Element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const { fontSize, fontWeight, color, backgroundColor, borderColor, borderRadius } = getComputedStyle(element);
+      const words = element instanceof HTMLInputElement ? `${element.value} ${element.placeholder}` : (element.textContent ?? "");
+      return { words: words.trim(), place: [x, y, width, height].map(Math.round), fontSize, fontWeight, color, backgroundColor, borderColor, borderRadius };
+    };
+    return elements.map((element) => {
+      const look = lookOf(element);
+      return Object.fromEntries(wanted.map((key) => [key, look[key]]));
+    });
+  }, only);
 
 /** Controls that are partly outside the window, or under something else. */
 export const outOfReach = (page: Page) =>

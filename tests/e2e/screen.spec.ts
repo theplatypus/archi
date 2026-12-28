@@ -1,7 +1,10 @@
-// The screen as a whole: zones that stay in place, the smallest window, the keyboard and screen readers.
+// The screen as a whole: zones that stay in place, the mockup, the smallest window, the keyboard and screen readers.
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { type Page, expect, test } from "@playwright/test";
+import { FURNITURE_BY_ROOM } from "../../src/core";
 import { centreOf, openRoom } from "./plan-on-screen";
-import { expectNames, outOfReach, zones } from "./whole-screen";
+import { type Look, expectNames, looksOf, outOfReach, zones } from "./whole-screen";
 
 const SMALLEST = { width: 760, height: 600 };
 
@@ -72,6 +75,94 @@ for (const size of [{ width: 1280, height: 800 }, SMALLEST]) {
       await page.keyboard.press("Delete");
       await same("it is deleted");
     }
+    room.expectNoSurprise();
+  });
+}
+
+const MOCKUP = pathToFileURL(resolve(import.meta.dirname, "../../design/mockup/index.html")).href;
+
+/**
+ * What the mockup and Archi call the same thing. Not compared, because they differ on purpose: the width of the bars, which hold the menu
+ * of the project here and controls of later features there, and where the usual size is beside the name of a piece. Where the pages are built
+ * in another way, only what a person sees is compared.
+ */
+const SAME = {
+  rail: ["#rail button:nth-child(-n+2)", ".rail button"],
+  "title of the panel": ["#panel h2", ".panel h2"],
+  "close button": ["#panel header button", ".panel header button"],
+  "types of room or pieces": ["#panel .choice", ".panel .choice"],
+  signs: ["#panel .choice svg", ".panel .choice svg"],
+  "usual sizes": ["#panel .usual button", ".panel .usual button"],
+  subtitles: ["#panel h3", ".panel h3"],
+  settings: ["#panel .two label", ".panel .settings label", ["words", "place"]],
+  "names of settings": ["#panel .two label > span", ".panel .settings label", ["fontSize", "fontWeight", "color"]],
+  fields: ["#panel .field", ".panel .field", ["words", "place", "borderColor", "borderRadius"]],
+  units: ["#panel .field > span", ".panel .two .field", ["fontSize", "fontWeight", "color"]],
+  values: ["#panel input", ".panel input"],
+  reasons: ["#panel .covers p", ".panel .reasons p"],
+} as const satisfies Record<string, readonly [mockup: string, archi: string, only?: readonly Look[]]>;
+
+for (const width of [1_440, 1_000]) {
+  test(`in a window of ${width} pixels, everything for furniture is where the mockup has it, and looks the same`, async ({ page, context }) => {
+    test.slow();
+    const mockup = await context.newPage();
+    for (const each of [page, mockup]) await each.setViewportSize({ width, height: 900 });
+    const room = await openRoom(page);
+    await mockup.goto(MOCKUP);
+    const both = [mockup, page];
+    const press = async (name: RegExp) => {
+      for (const each of both) await each.getByRole("button", { name }).first().click();
+    };
+    const compare = async (when: string, parts: readonly (keyof typeof SAME)[]) => {
+      // So that nothing looks pointed at.
+      for (const each of both) await each.mouse.move(2, 2);
+      for (const part of parts) {
+        const [inMockup, inArchi, only] = SAME[part] as (typeof SAME)[typeof part] & { readonly 2?: readonly Look[] };
+        const [there, here] = await Promise.all([looksOf(mockup.locator(inMockup), only), looksOf(page.locator(inArchi), only)]);
+        expect(there.length, `${part}, ${when}, in the mockup`).toBeGreaterThan(0);
+        expect(here, `${part}, ${when}`).toEqual(there);
+      }
+    };
+    /** In centimetres in the plan of the mockup, whose scale can be another one. */
+    const placeInMockup = (x: number, y: number) => mockup.evaluate(`toS({ x: ${x}, y: ${y} })`) as Promise<{ x: number; y: number }>;
+    const click = async (x: number, y: number) => {
+      await room.move(x, y);
+      await room.click(x, y);
+      const at = await placeInMockup(x / 10, y / 10);
+      await mockup.mouse.move(at.x, at.y, { steps: 8 });
+      await mockup.mouse.click(at.x, at.y);
+    };
+
+    await press(/^Build$/);
+    await compare("in Build", ["rail", "title of the panel", "close button"]);
+    await press(/^Furnish$/);
+    await compare("in Furnish", ["rail", "title of the panel", "close button", "types of room or pieces", "signs"]);
+    for (const { room: type, kinds } of FURNITURE_BY_ROOM) {
+      await press(new RegExp(`^${type}$`));
+      await expect(page.locator(".kind")).toHaveCount(kinds.length);
+      await compare(type, ["title of the panel", "close button", "types of room or pieces", "signs", ...(type === "Other" ? [] : (["usual sizes"] as const))]);
+      await press(/All rooms$/);
+    }
+
+    await press(/^Bedroom$/);
+    await press(/^Wardrobe/);
+    await click(5_000, 5_500);
+    await press(/^Settings$/);
+    const settings = ["title of the panel", "close button", "subtitles", "usual sizes", "settings", "names of settings", "fields", "units", "values"] as const;
+    await compare("with the settings of a piece", settings);
+
+    // A window behind it, which it is too high for.
+    await press(/^Delete$/);
+    await press(/^Build$/);
+    await press(/^Window/);
+    await click(5_000, -150);
+    await press(/^Furnish$/);
+    if ((await page.locator(".kind").count()) === 0) await press(/^Bedroom$/);
+    await press(/^Wardrobe/);
+    await click(5_000, 350);
+    await press(/^Settings$/);
+    await expect(page.locator(".reasons p")).toHaveCount(1);
+    await compare("with the settings of a piece that is too high", ["reasons", ...settings]);
     room.expectNoSurprise();
   });
 }

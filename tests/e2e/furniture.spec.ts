@@ -621,6 +621,33 @@ test("sizes 5. Other is a plain box, which gets a name and sizes", async ({ page
   room.expectNoSurprise();
 });
 
+test("going back with the keyboard never leaves a control under the title of the panel", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 600 });
+  const room = await open(page);
+  /** How far the control that has the focus is under the title, after each Shift+Tab from the last one. */
+  const covered = async (steps: number) => {
+    const found: number[] = [];
+    for (let i = 0; i < steps; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const under = await page.evaluate(() => {
+        const [now, title] = [document.activeElement, document.querySelector(".panel header")];
+        if (!now || !title || title.contains(now) || !now.closest(".panel")) return 0;
+        return title.getBoundingClientRect().bottom - (now.closest(".field") ?? now).getBoundingClientRect().top;
+      });
+      found.push(Math.max(0, under));
+    }
+    return found;
+  };
+  await room.button("Furnish").click();
+  await room.button("Kitchen").click();
+  await page.locator(".kind button").last().focus();
+  expect(await covered(50)).toEqual(Array(50).fill(0));
+  await room.put("Bathroom", "Shower", 6_500, 4_000);
+  await room.toolbar("shower").getByRole("button", { name: "Settings" }).click();
+  await fieldOf(page)("Angle", "degrees").focus();
+  expect(await covered(12)).toEqual(Array(12).fill(0));
+});
+
 test("a small piece can still be held between its handles", async ({ page }) => {
   const room = await open(page);
   await room.put("Dining room", "Chair", 5_000, 4_000);

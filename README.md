@@ -1,6 +1,6 @@
 # Archi
 
-Draw a home in 2D and reshape it by dragging its walls. Archi is one HTML file that runs in the browser: no
+Draw a home in 2D, reshape it by dragging its walls, and furnish it. Archi is one HTML file that runs in the browser: no
 account, no server, no internet connection. Projects are files on your own computer.
 
 An AI assistant that you already use, such as ChatGPT or Claude, can also look at your plan and change it, if you
@@ -19,8 +19,10 @@ An AI assistant that you already use, such as ChatGPT or Claude, can also look a
 - Places doors, windows and plain openings, slides them along a wall or onto another, and resizes them by dragging or
   typing. Doors are single, double or sliding
 - Keeps openings at their place when walls move, and pushes them aside only when it has to
-- Furnishes rooms with usual pieces in their usual sizes. Move, turn, copy and resize them by dragging or typing
-- Marks furniture that is too high for a window or stands in front of a door
+- Furnishes rooms with 39 kinds of furniture in their usual sizes, sorted by type of room. A kitchen cabinet, for example, is one
+  click for 30 to 120 cm. Move, turn, copy and resize pieces by dragging or typing
+- Turns the back of a piece to the wall and lines it up with its neighbours. When a wall reaches a piece, it moves aside
+- Knows heights. Furniture that is too high for a window or stands in front of a door is marked, never refused
 - Undoes and redoes everything, and saves to an `.archi` file
 
 ## Build and open it
@@ -44,12 +46,13 @@ This makes four files in the `dist` folder:
 In Chrome and Edge, saving updates the same file. Other browsers, such as
 Safari, download a new copy each time.
 
-The project file is now in format 2, which holds doors and windows. Projects saved in format 1, before them, don't open
-any more: until version 1.0, Archi doesn't convert older files.
+The project file is now in format 3, which holds furniture. Projects saved before, in format 1 or 2, can't be opened any
+more: until version 1.0, Archi doesn't convert older files.
 
 ## Use Archi with an assistant
 
-You can say "add a bathroom of 2 by 3 metres with a door" to your assistant, and see it appear in Archi. You need an
+You can say "add a bathroom of 2 by 3 metres with a door" or "furnish the bedroom" to your assistant, and see it appear in
+Archi. When a piece covers a window or a door, the assistant is told why. You need an
 assistant installed **on your computer**: one that only runs in a browser or on a phone can't reach Archi.
 
 ### 1. Add Archi's tools, once
@@ -146,7 +149,8 @@ The browser tests use the Chrome and Edge installed on your computer, and WebKit
 
 Every change to a plan goes through one list of commands, described in
 [commands.md](specs/001-draw-and-reshape/contracts/commands.md), with those
-[for doors and windows](specs/002-doors-and-windows/contracts/commands.md). The screen and the tools for assistants both
+[for doors and windows](specs/002-doors-and-windows/contracts/commands.md) and
+[for furniture](specs/005-furniture/contracts/commands.md). The screen and the tools for assistants both
 use it. To add a command, write it in `src/core/commands`, add it to `registry.ts`, and add it to
 `tests/core/random-actions.ts` and `tests/e2e/assistant-changes.spec.ts`. Its tool comes by itself.
 
@@ -155,6 +159,7 @@ Archi is specified before it is built, with [Spec Kit](https://github.com/github
 - [Constitution](.specify/memory/constitution.md): the principles every change follows
 - [Screen design](design/README.md): the approved mockup
 - [Draw and reshape](specs/001-draw-and-reshape/spec.md): the first feature, with its plan, contracts and tasks
-- [Doors and windows](specs/002-doors-and-windows/spec.md): the second one, with the current
-  [project file](specs/002-doors-and-windows/contracts/project-file.md)
+- [Doors and windows](specs/002-doors-and-windows/spec.md): the second one
 - [Tools for assistants](specs/003-mcp-server/spec.md): the third one, with [every tool](specs/003-mcp-server/contracts/tools.md)
+- [Furniture](specs/005-furniture/spec.md): the fifth one, with the current
+  [project file](specs/005-furniture/contracts/project-file.md)
