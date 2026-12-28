@@ -64,10 +64,13 @@ test("the plan gets narrower, stays fitted, and gets its place back", async ({ p
   expect(panel).toEqual({ x: 920, y: 0, width: 360, height: 800 });
   expect(plan).toEqual({ x: 0, y: 0, width: 920, height: 800 });
   // Everything on the plan is beside the chat.
-  for (const part of await page.locator(".workspace .card, .wall").all()) {
-    const box = await part.boundingBox();
-    if (box) expect(box.x + box.width).toBeLessThanOrEqual(920);
-  }
+  // The plan is fitted just after the workspace has its new size.
+  await expect(async () => {
+    for (const part of await page.locator(".workspace .card, .wall").all()) {
+      const box = await part.boundingBox();
+      if (box) expect(box.x + box.width).toBeLessThanOrEqual(920);
+    }
+  }).toPass({ timeout: 5_000 });
   await press("Close the chat");
   expect(await canvas.boundingBox()).toEqual(before);
   await expect(button).toBeFocused();

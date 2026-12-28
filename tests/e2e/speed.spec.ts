@@ -24,6 +24,20 @@ async function expectFullPlan(page: Page) {
   await expect(page.locator(".opening")).toHaveCount(30);
 }
 
+/** The plan is fitted just after the workspace has its new size, so its place is read once ten frames in a row have left it alone. */
+async function expectSettled(page: Page) {
+  await page.evaluate(async () => {
+    const place = () => document.querySelector(".canvas > g")?.getAttribute("transform");
+    let last = place();
+    for (let same = 0; same < 10; ) {
+      await new Promise(requestAnimationFrame);
+      const now = place();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  });
+}
+
 /** Drags in 60 movements, and gives how long each took to be on screen. `meanwhile` runs until the end of the drag. */
 async function timeDrag(page: Page, { from, to }: Pick<(typeof drags)[number], "from" | "to">, meanwhile?: (isOver: () => boolean) => Promise<void>) {
   const view = await page.locator(".canvas > g").first().getAttribute("transform");
@@ -101,6 +115,7 @@ for (const [size, key] of [
     await archi.chat.getByRole("separator").focus();
     for (let i = 0; i < 40; i++) await page.keyboard.press(key);
     await expect(archi.chat).toHaveCSS("width", size === "widest" ? "900px" : "280px");
+    await expectSettled(page);
     const times = await timeDrag(page, drags[0]);
     expect(times.length).toBeGreaterThan(20);
     expect(report(`${drags[0].name}, beside the ${size} chat`, "movements", times)).toBeLessThan(LIMIT);
