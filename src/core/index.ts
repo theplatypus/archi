@@ -22,6 +22,6 @@ export { type Angle, type Joint, type Outline, angleAt, angleBeside } from "./pl
 export { angleFacing, boxOf, calledPiece, directionsOf, distanceToWall, nearestPlaceFor, normalAngle, overlap, roomAround, wallUnder } from "./plan/pieces";
 export { DEFAULT_ROOM_NAME, type Face, type Room } from "./plan/rooms";
 export { REASONS } from "./plan/rules";
-export { type Point, add, contains, cross, distance, dot, meet, rightOf, scale, subtract, unit } from "./plan/vector";
+export { type Point, add, contains, cross, distance, dot, meet, rightOf, scale, subtract, surrounds, unit } from "./plan/vector";
 export type { Agent, History, Origin, Step } from "./session/history";
 export { type Answer, Session, type Transaction, type UndoAnswer } from "./session/session";

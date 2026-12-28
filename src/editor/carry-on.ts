@@ -1,6 +1,6 @@
 // What the user is typing or aiming at, after an assistant has changed the plan: the same, checked on the new plan.
 // See "Typing while a change arrives" in data-model.md of the MCP server.
-import { type Plan, type Session, computed, contains, distance } from "../core";
+import { type Plan, type Session, computed, distance, surrounds } from "../core";
 import { aimWall, startDrawing } from "./drawing";
 import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, typeSize, typeThickness } from "./modes";
 import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
@@ -83,11 +83,11 @@ function resizePiece({ piece, part, text }: PieceSizing, { session, before }: Ch
 }
 
 function rename(mode: Naming, { session, before }: Change): Naming | undefined {
-  const roomAt = (plan: Plan) => computed(plan).rooms.find(({ outline }) => contains(outline, mode.at));
+  const roomAt = (plan: Plan) => computed(plan).rooms.find(({ outline }) => surrounds(outline, mode.at));
   const was = roomAt(before);
   // A new wall may be exactly there. The name then goes to the nearest part of the same room.
   const [part] = computed(session.plan)
-    .rooms.filter(({ labelAt }) => was && contains(was.outline, labelAt))
+    .rooms.filter(({ labelAt }) => was && surrounds(was.outline, labelAt))
     .toSorted((a, b) => distance(a.labelAt, mode.at) - distance(b.labelAt, mode.at));
   const same = roomAt(session.plan);
   const room = same ?? part;

@@ -2,7 +2,7 @@
 import { computed } from "./computed";
 import type { NamedRoom, Plan } from "./model";
 import type { Face, Room } from "./rooms";
-import { contains } from "./vector";
+import { surrounds } from "./vector";
 
 /**
  * Finds each room again by the wall faces it still has, and moves its name's point when the room no longer contains
@@ -18,18 +18,20 @@ export function keepNames(before: Plan, after: Plan): Plan {
   const kept = new Map<NamedRoom, NamedRoom>();
   const lost: NamedRoom[] = [];
   for (const named of before.rooms) {
-    const old = was.find((room) => contains(room.outline, named));
+    const old = was.find((room) => surrounds(room.outline, named));
     const room = old && next.get(old);
-    if (!room || taken.has(room)) {
+    const place = room && [named, room.labelAt].find((at) => surrounds(room.outline, at));
+    // A room that is turned inside out has no place for a name.
+    if (!place || taken.has(room)) {
       lost.push(named);
       continue;
     }
     taken.add(room);
-    kept.set(named, contains(room.outline, named) ? named : { ...named, ...room.labelAt });
+    kept.set(named, place === named ? named : { ...named, ...place });
   }
   // Rooms that opened, closed again, or became part of another one.
   for (const named of lost) {
-    const room = now.find(({ outline }) => contains(outline, named));
+    const room = now.find(({ outline }) => surrounds(outline, named));
     if (room && taken.has(room)) continue;
     if (room) taken.add(room);
     kept.set(named, named);

@@ -226,7 +226,7 @@ The code was broken on purpose in 11 ways. The unit tests noticed 9, and the oth
 
 - **Too few pieces moved aside**: the test asked for more than 200, and about 1 run in 20 has fewer. Only the test was wrong. It now asks for
   more than 20.
-- **Two names in one room**: not corrected yet. Walls at a very sharp angle can enclose a space that is thinner than the walls, with an
+- **Two names in one room**: corrected after phase 10, see "Two names in one room" below. Walls at a very sharp angle can enclose a space that is thinner than the walls, with an
   area below zero. The names of two former rooms can then lie inside its outline. It came once in more than 120 runs of 10,000 edits, and has nothing to do
   with furniture or files. To see it again: seed `-1311124173`, path `"0"`.
 
@@ -299,7 +299,7 @@ The test of `tests/core/random-edits.test.ts` ran 4 times with 10,000 series of 
 | 3 | 122,193 | 59,983 | 46,180 | 7,564 | 1,585 | 6,514 |
 | 4 | 122,601 | 60,016 | 46,214 | 7,609 | 1,602 | 6,649 |
 
-The rare case of two names in one room, described in phase 7, didn't come up. It is still there.
+The rare case of two names in one room, described in phase 7, didn't come up. It was corrected afterwards, see below.
 
 ### Quickstart
 
@@ -322,3 +322,16 @@ In check 17, two of the four walls were dragged before the bed had no space left
 | T079, the feel beside the mockup (SC-011) | Not done yet |
 
 The bedroom is 420 by 360 cm, with a window of 120 cm that starts at 60 cm, and a door in the opposite wall.
+
+## Two names in one room
+
+Corrected on 2026-12-29. Between walls that meet at a very sharp angle, the inside faces can cross. The outline is then turned inside out there, and
+lies over the room next door, so one place was in two rooms. Names now count only where an outline goes around them the right way (`surrounds` in
+`src/core/plan/vector.ts`). A name in such a crossed tip belongs to no room, and is kept out of sight like that of an open room.
+
+| Part | Result |
+| --- | --- |
+| Tests | Three in `tests/core/rooms.test.ts`, with four walls. The one about two names fails with the old rule |
+| The seed of phase 7, `-1311124173`, path `"0"` | Passes |
+| Random edits | 255 series in 6 runs, 760,778 plans. The old rule, asked about the same plans, finds two names in one room in 84 of them, the new one in none |
+| All checks | `npm run check` clean; 1,106 + 258 unit tests; page tests 363 pass, 12 skipped; speed 18 pass; assistant and chat 104 pass in Chrome. The round was stopped before Edge, which is part of the round after the merge of the chat |

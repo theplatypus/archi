@@ -2,6 +2,8 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { type Call, type Plan, Session, call, computed } from "../../src/core";
 import { keepNames } from "../../src/core/plan/names";
+import { problemIn } from "../../src/core/plan/rules";
+import { contains, surrounds } from "../../src/core/plan/vector";
 import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall, without } from "./build";
 
 const run = (plan: Plan, ...commands: Call[]) => new Session(plan).run({ commands, origin: { kind: "user" } });
@@ -187,5 +189,47 @@ describe("a name stays with its room", () => {
       { numRuns: 500 },
     );
     expect(moved).toBeGreaterThan(300);
+  });
+});
+
+describe("walls that meet at very sharp angles", () => {
+  /** Four walls that meet at very sharp angles. The thin space between two of them is turned inside out, over its neighbour. */
+  const sharp = (() => {
+    type Place = readonly [x: number, y: number];
+    const on = ([x, y]: Place, [toX, toY]: Place, part: number): Place => [x + (toX - x) * part, y + (toY - y) * part];
+    const [low, tip, top]: Place[] = [[6_478, 4_315], [8_947, 9_834], [8_895, 1_532]];
+    if (!low || !tip || !top) throw new Error("Three places.");
+    const foot = on(low, tip, 0.12);
+    const long = withWall({ ...rectangle, corners: new Map(), walls: new Map() }, "a", low, tip, { reference: "right" });
+    const across = withWall(long, "b", top, [...foot, "a"]);
+    const first = withWall(across, "c", "a-b", [...on(foot, top, 0.2274), "b"]);
+    return withWall(first, "d", [...on(foot, top, 0.57), "b"], "a-b", { kind: "partition", thickness: 70 });
+  })();
+
+  /** Two places in the tip, where the sides of both outlines have crossed. */
+  const tip = [{ x: 8_760, y: 8_700 }, { x: 9_050, y: 9_750 }] as const;
+  const holding = (plan: Plan) => computed(plan).rooms.map(({ outline }) => plan.rooms.filter((named) => surrounds(outline, named)).length);
+
+  test("the thin space is possible, and lies over the room next door", () => {
+    expect(problemIn(sharp)).toBeUndefined();
+    expect(computed(sharp).rooms.map(({ area }) => area > 0)).toEqual([false, true]);
+    for (const { outline } of computed(sharp).rooms) expect(tip.every((place) => contains(outline, place))).toBe(true);
+  });
+
+  test("names in the tip belong to no room, so no room has two", () => {
+    const names = [{ name: "Pantry", ...tip[0] }, { name: "Cellar", ...tip[1] }];
+    const plan = keepNames({ ...without(sharp, "d"), rooms: names }, { ...sharp, rooms: names });
+    expect(plan.rooms).toHaveLength(2);
+    expect(holding(plan)).toEqual([0, 0]);
+    expect(computed(plan).rooms.map((room) => room.name)).toEqual([undefined, undefined]);
+  });
+
+  test("the real room gets its name at its label, and only that room", () => {
+    const { labelAt } = computed(sharp).rooms.find((room) => room.area > 0) ?? { labelAt: { x: 0, y: 0 } };
+    const plan = after(sharp, name(labelAt.x, labelAt.y, "Pantry"));
+    expect(computed(plan).rooms.map((room) => room.name)).toEqual([undefined, "Pantry"]);
+    const renamed = after(plan, name(labelAt.x, labelAt.y, "Cellar"));
+    expect(renamed.rooms).toHaveLength(1);
+    expect(computed(renamed).rooms.map((room) => room.name)).toEqual([undefined, "Cellar"]);
   });
 });

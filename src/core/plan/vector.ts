@@ -52,6 +52,20 @@ export function contains(polygon: readonly Point[], p: Point): boolean {
   return inside;
 }
 
+/**
+ * Like contains, for the outline of a room. Between walls that meet at a very sharp angle, its sides can cross and turn it inside out, over the
+ * room next door. That part holds nothing.
+ */
+export function surrounds(outline: readonly Point[], p: Point): boolean {
+  let turns = 0;
+  let a = outline.at(-1);
+  for (const b of outline) {
+    if (a && a.y > p.y !== b.y > p.y && p.x < ((a.x - b.x) * (p.y - b.y)) / (a.y - b.y) + b.x) turns += a.y < b.y ? 1 : -1;
+    a = b;
+  }
+  return turns > 0;
+}
+
 export function distanceToSegment(p: Point, a: Point, b: Point): number {
   const d = subtract(b, a);
   const t = Math.max(0, Math.min(1, dot(subtract(p, a), d) / (dot(d, d) || 1)));

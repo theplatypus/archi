@@ -13,6 +13,7 @@ import {
   scale,
   signedArea,
   subtract,
+  surrounds,
 } from "./vector";
 
 /** One face of a wall, or the part of it between two other walls, as seen from a space. */
@@ -87,7 +88,7 @@ export function spacesOf(plan: Plan): Spaces {
 }
 
 function nameOf(names: readonly NamedRoom[], outline: readonly Point[]): { name?: string } {
-  const found = names.find((room) => contains(outline, room));
+  const found = names.find((room) => surrounds(outline, room));
   return found ? { name: found.name } : {};
 }
 
@@ -175,7 +176,7 @@ function facesOf(plan: Plan, loop: readonly Step[]): { outline: Point[]; faces: 
 /** The centre of the space when it is comfortably inside, otherwise the roomiest place found. */
 function labelPoint(outline: readonly Point[]): Point {
   const space = (p: Point) => {
-    if (!contains(outline, p)) return -1;
+    if (!surrounds(outline, p)) return -1;
     return Math.min(...outline.map((a, i) => distanceToSegment(p, a, outline[(i + 1) % outline.length] ?? a)));
   };
   const area = signedArea(outline);

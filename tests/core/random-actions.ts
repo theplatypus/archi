@@ -41,7 +41,7 @@ import {
   writeProject,
 } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
-import { contains } from "../../src/core/plan/vector";
+import { contains, surrounds } from "../../src/core/plan/vector";
 import { problemIn } from "../../src/core/plan/rules";
 import { LEFT, TOP, partitioned, withOpening, withPiece, withWall } from "./build";
 
@@ -453,7 +453,7 @@ export function act(session: Session, action: Action, seen: ReturnType<typeof no
   expectCoverings(session.plan);
   if (coveringsIn(session.plan).length > 0) seen.covering += 1;
   for (const { outline } of computed(session.plan).rooms) {
-    expect(session.plan.rooms.filter((named) => contains(outline, named)).length).toBeLessThanOrEqual(1);
+    expect(session.plan.rooms.filter((named) => surrounds(outline, named)).length).toBeLessThanOrEqual(1);
   }
 }
 
