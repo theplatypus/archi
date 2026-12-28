@@ -125,7 +125,7 @@ src/
     └── theme.css        ~
 
 LICENSE                  + D3
-app/                     + What Archi Chat needs besides the helper: its link and its icon
+app/                     + What Archi Chat needs besides the helper: the application that receives its link
 scripts/install-chat.ts  + Puts the application together on this computer, or removes it
 scripts/probe.ts         + The attempts of SC-006, with the real Codex
 vite.chat.config.ts      + package.json, .oxlintrc.json ~

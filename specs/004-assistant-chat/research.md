@@ -54,6 +54,9 @@ a link of its own (`archi-chat:`), and it ends when the last chat closes. Nothin
 - **Mac**: an application made with AppleScript, which receives the link and starts the helper. macOS hands links to an application in a way that a plain Node
   program can't receive.
 - **Windows**, later: the link is registered for the current user, and arrives as an argument.
+- **Tried with the finished application**: macOS loses a link that comes while the application quits, which took three links within about a second. Archi sends one, and another website could at
+  worst make the user click **Try again**.
+- **The guide**: the part of the README about the chat is built into the page, so that it opens without the internet, from wherever `archi.html` was put, and fits its version.
 - The page can't find out that nothing owns the link. It looks for the helper for 10 seconds, then says that it is missing.
 - Tried in Chrome, with a page opened from disk: it asks "Open Archi Chat?" at each start, and offers a box to always allow it. Whether it remembers the box for such a page is still
   to be tried. The box would count for every page opened from disk, so Archi doesn't tell the user to tick it.

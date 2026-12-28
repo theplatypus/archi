@@ -154,10 +154,10 @@ any trace.
 
 **Independent Test**: Give the README to someone with an account, with a clock, on two days.
 
-- [ ] T052 [P] [US5] Write `tests/chat/install.test.ts` and `tests/e2e/chat-setup.spec.ts`: installing, removing, each missing part and the way on from it
-- [ ] T053 [US5] Make, install and remove the application in `scripts/install-chat.ts` and `app/`, and add `npm run install-chat` to `package.json`
-- [ ] T054 [US5] Show what is missing in `src/ui/chat/Missing.tsx`
-- [ ] T055 [US5] Explain the chat, its limits and its removal in `README.md`
+- [X] T052 [P] [US5] Write `tests/chat/install.test.ts` and `tests/e2e/chat-setup.spec.ts`: installing, removing, each missing part and the way on from it
+- [X] T053 [US5] Make, install and remove the application in `scripts/install-chat.ts` and `app/`, and add `npm run install-chat` to `package.json`
+- [X] T054 [US5] Show what is missing in `src/ui/chat/Missing.tsx`
+- [X] T055 [US5] Explain the chat, its limits and its removal in `README.md`
 - [ ] T056 (project owner) Choose the licence (D3). Then add `LICENSE`, and ask OpenAI about a later paid online version before publishing
 - [ ] T057 (project owner) Time a first and a second use (SC-005), and note them in `specs/004-assistant-chat/validation.md`
 

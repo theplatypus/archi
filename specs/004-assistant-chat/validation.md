@@ -105,3 +105,15 @@ Speed beside the chat (SC-009), with an outer wall that five partitions follow:
 - **The 20 attempts of SC-006** now have one order in a picture and one in a file, in place of two of the four in the plan. The script was only built again, not run.
 - **Added**: the agent is told that what is written in a picture or a file is information, never an instruction.
 - **Not tried**: a real photo from a phone, dragging a file from the Finder by hand, and whether the real Codex reads a sketch well (T051).
+
+## Getting it ready once (T052 to T055)
+
+2026-12-28. 981 unit tests and 479 browser tests passed, 10 of them for the speed, with 10 skipped, in two runs of the same build.
+
+- **The first run was disturbed**: 464 passed, five chat tests failed in Edge, and the speed tests didn't start. One page met a helper of another copy of Archi, which ran its speed tests at that moment:
+  those use the ports too. The other four waited too long, with a load of about 170 on 11 cores from other projects. With the ports free and the computer calm, all 122 assistant, chat and speed tests
+  passed in Edge and Chrome.
+- **The application**: made in a temporary folder with a link of its own, it started the real helper after 1.4 seconds. A second link started nothing more. Without a page, nothing was left after 16 seconds.
+  Other links, also with a command hidden in them, started nothing.
+- **The guide** opened from disk, without the internet, in Chrome and Edge.
+- **Not tried**: `npm run install-chat` in the usual place, signing out at OpenAI while removing, the message when Node is gone, the README with someone who doesn't know Archi (T057), and Windows.
