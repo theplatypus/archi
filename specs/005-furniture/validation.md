@@ -229,3 +229,26 @@ The code was broken on purpose in 11 ways. The unit tests noticed 9, and the oth
 - **Two names in one room**: not corrected yet. Walls at a very sharp angle can enclose a space that is thinner than the walls, with an
   area below zero. The names of two former rooms can then lie inside its outline. It came once in more than 120 runs of 10,000 edits, and has nothing to do
   with furniture or files. To see it again: seed `-1311124173`, path `"0"`.
+
+## Phase 9: let an assistant furnish
+
+2026-12-28. `npm run check` passes.
+
+| | Result |
+| --- | --- |
+| `npm test` | 1,361 tests pass |
+| Page in Chrome, Edge and WebKit | 357 pass, 12 skipped as before |
+| Assistant and chat, Chrome then Edge | 104 and 104 pass |
+| `tests/e2e/speed.spec.ts` | 18 pass, 95% within 17 to 38 ms |
+
+The three acceptance scenarios are "furniture 1" to "furniture 3" in `tests/e2e/assistant-changes.spec.ts`. The random test of a user and an
+assistant now also holds pieces and types about them while changes arrive, and checks every warning. It passed 8 times in a row.
+
+The code was broken on purpose in 23 ways. The unit tests noticed 22, and the last one once a test was added. The browser tests noticed 4 of 4.
+
+Good to know:
+
+- When a piece takes the id of a deleted one in the same change, it counts as another piece. If it covers a window, the assistant is warned, even if the
+  deleted one covered it too.
+- The version stays 0.3.0, which only this branch has had. Tools built from it before this phase refuse the new answers, so `archi-mcp.mjs` or
+  `archi.mcpb` has to be replaced together with `archi.html`.

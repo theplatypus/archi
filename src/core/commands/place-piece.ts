@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withPieces } from "../plan/computed";
 import { PIECE_KINDS } from "../plan/kinds";
 import { type Piece, freeId } from "../plan/model";
-import { aboveFloor, defineCommand, id, idInUse, pieceHeight, pieceKind, pieceName, piecePlace, pieceSize, placeOf } from "./command";
+import { MAY_COVER, aboveFloor, defineCommand, id, idInUse, pieceHeight, pieceKind, pieceName, piecePlace, pieceSize, placeOf } from "./command";
 
 export const placePiece = defineCommand({
   name: "place-piece",
@@ -12,7 +12,8 @@ export const placePiece = defineCommand({
     "angle of 0 its back is towards the top of the plan, and the angle grows when it turns to the right. Against a wall, side is a side of the wall, " +
     "facing its end, and at is the distance in millimetres from the start of the wall to the middle of the piece. It isn't attached to that " +
     "wall. It has to fit exactly there, out of every wall. Pieces may overlap each other. describe-plan lists the kinds with their usual " +
-    "sizes, in millimetres. By default a piece has the first of them. A piece that covers an opening is only a warning. newPiece chooses the new id.",
+    "sizes, in millimetres. By default a piece has the first of them. newPiece chooses the new id." +
+    MAY_COVER,
   capability: "edit",
   input: z.strictObject({
     kind: pieceKind,

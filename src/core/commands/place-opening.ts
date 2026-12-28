@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withOpenings } from "../plan/computed";
 import { type Opening, type Plan, USUAL_SIZES, freeId, usualWidth } from "../plan/model";
 import { edgesOf, freeSpaces } from "../plan/openings";
-import { type Refusal, aboveFloor, alongWall, defineCommand, doorType, hinges, id, idInUse, openingKind, openingSize, opensTo, unknownElement } from "./command";
+import { type Refusal, MAY_BE_COVERED, aboveFloor, alongWall, defineCommand, doorType, hinges, id, idInUse, openingKind, openingSize, opensTo, unknownElement } from "./command";
 
 export const placeOpening = defineCommand({
   name: "place-opening",
@@ -13,7 +13,8 @@ export const placeOpening = defineCommand({
     "is pushed aside. By default a door is single, 900 wide and 2100 high (1400 wide when double), a window is 1200 by 1200, " +
     "900 above the floor, and a plain opening is 900 by 2100. type, hinges and opensTo are for doors only. hinges names an " +
     "end of the wall, by default the nearest neighbour's. opensTo is a side of the wall, facing its end, by default right. " +
-    "aboveFloor is for windows only. A locked wall accepts openings. newOpening chooses the new id.",
+    "aboveFloor is for windows only. A locked wall accepts openings. newOpening chooses the new id." +
+    MAY_BE_COVERED,
   capability: "edit",
   input: z.strictObject({
     wall: id,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { withPieces } from "../plan/computed";
-import { defineCommand, id, piecePlace, placeOf, unknownElement } from "./command";
+import { MAY_COVER, defineCommand, id, piecePlace, placeOf, unknownElement } from "./command";
 
 export const movePiece = defineCommand({
   name: "move-piece",
@@ -8,7 +8,8 @@ export const movePiece = defineCommand({
   description:
     "Moves or turns a piece of furniture, and keeps its sizes. place is its middle, with x and y in millimetres and an angle in degrees, or a wall to put " +
     "its back against, as in place-piece. Without an angle it keeps its own. The same point with another angle turns it around " +
-    "its middle. It has to fit exactly there, out of every wall, and nothing is pushed aside.",
+    "its middle. It has to fit exactly there, out of every wall, and nothing is pushed aside." +
+    MAY_COVER,
   capability: "edit",
   input: z.strictObject({ piece: id, place: piecePlace }),
   run(plan, { piece: pieceId, place }) {

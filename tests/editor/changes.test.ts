@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type Plan, Session, call } from "../../src/core";
 import { changesBetween } from "../../src/editor/changes";
 import { Editor } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withOpening } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withOpening, withPiece } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 type Command = { name: string; input: object };
@@ -30,21 +30,21 @@ describe("what a change has altered", () => {
   function altered(plan: Plan, ...commands: Command[]) {
     const session = new Session(plan);
     expect(session.run({ commands, origin: { kind: "user" } })).toMatchObject({ status: "accepted" });
-    const { walls, openings } = changesBetween(plan, session.plan);
-    return { walls: walls.toSorted(), openings: openings.toSorted() };
+    const { walls, openings, pieces } = changesBetween(plan, session.plan);
+    return { walls: walls.toSorted(), openings: openings.toSorted(), pieces: pieces.toSorted() };
   }
 
   test("a new wall, and not the one it is attached to", () => {
     const wall = { from: { wall: TOP, distance: 3_000 }, to: { x: 3_000, y: 4_000 }, kind: "partition", newWall: "new" };
-    expect(altered(rectangle, { name: "add-wall", input: wall })).toEqual({ walls: ["new"], openings: [] });
+    expect(altered(rectangle, { name: "add-wall", input: wall })).toEqual({ walls: ["new"], openings: [], pieces: [] });
   });
 
   test("a wall that moved, and not those that got longer or shorter with it", () => {
-    expect(altered(partitioned(), move(RIGHT, -500))).toEqual({ walls: [RIGHT], openings: [] });
+    expect(altered(partitioned(), move(RIGHT, -500))).toEqual({ walls: [RIGHT], openings: [], pieces: [] });
   });
 
   test("walls that turn", () => {
-    expect(altered(rectangle, { name: "move-corner", input: { corner: "c1", x: 500, y: -500 } })).toEqual({ walls: [TOP, LEFT], openings: [] });
+    expect(altered(rectangle, { name: "move-corner", input: { corner: "c1", x: 500, y: -500 } })).toEqual({ walls: [TOP, LEFT], openings: [], pieces: [] });
   });
 
   test("the thickness, or the lock, of a wall", () => {
@@ -53,27 +53,44 @@ describe("what a change has altered", () => {
   });
 
   test("the new half of a wall that is cut", () => {
-    expect(altered(rectangle, { name: "split-wall", input: { wall: TOP, distance: 5_000, newWall: "half" } })).toEqual({ walls: ["half"], openings: [] });
+    expect(altered(rectangle, { name: "split-wall", input: { wall: TOP, distance: 5_000, newWall: "half" } })).toEqual({ walls: ["half"], openings: [], pieces: [] });
   });
 
   test("an opening that is new, moved, resized, set otherwise or carried by its wall", () => {
     const plan = withOpening(rectangle, "o", TOP, 5_000, "door");
-    const only = { walls: [], openings: ["o"] };
+    const only = { walls: [], openings: ["o"], pieces: [] };
     expect(altered(rectangle, { name: "place-opening", input: { wall: TOP, at: 3_000, kind: "door", newOpening: "o" } })).toEqual(only);
     expect(altered(plan, { name: "move-opening", input: { opening: "o", at: 6_000 } })).toEqual(only);
     expect(altered(plan, { name: "set-opening", input: { opening: "o", width: 1_000 } })).toEqual(only);
     expect(altered(plan, { name: "set-opening", input: { opening: "o", opensTo: "left" } })).toEqual(only);
-    expect(altered(plan, move(TOP, 500))).toEqual({ walls: [TOP], openings: ["o"] });
+    expect(altered(plan, move(TOP, 500))).toEqual({ walls: [TOP], openings: ["o"], pieces: [] });
   });
 
   test("not an opening that stays in place while the start of its wall moves", () => {
     const plan = withOpening(rectangle, "o", TOP, 5_000, "door");
-    expect(altered(plan, move(LEFT, 500))).toEqual({ walls: [LEFT], openings: [] });
+    expect(altered(plan, move(LEFT, 500))).toEqual({ walls: [LEFT], openings: [], pieces: [] });
+  });
+
+  test("a piece that is new, moved, turned, resized, lifted or named, and only that one", () => {
+    const plan = withPiece(withPiece(rectangle, "f", 5_000, 4_000), "other", 2_000, 7_000);
+    const only = { walls: [], openings: [], pieces: ["f"] };
+    expect(altered(rectangle, { name: "place-piece", input: { kind: "sofa", place: { x: 5_000, y: 4_000 }, newPiece: "f" } })).toEqual(only);
+    expect(altered(plan, { name: "move-piece", input: { piece: "f", place: { x: 5_000, y: 4_500 } } })).toEqual(only);
+    expect(altered(plan, { name: "move-piece", input: { piece: "f", place: { x: 5_000, y: 4_000, angle: 30 } } })).toEqual(only);
+    for (const setting of [{ width: 1_000 }, { height: 900 }, { aboveFloor: 100 }, { name: "Coats" }]) {
+      expect(altered(plan, { name: "set-piece", input: { piece: "f", ...setting } })).toEqual(only);
+    }
+    expect(altered(plan, { name: "delete-pieces", input: { pieces: ["f"] } })).toEqual({ walls: [], openings: [], pieces: [] });
+  });
+
+  test("a piece that a wall moves aside, and not one that it doesn't reach", () => {
+    const plan = withPiece(withPiece(rectangle, "f", 9_250, 4_000), "other", 5_000, 4_000);
+    expect(altered(plan, move(RIGHT, 500))).toEqual({ walls: [RIGHT], openings: [], pieces: ["f"] });
   });
 
   test("nothing when something is only deleted or named", () => {
-    expect(altered(partitioned(), { name: "delete-walls", input: { walls: ["p"] } })).toEqual({ walls: [], openings: [] });
-    expect(altered(rectangle, { name: "name-room", input: { x: 5_000, y: 4_000, name: "Hall" } })).toEqual({ walls: [], openings: [] });
+    expect(altered(partitioned(), { name: "delete-walls", input: { walls: ["p"] } })).toEqual({ walls: [], openings: [], pieces: [] });
+    expect(altered(rectangle, { name: "name-room", input: { x: 5_000, y: 4_000, name: "Hall" } })).toEqual({ walls: [], openings: [], pieces: [] });
   });
 });
 
@@ -82,7 +99,7 @@ describe("the news", () => {
     const { send, news } = connected();
     expect(news()).toBeUndefined();
     send("Make it smaller", move(RIGHT, -500));
-    expect(news()).toMatchObject({ message: "Claude: Make it smaller", walls: [RIGHT], openings: [] });
+    expect(news()).toMatchObject({ message: "Claude: Make it smaller", walls: [RIGHT], openings: [], pieces: [] });
     vi.advanceTimersByTime(3_900);
     expect(news()).toBeDefined();
     vi.advanceTimersByTime(200);
@@ -150,13 +167,13 @@ describe("the news", () => {
     const { link, editor, send, news } = connected();
     send("Smaller", move(RIGHT, -500));
     link.ask({ action: "undo", version: `${editor.session.id}.1` });
-    expect(news()).toMatchObject({ message: "Claude: Undo “Smaller”", walls: [], openings: [] });
+    expect(news()).toMatchObject({ message: "Claude: Undo “Smaller”", walls: [], openings: [], pieces: [] });
   });
 
   test("tells when the other side has gone, and not when the user disconnects", () => {
     const { link, news } = connected();
     link.last.on.gone();
-    expect(news()).toMatchObject({ message: "Claude is disconnected", walls: [], openings: [] });
+    expect(news()).toMatchObject({ message: "Claude is disconnected", walls: [], openings: [], pieces: [] });
     const other = connected();
     other.editor.assistant.disconnect();
     expect(other.news()).toBeUndefined();

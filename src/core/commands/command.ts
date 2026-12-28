@@ -38,6 +38,13 @@ export interface Command<Name extends string = string, Input = never> {
 
 export const defineCommand = <const Name extends string, Input>(command: Command<Name, Input>) => command;
 
+/** Ends the description of the commands that can bring a wall to a piece. */
+export const MOVES_ASIDE = " Pieces of furniture that a wall reaches are moved aside, and this is refused when one has no space.";
+/** Ends the description of the commands that change an opening. */
+export const MAY_BE_COVERED = " A piece of furniture may then cover the opening, which is only a warning.";
+/** Ends the description of the commands that change a piece. */
+export const MAY_COVER = " The piece may then cover an opening, which is only a warning.";
+
 export const id = z.string().regex(ID_PATTERN);
 export const position = z.number().min(-LIMITS.position.max).max(LIMITS.position.max);
 

@@ -19,14 +19,17 @@ const toolsMessages: ToolsMessage[] = [
   { type: "request", id: 5, action: "undo", version: "a-1.0" },
   { type: "bye", reason: "replaced" },
 ];
+const warning = { piece: "f2", opening: "o4", message: "The base cabinet is 90 cm high, the window starts at 70 cm" };
 const pageMessages: PageMessage[] = [
   { type: "hello", version, nonce },
   { type: "proof", proof },
   { type: "approved", permission: "change" },
   { type: "permission", permission: "look" },
   { type: "answer", id: 1, result: { status: "read", version: "a-1.0", project: "Home", selected: [{ id: "w", kind: "wall" }], mayChange: true, plan: { unit: "mm" } } },
-  { type: "answer", id: 2, result: { status: "changed", version: "a-1.1", created: ["a"], removed: [] } },
-  { type: "answer", id: 3, result: { status: "tried", created: ["a"], removed: [], plan: {} } },
+  { type: "answer", id: 1, result: { status: "read", version: "a-1.0", project: "Home", selected: [{ id: "f", kind: "piece" }], mayChange: true, plan: { unit: "mm" } } },
+  { type: "answer", id: 2, result: { status: "changed", version: "a-1.1", created: ["a"], removed: [], warnings: [] } },
+  { type: "answer", id: 2, result: { status: "changed", version: "a-1.1", created: ["a"], removed: [], warnings: [warning] } },
+  { type: "answer", id: 3, result: { status: "tried", created: ["a"], removed: [], warnings: [warning], plan: {} } },
   { type: "answer", id: 4, result: { status: "undone", version: "a-1.2", label: "Move" } },
   { type: "answer", id: 5, result: { status: "refused", command: 1, name: "move-wall", refusal: { code: "impossible", message: "No.", reason: "no-space", wall: "w" } } },
   { type: "answer", id: 6, result: { status: "look-only" } },
@@ -58,6 +61,16 @@ describe("messages", () => {
     ["a proof that isn't one", { type: "hello", version, nonce, name: "Claude", proof: "yes" }],
     ["a random number that is too short", { type: "hello", version, nonce: "ab", name: "Claude", proof }],
   ])("%s is refused", (_name, message) => expect(read(fromTools, message)).toBeUndefined());
+
+  test.each<[string, object]>([
+    ["no warnings", {}],
+    ["a warning without its reason", { warnings: [{ piece: "f2", opening: "o4" }] }],
+    ["a warning with something else", { warnings: [{ ...warning, wall: "w1" }] }],
+  ])("a result with %s is refused", (_name, more) => {
+    for (const result of [{ status: "changed", version: "a-1.1", created: [], removed: [] }, { status: "tried", created: [], removed: [], plan: {} }]) {
+      expect(read(fromPage, { type: "answer", id: 1, result: { ...result, ...more } })).toBeUndefined();
+    }
+  });
 
   test("what isn't JSON, or is too large, is refused", () => {
     expect(readMessage(fromTools, "{")).toBeUndefined();

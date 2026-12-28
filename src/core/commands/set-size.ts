@@ -3,7 +3,7 @@ import { computed } from "../plan/computed";
 import { LIMITS, type Plan, cornerOf, directionOf, wallOf, wallsAt } from "../plan/model";
 import type { Face } from "../plan/rooms";
 import { add, areInLine, dot, rightOf, scale } from "../plan/vector";
-import { type Outcome, defineCommand, id, unknownElement } from "./command";
+import { type Outcome, MOVES_ASIDE, defineCommand, id, unknownElement } from "./command";
 import { moveCorner } from "./move-corner";
 import { moveWall } from "./move-wall";
 import { settle } from "./settle";
@@ -19,7 +19,8 @@ export const setSize = defineCommand({
     "Gives one size of a wall an exact length in millimetres. wall, side, from and to name the size, as describe-plan " +
     "lists it. moves chooses which end moves: the one at from, the one at to, or both by half. With keepAngles, the " +
     "wall at that end moves sideways and no angle changes. Without it, only the corner moves and its other walls " +
-    "turn. An end attached along another wall always takes that wall with it.",
+    "turn. An end attached along another wall always takes that wall with it." +
+    MOVES_ASIDE,
   capability: "edit",
   moves: true,
   input: z.strictObject({

@@ -54,9 +54,11 @@ export function coveringsIn(plan: Plan): readonly Covering[] {
   return found;
 }
 
-/** Those that weren't there before a change. */
-export function newCoverings(before: Plan, after: Plan): readonly Covering[] {
-  const was = new Set(coveringsIn(before).map(({ piece, opening }) => `${piece} ${opening}`));
+/** Those that weren't there before a change. What is `gone` covers nothing any more, even if something else has its id now. */
+export function newCoverings(before: Plan, after: Plan, gone: readonly string[] = []): readonly Covering[] {
+  if (after === before) return [];
+  const stayed = coveringsIn(before).filter(({ piece, opening }) => !gone.includes(piece) && !gone.includes(opening));
+  const was = new Set(stayed.map(({ piece, opening }) => `${piece} ${opening}`));
   return coveringsIn(after).filter(({ piece, opening }) => !was.has(`${piece} ${opening}`));
 }
 

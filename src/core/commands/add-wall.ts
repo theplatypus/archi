@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type Corner, LIMITS, type Plan, THICKNESS, type Wall, cornerOf, directionOf, freeId } from "../plan/model";
 import { add, scale } from "../plan/vector";
-import { type Refusal, defineCommand, id, idInUse, impossible, position, unknownElement } from "./command";
+import { type Refusal, MOVES_ASIDE, defineCommand, id, idInUse, impossible, position, unknownElement } from "./command";
 
 const end = z.union([
   z.strictObject({ corner: id }),
@@ -16,7 +16,8 @@ export const addWall = defineCommand({
     "Adds a straight wall between two ends. Each end is an existing corner, a place along a wall at a distance in " +
     "millimetres from its start, or a new point. A wall that ends along another one doesn't cut it, and stays attached " +
     "to it when either moves. Positions are those of the middle of the new wall. By default a wall is 300 mm thick and " +
-    "a partition 70 mm. newWall and newCorner choose the new ids.",
+    "a partition 70 mm. newWall and newCorner choose the new ids." +
+    MOVES_ASIDE,
   capability: "edit",
   input: z.strictObject({
     from: end,

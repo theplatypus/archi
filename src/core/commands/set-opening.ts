@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withOpenings } from "../plan/computed";
 import { type DoorType, type Opening, type Plan, usualWidth } from "../plan/model";
 import { nearestPlace } from "../plan/openings";
-import { aboveFloor, defineCommand, doorType, hinges, id, onlyGiven, openingSize, opensTo, unknownElement } from "./command";
+import { MAY_BE_COVERED, aboveFloor, defineCommand, doorType, hinges, id, onlyGiven, openingSize, opensTo, unknownElement } from "./command";
 import { wrongFor } from "./place-opening";
 
 export const setOpening = defineCommand({
@@ -12,7 +12,8 @@ export const setOpening = defineCommand({
     "Changes the settings of a door, a window or a plain opening, in millimetres. Only what is named changes. keeps tells " +
     "what stays in place when the width changes: the middle, or the edge towards the start or the end of the wall. type, " +
     "hinges and opensTo are for doors only, aboveFloor for windows only. A new door type without a width also gives the " +
-    "door the usual width of that type, unless its width was changed before or there is no space.",
+    "door the usual width of that type, unless its width was changed before or there is no space." +
+    MAY_BE_COVERED,
   capability: "edit",
   input: z.strictObject({
     opening: id,

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { cornerOf, directionOf, freeId, sideways, wallOf, wallsAt } from "../plan/model";
 import { add, areInLine, cross, meet } from "../plan/vector";
-import { defineCommand, id, position, unknownElement } from "./command";
+import { MOVES_ASIDE, defineCommand, id, position, unknownElement } from "./command";
 
 export const moveWall = defineCommand({
   name: "move-wall",
@@ -10,7 +10,8 @@ export const moveWall = defineCommand({
     "Moves a wall sideways, keeping its direction. The walls it meets keep their direction and get longer or shorter. " +
     "Where a wall in line with it stays behind, a connecting wall of the same thickness joins them, at least 80 mm " +
     "long. It disappears when the two are in line again. distance is in millimetres: positive moves the wall to its " +
-    "right, negative to its left, facing from its start to its end.",
+    "right, negative to its left, facing from its start to its end." +
+    MOVES_ASIDE,
   capability: "edit",
   moves: true,
   input: z.strictObject({ wall: id, distance: position }),

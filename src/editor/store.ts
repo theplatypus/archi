@@ -291,9 +291,9 @@ export class Editor {
   }
 
   /** Points out what an assistant did, for a moment. */
-  announce(message: string, { walls, openings }: Pick<News, "walls" | "openings"> = { walls: [], openings: [] }): void {
+  announce(message: string, { walls, openings, pieces }: Pick<News, "walls" | "openings" | "pieces"> = { walls: [], openings: [], pieces: [] }): void {
     clearTimeout(this.#newsTimer);
-    this.#set({ news: { id: ++this.#told, message, walls, openings } });
+    this.#set({ news: { id: ++this.#told, message, walls, openings, pieces } });
     this.#newsTimer = setTimeout(() => this.#set({ news: undefined }), NEWS_FOR);
   }
 

@@ -42,17 +42,20 @@ const request = z.discriminatedUnion("action", [
   z.strictObject({ type: z.literal("request"), id, action: z.literal("undo"), version: planVersion }),
 ]);
 
+/** An opening that a piece covers since the change. Never a reason to refuse it. */
+const warnings = z.array(z.strictObject({ piece: z.string(), opening: z.string(), message: z.string() }));
+
 const result = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("read"),
     version: planVersion,
     project: z.string(),
-    selected: z.array(z.strictObject({ id: z.string(), kind: z.enum(["wall", "partition", "door", "window", "plain"]) })),
+    selected: z.array(z.strictObject({ id: z.string(), kind: z.enum(["wall", "partition", "door", "window", "plain", "piece"]) })),
     mayChange: z.boolean(),
     plan,
   }),
-  z.strictObject({ status: z.literal("changed"), version: planVersion, created: ids, removed: ids }),
-  z.strictObject({ status: z.literal("tried"), created: ids, removed: ids, plan }),
+  z.strictObject({ status: z.literal("changed"), version: planVersion, created: ids, removed: ids, warnings }),
+  z.strictObject({ status: z.literal("tried"), created: ids, removed: ids, warnings, plan }),
   z.strictObject({ status: z.literal("undone"), version: planVersion, label: z.string() }),
   z.strictObject({
     status: z.literal("refused"),

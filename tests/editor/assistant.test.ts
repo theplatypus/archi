@@ -5,7 +5,7 @@ import { type Plan, Session, call, listCommands, writeProject } from "../../src/
 import { Assistant } from "../../src/editor/assistant";
 import type { Files } from "../../src/editor/files";
 import { Editor } from "../../src/editor/store";
-import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, withPiece } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 function start(plan: Plan = rectangle) {
@@ -210,6 +210,15 @@ describe("reading", () => {
     expect(link.ask({ action: "read" })).toMatchObject({ selected: [{ id: "d", kind: editor.session.plan.openings.get("d")?.kind }] });
   });
 
+  test("gives the furniture, what it covers, and the selected piece", () => {
+    const { editor, link } = connected(withPiece(withOpening(rectangle, "o", TOP, 5_000), "f1", 5_000, 300));
+    editor.selectPieceAt({ x: 5_000, y: 300 });
+    expect(link.ask({ action: "read" })).toMatchObject({
+      selected: [{ id: "f1", kind: "piece" }],
+      plan: { pieces: [{ id: "f1", kind: "wardrobe", room: "Room" }], coverings: [{ piece: "f1", opening: "o" }] },
+    });
+  });
+
   test("is allowed when only looking, and says that changes aren't", () => {
     const { link } = connected(rectangle, "look");
     expect(link.ask({ action: "read" })).toMatchObject({ status: "read", mayChange: false });
@@ -303,6 +312,86 @@ describe("changing", () => {
     expect(editor.session.history.done).toEqual([]);
     expect(link.ask({ action: "change", version: version(), commands: [lock(true)] })).toMatchObject({ status: "changed" });
     expect(editor.session.plan.walls.get(TOP)?.locked).toBe(true);
+  });
+});
+
+describe("warnings", () => {
+  /** With a window that starts at 90 cm, and a wardrobe far from it. */
+  const plan = withPiece(withOpening(rectangle, "o", TOP, 5_000), "f1", 5_000, 4_000);
+  const covered = withPiece(plan, "f1", 5_000, 300);
+  const why = "The wardrobe is 200 cm high, the window starts at 90 cm";
+  const under = { x: 5_000, y: 300 };
+
+  const low = withPiece(plan, "f1", 5_000, 300, { height: 800 });
+  const near = withPiece(plan, "f1", 5_000, 1_300);
+
+  test.each<[string, Plan, string, object, string, string?]>([
+    ["a piece that is placed", plan, "place-piece", { kind: "wardrobe", place: { wall: TOP, side: "right", at: 5_000 }, newPiece: "f9" }, why, "f9"],
+    ["a piece that is moved", plan, "move-piece", { piece: "f1", place: under }, why],
+    ["a piece that gets higher", low, "set-piece", { piece: "f1", height: 2_000 }, why],
+    ["an opening that is moved", withPiece(plan, "f1", 2_000, 300), "move-opening", { opening: "o", at: 2_000 }, why],
+    ["a window that is lowered", low, "set-opening", { opening: "o", aboveFloor: 700 }, "The wardrobe is 80 cm high, the window starts at 70 cm"],
+    ["a wall that comes nearer", near, "move-wall", { wall: TOP, distance: 950 }, why],
+    ["a piece that a wall moves aside", near, "move-wall", { wall: TOP, distance: 1_200 }, why],
+  ])("come from %s, when changing and when trying", (_name, start, name, input, message, piece = "f1") => {
+    const { editor, link, version } = connected(start);
+    const warnings = [{ piece, opening: "o", message }];
+    const commands = [{ name, input }];
+    expect(link.ask({ action: "try", version: version(), commands })).toMatchObject({ status: "tried", warnings });
+    expect(editor.session.revision).toBe(0);
+    expect(link.ask({ action: "change", version: version(), commands })).toMatchObject({ status: "changed", warnings });
+    expect(editor.session.revision).toBe(1);
+    // Taking it back gives a plan that was there before.
+    expect(link.ask({ action: "undo", version: version() })).not.toHaveProperty("warnings");
+  });
+
+  test("come from an opening that is placed behind a piece", () => {
+    const { link, version } = connected(withPiece(rectangle, "f1", 5_000, 300));
+    const commands = [{ name: "place-opening", input: { wall: TOP, at: 5_000, kind: "door", newOpening: "d" } }];
+    expect(link.ask({ action: "change", version: version(), commands })).toMatchObject({ warnings: [{ piece: "f1", opening: "d", message: "The wardrobe is in front of the door" }] });
+  });
+
+  test("only tell what wasn't covered before, and what is still covered in the end", () => {
+    const { link, version } = connected(covered);
+    const ask = (...commands: { name: string; input: object }[]) => link.ask({ action: "change", version: version(), commands });
+    expect(ask(move(BOTTOM, -100))).toMatchObject({ status: "changed", warnings: [] });
+    expect(ask({ name: "set-piece", input: { piece: "f1", height: 1_800 } })).toMatchObject({ status: "changed", warnings: [] });
+    const second = { name: "place-piece", input: { kind: "wardrobe", place: { x: 6_400, y: 300 }, newPiece: "f2" } };
+    expect(ask(second)).toMatchObject({ warnings: [] });
+    expect(ask({ name: "move-piece", input: { piece: "f2", place: { x: 5_900, y: 300 } } })).toMatchObject({ warnings: [{ piece: "f2", opening: "o" }] });
+    const there = { name: "move-piece", input: { piece: "f1", place: { x: 5_000, y: 4_000 } } };
+    ask(there);
+    expect(ask({ name: "move-piece", input: { piece: "f1", place: under } }, there)).toMatchObject({ status: "changed", warnings: [] });
+  });
+
+  test("also tell of another opening that has the id of a deleted one", () => {
+    const { link, version } = connected(covered);
+    const door = { name: "place-opening", input: { wall: TOP, at: 5_000, kind: "door", newOpening: "o" } };
+    const commands = [{ name: "delete-openings", input: { openings: ["o"] } }, door];
+    expect(link.ask({ action: "change", version: version(), commands })).toMatchObject({ warnings: [{ piece: "f1", opening: "o", message: "The wardrobe is in front of the door" }] });
+  });
+
+  test("also tell of another piece that has the id of a deleted one, but not when nothing changes", () => {
+    const { editor, link, version } = connected(covered);
+    const gone = { name: "delete-pieces", input: { pieces: ["f1"] } };
+    const place = (kind: string) => ({ name: "place-piece", input: { kind, place: under, newPiece: "f1" } });
+    const commands = [gone, place("wardrobe")];
+    expect(link.ask({ action: "change", version: version(), commands })).toMatchObject({ status: "changed", warnings: [] });
+    expect(editor.session.revision).toBe(0);
+    for (const action of ["try", "change"] as const) {
+      expect(link.ask({ action, version: version(), commands: [gone, place("tall-cabinet")] })).toMatchObject({ warnings: [{ piece: "f1", opening: "o" }] });
+    }
+  });
+
+  test("never keep a change from being made, and are given when only looking too", () => {
+    const { editor, link, assistant, version } = connected(plan);
+    const commands = [{ name: "move-piece", input: { piece: "f1", place: under } }];
+    assistant.setPermission("look");
+    expect(link.ask({ action: "change", version: version(), commands })).toEqual({ status: "look-only" });
+    expect(link.ask({ action: "try", version: version(), commands })).toMatchObject({ warnings: [{ piece: "f1", opening: "o", message: why }] });
+    assistant.setPermission("change");
+    link.ask({ action: "change", version: version(), commands });
+    expect(editor.getState().plan.pieces.get("f1")).toMatchObject(under);
   });
 });
 
@@ -413,6 +502,26 @@ describe("what is selected, after each kind of change", () => {
     editor.selectOpening("d");
     link.ask({ action: "change", version: version(), commands: [{ name: "delete-walls", input: { walls: ["p"] } }] });
     expect(link.ask({ action: "read" })).toMatchObject({ selected: [] });
+  });
+
+  test.each<[string, object, boolean]>([
+    ["move-piece", { piece: "f1", place: { x: 7_000, y: 5_000 } }, true],
+    ["set-piece", { piece: "f1", width: 2_000 }, true],
+    ["add-wall", partition, true],
+    ["delete-pieces", { pieces: ["f1"] }, false],
+  ])("after %s a piece is selected only when it is still there", (name, input, stays) => {
+    const { editor, link, version } = connected(withPiece(plan(), "f1", 8_000, 5_000));
+    editor.selectPieceAt({ x: 8_000, y: 5_000 });
+    expect(link.ask({ action: "change", version: version(), commands: [{ name, input }] })).toMatchObject({ status: "changed" });
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: stays ? [{ id: "f1", kind: "piece" }] : [] });
+  });
+
+  test("another piece with the id of a deleted one isn't selected", () => {
+    const { editor, link, version } = connected(withPiece(plan(), "f1", 8_000, 5_000));
+    editor.selectPieceAt({ x: 8_000, y: 5_000 });
+    const other = { name: "place-piece", input: { kind: "sofa", place: { x: 8_000, y: 5_000 }, newPiece: "f1" } };
+    link.ask({ action: "change", version: version(), commands: [{ name: "delete-pieces", input: { pieces: ["f1"] } }, other] });
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: [], plan: { pieces: [{ id: "f1", kind: "sofa" }] } });
   });
 
   test("selecting something else shows at the next reading, with the same version", () => {

@@ -3,7 +3,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Result } from "../../src/bridge/messages";
-import { type Call, type Plan, Session, cornerOf, samePlan } from "../../src/core";
+import { type Call, type Plan, Session, call, cornerOf, coveringsIn, samePlan } from "../../src/core";
 import { problemIn } from "../../src/core/plan/rules";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
 import { anyAction, plans } from "../core/random-actions";
@@ -17,7 +17,7 @@ function must(isTrue: boolean, what: string, ...details: unknown[]) {
   if (!isTrue) throw new Error(`${what}: ${JSON.stringify(details)}`);
 }
 
-const seen = { changes: 0, byUser: 0, byAssistant: 0, outdated: 0, refused: 0, undone: 0, notYours: 0, waited: 0, busy: 0, dragged: 0, tried: 0 };
+const seen = { changes: 0, byUser: 0, byAssistant: 0, outdated: 0, refused: 0, undone: 0, notYours: 0, waited: 0, busy: 0, dragged: 0, pieces: 0, typed: 0, closed: 0, warned: 0, tried: 0 };
 
 const locked = (plan: Plan) => new Set([...plan.walls.values()].flatMap(({ id, locked: isLocked }) => (isLocked ? [id] : [])));
 
@@ -83,6 +83,11 @@ class TwoAtWork {
   settle(answer: Result | undefined, before: Plan, known: { plan: Plan; version: string }, commands: readonly Call[]) {
     if (answer?.status === "changed") {
       must(before === known.plan, "Applied only to the plan the assistant had seen");
+      const pairs = (all: readonly { piece: string; opening: string }[]) => all.map(({ piece, opening }) => `${piece} ${opening}`);
+      const [was, now, told] = [pairs(coveringsIn(before)), pairs(coveringsIn(this.plan)), pairs(answer.warnings)];
+      must(told.every((pair) => now.includes(pair)), "Warned only of what is covered", answer);
+      must(now.every((pair) => was.includes(pair) || told.includes(pair)), "Warned of all that is newly covered", answer);
+      seen.warned += told.length;
       this.note(before, "agent", commands.map(({ name }) => name));
       this.known = { plan: this.plan, version: answer.version };
       return;
@@ -157,23 +162,28 @@ const assistantUndoes: fc.Arbitrary<Turn> = fc.constant((at) => {
 const duringDrag: fc.Arbitrary<Turn> = fc
   .record({
     pick: fc.nat(),
+    grip: fc.constantFrom("piece", "turn", "left-side", "front-side"),
     x: fc.integer({ min: -2_000, max: 2_000 }),
     y: fc.integer({ min: -2_000, max: 2_000 }),
     action: anyAction,
     isDropped: fc.boolean(),
     isLong: fc.nat({ max: 5 }).map((n) => n === 0),
   })
-  .map(({ pick, x, y, action, isDropped, isLong }) => async (at) => {
+  .map(({ pick, grip, x, y, action, isDropped, isLong }) => async (at) => {
     const { editor, plan } = at;
+    const pieces = [...plan.pieces.values()];
+    // A piece each other time, when there is one.
+    const piece = pick % 2 === 0 ? pieces[(pick / 2) % (pieces.length || 1)] : undefined;
     const wall = [...plan.walls.values()][pick % (plan.walls.size || 1)];
     at.known = at.read();
     const { known } = at;
     const command = callFor(action, plan);
-    if (!wall || !command) return;
-    const start = cornerOf(plan, wall.start);
-    editor.grab({ kind: "wall", id: wall.id }, start);
+    if (!command || !(piece ?? wall)) return;
+    const start = piece ?? cornerOf(plan, wall?.start ?? "");
+    editor.grab(piece ? { kind: grip, id: piece.id } : { kind: "wall", id: wall?.id ?? "" }, start);
+    if (piece) seen.pieces += 1;
     editor.dragTo({ x: start.x + x, y: start.y + y });
-    must(isGesture(editor.getState().mode), "A wall is held");
+    must(isGesture(editor.getState().mode), "A wall or a piece is held");
     seen.dragged += 1;
     const held = editor.getState().mode;
     const answer = at.ask({ action: "change", version: known.version, commands: [command] });
@@ -194,8 +204,50 @@ const duringDrag: fc.Arbitrary<Turn> = fc
     at.settle(answer(), dropped, known, [command]);
   });
 
+const whileTyping: fc.Arbitrary<Turn> = fc
+  .record({ pick: fc.nat(), what: fc.constantFrom("width", "back", "height", "name", "angle"), text: fc.constantFrom("80", "150", "250", "", "45"), action: anyAction, isDeleted: fc.nat({ max: 4 }).map((n) => n === 0), isApplied: fc.boolean() })
+  .map(({ pick, what, text, action, isDeleted, isApplied }) => (at) => {
+    const { editor, plan } = at;
+    const wanted = [...plan.pieces.values()][pick % (plan.pieces.size || 1)];
+    if (!wanted) return;
+    // One above it is selected instead.
+    editor.escape();
+    editor.selectPieceAt(wanted);
+    const id = editor.getState().piece ?? "";
+    if (what === "width" || what === "back") {
+      editor.openPieceSize(what);
+      editor.typePieceSize(text);
+    } else editor.typePieceSetting(what as "height" | "name" | "angle", text);
+    const { mode } = editor.getState();
+    // Nothing is ahead of its back.
+    if (mode.kind !== "piece-size" && mode.kind !== "piece-setting") return;
+    seen.typed += 1;
+    at.known = at.read();
+    const { known } = at;
+    const command = isDeleted ? call("delete-pieces", { pieces: [id] }) : callFor(action, plan);
+    if (command) at.settle(at.ask({ action: "change", version: known.version, commands: [command] })(), plan, known, [command]);
+    const now = editor.getState();
+    if (now.mode.kind === "idle") {
+      must(!at.plan.pieces.has(id) || what === "back", "What is typed is lost only with its piece", command, what);
+      seen.closed += 1;
+    } else {
+      // What it is already counts as not typed, and follows the plan.
+      const isSame = !mode.transaction && mode.reason === undefined;
+      must(now.mode.kind === mode.kind && "text" in now.mode && (isSame || now.mode.text === text) && now.piece === id, "What is typed stays", command, now.mode);
+    }
+    const before = at.plan;
+    if (isApplied) {
+      const shown = shownPlan(now);
+      if (what === "width" || what === "back") editor.applySize();
+      else editor.applySetting();
+      must(samePlan(at.plan, shown), "Applying gives what was shown");
+    }
+    editor.escape();
+    at.note(before, "user", ["set-piece"]);
+  });
+
 const turns = fc.array(
-  fc.oneof({ weight: 9, arbitrary: userChanges }, { weight: 11, arbitrary: assistantChanges }, { weight: 1, arbitrary: assistantUndoes }, { weight: 2, arbitrary: duringDrag }),
+  fc.oneof({ weight: 9, arbitrary: userChanges }, { weight: 11, arbitrary: assistantChanges }, { weight: 1, arbitrary: assistantUndoes }, { weight: 2, arbitrary: duringDrag }, { weight: 1, arbitrary: whileTyping }),
   { minLength: 20, maxLength: 80 },
 );
 
@@ -219,6 +271,6 @@ test("in 10,000 changes by both, nothing is lost, unseen, inexact or locked unas
   // Guards against a test that sees too little of something.
   expect(seen.changes).toBeGreaterThan(10_000);
   expect(Math.min(seen.byUser, seen.byAssistant)).toBeGreaterThan(3_000);
-  for (const often of [seen.outdated, seen.refused, seen.undone, seen.waited, seen.dragged]) expect(often).toBeGreaterThan(300);
-  for (const now of [seen.busy, seen.notYours, seen.tried]) expect(now).toBeGreaterThan(50);
+  for (const often of [seen.outdated, seen.refused, seen.undone, seen.waited, seen.dragged, seen.pieces, seen.typed]) expect(often).toBeGreaterThan(300);
+  for (const now of [seen.busy, seen.notYours, seen.tried, seen.closed, seen.warned]) expect(now).toBeGreaterThan(50);
 });

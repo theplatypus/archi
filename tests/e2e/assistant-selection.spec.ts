@@ -10,6 +10,7 @@ interface Read {
   readonly version: string;
   readonly selected: { readonly id: string; readonly kind: string }[];
   readonly openings: { readonly id: string; readonly wall: string }[];
+  readonly pieces: { readonly id: string; readonly width: number }[];
 }
 
 async function begin(page: Page, start: Parameters<Parameters<typeof test>[2]>[0]["start"]) {
@@ -27,7 +28,7 @@ async function begin(page: Page, start: Parameters<Parameters<typeof test>[2]>[0
 
 test("the assistant knows which partition is selected, puts a door in it, and it stays selected", async ({ page, start }) => {
   const { read, change, grip, marked, panel } = await begin(page, start);
-  await expect(panel).toContainText("Select a wall, a door or a window to talk about “this one”.");
+  await expect(panel).toContainText("Select a wall, a door, a window or a piece of furniture to talk about “this one”.");
   await grip("p").click();
   const { selected } = await read();
   expect(selected).toEqual([{ id: "p", kind: "partition" }]);
@@ -65,5 +66,21 @@ test("the selection stays when something else changes, unless it is gone", async
   await expect(marked).toHaveAttribute("d", (await grip("p").getAttribute("d")) ?? "");
   await change({ name: "delete-walls", input: { walls: ["p"] } });
   await expect(marked).toHaveCount(0);
+  expect((await read()).selected).toEqual([]);
+});
+
+test("the assistant knows which piece of furniture is selected, and makes this one wider", async ({ page, start }) => {
+  const { read, change } = await begin(page, start);
+  const place = (newPiece: string, x: number) => ({ name: "place-piece", input: { kind: "sofa", place: { x, y: 5_000 }, newPiece } });
+  await change(place("s1", 1_500), place("s2", 8_000));
+  await page.locator('.piece[data-piece="s2"]').click();
+  await expect(page.locator(".piece.selected")).toHaveAttribute("data-piece", "s2");
+  const { selected } = await read();
+  expect(selected).toEqual([{ id: "s2", kind: "piece" }]);
+  await change({ name: "set-piece", input: { piece: selected[0]?.id, width: 2_200 } });
+  const after = await read();
+  expect(after.selected).toEqual(selected);
+  expect(after.pieces.map(({ id, width }) => [id, width])).toEqual([["s1", 2_000], ["s2", 2_200]]);
+  await change({ name: "delete-pieces", input: { pieces: ["s2"] } });
   expect((await read()).selected).toEqual([]);
 });

@@ -217,17 +217,17 @@ The project owner chose on 2026-12-28 to build phase 8 before this trial, and ap
 
 ### Tests
 
-- [ ] T065 [P] [US7] Extend `tests/bridge/messages.test.ts`: `warnings` in both results, and a selected piece
-- [ ] T066 [P] [US7] Extend `tests/mcp/tools.test.ts` for `contracts/tools.md`: one accepted and one refused call for each new tool, the declarations, a refusal that names the piece, and the warnings
-- [ ] T067 [P] [US7] Extend `tests/editor/assistant.test.ts` and `tests/editor/changes.test.ts`: only new coverings warned about, whichever command made them, in changes and tries, "Look only", and news about pieces that were added, changed or moved aside
-- [ ] T068 [P] [US7] Extend `tests/editor/interrupted.test.ts` and `tests/editor/two-at-work.test.ts` for each mode of a piece while an assistant changes or deletes it
-- [ ] T069 [P] [US7] Add the three acceptance scenarios to `tests/e2e/assistant-changes.spec.ts`, and "this one" for a piece to `tests/e2e/assistant-selection.spec.ts`
+- [X] T065 [P] [US7] Extend `tests/bridge/messages.test.ts`: `warnings` in both results, and a selected piece
+- [X] T066 [P] [US7] Extend `tests/mcp/tools.test.ts` for `contracts/tools.md`: one accepted and one refused call for each new tool, the declarations, a refusal that names the piece, and the warnings
+- [X] T067 [P] [US7] Extend `tests/editor/assistant.test.ts` and `tests/editor/changes.test.ts`: only new coverings warned about, whichever command made them, in changes and tries, "Look only", and news about pieces that were added, changed or moved aside
+- [X] T068 [P] [US7] Extend `tests/editor/interrupted.test.ts` and `tests/editor/two-at-work.test.ts` for each mode of a piece while an assistant changes or deletes it
+- [X] T069 [P] [US7] Add the three acceptance scenarios to `tests/e2e/assistant-changes.spec.ts`, and "this one" for a piece to `tests/e2e/assistant-selection.spec.ts`
 
 ### Implementation
 
-- [ ] T070 [US7] Add `warnings` and the selected piece to `src/bridge/messages.ts` and `src/editor/assistant.ts` (FR-029)
-- [ ] T071 [US7] Write the instructions, the cause of a refusal and the changed descriptions in `src/mcp/wording.ts` and `src/core/commands/`, as in `contracts/tools.md`
-- [ ] T072 [US7] Point out pieces in `src/editor/changes.ts` and `src/ui/canvas/Fresh.tsx`, and carry on with typing about a piece in `src/editor/carry-on.ts`
+- [X] T070 [US7] Add `warnings` and the selected piece to `src/bridge/messages.ts` and `src/editor/assistant.ts` (FR-029)
+- [X] T071 [US7] Write the instructions, the cause of a refusal and the changed descriptions in `src/mcp/wording.ts` and `src/core/commands/`, as in `contracts/tools.md`
+- [X] T072 [US7] Point out pieces in `src/editor/changes.ts` and `src/ui/canvas/Fresh.tsx`, and carry on with typing about a piece in `src/editor/carry-on.ts`
 
 **Checkpoint**: All stories work.
 

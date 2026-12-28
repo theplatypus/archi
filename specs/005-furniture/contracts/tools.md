@@ -28,13 +28,14 @@ One warning:
 | `message` | The base cabinet is 90 cm high, the window starts at 70 cm |
 
 Only pairs that didn't cover before the change are given, whatever made them: a piece, an opening or a wall. The change is made
-all the same.
+all the same. A piece or an opening that takes the id of a deleted one is another one, so it is told again.
 
 `undo-change` gives no warnings, because it brings back a plan that was there before.
 
 ## Changed descriptions and instructions
 
-- Every tool that changes walls says that pieces are moved aside, and that it is refused when one has no space.
+- Every tool that can bring a wall to a piece says that pieces are moved aside, and that it is refused when one has no space. Splitting and
+  deleting walls never do.
 - The tools for openings say that a piece may then cover the opening, and that this is a warning.
 - The instructions add: when an answer has warnings, tell the user, and offer to change it. To put furniture along a wall, use the
   place against a wall. Pieces may overlap each other, so check yourself that they don't. Leave space in front of doors.

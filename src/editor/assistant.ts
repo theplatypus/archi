@@ -2,7 +2,7 @@
 // allowed or refused here, whatever its tools say. See data-model.md of the MCP server.
 import type { ByeReason, Permission, Request, Result } from "../bridge/messages";
 import { makeCode } from "../bridge/proof";
-import { type Agent, type CommandResult, type Plan, type Step, type Transaction, call, capabilityOf } from "../core";
+import { type Agent, type CommandResult, type Plan, type Step, type Transaction, call, capabilityOf, newCoverings } from "../core";
 import { changesBetween } from "./changes";
 import type { Line, Link } from "./link";
 import { type Editor, isGesture, projectName } from "./store";
@@ -31,7 +31,7 @@ export class Assistant {
   /** Changes that wait for the end of a gesture, first come first served, and what gives up. */
   readonly #waiting = new Map<Request, ReturnType<typeof setTimeout>>();
   #stopWatching: (() => void) | undefined;
-  /** The walls and openings that each of its steps has removed, and those that it created. */
+  /** The walls, openings and pieces that each of its steps has removed, and those that it created. */
   readonly #touched = new WeakMap<Step, readonly string[]>();
 
   /** `tell` is called after every change of the connection. `hasLeft` when the assistant ended it, and not the user. */
@@ -197,6 +197,8 @@ export class Assistant {
     if (!seen) return { status: "outdated" };
 
     const { plan: before } = session;
+    const isNew = commands.some(({ name }) => capabilityOf(name) === "replace");
+    const goneIn = (removed: readonly string[]) => (isNew ? idsOf(before) : removed);
     const transaction: Transaction = { origin, ...seen, commands };
     const answer =
       action === "try"
@@ -206,8 +208,7 @@ export class Assistant {
             (given) => {
               if (given.status !== "accepted") return [];
               const { created, removed } = together(given.results);
-              const isNew = commands.some(({ name }) => capabilityOf(name) === "replace");
-              const gone = isNew ? idsOf(before) : removed;
+              const gone = goneIn(removed);
               const step = session.history.done.at(-1);
               if (step) this.#touched.set(step, [...gone, ...created]);
               return gone;
@@ -218,7 +219,9 @@ export class Assistant {
       const { command, refusal } = answer;
       return { status: "refused", command, name: commands[command]?.name ?? "", refusal: { ...refusal } };
     }
-    const changes = together(answer.results);
+    const changed = together(answer.results);
+    const warnings = newCoverings(before, answer.plan, goneIn(changed.removed)).map((covering) => ({ ...covering }));
+    const changes = { ...changed, warnings };
     if (action === "change") {
       const step = session.history.done.at(-1);
       if (step && session.plan !== before) this.#editor.announce(`${origin.name}: ${step.label}`, changesBetween(before, session.plan));
@@ -241,7 +244,9 @@ export class Assistant {
   }
 
   #selected(): Selected[] {
-    const { plan, selection, opening: openingId } = this.#editor.getState();
+    const { plan, selection, opening: openingId, piece: pieceId } = this.#editor.getState();
+    const piece = plan.pieces.get(pieceId ?? "");
+    if (piece) return [{ id: piece.id, kind: "piece" }];
     const opening = plan.openings.get(openingId ?? "");
     const walls = selection.flatMap((id) => plan.walls.get(id) ?? []);
     return [...walls, ...(opening ? [opening] : [])].map(({ id, kind }) => ({ id, kind }));

@@ -157,7 +157,7 @@ function On({ name, permission }: Extract<Connection, { state: "on" }>) {
     <>
       <Who icon={PERMISSION_ICONS[permission]}>{name} is connected</Who>
       <Permissions chosen={permission} />
-      <p>Select a wall, a door or a window to talk about “this one”.</p>
+      <p>Select a wall, a door, a window or a piece of furniture to talk about “this one”.</p>
       <button type="button" className="tool plain wide" onClick={() => editor.assistant.disconnect()}>
         Disconnect
       </button>

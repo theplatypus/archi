@@ -93,7 +93,7 @@ Any assistant that can run a local MCP server works. Give it the command `node`,
 2. Click **Copy**, and paste the sentence into your assistant.
 3. Archi asks whether it may connect. Choose **Look and change** or **Look only**, then click **Connect**.
 
-From then on, just ask. Click on a wall, a door or a window to talk about "this one". Each change shows its name and the
+From then on, just ask. Click on a wall, a door, a window or a piece of furniture to talk about "this one". Each change shows its name and the
 assistant's, and undo takes it back. The code works once, so take a new one each time you open Archi.
 
 ### What the assistant can see

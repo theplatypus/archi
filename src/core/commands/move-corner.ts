@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { directionOf, distanceAlong, endsOf, wallOf } from "../plan/model";
 import { add, scale } from "../plan/vector";
-import { defineCommand, id, position, unknownElement } from "./command";
+import { MOVES_ASIDE, defineCommand, id, position, unknownElement } from "./command";
 
 export const moveCorner = defineCommand({
   name: "move-corner",
@@ -9,7 +9,8 @@ export const moveCorner = defineCommand({
   description:
     "Moves a corner to a position in millimetres, x to the right and y downwards. The walls that meet there turn and " +
     "change length, and their other ends stay in place. A corner attached along a wall slides along that wall, to the " +
-    "point nearest to the position.",
+    "point nearest to the position." +
+    MOVES_ASIDE,
   capability: "edit",
   moves: true,
   input: z.strictObject({ corner: id, x: position, y: position }),

@@ -1,8 +1,8 @@
 // What the user is typing or aiming at stays when an assistant changes the plan. See "Typing while a change arrives" in data-model.md.
 import { describe, expect, test } from "vitest";
 import { type Plan, Session, computed } from "../../src/core";
-import { Editor, shownPlan } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withOpening } from "../core/build";
+import { Editor, isGesture, shownPlan } from "../../src/editor/store";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withOpening, withPiece } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 type Command = { name: string; input: object };
@@ -19,8 +19,15 @@ function connected(plan: Plan = rectangle) {
   editor.assistant.approve();
   const version = () => `${editor.session.id}.${editor.session.revision}`;
   const send = (...commands: Command[]) => expect(link.ask({ action: "change", version: version(), label: "By Claude", commands })).toMatchObject({ status: "changed" });
+  /** Gives a way to look at the answer, which may come later. */
+  const ask = (...commands: Command[]) => {
+    const seen = version();
+    const sent = link.sent.length;
+    link.ask({ action: "change", version: seen, commands });
+    return () => link.sent.slice(sent).flatMap((message) => (message.type === "answer" ? [message.result] : []))[0];
+  };
   const takeBack = () => expect(link.ask({ action: "undo", version: version() })).toMatchObject({ status: "undone" });
-  return { editor, send, takeBack, mode: () => editor.getState().mode, plan: () => editor.session.plan };
+  return { editor, send, ask, takeBack, mode: () => editor.getState().mode, plan: () => editor.session.plan };
 }
 
 /** The inside of the right wall, 8 metres long. */
@@ -237,6 +244,124 @@ describe("typing the name of a room", () => {
     send(remove(RIGHT));
     expect(mode().kind).toBe("idle");
     expect(computed(plan()).rooms.map(({ name }) => name)).toEqual([undefined]);
+  });
+});
+
+describe("furniture", () => {
+  /** A wardrobe of 150 by 60 cm in the middle of the room, selected. */
+  function furnished() {
+    const all = connected(withPiece(rectangle, "f1", 5_000, 4_000));
+    all.editor.selectPieceAt({ x: 5_000, y: 4_000 });
+    return { ...all, piece: () => pieceOf(all.plan(), "f1") };
+  }
+  const remove: Command = { name: "delete-pieces", input: { pieces: ["f1"] } };
+  const another: Command = { name: "place-piece", input: { kind: "sofa", place: { x: 5_000, y: 4_000 }, newPiece: "f1" } };
+  const shift: Command = { name: "move-piece", input: { piece: "f1", place: { x: 3_000, y: 3_000 } } };
+  const set = (input: object): Command => ({ name: "set-piece", input: { piece: "f1", ...input } });
+
+  test("typing a size keeps the text, and changes only that on the new plan", () => {
+    const { editor, send, mode, piece } = furnished();
+    editor.openPieceSize("width");
+    editor.typePieceSize("200");
+    send(shift, set({ height: 1_000 }));
+    expect(mode()).toMatchObject({ kind: "piece-size", piece: "f1", part: "width", text: "200" });
+    expect(pieceOf(shownPlan(editor.getState()), "f1")).toMatchObject({ x: 3_000, width: 2_000, height: 1_000 });
+    editor.applySize();
+    expect(piece()).toMatchObject({ x: 3_000, y: 3_000, width: 2_000, height: 1_000 });
+  });
+
+  test("a size or a distance that nobody has typed shows the new one", () => {
+    const { editor, send, mode, plan } = furnished();
+    editor.openPieceSize("width");
+    send(set({ width: 1_200 }));
+    expect(mode()).toMatchObject({ kind: "piece-size", text: "120" });
+    editor.openPieceSize("back");
+    expect(mode()).toMatchObject({ text: "370" });
+    send(shift);
+    expect(mode()).toMatchObject({ part: "back", text: "270" });
+    const after = plan();
+    editor.applySize();
+    expect(plan()).toBe(after);
+  });
+
+  test("typing a setting keeps the text, and says when there is no space any more", () => {
+    const { editor, send, mode, piece } = furnished();
+    editor.toggleSettings();
+    editor.typePieceSetting("height", "90");
+    send(shift);
+    expect(mode()).toMatchObject({ kind: "piece-setting", setting: "height", text: "90" });
+    expect(editor.getState().panel).toBe("settings");
+    editor.applySetting();
+    expect(piece()).toMatchObject({ x: 3_000, height: 900 });
+    editor.typePieceSetting("width", "300");
+    expect(mode()).not.toHaveProperty("reason");
+    send({ name: "move-piece", input: { piece: "f1", place: { x: 800, y: 3_000 } } });
+    expect(mode()).toMatchObject({ text: "300", reason: expect.any(String) as string });
+  });
+
+  test("typing closes when the piece is gone, also when another one has its id", () => {
+    for (const commands of [[remove], [remove, another], [again]]) {
+      for (const type of [(editor: Editor) => (editor.openPieceSize("width"), editor.typePieceSize("200")), (editor: Editor) => (editor.toggleSettings(), editor.typePieceSetting("name", "Coats"))]) {
+        const { editor, send, mode, plan } = furnished();
+        type(editor);
+        send(...commands);
+        expect(mode().kind).toBe("idle");
+        expect(editor.getState().piece).toBeUndefined();
+        expect(editor.getState().panel).not.toBe("settings");
+        expect(shownPlan(editor.getState())).toBe(plan());
+      }
+    }
+  });
+
+  test("a new piece stays in the hand, on the new plan", () => {
+    const { editor, send, mode, plan } = connected();
+    editor.toggleFurnishing("wardrobe");
+    send(move(BOTTOM, 100));
+    expect(mode()).toMatchObject({ kind: "furnishing", pieceKind: "wardrobe" });
+    editor.aimPiece({ x: 5_000, y: 7_500 }, { freely: true });
+    expect(mode()).toHaveProperty("place");
+    // The assistant's piece takes the id that this one would have had.
+    send({ name: "place-piece", input: { kind: "sofa", place: { x: 2_000, y: 2_000 } } });
+    expect(shownPlan(editor.getState()).pieces.size).toBe(2);
+    send(move(BOTTOM, 3_000));
+    expect(mode()).toMatchObject({ kind: "furnishing", pointer: { x: 5_000, y: 7_500 } });
+    editor.aimPiece({ x: 5_000, y: 3_000 }, { freely: true });
+    editor.placePiece();
+    expect([...plan().pieces.values()].map(({ kind }) => kind)).toEqual(["sofa", "wardrobe"]);
+  });
+
+  test.each(["piece", "turn", "left-side"] as const)("a change waits while the %s is held, and comes when it is let go", async (kind) => {
+    for (const commands of [[shift], [set({ width: 1_000 })], [remove], [remove, another]]) {
+      const { editor, ask, mode, plan } = furnished();
+      const before = plan();
+      const from = kind === "piece" ? { x: 5_000, y: 4_000 } : kind === "turn" ? { x: 5_000, y: 5_000 } : { x: 4_250, y: 4_000 };
+      editor.grab({ kind, id: "f1" }, from);
+      editor.dragTo({ x: from.x - 1_000, y: from.y });
+      const held = mode();
+      expect(isGesture(held)).toBe(true);
+      const answer = ask(...commands);
+      expect(answer()).toBeUndefined();
+      expect(mode()).toBe(held);
+      expect(plan()).toBe(before);
+      editor.escape();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(answer()).toMatchObject({ status: "changed" });
+      expect(mode().kind).toBe("idle");
+      expect(editor.getState().piece).toBe(commands[0] === remove ? undefined : "f1");
+    }
+  });
+
+  test("what is dropped isn't lost: a change that waited is then too old", async () => {
+    const { editor, ask, piece } = furnished();
+    editor.grab({ kind: "piece", id: "f1" }, { x: 5_000, y: 4_000 });
+    editor.dragTo({ x: 6_000, y: 4_500 }, { freely: true });
+    const answer = ask(remove);
+    editor.drop();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(answer()).toEqual({ status: "outdated" });
+    expect(piece()).toMatchObject({ x: 6_000, y: 4_500 });
   });
 });
 

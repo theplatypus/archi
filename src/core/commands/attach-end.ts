@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type Corner, cornerOf, directionOf, isFree, otherEnd, wallsAt } from "../plan/model";
 import { add, scale } from "../plan/vector";
-import { defineCommand, id, impossible, unknownElement } from "./command";
+import { MOVES_ASIDE, defineCommand, id, impossible, unknownElement } from "./command";
 
 export const attachEnd = defineCommand({
   name: "attach-end",
@@ -9,7 +9,8 @@ export const attachEnd = defineCommand({
   description:
     "Joins the free end of a wall to an existing corner, or to a place along another wall at a distance in " +
     "millimetres from its start. The other end stays in place. A free end is a corner with a single wall that isn't " +
-    "attached to anything. Joining a corner removes the free one.",
+    "attached to anything. Joining a corner removes the free one." +
+    MOVES_ASIDE,
   capability: "edit",
   moves: true,
   input: z.strictObject({

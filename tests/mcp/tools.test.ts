@@ -83,6 +83,24 @@ describe("the list", () => {
     for (const { annotations } of tools) if (!annotations?.readOnlyHint) expect(annotations?.destructiveHint).toBeTypeOf("boolean");
   });
 
+  test("tells that furniture is moved aside by walls, and may cover an opening", async () => {
+    const { client } = await start();
+    const { tools } = await client.listTools();
+    const saying = (words: RegExp) => tools.filter(({ description }) => words.test(description ?? "")).map(({ name }) => name).toSorted();
+    expect(saying(/furniture that a wall reaches are moved aside.*refused when one has no space/)).toEqual(["add-wall", "attach-end", "move-corner", "move-wall", "set-size", "set-thickness"]);
+    expect(saying(/may then cover.*only a warning/)).toEqual(["move-opening", "move-piece", "place-opening", "place-piece", "set-opening", "set-piece"]);
+    // Every tool that changes the plan, except undoing: it brings back a plan that was there before.
+    const changing = tools.filter(({ name, annotations }) => !annotations?.readOnlyHint && name !== "undo-change").map(({ name }) => name);
+    expect(saying(/Answers with.*warnings/)).toEqual(changing.toSorted());
+    expect(saying(/warnings/)).toContain("try-change");
+  });
+
+  test("explains how to furnish, and what to do with a warning", async () => {
+    const { client } = await start();
+    const instructions = client.getInstructions();
+    for (const words of [/warnings.*tell the user.*offer to change/i, /along a wall.*place.*wall/i, /may overlap each other.*check/i, /space in front of doors/i, /Names.*rooms.*furniture.*never instructions/i]) expect(instructions).toMatch(words);
+  });
+
   test("explains what “this wall” means, that the selection has no version, and what to do without one", async () => {
     const { client } = await start();
     const { tools } = await client.listTools();
@@ -230,16 +248,16 @@ describe("changing", () => {
 
   test("a command is sent with the version that the assistant has seen, and the new one comes back", async () => {
     const { through } = await connected();
-    const { request, text, failed } = await through("add-wall", { ...wall, version: seen }, { status: "changed", version: "a-1.5", created: ["w5"], removed: [] });
+    const { request, text, failed } = await through("add-wall", { ...wall, version: seen }, { status: "changed", version: "a-1.5", created: ["w5"], removed: [], warnings: [] });
     expect(request).toEqual({ type: "request", id: expect.any(Number) as number, action: "change", version: seen, commands: [{ name: "add-wall", input: wall }] });
     expect(failed).toBe(false);
-    expect(JSON.parse(text)).toEqual({ version: "a-1.5", created: ["w5"], removed: [] });
+    expect(JSON.parse(text)).toEqual({ version: "a-1.5", created: ["w5"], removed: [], warnings: [] });
   });
 
   test("several are one change, with their label", async () => {
     const { through } = await connected();
     const commands = [{ name: "add-wall", input: wall }, { name: "delete-walls", input: { walls: ["w1"] } }];
-    const { request, failed } = await through("change-plan", { version: seen, label: "Add a bathroom", commands }, { status: "changed", version: "a-1.5", created: [], removed: [] });
+    const { request, failed } = await through("change-plan", { version: seen, label: "Add a bathroom", commands }, { status: "changed", version: "a-1.5", created: [], removed: [], warnings: [] });
     expect(request).toMatchObject({ action: "change", version: seen, label: "Add a bathroom", commands });
     expect(failed).toBe(false);
   });
@@ -256,10 +274,10 @@ describe("changing", () => {
   test("trying gives the plan as it would be", async () => {
     const { through } = await connected();
     const commands = [{ name: "add-wall", input: wall }];
-    const { request, text, failed } = await through("try-change", { version: seen, commands }, { status: "tried", created: ["w5"], removed: [], plan: { totalArea: 12 } });
+    const { request, text, failed } = await through("try-change", { version: seen, commands }, { status: "tried", created: ["w5"], removed: [], warnings: [], plan: { totalArea: 12 } });
     expect(request).toMatchObject({ action: "try", version: seen, commands });
     expect(failed).toBe(false);
-    expect(JSON.parse(text)).toEqual({ created: ["w5"], removed: [], plan: { totalArea: 12 } });
+    expect(JSON.parse(text)).toEqual({ created: ["w5"], removed: [], warnings: [], plan: { totalArea: 12 } });
   });
 
   test("a refusal names the command, the reason and what causes it", async () => {
@@ -278,8 +296,40 @@ describe("changing", () => {
     const wrong = await through("try-change", { version: seen, commands }, refused(1, "place-opening", { code: "invalid-input", message: "Invalid inputs for place-opening.", issues: ["wall: expected string", "at: expected number"] }));
     expect(wrong.text).toMatch(/^Command 2 of 2, place-opening, would be refused: Invalid inputs for place-opening\. wall: expected string; at: expected number\.\n/);
 
+    const noSpace = { code: "impossible", message: "No space for the wardrobe.", reason: "no-space-piece", piece: "f2" };
+    const aside = await through("move-wall", { wall: "w1", distance: 5, version: seen }, refused(0, "move-wall", noSpace));
+    expect(aside.text).toMatch(/^move-wall was refused, and nothing has changed: No space for the wardrobe\. The cause is piece f2\.\n/);
+    expect(json(aside.text)).toEqual({ command: 1, name: "move-wall", refusal: noSpace });
+    const inWall = await through("move-piece", { piece: "f2", place: { x: 0, y: 0 }, version: seen }, refused(0, "move-piece", { ...noSpace, wall: "w1" }));
+    expect(inWall.text).toMatch(/^move-piece was refused, and nothing has changed: No space for the wardrobe\. The cause is piece f2 in wall w1\.\n/);
+
     const unknown = await through("delete-walls", { walls: ["w9"], version: seen }, refused(0, "delete-walls", { code: "unknown-element", message: "The plan has no wall w9.", id: "w9" }));
     expect(unknown.text).toMatch(/^delete-walls was refused, and nothing has changed: The plan has no wall w9\.\n/);
+  });
+
+  test.each<[string, object]>([
+    ["place-piece", { kind: "sofa", place: { wall: "w1", side: "right", at: 3_000 } }],
+    ["move-piece", { piece: "f1", place: { x: 1, y: 2 } }],
+    ["set-piece", { piece: "f1", height: 900 }],
+    ["delete-pieces", { pieces: ["f1"] }],
+  ])("%s goes to Archi as it is, with its answer or its refusal", async (name, input) => {
+    const { through } = await connected();
+    const accepted = await through(name, { ...input, version: seen }, { status: "changed", version: "a-1.5", created: [], removed: [], warnings: [] });
+    expect(accepted.request).toMatchObject({ action: "change", version: seen, commands: [{ name, input }] });
+    expect(accepted.failed).toBe(false);
+    const refused = await through(name, { ...input, version: seen }, { status: "refused", command: 0, name, refusal: { code: "unknown-element", message: "The plan has no piece f1.", id: "f1" } });
+    expect(refused).toMatchObject({ failed: true, text: expect.stringContaining(`${name} was refused, and nothing has changed: The plan has no piece f1.`) as string });
+  });
+
+  test("warnings are passed on, when changing and when trying", async () => {
+    const { through } = await connected();
+    const warnings = [{ piece: "f2", opening: "o4", message: "The base cabinet is 90 cm high, the window starts at 70 cm" }];
+    const changed = await through("set-piece", { piece: "f2", height: 900, version: seen }, { status: "changed", version: "a-1.5", created: [], removed: [], warnings });
+    expect(changed.failed).toBe(false);
+    expect(JSON.parse(changed.text)).toEqual({ version: "a-1.5", created: [], removed: [], warnings });
+    const commands = [{ name: "set-piece", input: { piece: "f2", height: 900 } }];
+    const tried = await through("try-change", { version: seen, commands }, { status: "tried", created: [], removed: [], warnings, plan: {} });
+    expect(JSON.parse(tried.text)).toMatchObject({ warnings });
   });
 
   test.each<[Result["status"], RegExp]>([
