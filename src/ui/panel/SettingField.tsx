@@ -1,24 +1,47 @@
-// One size in a panel of settings. The plan shows it while it is typed, and leaving the field keeps it.
+// One value in a panel of settings. The plan shows it while it is typed, and leaving the field keeps it.
 import type { KeyboardEvent } from "react";
 import { toCentimetres } from "../../editor/modes";
+import { toDegrees } from "../../editor/pieces";
 import { useEditor } from "../useEditor";
 import { useFollowingText } from "../useFollowingText";
 
+/** What is being typed in a field, and why it isn't possible. */
+type Typing = { readonly text: string; readonly reason?: string } | undefined;
+
 interface SettingFieldProps {
   readonly name: string;
-  /** In millimetres. */
+  /** In millimetres, or in degrees. */
   readonly value: number;
-  /** What is being typed in this field, and why it isn't possible. */
-  readonly typing: { readonly text: string; readonly reason?: string } | undefined;
+  readonly unit?: "cm" | "°";
+  readonly typing: Typing;
   readonly onType: (text: string) => void;
 }
 
-export function SettingField({ name, value, typing, onType }: SettingFieldProps) {
+export function SettingField({ name, value, unit = "cm", typing, onType }: SettingFieldProps) {
+  const label = `${name} in ${unit === "cm" ? "centimetres" : "degrees"}`;
+  return <TextField name={name} label={label} value={unit === "cm" ? toCentimetres(value) : toDegrees(value)} unit={unit} typing={typing} onType={onType} />;
+}
+
+interface TextFieldProps {
+  readonly name: string;
+  /** For screen readers, when it says more than the name. */
+  readonly label?: string;
+  readonly value: string;
+  /** Without it, any text can be typed. */
+  readonly unit?: string;
+  readonly placeholder?: string;
+  readonly maxLength?: number;
+  readonly typing: Typing;
+  readonly onType: (text: string) => void;
+}
+
+export function TextField({ name, label = name, value, unit, placeholder, maxLength, typing, onType }: TextFieldProps) {
   const editor = useEditor();
-  const text = typing?.text ?? toCentimetres(value);
+  const text = typing?.text ?? value;
   const { input, typed } = useFollowingText(text);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter") return;
+    // Enter may also end a letter that takes several keys, as in Japanese.
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
     editor.applySetting();
     event.currentTarget.select();
   };
@@ -30,10 +53,12 @@ export function SettingField({ name, value, typing, onType }: SettingFieldProps)
           <input
             ref={input}
             type="text"
-            inputMode="decimal"
+            inputMode={unit === undefined ? "text" : "decimal"}
             autoComplete="off"
-            aria-label={`${name} in centimetres`}
+            aria-label={label}
             aria-invalid={typing?.reason !== undefined}
+            placeholder={placeholder}
+            maxLength={maxLength}
             value={text}
             onFocus={(event) => event.target.select()}
             onChange={(event) => {
@@ -43,7 +68,7 @@ export function SettingField({ name, value, typing, onType }: SettingFieldProps)
             onKeyDown={onKeyDown}
             onBlur={() => editor.finishTyping()}
           />
-          cm
+          {unit}
         </span>
       </label>
       {typing?.reason && (

@@ -443,3 +443,226 @@ for (const size of [{ width: 1280, height: 800 }, { width: 760, height: 600 }]) 
     room.expectNoSurprise();
   });
 }
+
+// Story 6: real sizes.
+
+const fieldOf = (page: Page) => (name: string, unit = "centimetres") => page.getByRole("textbox", { name: name === "Name" ? name : `${name} in ${unit}`, exact: true });
+
+test("sizes 1. every setting of a piece is kept as one step", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Bedroom", "Wardrobe", 5_000, 4_000);
+  await room.toolbar("wardrobe").getByRole("button", { name: "Settings" }).click();
+  const field = fieldOf(page);
+  const start = await room.chosenPlace();
+  expect(start).toEqual({ x: 5_000, y: 4_000, angle: 0, width: 1_500, depth: 600 });
+  // Enter keeps the first, and going to the next field keeps the others.
+  await field("Width").fill("123,4");
+  expect(await room.chosenPlace()).toMatchObject({ width: 1_234, x: 5_000 });
+  await expect(room.toolbar("wardrobe")).toBeVisible();
+  await field("Width").press("Enter");
+  await field("Depth").fill("55");
+  await field("Height").fill("215");
+  await field("Above the floor").fill("10");
+  await field("Angle", "degrees").fill("12.5");
+  await field("Name").fill("Grandma's wardrobe");
+  // The name is too long for the piece, which screen readers still call by it.
+  await expect(page.getByRole("img", { name: "Grandma's wardrobe", exact: true })).toHaveCount(1);
+  await field("Name").press("Enter");
+  expect(await room.chosenPlace()).toEqual({ x: 5_000, y: 4_000, angle: 12.5, width: 1_234, depth: 550 });
+  await expect(page.getByRole("complementary", { name: "Grandma's wardrobe" })).toBeVisible();
+  await expect(room.toolbar("Grandma's wardrobe")).toBeVisible();
+  for (const [name, value, unit] of [["Width", "123.4"], ["Depth", "55"], ["Height", "215"], ["Above the floor", "10"], ["Angle", "12.5", "degrees"]] as const) {
+    await expect(field(name, unit)).toHaveValue(value);
+  }
+  await expect(room.chosen).toHaveClass(/hung/);
+  for (let i = 0; i < 6; i++) await room.undo.click();
+  expect(await room.chosenPlace()).toEqual(start);
+  await expect(field("Name")).toHaveValue("");
+  await expect(field("Height")).toHaveValue("200");
+  await expect(room.chosen).not.toHaveClass(/hung/);
+  // Only its placement is left.
+  await room.undo.click();
+  await expect(room.pieces).toHaveCount(0);
+  await expect(room.undo).toBeDisabled();
+  room.expectNoSurprise();
+});
+
+test("sizes 2. the handle of a side moves that side only, down to 10 cm and up to a wall", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Bedroom", "Wardrobe", 5_000, 4_000);
+  const handle = (side: string) => page.locator(`[data-grip="${side}-side"]`);
+  await expect(page.locator('[data-grip$="-side"]')).toHaveCount(4);
+  const hold = async (side: string) => {
+    const { x, y } = await centreOf(handle(side));
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+  };
+  await hold("right");
+  await room.move(6_250, 4_500);
+  expect(await room.chosenPlace()).toMatchObject({ y: 4_000, depth: 600 });
+  const { x, width } = await room.chosenPlace();
+  expect(x - width / 2).toBe(4_250);
+  expect(Math.abs(width - 2_000)).toBeLessThanOrEqual(20);
+  await room.move(11_000, 4_000);
+  await expect(room.reason).toHaveText("A wall is in the way");
+  expect(await room.chosenPlace()).toMatchObject({ x: 7_125, width: 5_750 });
+  await room.move(1_000, 4_000);
+  await expect(room.reason).toHaveCount(0);
+  expect(await room.chosenPlace()).toMatchObject({ x: 4_300, width: 100 });
+  await room.move(5_250, 4_000);
+  await room.drop();
+  await expect(room.toolbar("wardrobe")).toBeVisible();
+  await room.undo.click();
+  expect(await room.chosenPlace()).toMatchObject({ x: 5_000, width: 1_500 });
+
+  await hold("back");
+  await room.move(1_500, -500);
+  expect(await room.chosenPlace()).toEqual({ x: 5_000, y: 2_150, angle: 0, width: 1_500, depth: 4_300 });
+  await room.drop();
+  await room.undo.click();
+  expect(await room.chosenPlace()).toMatchObject({ y: 4_000, depth: 600 });
+  room.expectNoSurprise();
+});
+
+test("sizes 3. a distance to a wall that is clicked and typed moves the piece to it, in its size", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Bedroom", "Wardrobe", 5_000, 4_000);
+  const size = (part: string) => page.locator(`[data-piece-size="${part}"] rect`);
+  await size("left").click();
+  const field = page.getByRole("textbox", { name: "Distance to the wall in centimetres" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("425");
+  await page.keyboard.type("50");
+  // While it is typed.
+  expect(await room.chosenPlace()).toEqual({ x: 1_250, y: 4_000, angle: 0, width: 1_500, depth: 600 });
+  await expect(page.locator('[data-grip$="-side"]')).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveCount(0);
+  expect(await room.chosenPlace()).toMatchObject({ x: 1_250, width: 1_500 });
+  expect((await room.marks()).away[0]).toBe(50);
+
+  await size("left").click();
+  await page.keyboard.type("900");
+  await expect(page.getByRole("alert")).toHaveText("No space: a wall is in the way.");
+  await expect(room.button("Apply")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  expect(await room.chosenPlace()).toMatchObject({ x: 1_250 });
+
+  for (const [part, name, typed, change] of [["width", "Width", "80", { width: 800, x: 1_250 }], ["depth", "Depth", "75,5", { depth: 755, y: 4_000 }]] as const) {
+    await size(part).click();
+    await expect(page.getByRole("textbox", { name: `${name} in centimetres` })).toBeFocused();
+    await page.keyboard.type(typed);
+    await room.button("Apply").click();
+    expect(await room.chosenPlace()).toMatchObject(change);
+  }
+  for (let i = 0; i < 3; i++) await room.undo.click();
+  expect(await room.chosenPlace()).toEqual({ x: 5_000, y: 4_000, angle: 0, width: 1_500, depth: 600 });
+
+  // Clicking elsewhere closes the field, and applies nothing.
+  await size("width").click();
+  await page.keyboard.type("80");
+  await room.click(8_000, 6_500);
+  await expect(page.locator(".size-field")).toHaveCount(0);
+  await expect(room.pieces.locator(".body")).toHaveAttribute("width", "1500");
+  room.expectNoSurprise();
+});
+
+test("sizes 4. another usual size of a base cabinet is one click and one step", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Kitchen", "Base cabinet", 5_000, 310);
+  await room.toolbar("base cabinet").getByRole("button", { name: "Settings" }).click();
+  const usual = page.getByRole("group", { name: "Usual sizes of Base cabinet" });
+  await expect(usual.getByRole("button", { pressed: true })).toHaveText("60");
+  await usual.getByRole("button", { name: "Base cabinet 80 by 60 cm" }).click();
+  expect(await room.chosenPlace()).toMatchObject({ x: 5_000, y: 300, width: 800, depth: 600 });
+  await expect(usual.getByRole("button", { pressed: true })).toHaveText("80");
+  await room.undo.click();
+  expect(await room.chosenPlace()).toMatchObject({ width: 600 });
+
+  // In the corner, there is no space for more.
+  await usual.getByRole("button", { name: "Base cabinet 30 by 60 cm" }).click();
+  await fieldOf(page)("Width").fill("5");
+  await expect(page.getByRole("alert")).toHaveText("From 10 to 1\u202f000 cm.");
+  await page.keyboard.press("Escape");
+  expect(await room.chosenPlace()).toMatchObject({ width: 300 });
+  await expect(page.locator(".panel")).toHaveCount(1);
+  room.expectNoSurprise();
+});
+
+test("a usual size without space changes nothing, and says why beside the piece", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Kitchen", "Base cabinet", 310, 310);
+  const { x } = await room.chosenPlace();
+  expect(x).toBe(300);
+  await room.toolbar("base cabinet").getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Base cabinet 120 by 60 cm" }).click();
+  await expect(room.toolbar("base cabinet").getByRole("status")).toHaveText("No space: a wall is in the way");
+  expect(await room.chosenPlace()).toMatchObject({ width: 600 });
+});
+
+test("sizes 5. Other is a plain box, which gets a name and sizes", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Other", "Other", 5_000, 4_000);
+  await expect(page.locator(".piece-name")).toHaveText("Other");
+  await room.toolbar("other").getByRole("button", { name: "Settings" }).click();
+  const field = fieldOf(page);
+  await field("Name").fill("Piano");
+  await field("Width").fill("150");
+  await field("Depth").fill("65");
+  await field("Height").fill("120");
+  await field("Height").press("Enter");
+  await expect(page.locator(".piece-name")).toHaveText("Piano");
+  expect(await room.chosenPlace()).toMatchObject({ width: 1_500, depth: 650 });
+  await field("Name").fill("");
+  await field("Name").press("Enter");
+  await expect(page.locator(".piece-name")).toHaveText("Other");
+  await expect(page.getByRole("complementary", { name: "Other" })).toBeVisible();
+  room.expectNoSurprise();
+});
+
+test("a small piece can still be held between its handles", async ({ page }) => {
+  const room = await open(page);
+  await room.put("Dining room", "Chair", 5_000, 4_000);
+  await room.grab(5_000, 4_000);
+  await room.move(6_000, 4_000);
+  expect(await room.chosenPlace()).toMatchObject({ width: 450, depth: 500 });
+  expect((await room.chosenPlace()).x).toBeGreaterThan(5_900);
+  await room.drop();
+  // On the smallest one, the handles are smaller too.
+  await room.toolbar("chair").getByRole("button", { name: "Settings" }).click();
+  await fieldOf(page)("Width").fill("10");
+  await expect(page.locator('[data-grip="right-side"] .knob')).toHaveAttribute("r", "3");
+});
+
+for (const size of [{ width: 1280, height: 800 }, { width: 760, height: 600 }]) {
+  test(`in a window of ${size.width} pixels, the settings and the field of a size leave everything in reach`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const room = await open(page);
+    const before = await zones(page);
+    // The one with the longest list of usual sizes.
+    await room.put("Bathroom", "Shower", 6_500, 4_000);
+    await room.toolbar("shower").getByRole("button", { name: "Settings" }).click();
+    const angle = fieldOf(page)("Angle", "degrees");
+    await angle.scrollIntoViewIfNeeded();
+    await expect(angle).toBeInViewport({ ratio: 1 });
+    await angle.fill("400");
+    await expect(page.getByRole("alert")).toHaveText("From 0 to 359.9°.");
+    const fits = await page.locator(".panel").evaluate((panel) => panel.scrollWidth <= panel.clientWidth);
+    expect(fits).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await zones(page)).toEqual(before);
+    await expectNames(page);
+    // In a small window, the panel scrolls.
+    for (const control of await page.locator(".panel button, .panel input").all()) await control.click({ trial: true });
+    await room.button("Close").click();
+    expect(await outOfReach(page)).toEqual([]);
+
+    await page.locator('[data-piece-size="width"] rect').click();
+    await page.keyboard.type("5");
+    await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    await expect(room.button("Cancel")).toBeInViewport({ ratio: 1 });
+    expect(await outOfReach(page)).toEqual([]);
+    room.expectNoSurprise();
+  });
+}

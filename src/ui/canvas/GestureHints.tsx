@@ -4,7 +4,7 @@ import { coveringToTell } from "../../editor/covering";
 import type { Drawing } from "../../editor/drawing";
 import type { Dragging, Splitting } from "../../editor/modes";
 import { type Placing, type Sliding, type Widening, placesOn, sizesSide } from "../../editor/openings";
-import type { Furnishing, MovingPiece } from "../../editor/pieces";
+import type { Furnishing, MovingPiece, Stretching } from "../../editor/pieces";
 import type { Guide } from "../../editor/snapping";
 import { type EditorState, shownPlan } from "../../editor/store";
 import { type View, toScreen } from "../../editor/view";
@@ -69,11 +69,11 @@ export function AngleMark({ plan, corner, angle, view }: AngleMarkProps) {
   );
 }
 
-function helpFor(mode: Dragging | Splitting | Drawing | Placing | Furnishing | MovingPiece): string | undefined {
+function helpFor(mode: Dragging | Splitting | Drawing | Placing | Furnishing | MovingPiece | Stretching): string | undefined {
   if (mode.kind === "splitting") return mode.cut ? "Click to split. Esc to cancel" : "Point at a wall to split it";
   if (mode.kind === "placing") return mode.place ? "Click to place. Esc to cancel" : "Point at a wall";
   if (mode.kind === "furnishing") return mode.place ? "Click to place. Esc to cancel" : undefined;
-  if (mode.kind === "dragging" || mode.kind === "moving-piece") return undefined;
+  if (mode.kind === "dragging" || mode.kind === "moving-piece" || mode.kind === "stretching") return undefined;
   if (!mode.start) return "Click to start";
   if (mode.typed === "") return "Click, or type a length. Esc to stop";
   return mode.next ? `${mode.typed} cm, press Enter` : `${mode.typed} cm. Point where the wall goes`;
@@ -89,14 +89,14 @@ function sizesBeside(plan: Plan, opening: Opening | undefined, view: View) {
   return { towards, end, isUpright: Math.abs(direction.y) > Math.abs(direction.x) };
 }
 
-/** Past a corner of the piece being placed or moved, because its own sizes are beside its sides. */
+/** Past a corner of the piece being placed, moved or stretched, because its own sizes are beside its sides. */
 function cornerOf(state: EditorState, view: View) {
   const { mode } = state;
-  const isMoving = mode.kind === "moving-piece";
-  const held = isMoving ? mode.grip.id : mode.kind === "furnishing" ? mode.place?.piece : undefined;
+  const moved = mode.kind === "moving-piece" ? mode.grip.id : mode.kind === "stretching" ? mode.piece : undefined;
+  const held = moved ?? (mode.kind === "furnishing" ? mode.place?.piece : undefined);
   const piece = shownPlan(state).pieces.get(held ?? "");
   if (!piece) return undefined;
-  const past = isMoving ? PAST_HANDLE : PAST_CORNER;
+  const past = moved !== undefined ? PAST_HANDLE : PAST_CORNER;
   const box = boxOf(piece).map((corner) => toScreen(view, corner));
   const xs = box.map(({ x }) => x);
   return { left: Math.min(...xs) - past, right: Math.max(...xs) + past, bottom: Math.max(...box.map(({ y }) => y)) + past };
@@ -130,7 +130,7 @@ export function PointerHint() {
   if (mode.kind === "sliding" || mode.kind === "widening") {
     return care === undefined ? null : <Words text={care} look="care" place={besideOpening(plan, mode, view, width)} />;
   }
-  if (mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing" && mode.kind !== "furnishing" && mode.kind !== "moving-piece") return null;
+  if (mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing" && mode.kind !== "furnishing" && mode.kind !== "moving-piece" && mode.kind !== "stretching") return null;
   if (!mode.pointer) return null;
   const typed = mode.kind === "drawing" && mode.typed !== "" ? `${mode.typed} cm. ` : "";
   const important = mode.reason ?? care;
@@ -141,15 +141,16 @@ export function PointerHint() {
 
   const { x, y } = toScreen(view, mode.pointer);
   // Further away with a tool, to leave the lengths beside the wall readable.
-  const away = mode.kind === "dragging" || mode.kind === "moving-piece" ? { x: 16, y: 20 } : { x: 44, y: 52 };
+  const isHeld = mode.kind === "dragging" || mode.kind === "moving-piece" || mode.kind === "stretching";
+  const away = isHeld ? { x: 16, y: 20 } : { x: 44, y: 52 };
   const sizes = mode.kind === "placing" ? sizesBeside(plan, plan.openings.get(mode.place?.opening ?? ""), view) : undefined;
   // On the other side of the pointer when there is no room on its right.
   const isOnLeft = x + away.x + size.width > width;
   const past = sizes?.isUpright && sizes.towards.x > 0 !== isOnLeft ? Math.abs(sizes.end.x - x) : 0;
   const sideways = Math.max(away.x, past);
   const isAbove = sizes?.isUpright === false && sizes.towards.y > 0;
-  // When a moved piece stays behind, the reason is by the pointer.
-  const corner = mode.kind === "moving-piece" && look === "reason" ? undefined : cornerOf(state, view);
+  // When a held piece stays behind, the reason is by the pointer.
+  const corner = isHeld && look === "reason" ? undefined : cornerOf(state, view);
   const beside: Place | undefined = corner && {
     ...(corner.right + size.width > width ? { right: width - corner.left } : { left: corner.right }),
     top: Math.min(corner.bottom, height - size.height),

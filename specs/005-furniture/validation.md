@@ -179,3 +179,26 @@ Before T054, on a busy computer, a wall held at its limit took 51 ms. The search
 less work for each wall. It gave the same places as before for 2,500 random pieces.
 
 The project owner chose to build phase 8 before the trial of T055 and before phase 7.
+
+## Phase 8: use real sizes
+
+2026-12-28, before the trial of T055 and before phase 7, as the project owner chose. `npm run check` passes.
+
+| | Result |
+| --- | --- |
+| `npm test` | 1,309 tests pass |
+| Page in Chrome, Edge and WebKit | 353 pass, 10 skipped as before |
+| Assistant and chat, Chrome then Edge | 100 and 100 pass |
+| `tests/e2e/speed.spec.ts` | 18 pass, 95% within 18 to 43 ms |
+
+The five acceptance scenarios are "sizes 1" to "sizes 5" in `tests/e2e/furniture.spec.ts`. Scenario 4 of
+`tests/e2e/covering.spec.ts` now also changes the height by typing.
+
+The code of phases 6 and 8 was broken on purpose in 44 ways. The tests noticed 35, and 6 more once tests were added. Two were lines that
+changed nothing, which are removed. The last one only makes a search faster.
+
+Good to know for the trial:
+
+- The handle on the back of a piece against a window lies over the middle of that window. A click beside it selects the window.
+- When the pointer goes far past a wall, the label with the reason can cover part of the width.
+- In a small window, the settings of a piece scroll.

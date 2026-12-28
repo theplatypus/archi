@@ -51,7 +51,7 @@ In windows of 1,100 pixels or less, the left panel is hidden while placing, as f
 
 Typed sizes and settings follow the existing rules: the plan shows the result while typing, a comma, a point and spaces are understood, and
 lengths are accepted to the millimetre, angles to a tenth of a degree. A typed distance moves the piece straight to that wall or away from
-it.
+it, and is refused when another wall would then be in between.
 
 ## Shown on the plan
 
@@ -65,7 +65,7 @@ selected, the sign of a piece in front of it goes past the sizes of the opening,
 - **Names of rooms**: over the pieces, with a pale edge. A press on a piece under one drags the piece.
 - **Sizes**: the selected or placed piece shows its width, its depth, and the distance straight ahead of each side to a wall. No distance
   is shown when it touches the wall, when there is no wall, or beyond 50 m. Width and depth go on the sides with the most room.
-- **Handles**: one on each side, and a round one past a corner. None while placing or typing a size.
+- **Handles**: one on each side, and a round one past a corner. None while placing, or while a size is typed on the plan.
 - **Marks**: amber stripes, a thick amber line and a sign with "!" on both the piece and the opening, whether they are selected or not, and during
   every gesture. They are in the order above, so nothing hides them.
 - **Guides**: a dashed line along the wall or the side that attracts the piece.
@@ -92,6 +92,7 @@ selected, the sign of a piece in front of it goes past the sizes of the opening,
 | A piece stops a drag of a wall, a typed size, a thickness or a new wall | No space for the sofa |
 | A typed value of a piece doesn't fit | No space: a wall is in the way |
 | A typed value is out of range | From 10 to 1 000 cm, from 1 to 1 000 cm, from 0 to 1 000 cm, or from 0 to 359.9° |
+| What is typed isn't a number | Enter a length in centimetres, or Enter an angle in degrees |
 
 A reason why something isn't possible comes before a covering. When a gesture covers several openings, the label gives the first and the
 settings give all. No message is a dialog, and none has to be closed.

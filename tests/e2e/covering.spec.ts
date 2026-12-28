@@ -124,6 +124,35 @@ test("4. raising the window, or moving either away, removes both marks", async (
   await room.expectMarked();
 });
 
+test("4, by typing. lowering or raising the cabinet in its settings removes and brings back both marks", async ({ page }) => {
+  const room = await open(page, [WINDOW], [{ ...CABINET, y: 300 }]);
+  await room.click(5_000, 300);
+  await room.settings("base cabinet").click();
+  const field = (name: string) => page.getByRole("textbox", { name: `${name} in centimetres` });
+  await field("Height").fill("70");
+  // While it is typed.
+  await room.expectMarked();
+  await expect(room.reasons).toHaveCount(0);
+  await field("Height").press("Enter");
+  await room.expectMarked();
+  await field("Height").fill("71");
+  await room.expectMarked("f1", "o1");
+  await expect(room.reasons).toHaveText("The base cabinet is 71 cm high, the window starts at 70 cm.");
+  await field("Height").press("Escape");
+  await room.expectMarked();
+  // Over the window, which ends at 190 cm.
+  await field("Above the floor").fill("189");
+  await room.expectMarked("f1", "o1");
+  await field("Above the floor").fill("190");
+  await room.expectMarked();
+  await field("Above the floor").press("Enter");
+  await expect(page.locator(".piece")).toHaveClass(/hung/);
+  await room.undo.click();
+  await room.undo.click();
+  await room.expectMarked("f1", "o1");
+  room.expectNoSurprise();
+});
+
 test("5. the settings of both give the reason, and leave with the selection", async ({ page }) => {
   const room = await open(page, [WINDOW], [{ ...CABINET, y: 300, name: "Blue cabinet" }]);
   const reason = "Blue cabinet is 90 cm high, the window starts at 70 cm.";
@@ -132,9 +161,10 @@ test("5. the settings of both give the reason, and leave with the selection", as
   await room.settings("Blue cabinet").click();
   const panel = page.getByRole("complementary", { name: "Blue cabinet" });
   await expect(panel.getByRole("status")).toHaveText(reason);
-  await expect(panel).toContainText("Height90 cm");
+  await expect(panel.getByRole("textbox", { name: "Height in centimetres" })).toHaveValue("90");
   await expect(room.settings("Blue cabinet")).toHaveAttribute("aria-pressed", "true");
-  await room.click(5_000, -150);
+  // Beside the handle on the back of the piece.
+  await room.click(4_500, -150);
   await expect(page.getByRole("complementary", { name: "Window" }).getByRole("status")).toHaveText(reason);
   await room.expectMarked("f1", "o1");
   await room.click(2_000, 6_000);
@@ -253,6 +283,9 @@ for (const size of [{ width: 1280, height: 800 }, { width: 760, height: 600 }]) 
     await expect(room.reasons).toHaveCount(1);
     expect(await zones(page)).toEqual(before);
     await expectNames(page);
+    // In a small window, the panel scrolls.
+    for (const control of await page.locator(".panel button, .panel input").all()) await control.click({ trial: true });
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     expect(await outOfReach(page)).toEqual([]);
     room.expectNoSurprise();
   });

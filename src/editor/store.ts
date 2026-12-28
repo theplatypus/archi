@@ -11,7 +11,7 @@ import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from
 import { type Link, browserLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
-import { type Furnishing, type MovingPiece, type PieceGrip, aimPiece, copyOf, dragPiece, grabPiece, piecesAt, quarterTurn, startFurnishing } from "./pieces";
+import { type Furnishing, type MovingPiece, type PieceGrip, type PiecePart, type PieceSetting, type PieceSizing, type SettingPiece, type Stretching, aimPiece, copyOf, dragPiece, grabPiece, openPieceSize, piecesAt, quarterTurn, resizePiece, startFurnishing, stretch, typePieceSetting, typePieceSize } from "./pieces";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
@@ -34,7 +34,7 @@ const NEWS_FOR = 4_000;
 export type Panel = "build" | "furnish" | "settings" | "assistant";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece | Stretching | PieceSizing | SettingPiece;
 
 /** What can be dragged. */
 export type Held = Grip | OpeningGrip | PieceGrip;
@@ -50,7 +50,11 @@ function afterEdit(mode: Mode): Mode {
 
 /** Whether something is held, or being drawn. Changes by an assistant wait for its end. */
 export const isGesture = (mode: Mode): boolean =>
-  mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "moving-piece" || (mode.kind === "drawing" && mode.start !== undefined);
+  mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "moving-piece" || mode.kind === "stretching" || (mode.kind === "drawing" && mode.start !== undefined);
+
+/** Typing in the settings of what is selected. Leaving the field keeps what is possible. */
+const isSetting = (mode: Mode): mode is Thickening | SettingOpening | SettingPiece =>
+  mode.kind === "thickness" || mode.kind === "opening-setting" || mode.kind === "piece-setting";
 
 /** A dialog about the project. Never opens during a gesture. */
 export type Notice =
@@ -311,10 +315,16 @@ export class Editor {
     if (opening !== undefined) this.#set({ mode: typeSetting(this.session, opening, setting, text) });
   }
 
+  /** Shows the selected piece with a typed setting. */
+  typePieceSetting(setting: PieceSetting, text: string): void {
+    const { piece } = this.#state;
+    if (piece !== undefined) this.#set({ mode: typePieceSetting(this.session, piece, setting, text) });
+  }
+
   /** Applies the typed thickness or setting as one step to undo. Does nothing while it isn't possible. */
   applySetting(): void {
     const { mode } = this.#state;
-    if ((mode.kind !== "thickness" && mode.kind !== "opening-setting") || mode.reason) return;
+    if (!isSetting(mode) || mode.reason) return;
     this.cancel();
     if (mode.transaction) this.session.run(mode.transaction);
   }
@@ -353,6 +363,16 @@ export class Editor {
     const { plan } = this.session;
     const copy = [...plan.pieces.keys()].find((id) => !before.pieces.has(id));
     if (copy !== undefined) this.#set({ selection: [], piece: copy });
+  }
+
+  /** Gives the selected piece one of its usual sizes. */
+  setPieceSize(size: PieceSize): void {
+    this.finishTyping();
+    const { piece } = this.#state;
+    if (piece === undefined) return;
+    const { reason, transaction } = resizePiece(this.session, piece, size);
+    if (reason !== undefined) this.#refuse({ reason });
+    else if (transaction) this.session.run(transaction);
   }
 
   #changePiece(change: (plan: Plan, piece: Piece) => Transaction | undefined): void {
@@ -501,18 +521,17 @@ export class Editor {
   finishTyping(): void {
     this.applyName();
     this.applySetting();
-    const { kind } = this.#state.mode;
-    if (kind === "thickness" || kind === "opening-setting") this.cancel();
+    if (isSetting(this.#state.mode)) this.cancel();
   }
 
-  /** Starts dragging a wall, a corner, an opening or one of its edges, a piece or its round handle, from a point of the plan. */
+  /** Starts dragging a wall, a corner, an opening or one of its edges, a piece or one of its handles, from a point of the plan. */
   grab({ kind, id }: Held, at: Point): void {
     const { plan } = this.#state;
     let mode: Mode | undefined;
     // It may have been deleted since it was pressed.
     if (kind === "wall" || kind === "corner") mode = (kind === "wall" ? plan.walls : plan.corners).has(id) ? grab(plan, { kind, id }, at) : undefined;
-    else if (kind === "piece" || kind === "turn") mode = grabPiece(plan, { kind, id }, at);
-    else mode = grabOpening(plan, { kind, id }, at);
+    else if (kind === "opening" || kind === "start-edge" || kind === "end-edge") mode = grabOpening(plan, { kind, id }, at);
+    else mode = grabPiece(plan, { kind, id }, at);
     if (mode) this.#set({ mode });
   }
 
@@ -522,6 +541,7 @@ export class Editor {
     if (mode.kind === "dragging") this.#set({ mode: drag(this.session, mode, at, this.#reaches(freely)) });
     if (mode.kind === "widening") this.#set({ mode: widen(this.session, mode, at) });
     if (mode.kind === "moving-piece") this.#set({ mode: dragPiece(this.session, mode, at, this.#pieceReach(freely)) });
+    if (mode.kind === "stretching") this.#set({ mode: stretch(this.session, mode, at) ?? IDLE });
     if (mode.kind !== "sliding") return;
     const reach = { within: this.#reach(freely), leaving: LEAVE_REACH / view.scale, joining: CHANGE_REACH / view.scale };
     this.#set({ mode: slide(this.session, mode, at, reach) });
@@ -530,7 +550,7 @@ export class Editor {
   /** Ends the drag. The whole gesture is one step to undo. */
   drop(): void {
     const { mode } = this.#state;
-    if (mode.kind !== "dragging" && mode.kind !== "sliding" && mode.kind !== "widening" && mode.kind !== "moving-piece") return;
+    if (mode.kind !== "dragging" && mode.kind !== "sliding" && mode.kind !== "widening" && mode.kind !== "moving-piece" && mode.kind !== "stretching") return;
     this.cancel();
     if (mode.transaction) this.session.run(mode.transaction);
   }
@@ -581,10 +601,22 @@ export class Editor {
     if (mode.kind === "opening-size") this.#set({ mode: typeOpeningSize(this.session, mode, choices) });
   }
 
+  /** Opens the field of a size of the selected piece, or of its distance to a wall. */
+  openPieceSize(part: PiecePart): void {
+    const { plan, piece } = this.#state;
+    const mode = piece === undefined ? undefined : openPieceSize(plan, piece, part);
+    if (mode) this.#set({ mode });
+  }
+
+  typePieceSize(text: string): void {
+    const { mode } = this.#state;
+    if (mode.kind === "piece-size") this.#set({ mode: typePieceSize(this.session, mode, text) });
+  }
+
   /** Applies the typed size as one step to undo. Does nothing while the length isn't possible. */
   applySize(): void {
     const { mode } = this.#state;
-    if ((mode.kind !== "sizing" && mode.kind !== "opening-size") || mode.reason) return;
+    if ((mode.kind !== "sizing" && mode.kind !== "opening-size" && mode.kind !== "piece-size") || mode.reason) return;
     this.cancel();
     if (mode.transaction) this.session.run(mode.transaction);
   }

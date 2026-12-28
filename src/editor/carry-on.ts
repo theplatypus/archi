@@ -4,7 +4,7 @@ import { type Plan, type Session, computed, contains, distance } from "../core";
 import { aimWall, startDrawing } from "./drawing";
 import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, typeSize, typeThickness } from "./modes";
 import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
-import { aimPiece, startFurnishing } from "./pieces";
+import { type PieceSizing, aimPiece, openPieceSize, startFurnishing, typePieceSetting, typePieceSize } from "./pieces";
 import { wallNear } from "./snapping";
 import type { Mode } from "./store";
 
@@ -36,6 +36,10 @@ export function carryOn(mode: Mode, change: Change): Mode {
       return gone.includes(mode.wall) || !plan.walls.has(mode.wall) ? IDLE : typeThickness(session, mode.wall, mode.text);
     case "opening-setting":
       return gone.includes(mode.opening) || !plan.openings.has(mode.opening) ? IDLE : typeSetting(session, mode.opening, mode.setting, mode.text);
+    case "piece-size":
+      return gone.includes(mode.piece) ? IDLE : (resizePiece(mode, change) ?? IDLE);
+    case "piece-setting":
+      return gone.includes(mode.piece) || !plan.pieces.has(mode.piece) ? IDLE : typePieceSetting(session, mode.piece, mode.setting, mode.text);
     case "naming":
       return rename(mode, change) ?? IDLE;
     case "drawing": {
@@ -55,7 +59,7 @@ export function carryOn(mode: Mode, change: Change): Mode {
   }
 }
 
-// In these three, a text that nobody has changed follows the plan. Applying it would otherwise bring the old value back.
+// In these four, a text that nobody has changed follows the plan. Applying it would otherwise bring the old value back.
 
 function resize(mode: Sizing, { session }: Change): Sizing | undefined {
   const face = faceOf(session.plan, mode.size);
@@ -70,6 +74,12 @@ function resizeOpening(mode: OpeningSizing, { session, before }: Change): Openin
   const opened = openOpeningSize(session.plan, opening, part, at);
   const isSame = text === openOpeningSize(before, opening, part, at)?.text;
   return opened && typeOpeningSize(session, opened, { text: isSame ? opened.text : text, moves });
+}
+
+function resizePiece({ piece, part, text }: PieceSizing, { session, before }: Change): PieceSizing | undefined {
+  const opened = openPieceSize(session.plan, piece, part);
+  const isSame = text === openPieceSize(before, piece, part)?.text;
+  return opened && typePieceSize(session, opened, isSame ? opened.text : text);
 }
 
 function rename(mode: Naming, { session, before }: Change): Naming | undefined {

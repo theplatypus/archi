@@ -11,7 +11,7 @@ export {
   listCommands,
 } from "./commands/registry";
 export { type Reading, readProject, writeProject } from "./format";
-export { formatArea, formatLength, readLength } from "./units";
+export { formatArea, formatLength, readAngle, readLength } from "./units";
 export { type Computed, computed } from "./plan/computed";
 export { type Covering, coveringsIn, newCoverings } from "./plan/coverings";
 export { FURNITURE_BY_ROOM, PIECE_KINDS, type PieceKind, type PieceKindInfo, type PieceSize } from "./plan/kinds";

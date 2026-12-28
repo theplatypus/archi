@@ -13,7 +13,7 @@ import { Handles } from "./Handles";
 import { Locks } from "./Locks";
 import { OpeningHandles, OpeningMarks } from "./OpeningMarks";
 import { Openings } from "./Openings";
-import { PieceMarks, TurnHandle } from "./PieceMarks";
+import { PieceHandles, PieceMarks } from "./PieceMarks";
 import { PieceNames, Pieces } from "./Pieces";
 import { RoomLabel } from "./RoomLabel";
 import { Sizes } from "./Sizes";
@@ -40,7 +40,7 @@ export function Canvas() {
   const isAiming = mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing" || mode.kind === "furnishing";
   const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness";
   const hasOpeningHandles = mode.kind === "idle" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "opening-setting";
-  const hasPieceHandles = mode.kind === "idle" || mode.kind === "moving-piece";
+  const hasPieceHandles = mode.kind === "idle" || mode.kind === "moving-piece" || mode.kind === "stretching" || mode.kind === "piece-setting";
   const { rooms } = computed(plan);
   const { cursor, handlers } = useGestures();
   useView(canvas);
@@ -77,7 +77,7 @@ export function Canvas() {
       />
       <Coverings plan={plan} view={view} selected={piece?.id ?? opening?.id} />
       {opening && <OpeningMarks plan={plan} opening={opening} view={view} canType={mode.kind !== "placing"} />}
-      {piece && <PieceMarks plan={plan} piece={piece} view={view} />}
+      {piece && <PieceMarks plan={plan} piece={piece} view={view} canType={mode.kind !== "furnishing"} />}
       <CoveringSigns plan={plan} view={view} selected={opening?.id} />
       <Locks plan={plan} view={view} lit={lit} />
       {cut && <SplitPreview cut={cut} view={view} />}
@@ -85,7 +85,7 @@ export function Canvas() {
       {mode.kind === "drawing" && <DrawingPreview drawing={mode} view={view} />}
       {hasHandles && <Handles plan={plan} view={view} selection={selection} />}
       {hasOpeningHandles && opening && <OpeningHandles plan={plan} opening={opening} view={view} />}
-      {hasPieceHandles && piece && <TurnHandle piece={piece} view={view} />}
+      {hasPieceHandles && piece && <PieceHandles piece={piece} view={view} />}
     </svg>
   );
 }

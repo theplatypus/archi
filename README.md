@@ -6,7 +6,7 @@ account, no server, no internet connection. Projects are files on your own compu
 An AI assistant that you already use, such as ChatGPT or Claude, can also look at your plan and change it, if you
 [connect it](#use-archi-with-an-assistant). Archi works without one.
 
-3D is planned, and not there yet. Furniture can be placed, moved, turned and copied, and what is too high for a window is marked; changing its sizes comes next.
+3D is planned, and not there yet.
 
 ## What it does
 
@@ -19,6 +19,8 @@ An AI assistant that you already use, such as ChatGPT or Claude, can also look a
 - Places doors, windows and plain openings, slides them along a wall or onto another, and resizes them by dragging or
   typing. Doors are single, double or sliding
 - Keeps openings at their place when walls move, and pushes them aside only when it has to
+- Furnishes rooms with usual pieces in their usual sizes. Move, turn, copy and resize them by dragging or typing
+- Marks furniture that is too high for a window or stands in front of a door
 - Undoes and redoes everything, and saves to an `.archi` file
 
 ## Build and open it

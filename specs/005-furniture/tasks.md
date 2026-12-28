@@ -194,16 +194,16 @@ The project owner chose on 2026-12-28 to build phase 8 before this trial. Phase 
 
 ### Tests
 
-- [ ] T058 [P] [US6] Write tests in `tests/editor/piece-sizes.test.ts`: each side handle, the least size, stopped by a wall, typed width, depth and distances, commas and spaces, out of range, and a wall in the way
-- [ ] T059 [P] [US6] Write tests in `tests/editor/piece-settings.test.ts`: each setting, the middle or the back that stays, usual sizes, the angle, an empty name, and leaving a field
-- [ ] T060 [P] [US6] Add the five acceptance scenarios to `tests/e2e/furniture.spec.ts`, and change heights by typing in `tests/e2e/covering.spec.ts`
+- [X] T058 [P] [US6] Write tests in `tests/editor/piece-sizes.test.ts`: each side handle, the least size, stopped by a wall, typed width, depth and distances, commas and spaces, out of range, and a wall in the way
+- [X] T059 [P] [US6] Write tests in `tests/editor/piece-settings.test.ts`: each setting, the middle or the back that stays, usual sizes, the angle, an empty name, and leaving a field
+- [X] T060 [P] [US6] Add the five acceptance scenarios to `tests/e2e/furniture.spec.ts`, and change heights by typing in `tests/e2e/covering.spec.ts`
 
 ### Implementation
 
-- [ ] T061 [US6] Implement stretching in `src/editor/pieces.ts` and `src/editor/store.ts`, and its handles in `src/ui/canvas/PieceMarks.tsx` and `src/ui/canvas/useGestures.ts` (FR-018)
-- [ ] T062 [US6] Implement typing a size and a setting in `src/editor/pieces.ts` and `src/editor/store.ts` (FR-019 to FR-021)
-- [ ] T063 [P] [US6] Build the size field in `src/ui/selection/PieceSizeField.tsx`, opened by a click on a size in `src/ui/canvas/useGestures.ts` (FR-019)
-- [ ] T064 [P] [US6] Complete `src/ui/panel/PiecePanel.tsx` with the name, usual sizes, sizes, heights and angle, and let `src/ui/panel/SettingField.tsx` show degrees (FR-020)
+- [X] T061 [US6] Implement stretching in `src/editor/pieces.ts` and `src/editor/store.ts`, and its handles in `src/ui/canvas/PieceMarks.tsx` and `src/ui/canvas/useGestures.ts` (FR-018)
+- [X] T062 [US6] Implement typing a size and a setting in `src/editor/pieces.ts` and `src/editor/store.ts` (FR-019 to FR-021)
+- [X] T063 [P] [US6] Build the size field in `src/ui/selection/PieceSizeField.tsx`, opened by a click on a size in `src/ui/canvas/useGestures.ts` (FR-019)
+- [X] T064 [P] [US6] Complete `src/ui/panel/PiecePanel.tsx` with the name, usual sizes, sizes, heights and angle, and let `src/ui/panel/SettingField.tsx` show degrees (FR-020)
 
 **Checkpoint**: Everything in the mockup works.
 

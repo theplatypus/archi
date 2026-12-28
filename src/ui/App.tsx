@@ -16,6 +16,7 @@ import { News } from "./canvas/News";
 import { NameField } from "./canvas/RoomLabel";
 import { OpeningToolbar } from "./selection/OpeningToolbar";
 import { OpeningSizeField } from "./selection/OpeningSizeField";
+import { PieceSizeField } from "./selection/PieceSizeField";
 import { PieceToolbar } from "./selection/PieceToolbar";
 import { SizeField } from "./selection/SizeField";
 import { WallToolbar } from "./selection/WallToolbar";
@@ -66,6 +67,7 @@ export function App({ editor, startChat = () => editor.chat.open() }: { editor: 
         <PieceToolbar />
         <SizeField />
         <OpeningSizeField />
+        <PieceSizeField />
         <NameField />
         <PointerHint />
         <News />

@@ -50,16 +50,16 @@ export function besideOpening(plan: Plan, opening: Opening, view: View, workspac
   return first.pushed > PUSHED && second.pushed < first.pushed ? second.place : first.place;
 }
 
-/** Pixels between a piece and its toolbar, for the sizes of the piece. */
+/** Pixels between a piece and its toolbar or field, for the sizes of the piece. */
 const PAST_PIECE = 44;
 
 /** Under a piece, or above it when there is no room under it. */
-export function besidePiece(piece: Piece, view: View, workspace: Size, leftEdge: number, width: number): Point {
+export function besidePiece(piece: Piece, view: View, workspace: Size, leftEdge: number, width: number, height = HEIGHT): Point {
   const box = boxOf(piece).map((corner) => toScreen(view, corner));
   const [xs, ys] = [box.map(({ x }) => x), box.map(({ y }) => y)];
   const x = (Math.min(...xs) + Math.max(...xs) - width) / 2;
   const under = { x, y: Math.max(...ys) + PAST_PIECE };
-  const above = { x, y: Math.min(...ys) - PAST_PIECE - HEIGHT };
-  const [first, second] = [under, above].map((wanted) => ({ wanted, place: keepInside(wanted, width, workspace, leftEdge) }));
+  const above = { x, y: Math.min(...ys) - PAST_PIECE - height };
+  const [first, second] = [under, above].map((wanted) => ({ wanted, place: keepInside(wanted, width, workspace, leftEdge, height) }));
   return first && second && first.place.y !== first.wanted.y && second.place.y === second.wanted.y ? second.place : (first?.place ?? under);
 }

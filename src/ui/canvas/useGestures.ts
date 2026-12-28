@@ -3,11 +3,12 @@ import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type Point, distance } from "../../core";
 import type { SizeName } from "../../editor/modes";
 import type { OpeningPart } from "../../editor/openings";
-import { piecesAt } from "../../editor/pieces";
+import { type PiecePart, piecesAt } from "../../editor/pieces";
 import type { Held } from "../../editor/store";
 import { pan, toPlan } from "../../editor/view";
 import { useEditor } from "../useEditor";
 import { openingSizeAt } from "./OpeningMarks";
+import { pieceSizeAt } from "./PieceMarks";
 import { nameAt } from "./RoomLabel";
 import { sizeAt } from "./Sizes";
 
@@ -24,6 +25,8 @@ interface Press {
   readonly size: SizeName | undefined;
   /** The same for a size of the selected opening. */
   readonly openingSize: OpeningPart | undefined;
+  /** The same for a size of the selected piece. */
+  readonly pieceSize: PiecePart | undefined;
   /** Room name under the pointer, by its place in the plan. A click opens it. */
   readonly name: Point | undefined;
   /** Whether the press is on the piece that was selected already. A click then selects the one below. */
@@ -35,7 +38,7 @@ interface Press {
 /** Attributes for an element that can be dragged. */
 export const gripAttributes = ({ kind, id }: Held) => ({ "data-grip": kind, "data-id": id });
 
-const KINDS: readonly string[] = ["wall", "corner", "opening", "start-edge", "end-edge", "piece", "turn"] satisfies Held["kind"][];
+const KINDS: readonly string[] = ["wall", "corner", "opening", "start-edge", "end-edge", "piece", "turn", "left-side", "right-side", "back-side", "front-side"] satisfies Held["kind"][];
 const isKind = (kind: string | undefined): kind is Held["kind"] => kind !== undefined && KINDS.includes(kind);
 
 function gripAt(target: EventTarget): { grip: Held; cursor: string } | undefined {
@@ -98,7 +101,7 @@ export function useGestures() {
         }
         event.currentTarget.setPointerCapture(event.pointerId);
         // Clicking elsewhere closes an open field without applying it.
-        if (mode.kind === "sizing" || mode.kind === "opening-size") editor.cancel();
+        if (mode.kind === "sizing" || mode.kind === "opening-size" || mode.kind === "piece-size") editor.cancel();
         editor.finishTyping();
         const held = event.button === 0 ? gripAt(event.target) : undefined;
         if (held?.grip.kind === "wall") editor.select([held.grip.id]);
@@ -115,6 +118,7 @@ export function useGestures() {
           grip: pieces.length > 0 && piece !== undefined ? { kind: "piece", id: piece } : held?.grip,
           size: event.button === 0 ? sizeAt(event.target) : undefined,
           openingSize: event.button === 0 ? openingSizeAt(event.target) : undefined,
+          pieceSize: event.button === 0 ? pieceSizeAt(event.target) : undefined,
           name: event.button === 0 && pieces.length === 0 ? nameAt(event.target) : undefined,
           isAgain: pieces.some(({ id }) => id === selected),
           cursor: held?.cursor ?? "grabbing",
@@ -145,6 +149,7 @@ export function useGestures() {
         if (current.moving) editor.drop();
         else if (current.size) editor.openSize(current.size, toPlan(editor.getState().view, current.start));
         else if (current.openingSize) editor.openOpeningSize(current.openingSize, toPlan(editor.getState().view, current.start));
+        else if (current.pieceSize) editor.openPieceSize(current.pieceSize);
         else if (current.name) editor.openName(current.name);
         else if (current.isAgain) editor.selectPieceBelow(toPlan(editor.getState().view, current.start));
         else if (!current.grip && event.button === 0) editor.select([]);

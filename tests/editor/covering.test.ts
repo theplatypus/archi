@@ -45,6 +45,13 @@ describe("a piece in front of a window", () => {
     expect(told(editor)).toBe(WHY);
   });
 
+  test("that is stretched still covers it, and the label still says so", () => {
+    const editor = open(cabinet(windowed(), 5_000, 300));
+    editor.grab({ kind: "front-side", id: "f1" }, { x: 5_000, y: 600 });
+    editor.dragTo({ x: 5_000, y: 700 });
+    expect([marked(editor), told(editor)]).toEqual([["f1 o1"], WHY]);
+  });
+
   test("being placed", () => {
     const editor = open(windowed());
     editor.toggleFurnishing("base-cabinet");

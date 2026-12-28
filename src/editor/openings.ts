@@ -202,14 +202,15 @@ export function typeOpeningSize(session: Session, mode: OpeningSizing, choices: 
 }
 
 /** What a typed value gives, or why it isn't possible. Without a transaction, there is nothing to change. */
-type Typed = Partial<Refused> & { readonly preview: Plan; readonly transaction?: Transaction };
+export type Typed = Partial<Refused> & { readonly preview: Plan; readonly transaction?: Transaction };
 
 function tryTyped(session: Session, command: Call): Typed {
   const tried = tryOut(session, command);
   return tried.ok ? { preview: tried.preview, transaction: tried.transaction } : { preview: session.plan, ...tried.refused };
 }
 
-const outside = ({ min, max }: { min: number; max: number }, length: number): string | undefined =>
+/** Why a length isn't between its limits. */
+export const outside = ({ min, max }: { min: number; max: number }, length: number): string | undefined =>
   length < min || length > max ? `From ${formatLength(min)} to ${formatLength(max)} cm` : undefined;
 
 function trySize(session: Session, id: string, part: OpeningPart, text: string, moves: OpeningChoices["moves"]): Typed {
