@@ -12,7 +12,10 @@ let place: Place;
 const started = () => join(folder, "started");
 const app = () => join(place.applications, "Archi Chat.app");
 const info = (key: string) => execFileSync("/usr/bin/plutil", ["-extract", key, "raw", join(app(), "Contents/Info.plist")], { encoding: "utf8" }).trim();
-const isOpen = () => execFileSync("/bin/ps", ["-axo", "command"], { encoding: "utf8" }).includes(join(app(), "Contents/MacOS"));
+/** macOS goes on counting it as open for a moment after its process is gone, and refuses links meanwhile. */
+const isOpen = () =>
+  execFileSync("/bin/ps", ["-axo", "command"], { encoding: "utf8" }).includes(join(app(), "Contents/MacOS")) ||
+  execFileSync("/usr/bin/lsappinfo", ["find", `bundleid=${place.id}`], { encoding: "utf8" }).trim() !== "";
 /** Until the application has quit again: macOS loses a link that comes in the middle of that. */
 const open = async (link: string) => {
   execFileSync("/usr/bin/open", ["-g", "-a", app(), link]);

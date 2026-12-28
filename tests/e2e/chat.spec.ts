@@ -100,13 +100,9 @@ test("without the helper, the chat says what is missing after a while, and can t
 test("another program on a port of the helper doesn't keep it from starting", async ({ page, helper }) => {
   const close = await pretendChat((stranger) => stranger.beStranger());
   try {
-    const { start, chat } = await openChat(page);
-    const opened = page.waitForRequest("archi-chat:start").then(
-      () => true,
-      () => false,
-    );
+    const { start, chat, links } = await openChat(page);
     await start();
-    expect(await Promise.race([opened, page.waitForTimeout(3_000).then(() => "nothing")])).toBe(true);
+    await expect.poll(() => links, { timeout: 3_000 }).toEqual(["archi-chat:start"]);
     helper();
     await expect(chat).toContainText("What may it do?");
   } finally {
