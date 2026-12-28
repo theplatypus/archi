@@ -40,7 +40,15 @@ Not tried: an account without a paid plan, and reaching the plan's limit.
 
 **Not said by the pages that were read**: whether a new free app may use A, whether an app under B has to be open source, and whether some
 countries or plans are left out. B is described as a preview. Archi will be open source, which fits B. A paid online version may follow: it would use an AI
-service that Archi pays for, never this sign-in. Whether it changes the answer for the downloaded Archi has to be asked.
+service that Archi pays for, never this sign-in. The first online version has neither the chat nor Codex, so nothing has to be asked for it.
+
+**Read again on 2026-12-28**: the [terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) in force since 2026-11-04, and the pages for open-source apps. For the downloaded Archi:
+
+- Fits already: no payment for using the plan, the user's own computer only, a pass that stays there in a private file, the app's own name, no password asked, a way to sign out.
+- To do before a release: a short notice on what is sent to whom, shown before anything is processed (the approval and the README say most of it), and a line that Archi isn't made or endorsed by OpenAI.
+- To check before a release: OpenAI's rules for its buttons ask for "Continue with ChatGPT", and Archi's button says "Sign in".
+- Not to use: OpenAI's own kit for this sign-in. Its licence is for noncommercial use, which doesn't fit AGPL. Archi has its own code for it.
+- Not said: how long the preview lasts, and whether the registration without a form stays as it is. One page speaks of "a select group of commercial partners", which seems to be about the other way in.
 
 This is a reading of public pages, not legal advice.
 
