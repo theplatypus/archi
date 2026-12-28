@@ -220,3 +220,9 @@ Archi is specified before it is built, with [Spec Kit](https://github.com/github
   [project file](specs/002-doors-and-windows/contracts/project-file.md)
 - [Tools for assistants](specs/003-mcp-server/spec.md): the third one, with [every tool](specs/003-mcp-server/contracts/tools.md)
 - [A chat in Archi](specs/004-assistant-chat/spec.md): the fourth one, with [what limits the agent](specs/004-assistant-chat/contracts/agent.md)
+
+## Licence
+
+Archi is free software under the [GNU Affero General Public License, version 3](LICENSE). You may use it, change it, share it, sell it
+and host it. If you pass it on, or let people use your changed version over a network, you have to offer them its source under the same
+licence. It comes without any warranty. The packages that Archi uses keep their own licences.
