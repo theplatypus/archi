@@ -169,7 +169,7 @@ any trace.
 - [x] T059 (project owner) Agree to and run `npm run probe` and the checks of SC-002 and SC-003, which use the owner's plan. The probe and both checks passed on 2026-12-28, see validation.md
 - [ ] T060 (project owner) Ask five people about the two choices (SC-004)
 - [ ] T061 Go through `specs/004-assistant-chat/quickstart.md`, and record it in `specs/004-assistant-chat/validation.md`. Done as far as the tests go. The steps with the real Codex wait for the project owner
-- [ ] T062 (project owner) Agree to delete `prototype/acp-chat`
+- [x] T062 (project owner) Agree to delete `prototype/acp-chat`. Deleted on 2026-12-28, with the `startChat` of `App` that only it used
 
 ---
 

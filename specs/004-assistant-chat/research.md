@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-27 | **Spec**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md)
 
-"Tried" means done on the project owner's computer, a Mac, with throwaway code or with the [prototype](../../prototype/acp-chat/README.md).
+"Tried" means done on the project owner's computer, a Mac, with throwaway code or with the prototype (deleted since, in the history of the project until commit `f1dd4c9`).
 "Documented" means read that day on the page that is linked. The choices of the [assistant feature](../003-mcp-server/research.md)
 still apply.
 

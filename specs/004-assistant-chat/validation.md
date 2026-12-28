@@ -149,7 +149,7 @@ The steps by hand of the [quickstart](quickstart.md). "Tests" means the built pa
 | 17 | Tests for the page offline, and without the helper. Open with Archi Chat removed |
 | 18 | Tests. Open with a real app since the chat was added |
 
-Still open for the owner: T005, T051, T056, T057, T060, T062 and the open steps above (T061).
+Still open for the owner: T005, T051, T056, T057, T060 and the open steps above (T061).
 
 Speed beside the chat (SC-009), with an outer wall that five partitions follow:
 
