@@ -30,21 +30,23 @@ export function TopBar() {
       <span className="separator" />
       <Toolbar.Button
         className="tool"
+        aria-label="Snap"
         aria-pressed={snap}
         title="Snap to alignments. Hold Alt to turn it off for one gesture."
         onClick={() => editor.toggleSnap()}
       >
         <Icon name="snap" />
-        Snap
+        <span className="label">Snap</span>
       </Toolbar.Button>
       <Toolbar.Button
         className="tool"
+        aria-label="Sizes"
         aria-pressed={allSizes}
         title="Show every size, or only those of the selected wall"
         onClick={() => editor.toggleSizes()}
       >
         <Icon name="sizes" />
-        Sizes
+        <span className="label">Sizes</span>
       </Toolbar.Button>
       <span className="separator" />
       <span className="total" title="Total area">

@@ -55,6 +55,7 @@ input:focus-visible {
   inset: 0;
   overflow: hidden;
   isolation: isolate;
+  container: workspace / inline-size;
 }
 
 .card {
@@ -258,6 +259,32 @@ input:focus-visible {
 .top-bar .assistant[data-state="on"] {
   color: var(--guide);
   font-weight: 600;
+}
+
+/* A narrower workspace keeps every control: first the words beside the icons go, then those of the assistant. */
+@container workspace (max-width: 640px) {
+  .top-bar .label {
+    display: none;
+  }
+
+  .project-name .name {
+    max-width: 110px;
+  }
+}
+
+@container workspace (max-width: 540px) {
+  .top-bar .separator {
+    margin: 0 2px;
+  }
+
+  .top-bar .assistant {
+    justify-content: center;
+    width: 36px;
+  }
+
+  .top-bar .assistant span {
+    display: none;
+  }
 }
 
 /* Left rail and panel */
@@ -493,6 +520,12 @@ input:focus-visible {
   width: 150px;
   margin: 0 4px;
   accent-color: var(--ink);
+}
+
+@container workspace (max-width: 540px) {
+  .view-bar input {
+    width: 100px;
+  }
 }
 
 .scale {
@@ -861,7 +894,7 @@ input:focus-visible {
   position: absolute;
   top: 70px;
   left: 50%;
-  max-width: min(520px, 60vw);
+  max-width: min(520px, 60%);
   padding: 7px 14px;
   border-radius: 8px;
   background: var(--guide);

@@ -3,8 +3,9 @@ import { type Page, expect } from "@playwright/test";
 import { type Helper, type Program, buildHelper, startHelper } from "../chat/helper-program";
 import { openArchi, test as base } from "./assistant";
 
-export async function openChat(page: Page) {
-  const archi = await openArchi(page);
+/** `address` is that of another copy of the page. */
+export async function openChat(page: Page, address?: string) {
+  const archi = await openArchi(page, address);
   const chat = page.getByRole("complementary", { name: "Chat" });
   const field = chat.getByRole("textbox", { name: "Message" });
   const press = (name: string) => chat.getByRole("button", { name, exact: true }).click();

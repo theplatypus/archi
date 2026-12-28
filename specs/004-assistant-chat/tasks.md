@@ -126,11 +126,11 @@ any trace.
 
 **Independent Test**: Resize the chat to both limits, and drag a wall at each.
 
-- [ ] T042 [P] [US4] Write `tests/e2e/chat-room.spec.ts` for the scenarios of story 4 at 760, 900, 1,024 and 1,440 pixels, with the mouse and the keyboard
-- [ ] T043 [P] [US4] Measure drags with the chat open in `tests/e2e/speed.spec.ts` (SC-009)
-- [ ] T044 [US4] Change the width in `src/ui/chat/Edge.tsx`, with the limits of `contracts/editor.md`
-- [ ] T045 [US4] Make the bars compact in a narrow workspace in `src/ui/theme.css`
-- [ ] T046 [US4] Handle focus, keys and what a screen reader reads in `src/ui/chat/`, as in `contracts/editor.md`
+- [X] T042 [P] [US4] Write `tests/e2e/chat-room.spec.ts` for the scenarios of story 4 at 760, 900, 1,024 and 1,440 pixels, with the mouse and the keyboard
+- [X] T043 [P] [US4] Measure drags with the chat open in `tests/e2e/speed.spec.ts` (SC-009)
+- [X] T044 [US4] Change the width in `src/ui/chat/Edge.tsx`, with the limits of `contracts/editor.md`
+- [X] T045 [US4] Make the bars compact in a narrow workspace in `src/ui/theme.css`
+- [X] T046 [US4] Handle focus, keys and what a screen reader reads in `src/ui/chat/`, as in `contracts/editor.md`
 
 ---
 

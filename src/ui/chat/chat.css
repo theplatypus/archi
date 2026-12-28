@@ -1,6 +1,6 @@
-/* Beside the workspace, which gets narrower and keeps at least 480 pixels. Sizes of the approved mockup. */
+/* Beside the workspace, which gets narrower. Edge.tsx sets the width. */
 :root {
-  --chat: clamp(280px, 360px, max(280px, 100vw - 480px));
+  --chat: 360px;
 }
 
 .workspace:has(~ .chat) {
@@ -17,6 +17,46 @@
   padding: 12px 14px 14px;
   border-left: 1px solid var(--field);
   background: var(--sheet);
+}
+
+.chat:focus {
+  outline: none;
+}
+
+.chat .edge {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.chat .edge::before,
+.chat .edge::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  width: 3px;
+  border-radius: 2px;
+}
+
+.chat .edge::before {
+  top: calc(50% - 18px);
+  height: 36px;
+  background: var(--field);
+}
+
+.chat .edge:is(:hover, :active, :focus-visible)::after {
+  top: 0;
+  bottom: 0;
+  background: var(--guide);
+}
+
+.chat .edge:focus-visible {
+  outline: none;
 }
 
 .chat header {
