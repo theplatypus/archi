@@ -165,11 +165,11 @@ the start.
 
 - [X] T053 [US4] Keep pieces, their marks and the reason up to date while walls are dragged, drawn, typed or thickened in `src/editor/store.ts`, `src/ui/canvas/Canvas.tsx` and `src/ui/canvas/GestureHints.tsx` (FR-023, FR-024)
 - [X] T054 [US4] Bring T052 under 50 ms where it isn't, starting with the work for walls and the drawing of pieces in `src/core/plan/` and `src/ui/canvas/Pieces.tsx`, without fewer tries. Record the times in `specs/005-furniture/validation.md`
-- [ ] T055 [US4] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, rules 37 to 45 of `design/README.md` except typing and the handles on the sides, and a piece that goes to the next room when its room gets too small. Then drag walls in an empty plan. Write what feels different in `specs/005-furniture/feel-review.md` and fix it before Phase 7
+- [X] T055 [US4] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, rules 37 to 45 of `design/README.md` except typing and the handles on the sides, and a piece that goes to the next room when its room gets too small. Then drag walls in an empty plan. Write what feels different in `specs/005-furniture/feel-review.md` and fix it before Phase 7
 
 **Checkpoint**: 🛑 The feel is approved. Nothing is built on top before that.
 
-The project owner chose on 2026-12-28 to build phase 8 before this trial. Phase 7 still waits for it.
+The project owner chose on 2026-12-28 to build phase 8 before this trial, and approved the feel of both the same evening.
 
 ---
 
@@ -179,8 +179,8 @@ The project owner chose on 2026-12-28 to build phase 8 before this trial. Phase 
 
 **Independent Test**: Place one piece of each kind, change every setting, save, reopen offline, and compare.
 
-- [ ] T056 [P] [US5] Add the three acceptance scenarios to `tests/e2e/files.spec.ts`, offline, with one piece of each kind, the same marks after opening, and a file and a plan that stay unchanged after a refusal (SC-008)
-- [ ] T057 [US5] Correct in `src/editor/store.ts` and `src/ui/top-bar/ProjectDialogs.tsx` what T056 finds: messages, selection and panel after opening, unsaved changes
+- [X] T056 [P] [US5] Add the three acceptance scenarios to `tests/e2e/files.spec.ts`, offline, with one piece of each kind, the same marks after opening, and a file and a plan that stay unchanged after a refusal (SC-008)
+- [X] T057 [US5] Correct in `src/editor/store.ts` and `src/ui/top-bar/ProjectDialogs.tsx` what T056 finds: messages, selection and panel after opening, unsaved changes
 
 **Checkpoint**: Safe to use for a real plan.
 

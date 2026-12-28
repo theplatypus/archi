@@ -24,7 +24,7 @@ describe("saving and opening", () => {
     ["a blank plan", startingPlan("blank")],
     ["a partition, a lock, a long number and a strange name", awkward],
     ["a door, a window and a plain opening", withOpening(withOpening(withOpening(awkward, "o1", TOP, 2_000 / 3 + 1_000, "door"), "o2", TOP, 5_000.123_456), "o3", LEFT, 4_000, "plain")],
-    ["pieces at an angle, with a strange name, and in front of a window", withPiece(withPiece(withPiece(withOpening(awkward, "o1", TOP, 2_000), "f1", 2_000, 300, { height: 2_000 }), "f2", 2_000.123_456, 5_000, { angle: 100 / 3, name: 'Léa\'s "bed"\n— 床', kind: "single-bed" }), "f3", 20_000, 0)],
+    ["pieces at an angle, with a strange name, and in front of a window", withPiece(withPiece(withPiece(withOpening(awkward, "o1", TOP, 2_000), "f1", 2_000, 300, { height: 2_000 }), "f2", 2_000.123_456, 5_000, { angle: 100 / 3, width: 1_234.5, depth: 1_987, height: 456, aboveFloor: 12, name: 'Léa\'s "bed"\n— 床', kind: "single-bed" }), "f3", 20_000, 0)],
   ])("%s comes back identical, and matches the documented schema", (_name, plan) => {
     const text = writeProject(plan);
     expect(schema.safeParse(JSON.parse(text)).success).toBe(true);

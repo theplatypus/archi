@@ -4,7 +4,7 @@ import { Session, call, writeProject } from "../../src/core";
 import type { Files, ProjectFile } from "../../src/editor/files";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, hasUnsavedChanges, projectName } from "../../src/editor/store";
-import { LEFT, TOP, partitioned, rectangle, withOpening } from "../core/build";
+import { LEFT, TOP, partitioned, rectangle, withOpening, withPiece } from "../core/build";
 
 function open() {
   const disk = new Map<string, string>([["Other.archi", writeProject(partitioned())]]);
@@ -181,6 +181,83 @@ describe("with openings", () => {
     next.pick = "Other.archi";
     await editor.open();
     expect(editor.getState()).toMatchObject({ plan, opening: "o1", notice: { kind: "failed", reason: "This project is damaged and can't be opened." } });
+  });
+});
+
+describe("with furniture", () => {
+  const place = (editor: Editor) => {
+    editor.session.run({ commands: [call("place-piece", { kind: "wardrobe", place: { x: 5_000, y: 4_000 } })], origin: { kind: "user" } });
+    const piece = editor.getState().plan.pieces.get("f1");
+    if (piece) editor.selectPieceAt(piece);
+    editor.toggleSettings();
+  };
+
+  test.each([
+    ["place", { x: 6_000, y: 4_000 }],
+    ["angle", { x: 5_000, y: 4_000, angle: 10 }],
+  ])("another %s is unsaved until it is saved or undone", async (_name, to) => {
+    const { editor, next, unsaved } = open();
+    place(editor);
+    expect(unsaved()).toBe(true);
+    next.pick = "House.archi";
+    await editor.save();
+    expect(unsaved()).toBe(false);
+    expect(editor.getState()).toMatchObject({ piece: "f1", panel: "settings" });
+    editor.session.run({ commands: [call("move-piece", { piece: "f1", place: to })], origin: { kind: "user" } });
+    expect(unsaved()).toBe(true);
+    editor.undo();
+    expect(unsaved()).toBe(false);
+  });
+
+  test.each([["width", "140"], ["depth", "70"], ["height", "190"], ["aboveFloor", "5"], ["name", "Blue"]] as const)("a %s that is being typed is in the saved file", async (setting, text) => {
+    const { editor, disk, next, unsaved } = open();
+    place(editor);
+    next.pick = "House.archi";
+    await editor.save();
+    const before = disk.get("House.archi");
+    editor.typePieceSetting(setting, text);
+    await editor.save();
+    expect(unsaved()).toBe(false);
+    expect(disk.get("House.archi")).not.toBe(before);
+    expect(disk.get("House.archi")).toBe(writeProject(editor.getState().plan));
+    editor.undo();
+    expect(unsaved()).toBe(true);
+  });
+
+  test.each(["open", "new"] as const)("%s leaves the selected one, its settings and its open field, even when the next project has one with the same name", async (way) => {
+    const { editor, disk, next } = open();
+    const other = withPiece(partitioned(), "f1", 7_000, 4_000);
+    disk.set("Other.archi", writeProject(other));
+    next.pick = "Other.archi";
+    place(editor);
+    editor.openPieceSize("width");
+    editor.typePieceSize("140");
+    await (way === "open" ? editor.open() : editor.newProject());
+    await editor.answer("discard");
+    expect(editor.getState()).toMatchObject({ piece: undefined, selection: [], panel: undefined, mode: { kind: "idle" } });
+    expect(editor.getState().plan).toEqual(way === "open" ? other : rectangle);
+  });
+
+  test("another project ends placing a piece", async () => {
+    const { editor, next } = open();
+    next.pick = "Other.archi";
+    editor.toggleFurnish();
+    editor.toggleFurnishing("sofa");
+    editor.aimPiece({ x: 5_000, y: 4_000 });
+    expect(editor.getState().panel).toBe("furnish");
+    await editor.open();
+    expect(editor.getState()).toMatchObject({ mode: { kind: "idle" }, panel: undefined });
+    expect(editor.getState().plan.pieces.size).toBe(0);
+  });
+
+  test("a project that can't be opened leaves the selected one and its settings as they are", async () => {
+    const { editor, disk, next } = open();
+    place(editor);
+    const { plan } = editor.getState();
+    disk.set("Other.archi", writeProject(withPiece(rectangle, "f1", 5_000, 0)));
+    next.pick = "Other.archi";
+    await editor.open();
+    expect(editor.getState()).toMatchObject({ plan, piece: "f1", panel: "settings", notice: { kind: "failed", reason: "This project is damaged and can't be opened." } });
   });
 });
 
