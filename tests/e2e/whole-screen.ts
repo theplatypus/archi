@@ -1,7 +1,8 @@
 // Checks of the whole screen: its zones, and that every control can be reached and has a name.
 import { type Page, expect } from "@playwright/test";
 
-export const CONTROLS = "button, input, [role=menuitem]";
+/** Not the hidden field behind the paper clip. */
+export const CONTROLS = "button, input:not([hidden]), [role=menuitem]";
 const ZONES = { "top bar": ".top-bar", rail: ".rail", "view bar": ".view-bar", scale: ".scale" };
 
 /** Where the zones are that never move. */

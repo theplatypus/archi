@@ -429,3 +429,72 @@ describe("pictures", () => {
     expect(helper.prompts).toHaveLength(1);
   });
 });
+
+describe("adding files", () => {
+  const file = (name: string, content = "Bathroom 2 x 3") => new File([content], name);
+  const jpeg = () => new File([Uint8Array.from([0xff, 0xd8, 0xff, 0xe0])], "Photo.jpg");
+  const drawn = { type: "image/jpeg", data: "BBBB" } as const;
+
+  /** Draws when the test says so. */
+  function slowly() {
+    let finish = () => {};
+    const isDrawn = new Promise<void>((resolve) => (finish = resolve));
+    return { finish, draw: () => isDrawn.then(() => drawn) };
+  }
+
+  test("they wait above the field, and can be removed", async () => {
+    const { chat, now } = talking();
+    await chat.addFiles([file("a.txt"), file("b.txt")]);
+    await chat.addFiles([file("c.pdf", "%PDF-1.7")]);
+    expect(now().draft).toMatchObject({ files: [{ name: "a.txt" }, { name: "b.txt" }], problem: "A PDF can't be read here. Take a picture of the page, and add that." });
+    chat.removeFile(0);
+    expect(now().draft).toEqual({ text: "", files: [{ kind: "text", name: "b.txt", text: "Bathroom 2 x 3" }] });
+  });
+
+  test("a message without words can be sent, and its files leave the field", async () => {
+    const { chat, now, helper } = talking();
+    await chat.addFiles([file("a.txt")]);
+    chat.send();
+    expect(helper.prompts).toMatchObject([{ text: "", files: [{ name: "a.txt" }] }]);
+    expect(now().draft.files).toEqual([]);
+    expect(now().items).toMatchObject([{ kind: "user", files: [{ name: "a.txt" }] }]);
+  });
+
+  test("a message that is sent before its photo is ready waits for it", async () => {
+    const { chat, now, helper, say } = talking();
+    const { draw, finish } = slowly();
+    const added = chat.addFiles([jpeg()], draw);
+    const second = chat.addFiles([file("a.txt")]);
+    say("Draw this");
+    expect(helper.prompts).toEqual([]);
+    expect(now().draft.text).toBe("Draw this");
+    finish();
+    await Promise.all([added, second]);
+    expect(helper.prompts).toMatchObject([{ text: "Draw this", files: [{ name: "Photo.jpg", ...drawn }, { name: "a.txt" }] }]);
+    expect(now().draft).toEqual({ text: "", files: [] });
+  });
+
+  test("it isn't sent when one of its files is refused, also if a good one follows", async () => {
+    const { chat, now, helper, say } = talking();
+    const added = [chat.addFiles([file("a.exe")]), chat.addFiles([file("b.txt")])];
+    say("Draw this");
+    await Promise.all(added);
+    expect(helper.prompts).toEqual([]);
+    expect(now().draft).toMatchObject({ text: "Draw this", files: [{ name: "b.txt" }], problem: expect.stringContaining("a.exe") as string });
+    chat.send();
+    expect(helper.prompts).toHaveLength(1);
+  });
+
+  test("closing the chat drops what isn't ready, also from the next chat", async () => {
+    const { chat, now, helper } = talking();
+    const { draw, finish } = slowly();
+    const added = chat.addFiles([jpeg()], draw);
+    chat.send();
+    chat.close();
+    chat.open();
+    finish();
+    await added;
+    expect(now()).toMatchObject({ state: "starting", draft: { text: "", files: [] }, items: [] });
+    expect(helper.prompts).toEqual([]);
+  });
+});

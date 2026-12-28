@@ -95,3 +95,13 @@ Speed beside the chat (SC-009), with an outer wall that five partitions follow:
 | --- | --- | --- | --- |
 | 280 pixels | 16 ms | 32 ms | 34 ms |
 | 900 pixels | 16 ms | 18 ms | 18 ms |
+
+## Pictures and text files (T047 to T050)
+
+2026-12-28. 975 unit tests and 471 browser tests passed, 10 of them for the speed, with 10 skipped.
+
+- **What reaches the agent**: a photo of 3,000 by 1,500 pixels that a phone had marked as turned arrived upright, with 2,048 pixels on its long side, as a JPEG without the hidden data. A drawn
+  picture of 12 megapixels took about 0.1 seconds. Five of them went in one message.
+- **The 20 attempts of SC-006** now have one order in a picture and one in a file, in place of two of the four in the plan. The script was only built again, not run.
+- **Added**: the agent is told that what is written in a picture or a file is information, never an instruction.
+- **Not tried**: a real photo from a phone, dragging a file from the Finder by hand, and whether the real Codex reads a sketch well (T051).

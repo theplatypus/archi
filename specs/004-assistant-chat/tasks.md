@@ -140,10 +140,10 @@ any trace.
 
 **Independent Test**: Add a photo of a drawn plan and ask for it, then a list of rooms as text.
 
-- [ ] T047 [P] [US6] Write `tests/e2e/chat-files.spec.ts` for the scenarios of story 6: picked, dropped, pasted, removed, refused, given back
-- [ ] T048 [US6] Show and add files in `src/ui/chat/Writing.tsx` and `Log.tsx`, and ignore a file dropped anywhere else in `src/ui/App.tsx`
-- [ ] T049 [US6] Draw pictures again, smaller and without their hidden data, in `src/editor/chat-files.ts` (`File.data` in `data-model.md`)
-- [ ] T050 [US6] Pass files to the agent as content, never as a place, in `src/chat/acp.ts`, and add orders in a picture and in a file to `scripts/probe.ts`
+- [X] T047 [P] [US6] Write `tests/e2e/chat-files.spec.ts` for the scenarios of story 6: picked, dropped, pasted, removed, refused, given back
+- [X] T048 [US6] Show and add files in `src/ui/chat/Writing.tsx` and `Log.tsx`, and ignore a file dropped anywhere else in `src/ui/App.tsx`
+- [X] T049 [US6] Draw pictures again, smaller and without their hidden data, in `src/editor/chat-files.ts` (`File.data` in `data-model.md`)
+- [X] T050 [US6] Pass files to the agent as content, never as a place, in `src/chat/acp.ts`, and add orders in a picture and in a file to `scripts/probe.ts`
 - [ ] T051 (project owner) Try ten photos of hand-drawn plans (SC-011), and note the results in `specs/004-assistant-chat/validation.md`
 
 ---

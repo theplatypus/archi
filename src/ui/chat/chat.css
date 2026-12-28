@@ -163,6 +163,102 @@
   gap: 6px;
 }
 
+.chat :is(.files, .sent) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chat .files {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat .sent {
+  justify-content: flex-end;
+  margin: 0 0 6px 32px;
+}
+
+.chat .file {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 190px;
+  height: 44px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sheet);
+  font-size: 12px;
+}
+
+.chat .file img {
+  width: 34px;
+  height: 34px;
+  border-radius: 5px;
+  background: var(--paper);
+  object-fit: cover;
+}
+
+.chat .file .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.chat .file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat .file button {
+  flex: none;
+  min-width: 0;
+  width: 24px;
+  height: 24px;
+  margin-right: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+
+.chat .file button:hover {
+  background: var(--paper);
+}
+
+.chat .file button .icon {
+  width: 16px;
+  height: 16px;
+  margin: auto;
+}
+
+.chat .sent > img {
+  width: 120px;
+  height: 90px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.chat .drop {
+  position: absolute;
+  z-index: 2;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  border: 2px dashed var(--guide);
+  border-radius: 12px;
+  background: #fffffff0;
+  color: var(--guide);
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+
 .chat .writing input {
   flex: 1;
   min-width: 0;
@@ -175,9 +271,14 @@
   -webkit-user-select: text;
 }
 
-.chat .writing button {
+.chat .writing > button {
   min-width: 62px;
   height: 38px;
+}
+
+.chat .writing > .add {
+  min-width: 38px;
+  border: 1px solid var(--line);
 }
 
 .chat .error {

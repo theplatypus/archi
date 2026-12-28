@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import type { Item } from "../../editor/chat";
 import { useEditor, useEditorState } from "../useEditor";
 import { Approval, Pairing } from "./Approval";
+import { SentFiles } from "./Files";
 import { Missing } from "./Missing";
 
 /** Pixels from the end within which the user is taken to follow. */
@@ -50,7 +51,12 @@ export function Log() {
 function Shown({ item, isUnfinished }: { item: Item; isUnfinished: boolean }) {
   switch (item.kind) {
     case "user":
-      return <p className="mine">{item.text}</p>;
+      return (
+        <>
+          {item.files.length > 0 && <SentFiles files={item.files} />}
+          {item.text !== "" && <p className="mine">{item.text}</p>}
+        </>
+      );
     case "agent":
       return <p aria-busy={isUnfinished}>{item.text}</p>;
     case "action":

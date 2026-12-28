@@ -16,6 +16,9 @@ export interface Accepted {
 
 const TEXTS = /\.(txt|csv|md|markdown)$/i;
 
+/** Pixels on the long side of a picture. More costs the agent time and shows it nothing new. */
+const LARGEST = 2_048;
+
 /** The first bytes of each kind of picture. The name of a file may lie. */
 const PICTURES: readonly RegExp[] = [/^\x89PNG\r\n/, /^\xff\xd8\xff/, /^GIF8[79]a/, /^RIFF[^]{4}WEBP/];
 
@@ -58,6 +61,32 @@ async function read(file: File, draw: Draw): Promise<ChatFile | string> {
   const text = TEXTS.test(name) ? decode(bytes) : undefined;
   return text === undefined ? `“${name}” can't be read here. Add a picture or a text file.` : { kind: "text", name, text };
 }
+
+/**
+ * As a JPEG, which stays small enough for five photos in one message. What a phone writes into a photo, such as the place, isn't
+ * drawn. A moving picture gives its first moment.
+ */
+export const drawPicture: Draw = async (picture) => {
+  const image = await createImageBitmap(picture);
+  try {
+    const scale = Math.min(1, LARGEST / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser can't draw");
+    // Under what is see-through, where a JPEG would be black.
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const [start, data] = canvas.toDataURL("image/jpeg", 0.9).split(",");
+    if (start !== "data:image/jpeg;base64" || !data) throw new Error("The picture is too large to draw");
+    return { type: "image/jpeg", data };
+  } finally {
+    image.close();
+  }
+};
 
 /** Nothing when it isn't text. */
 function decode(bytes: Uint8Array): string | undefined {

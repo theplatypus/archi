@@ -44,6 +44,20 @@ export function App({ editor, startChat = () => editor.chat.open() }: { editor: 
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, [editor]);
+  // The browser would open the file in place of Archi. The chat takes those that are dropped on it first.
+  useEffect(() => {
+    const ignore = (event: DragEvent) => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", ignore);
+    window.addEventListener("drop", ignore);
+    return () => {
+      window.removeEventListener("dragover", ignore);
+      window.removeEventListener("drop", ignore);
+    };
+  }, []);
   return (
     <EditorContext value={editor}>
       <div className="workspace">

@@ -63,8 +63,8 @@ The words of an `action` come from Archi, never from the agent, except the label
 | `kind` | `picture` (PNG, JPEG, WebP, GIF) or `text` (TXT, CSV, Markdown), found from the content for pictures and from the name for text. Text that isn't UTF-8 is read as Excel saves it |
 | `data` | Pictures: drawn again, at most 2,048 pixels on the long side. Text: UTF-8 |
 
-At most 5 in a message, 10 MB each as given. All texts together: at most 200,000 characters. Files are dropped when they are sent and shown, or
-the chat closes. If a message couldn't be sent, they go back to the draft with the text.
+At most 5 in a message, 10 MB each as given. All texts together: at most 200,000 characters. Pictures are sent as JPEG. A message that is sent
+before its files are ready waits for them. Files stay in the page, never on disk, until the chat closes or a new one starts. If a message couldn't be sent, they go back to the draft with the text.
 
 ## Pairing
 
