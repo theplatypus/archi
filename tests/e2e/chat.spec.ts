@@ -64,10 +64,13 @@ test("the plan gets narrower, stays fitted, and gets its place back", async ({ p
   expect(panel).toEqual({ x: 920, y: 0, width: 360, height: 800 });
   expect(plan).toEqual({ x: 0, y: 0, width: 920, height: 800 });
   // Everything on the plan is beside the chat.
-  for (const part of await page.locator(".workspace .card, .wall").all()) {
-    const box = await part.boundingBox();
-    if (box) expect(box.x + box.width).toBeLessThanOrEqual(920);
-  }
+  // The plan is fitted just after the workspace has its new size.
+  await expect(async () => {
+    for (const part of await page.locator(".workspace .card, .wall").all()) {
+      const box = await part.boundingBox();
+      if (box) expect(box.x + box.width).toBeLessThanOrEqual(920);
+    }
+  }).toPass({ timeout: 5_000 });
   await press("Close the chat");
   expect(await canvas.boundingBox()).toEqual(before);
   await expect(button).toBeFocused();
@@ -97,13 +100,9 @@ test("without the helper, the chat says what is missing after a while, and can t
 test("another program on a port of the helper doesn't keep it from starting", async ({ page, helper }) => {
   const close = await pretendChat((stranger) => stranger.beStranger());
   try {
-    const { start, chat } = await openChat(page);
-    const opened = page.waitForRequest("archi-chat:start").then(
-      () => true,
-      () => false,
-    );
+    const { start, chat, links } = await openChat(page);
     await start();
-    expect(await Promise.race([opened, page.waitForTimeout(3_000).then(() => "nothing")])).toBe(true);
+    await expect.poll(() => links, { timeout: 3_000 }).toEqual(["archi-chat:start"]);
     helper();
     await expect(chat).toContainText("What may it do?");
   } finally {
@@ -125,9 +124,9 @@ test("a request that couldn't be answered is back in the field, with the reason"
   const { talk, say, chat, field } = await openChat(page);
   await talk();
   for (const [request, reason] of [
-    ["Reach the limit", "Codex has reached the limit of your plan, and can answer again on 1 January at"],
-    ["Lose the connection", "Codex can't be reached."],
-    ["Fail", "Codex couldn't answer."],
+    ["Reach the limit", "Codex has reached the limit of your ChatGPT plan, and can answer again on 1 January at"],
+    ["Lose the connection", "Codex can’t be reached."],
+    ["Fail", "Codex couldn’t answer."],
   ] as const) {
     await say(request);
     await expect(chat.locator(".note").last()).toContainText(reason);

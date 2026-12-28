@@ -2,6 +2,8 @@
   "name": "archi",
   "version": "0.3.0",
   "description": "Draw, reshape and furnish a home",
+  "author": "Nicolas Bloyet <nicolas.bloyet@gmail.com>",
+  "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +14,9 @@
     "build": "vite build && vite build --config vite.tools.config.ts && vite build --config vite.chat.config.ts && node scripts/pack-tools.ts",
     "check": "tsc -p tsconfig.json && tsc -p src/core/tsconfig.json && oxlint --type-aware --deny-warnings",
     "test": "vitest run",
+    "install-chat": "node scripts/install-chat.ts",
     "probe": "vite build --config vite.chat.config.ts --ssr scripts/probe.ts --outDir node_modules/.cache/archi-probe --logLevel error && node node_modules/.cache/archi-probe/archi-chat.mjs",
+    "time": "npm run build && playwright test --config scripts/time/config.ts",
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {

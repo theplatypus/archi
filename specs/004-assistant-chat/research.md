@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-27 | **Spec**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md)
 
-"Tried" means done on the project owner's computer, a Mac, with throwaway code or with the [prototype](../../prototype/acp-chat/README.md).
+"Tried" means done on the project owner's computer, a Mac, with throwaway code or with the prototype (deleted since, in the history of the project until commit `c4b6c30`).
 "Documented" means read that day on the page that is linked. The choices of the [assistant feature](../003-mcp-server/research.md)
 still apply.
 
@@ -40,7 +40,15 @@ Not tried: an account without a paid plan, and reaching the plan's limit.
 
 **Not said by the pages that were read**: whether a new free app may use A, whether an app under B has to be open source, and whether some
 countries or plans are left out. B is described as a preview. Archi will be open source, which fits B. A paid online version may follow: it would use an AI
-service that Archi pays for, never this sign-in. Whether it changes the answer for the downloaded Archi has to be asked.
+service that Archi pays for, never this sign-in. The first online version has neither the chat nor Codex, so nothing has to be asked for it.
+
+**Read again on 2026-12-28**: the [terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) in force since 2026-11-04, and the pages for open-source apps. For the downloaded Archi:
+
+- Fits already: no payment for using the plan, the user's own computer only, a pass that stays there in a private file, the app's own name, no password asked, a way to sign out.
+- To do before a release: a short notice on what is sent to whom, shown before anything is processed (the approval and the README say most of it), and a line that Archi isn't made or endorsed by OpenAI.
+- To check before a release: OpenAI's rules for its buttons ask for "Continue with ChatGPT", and Archi's button says "Sign in".
+- Not to use: OpenAI's own kit for this sign-in. Its licence is for noncommercial use, which doesn't fit AGPL. Archi has its own code for it.
+- Not said: how long the preview lasts, and whether the registration without a form stays as it is. One page speaks of "a select group of commercial partners", which seems to be about the other way in.
 
 This is a reading of public pages, not legal advice.
 
@@ -54,6 +62,9 @@ a link of its own (`archi-chat:`), and it ends when the last chat closes. Nothin
 - **Mac**: an application made with AppleScript, which receives the link and starts the helper. macOS hands links to an application in a way that a plain Node
   program can't receive.
 - **Windows**, later: the link is registered for the current user, and arrives as an argument.
+- **Tried with the finished application**: macOS loses a link that comes while the application quits, which took three links within about a second. Archi sends one, and another website could at
+  worst make the user click **Try again**.
+- **The guide**: the part of the README about the chat is built into the page, so that it opens without the internet, from wherever `archi.html` was put, and fits its version.
 - The page can't find out that nothing owns the link. It looks for the helper for 10 seconds, then says that it is missing.
 - Tried in Chrome, with a page opened from disk: it asks "Open Archi Chat?" at each start, and offers a box to always allow it. Whether it remembers the box for such a page is still
   to be tried. The box would count for every page opened from disk, so Archi doesn't tell the user to tick it.

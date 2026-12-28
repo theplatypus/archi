@@ -16,7 +16,7 @@ export const PERMISSION_ICONS: Record<Permission, IconName> = { change: "pencil"
 /** Milliseconds during which the button says that the sentence is copied. */
 const COPIED_FOR = 2_000;
 
-export function AssistantPanel({ startChat }: { startChat: () => void }) {
+export function AssistantPanel() {
   const editor = useEditor();
   const chat = useEditorState((state) => state.chat.state);
   const isOpen = useEditorState((state) => state.panel === "assistant");
@@ -32,7 +32,7 @@ export function AssistantPanel({ startChat }: { startChat: () => void }) {
   }
   return (
     <Panel title="Assistant" onClose={() => editor.toggleAssistant()}>
-      {(connection.state === "off" || connection.state === "code") && <Ways startChat={startChat} {...(connection.state === "code" && { code: connection })} />}
+      {(connection.state === "off" || connection.state === "code") && <Ways {...(connection.state === "code" && { code: connection })} />}
       {connection.state === "asking" && <Asking {...connection} />}
       {connection.state === "on" && <On {...connection} />}
     </Panel>
@@ -40,7 +40,7 @@ export function AssistantPanel({ startChat }: { startChat: () => void }) {
 }
 
 /** Where the user wants to talk: beside the plan, or in the app of their assistant. */
-function Ways({ startChat, code }: { startChat: () => void; code?: Extract<Connection, { state: "code" }> }) {
+function Ways({ code }: { code?: Extract<Connection, { state: "code" }> }) {
   const editor = useEditor();
   const elsewhere = useRef<HTMLButtonElement>(null);
   const wasElsewhere = useRef(false);
@@ -63,7 +63,7 @@ function Ways({ startChat, code }: { startChat: () => void; code?: Extract<Conne
   return (
     <>
       <p>Ask for changes in your own words. Where do you want to talk?</p>
-      <button type="button" className="choice way" onClick={startChat}>
+      <button type="button" className="choice way" onClick={() => editor.chat.open()}>
         Here, next to my plan
         <small>Opens a chat in Archi. Nothing to copy.</small>
         <small>You need: Codex on this computer. Archi helps you the first time.</small>

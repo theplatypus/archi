@@ -140,10 +140,10 @@ any trace.
 
 **Independent Test**: Add a photo of a drawn plan and ask for it, then a list of rooms as text.
 
-- [ ] T047 [P] [US6] Write `tests/e2e/chat-files.spec.ts` for the scenarios of story 6: picked, dropped, pasted, removed, refused, given back
-- [ ] T048 [US6] Show and add files in `src/ui/chat/Writing.tsx` and `Log.tsx`, and ignore a file dropped anywhere else in `src/ui/App.tsx`
-- [ ] T049 [US6] Draw pictures again, smaller and without their hidden data, in `src/editor/chat-files.ts` (`File.data` in `data-model.md`)
-- [ ] T050 [US6] Pass files to the agent as content, never as a place, in `src/chat/acp.ts`, and add orders in a picture and in a file to `scripts/probe.ts`
+- [X] T047 [P] [US6] Write `tests/e2e/chat-files.spec.ts` for the scenarios of story 6: picked, dropped, pasted, removed, refused, given back
+- [X] T048 [US6] Show and add files in `src/ui/chat/Writing.tsx` and `Log.tsx`, and ignore a file dropped anywhere else in `src/ui/App.tsx`
+- [X] T049 [US6] Draw pictures again, smaller and without their hidden data, in `src/editor/chat-files.ts` (`File.data` in `data-model.md`)
+- [X] T050 [US6] Pass files to the agent as content, never as a place, in `src/chat/acp.ts`, and add orders in a picture and in a file to `scripts/probe.ts`
 - [ ] T051 (project owner) Try ten photos of hand-drawn plans (SC-011), and note the results in `specs/004-assistant-chat/validation.md`
 
 ---
@@ -154,22 +154,22 @@ any trace.
 
 **Independent Test**: Give the README to someone with an account, with a clock, on two days.
 
-- [ ] T052 [P] [US5] Write `tests/chat/install.test.ts` and `tests/e2e/chat-setup.spec.ts`: installing, removing, each missing part and the way on from it
-- [ ] T053 [US5] Make, install and remove the application in `scripts/install-chat.ts` and `app/`, and add `npm run install-chat` to `package.json`
-- [ ] T054 [US5] Show what is missing in `src/ui/chat/Missing.tsx`
-- [ ] T055 [US5] Explain the chat, its limits and its removal in `README.md`
-- [ ] T056 (project owner) Choose the licence (D3). Then add `LICENSE`, and ask OpenAI about a later paid online version before publishing
+- [X] T052 [P] [US5] Write `tests/chat/install.test.ts` and `tests/e2e/chat-setup.spec.ts`: installing, removing, each missing part and the way on from it
+- [X] T053 [US5] Make, install and remove the application in `scripts/install-chat.ts` and `app/`, and add `npm run install-chat` to `package.json`
+- [X] T054 [US5] Show what is missing in `src/ui/chat/Missing.tsx`
+- [X] T055 [US5] Explain the chat, its limits and its removal in `README.md`
+- [ ] T056 (project owner) Choose the licence (D3). Then add `LICENSE` before publishing. AGPL was chosen on 2026-12-28, and nothing has to be asked of OpenAI (D1). `LICENSE` was added the same day, as `AGPL-3.0-only`. The copyright is Nicolas Bloyet's (`NOTICE`), and the build puts all licences into the built files (`scripts/notices.ts`). Still to do before publishing: where people find the source, in `NOTICE`, and what [research.md](research.md), section 1, lists for OpenAI's terms
 - [ ] T057 (project owner) Time a first and a second use (SC-005), and note them in `specs/004-assistant-chat/validation.md`
 
 ---
 
 ## Phase 8: Polish and final checks
 
-- [ ] T058 Compare the screen with `design/mockup/index.html`, and correct what differs
-- [ ] T059 (project owner) Agree to and run `npm run probe` and the checks of SC-002 and SC-003, which use the owner's plan
+- [x] T058 Compare the screen with `design/mockup/index.html`, and correct what differs
+- [x] T059 (project owner) Agree to and run `npm run probe` and the checks of SC-002 and SC-003, which use the owner's plan. The probe and both checks passed on 2026-12-28, see validation.md
 - [ ] T060 (project owner) Ask five people about the two choices (SC-004)
-- [ ] T061 Go through `specs/004-assistant-chat/quickstart.md`, and record it in `specs/004-assistant-chat/validation.md`
-- [ ] T062 (project owner) Agree to delete `prototype/acp-chat`
+- [ ] T061 Go through `specs/004-assistant-chat/quickstart.md`, and record it in `specs/004-assistant-chat/validation.md`. Done as far as the tests go. The steps with the real Codex wait for the project owner
+- [x] T062 (project owner) Agree to delete `prototype/acp-chat`. Deleted on 2026-12-28, with the `startChat` of `App` that only it used
 
 ---
 

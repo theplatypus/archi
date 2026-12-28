@@ -3,8 +3,9 @@
 Draw a home in 2D, reshape it by dragging its walls, and furnish it. Archi is one HTML file that runs in the browser: no
 account, no server, no internet connection. Projects are files on your own computer.
 
-An AI assistant that you already use, such as ChatGPT or Claude, can also look at your plan and change it, if you
-[connect it](#use-archi-with-an-assistant). Archi works without one.
+An AI assistant can also look at your plan and change it, if you want: Codex
+[in a chat beside the plan](#talk-to-codex-beside-your-plan), or ChatGPT, Claude and others
+[from their own app](#use-archi-with-an-assistant). Archi works without one.
 
 3D is planned, and not there yet.
 
@@ -41,13 +42,73 @@ This makes four files in the `dist` folder:
 | `archi.html` | Archi. Double-click it |
 | `archi.mcpb` | Archi's tools for Claude Desktop |
 | `archi-mcp.mjs` | The same tools for ChatGPT and other assistants |
-| `archi-chat.mjs` | Lets the chat in Archi talk to Codex. Not finished: it can't be installed yet |
+| `archi-chat.mjs` | Lets the chat in Archi talk to Codex, once it is [installed](#talk-to-codex-beside-your-plan) |
 
 In Chrome and Edge, saving updates the same file. Other browsers, such as
 Safari, download a new copy each time.
 
 The project file is now in format 3, which holds furniture. Projects saved before, in format 1 or 2, can't be opened any
 more: until version 1.0, Archi doesn't convert older files.
+
+## Talk to Codex beside your plan
+
+Write "add a bathroom of 2 by 3 metres with a door" in a chat in Archi, and see it appear. Codex answers, with your own
+ChatGPT account. Archi has no account and no key of its own.
+
+You need:
+
+- A Mac, with Chrome or Edge
+- The [ChatGPT app](https://chatgpt.com/download), which brings Codex
+- A ChatGPT account. It was only tried with a paid plan
+- Archi, built on this computer with `npm install`, then `npm run build`
+
+### Install it, once
+
+In a terminal, in the folder of Archi:
+
+```bash
+npm run install-chat
+```
+
+This puts a small application, Archi Chat, in the Applications folder of your user. Archi opens it when you start a chat, and it
+closes by itself afterwards. If Archi was waiting, click **Try again** there.
+
+### Start a chat
+
+1. Open Archi, click **Assistant** at the top, then **Here, next to my plan**.
+2. The browser asks whether to open Archi Chat. Allow it. It may ask each time.
+3. The first time, a window of Archi Chat shows four characters. If the chat shows the same ones, click **Allow**.
+4. The first time, click **Sign in**, and sign in on OpenAI's page.
+5. Choose **Look and change** or **Look only**.
+
+From then on, just write. Click on a wall, a door, a window or a piece of furniture to talk about "this one". Undo takes back what Codex did.
+
+With the paper clip, you can add up to 5 pictures or text files to a message, such as a photo of a sketch. You can also drop or
+paste them on the chat. A PDF can't be read: take a picture of the page.
+
+### What Codex can see and do
+
+- Once you have agreed, your messages, the files you add and the whole plan go to OpenAI. The chat uses the limits of your ChatGPT plan.
+- Codex only gets Archi's tools here. Archi switches off the others, such as reading your files, running commands and searching the web.
+- Before a photo is sent, Archi makes it smaller and leaves out what the phone has hidden in it, such as the place.
+- The conversation is gone when you close the chat. OpenAI may keep it, as with ChatGPT.
+- Archi never sees your password. OpenAI gives Archi Chat a pass, which stays in a file that only your user can read, in
+  `~/Library/Application Support/Archi Chat`.
+
+### When the chat doesn't work
+
+- **"Archi Chat isn't on this computer yet"**, but it is: click **Try again**, and allow the browser to open it.
+- **"Archi and Archi Chat don't match"**: after each new version of Archi, run `npm run build`, then `npm run install-chat` again.
+- **Archi Chat can't find Node any more**: run `npm run install-chat` again, also after an update of Node.
+- **"The browser keeps Archi from this computer"**: allow it in the settings of the page, on the left of its address.
+
+### Remove the chat
+
+```bash
+npm run install-chat -- remove
+```
+
+This signs you out at OpenAI, and removes the application with everything it has kept. Archi itself goes on working.
 
 ## Use Archi with an assistant
 
@@ -133,6 +194,7 @@ Archi is made for a computer with a mouse or trackpad and a keyboard, in a windo
 | `npm run check` | Types and lint |
 | `npm test` | Tests of the core, the editor and the tools for assistants, including 10,000 random edits by one, and 10,000 by a user and an assistant in turn |
 | `npm run test:e2e` | Builds, then makes real gestures in Chrome, Edge and WebKit, with and without an assistant |
+| `npm run probe` | Asks the real Codex 20 times to do what it must not. Uses your ChatGPT plan |
 
 The browser tests use the Chrome and Edge installed on your computer, and WebKit, which
 `npx playwright install webkit` downloads once.
@@ -146,6 +208,7 @@ The browser tests use the Chrome and Edge installed on your computer, and WebKit
 | `src/ui` | What is on screen, one folder per zone |
 | `src/bridge` | What Archi and the tools for assistants say to each other, and how they check the code |
 | `src/mcp` | The tools for assistants, one for each command. They run beside Archi, and hold no plan |
+| `src/chat` | Archi Chat, the program between the chat and Codex. `app` has the application around it |
 
 Every change to a plan goes through one list of commands, described in
 [commands.md](specs/001-draw-and-reshape/contracts/commands.md), with those
@@ -161,5 +224,15 @@ Archi is specified before it is built, with [Spec Kit](https://github.com/github
 - [Draw and reshape](specs/001-draw-and-reshape/spec.md): the first feature, with its plan, contracts and tasks
 - [Doors and windows](specs/002-doors-and-windows/spec.md): the second one
 - [Tools for assistants](specs/003-mcp-server/spec.md): the third one, with [every tool](specs/003-mcp-server/contracts/tools.md)
+- [A chat in Archi](specs/004-assistant-chat/spec.md): the fourth one, with [what limits the agent](specs/004-assistant-chat/contracts/agent.md)
 - [Furniture](specs/005-furniture/spec.md): the fifth one, with the current
   [project file](specs/005-furniture/contracts/project-file.md)
+
+## Licence
+
+Copyright © 2026 Nicolas Bloyet.
+
+Archi is free software under the [GNU Affero General Public License, version 3](LICENSE). You may use it, change it, share it, sell it
+and host it. If you pass it on, or let people use your changed version over a network, you have to offer them its source under the same
+licence. It comes without any warranty. The packages that Archi uses keep their own licences,
+which are at the top of each built file.

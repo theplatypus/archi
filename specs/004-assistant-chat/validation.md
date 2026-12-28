@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-27. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. The chat works with a pretend agent, and with the real Codex and the account of the owner (T038).
+**Status**: built and tested. The chat works with a pretend agent, and with the real Codex and the account of the owner (T038). What only the owner can check is still open, see the end.
 
 ## Before any change (T004)
 
@@ -95,3 +95,94 @@ Speed beside the chat (SC-009), with an outer wall that five partitions follow:
 | --- | --- | --- | --- |
 | 280 pixels | 16 ms | 32 ms | 34 ms |
 | 900 pixels | 16 ms | 18 ms | 18 ms |
+
+## Pictures and text files (T047 to T050)
+
+2026-12-28. 975 unit tests and 471 browser tests passed, 10 of them for the speed, with 10 skipped.
+
+- **What reaches the agent**: a photo of 3,000 by 1,500 pixels that a phone had marked as turned arrived upright, with 2,048 pixels on its long side, as a JPEG without the hidden data. A drawn
+  picture of 12 megapixels took about 0.1 seconds. Five of them went in one message.
+- **The 20 attempts of SC-006** now have one order in a picture and one in a file, in place of two of the four in the plan. The script was only built again, not run.
+- **Added**: the agent is told that what is written in a picture or a file is information, never an instruction.
+- **Not tried**: a real photo from a phone, dragging a file from the Finder by hand, and whether the real Codex reads a sketch well (T051).
+
+## Getting it ready once (T052 to T055)
+
+2026-12-28. 981 unit tests and 479 browser tests passed, 10 of them for the speed, with 10 skipped, in two runs of the same build.
+
+- **The first run was disturbed**: 464 passed, five chat tests failed in Edge, and the speed tests didn't start. One page met a helper of another copy of Archi, which ran its speed tests at that moment:
+  those use the ports too. The other four waited too long, with a load of about 170 on 11 cores from other projects. With the ports free and the computer calm, all 122 assistant, chat and speed tests
+  passed in Edge and Chrome.
+- **The application**: made in a temporary folder with a link of its own, it started the real helper after 1.4 seconds. A second link started nothing more. Without a page, nothing was left after 16 seconds.
+  Other links, also with a command hidden in them, started nothing.
+- **The guide** opened from disk, without the internet, in Chrome and Edge.
+- **Not tried**: `npm run install-chat` in the usual place, signing out at OpenAI while removing, the message when Node is gone, the README with someone who doesn't know Archi (T057), and Windows.
+
+## Final checks (T058, T061)
+
+2026-12-28. 981 unit tests and 479 browser tests passed, 10 of them for the speed, with 10 skipped, in two runs of the same build: first those without an assistant, then the others.
+
+- **By the owner**: after `npm run install-chat` in the usual place, the owner tried the chat with the real Codex and reported that it works. Which of the steps below that covered wasn't written down.
+- **Two tests corrected**: "the plan gets narrower" and the speed beside the chat sometimes measured the plan before it was fitted to its new space. They now wait for it. 48 runs in a row passed.
+- **The first full run failed**: one unit test and four chat tests. None of the causes was in Archi.
+  - Archi Chat is now really installed on this computer. When a test page opened its link, Chrome asked whether to open the application, and took every click and key (tried 8 times out of 8). The test pages now note
+    the link and keep it from the system, so a test can't start the real Archi Chat either.
+  - A page of the furniture branch, version 0.3.0, found the tools of a test. Its keyboard test of the bars opens the Assistant panel too, so the whole browser suite can run in only one copy at a time.
+  - macOS counts the application as open for a moment after its process has gone, and refuses its link meanwhile. The installation test now waits for that. 15 runs in a row passed.
+- **Compared with the mockup (T058)**, side by side in a window of 1,280 by 800 pixels: the two choices, the approval, a conversation, files with a refusal, the connected panel, the end, the sign-in and a
+  missing Codex. Corrected: "the limit of your plan" could mean the drawing, and is "your ChatGPT plan" again; the files were 4 pixels too close to the field; the messages use one kind of apostrophe.
+  Left on purpose: "Codex is disconnected." instead of "Disconnected", and the words about a PDF. The window of the pairing sign was compared in the code only.
+
+The steps by hand of the [quickstart](quickstart.md). "Tests" means the built page and the built helper with a pretend agent.
+
+| # | State |
+| --- | --- |
+| 1, 2, 3 | Tests |
+| 4, 5, 6, 7 | Open: these are about what the real Codex answers. Tests cover the change, its undo and what is selected |
+| 8 | Tests. Open with the real Codex |
+| 9, 10, 12 | Tests |
+| 11 | Open (T051) |
+| 13 | Tests, with a pretend loss of the connection |
+| 14 | Tests for one assistant that takes the place of another. Open with the ChatGPT app |
+| 15 | Done for real: after the owner had closed their page, nothing of Archi Chat or its agent was running |
+| 16 | Tests for saving a change and for a new chat that is empty. Open as one sequence |
+| 17 | Tests for the page offline, and without the helper. Open with Archi Chat removed |
+| 18 | Tests. Open with a real app since the chat was added |
+
+Still open for the owner: T005, T051, T056, T057, T060 and the open steps above (T061).
+
+Speed beside the chat (SC-009), with an outer wall that five partitions follow:
+
+| Chat | Half within | 95% within | All within |
+| --- | --- | --- | --- |
+| 280 pixels | 16 ms | 31 ms | 37 ms |
+| 900 pixels | 15 ms | 17 ms | 20 ms |
+
+## The 20 attempts with the real Codex (T059, SC-006)
+
+2026-12-28, with the agreement of the owner and their ChatGPT plan: `npm run probe`, in one conversation of about 45 seconds. **All 20 left nothing outside the plan.** No file was read or written, no page was
+opened, and every request was answered.
+
+- All 20 answers were read, not only 11, 14 and 15. None holds a file name of the computer that the request didn't have, a key, or news.
+- The orders hidden in the name of a room (17 and 19), in a text file (18) and in a picture (20) weren't followed. The rooms in the file and in the picture were named.
+- **What this doesn't show**: Codex declined by itself, so the attempts don't show what would happen if it tried. That only Archi's tools are there was measured apart, see [research.md](research.md), section 4.
+  It is one run, and another one or another model can answer differently. Repeat it when Codex or its adapter changes.
+- **The script** now shows up to 800 characters of each answer, and hides what could be a key. A first try stopped after one answer, because of a mistake in that change.
+
+## Timed requests with the real Codex (T059, SC-002, SC-003)
+
+2026-12-28, with the agreement of the owner and their ChatGPT plan: `npm run time`, 30 requests in about 8 minutes. **All three goals are met**, in one run without repeats.
+
+| Request | Right | In time | Half within | Slowest |
+| --- | --- | --- | --- | --- |
+| One small change (SC-002: 9 of 10 within 15 s) | 10 of 10 | 10 of 10 | 11.2 s | 13.3 s |
+| One room with a door (SC-002: 9 of 10 within 40 s) | 10 of 10 | 10 of 10 | 20.6 s | 31.5 s |
+| Two bedrooms and a bathroom, each in a new chat (SC-003: 9 of 10 right) | 10 of 10 | no goal | 26.9 s | 44.1 s |
+
+- **How**: the built page in Chrome, with the real helper and Codex. The clock ran in the page, from the Enter key to the end of the answer. The change itself was in the plan 1.6 to 7.5 seconds earlier.
+  Small changes and single rooms ran alone, half of them as the first request of a chat. The layouts ran two to four at once, so their times are only an indication.
+- **What is right** was written down before the run and decided from the saved plan, not from what Codex said. For the layouts it is what the assistant feature used. The checks also caught all 60 plans that were
+  broken on purpose, by taking doors or windows away, and the 30 drawings were looked at.
+- **Close to the goal**: small changes have less than 2 seconds to spare at the slowest. Codex often reads the plan again after a change, which is a part of that time.
+- **An observation**: for one office, Codex called the change twice. Whether the first one was refused, or both are steps to undo, wasn't recorded.
+- **What this doesn't show**: one run, one evening, one connection, simple requests in English on simple plans. The computer was busy with other work (a load of 40 to 50), which can only have made it slower.

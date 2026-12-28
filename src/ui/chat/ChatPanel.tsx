@@ -3,6 +3,7 @@ import { type RefObject, useEffect, useRef } from "react";
 import { Icon } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
 import { Edge, useChatWidth } from "./Edge";
+import { useGivenFiles } from "./Files";
 import { Log } from "./Log";
 import { Writing } from "./Writing";
 import "./chat.css";
@@ -22,9 +23,11 @@ function Open({ width }: { width: ReturnType<typeof useChatWidth> }) {
   // Back to where the chat was opened from.
   useEffect(() => () => document.querySelector<HTMLElement>(".top-bar .assistant")?.focus(), []);
   useKeptFocus(panel, state);
+  const isWriting = state !== "ended" && state !== "missing";
+  const { isOver, handlers } = useGivenFiles(isWriting);
   return (
     // Takes the keyboard when its text is clicked, so that Delete doesn't mean the plan.
-    <aside className="chat" aria-label="Chat" ref={panel} tabIndex={-1}>
+    <aside className="chat" aria-label="Chat" ref={panel} tabIndex={-1} {...handlers}>
       <Edge {...width} />
       <header>
         <h2>Chat with {agent}</h2>
@@ -33,7 +36,8 @@ function Open({ width }: { width: ReturnType<typeof useChatWidth> }) {
         </button>
       </header>
       <Log />
-      {state !== "ended" && state !== "missing" && <Writing />}
+      {isWriting && <Writing />}
+      {isOver && <div className="drop">Drop pictures or text files to add them to your message</div>}
     </aside>
   );
 }

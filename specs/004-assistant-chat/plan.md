@@ -21,9 +21,9 @@ What the page adds is the conversation, the panel, and a workspace that makes ro
 
 | # | Question | Answer |
 | --- | --- | --- |
-| D1 | How Codex uses the user's ChatGPT plan ([research](research.md#1-may-archi-use-the-users-chatgpt-plan-fr-013)) | Agreed on 2026-12-27, after the trial: "Sign in with ChatGPT" for Archi. OpenAI is still to be asked whether a later paid online version changes anything. **Nothing is released before** |
+| D1 | How Codex uses the user's ChatGPT plan ([research](research.md#1-may-archi-use-the-users-chatgpt-plan-fr-013)) | Agreed on 2026-12-27, after the trial: "Sign in with ChatGPT" for Archi. On 2026-12-28 the owner decided that a first online version has no chat and no Codex, only MCP, so there is no question to OpenAI before a release. A paid or hosted chat that uses this sign-in would have to ask first |
 | D2 | The two new packages ([research](research.md#new-dependencies)) | Agreed on 2026-12-27 |
-| D3 | The licence. Without one, nobody may reuse the code | **Open.** MIT if anyone may host a paid Archi. AGPL if they then have to publish their changes. Nothing is published until then |
+| D3 | The licence. Without one, nobody may reuse the code | AGPL, version 3, chosen on 2026-12-28: anyone may use, sell or host Archi, and has to offer their users the source with their changes. The packages that Archi brings are MIT, BSD, ISC, 0BSD or Apache-2.0, which fit. What is left before publishing is in T056 |
 
 The specification was changed to match, with the owner's approval on 2026-12-27: FR-010 (the helper may keep a pass, never a password), FR-026 (200,000 characters of text) and SC-005 (20
 minutes for someone who can paste a command).
@@ -125,7 +125,7 @@ src/
     └── theme.css        ~
 
 LICENSE                  + D3
-app/                     + What Archi Chat needs besides the helper: its link and its icon
+app/                     + What Archi Chat needs besides the helper: the application that receives its link
 scripts/install-chat.ts  + Puts the application together on this computer, or removes it
 scripts/probe.ts         + The attempts of SC-006, with the real Codex
 vite.chat.config.ts      + package.json, .oxlintrc.json ~
@@ -180,7 +180,8 @@ Not part of this plan. Written down so that nothing here gets in its way:
 
 - A free online Archi, to which people connect their own assistant through MCP. Either with the tools of today, which would have to accept the address of the
   site, or through a server that passes requests on, with nothing to install.
-- A paid chat inside it, with an AI service that Archi pays for.
+- No chat in the first one (decided on 2026-12-28): its page must not offer "Here, next to my plan".
+- Perhaps later, a paid chat inside it, with an AI service that Archi pays for.
 
 What helps later: the page knows its chat only through `chat-link.ts`, and the approval and the checks stay in the page. What stays as it is: the downloaded Archi needs no
 account and no server (principle VI).

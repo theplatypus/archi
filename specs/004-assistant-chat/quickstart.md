@@ -53,7 +53,7 @@ Use `dist/archi.html`, opened with a double click, with the ChatGPT app installe
 These use the project owner's AI account, so they run only after their agreement:
 
 - `npm run probe`: the 20 attempts of SC-006.
-- SC-002: ten small changes and ten rooms, with a clock. SC-003: ten new conversations.
+- `npm run time`: ten small changes and ten rooms with a clock (SC-002), and ten new conversations (SC-003). About 8 minutes, without another chat open.
 - SC-011: ten photos of plans drawn by hand.
 
 ## Check with people

@@ -9,7 +9,7 @@ Zones and rules 25 to 36 are those of [design/README.md](../../../design/README.
 | Chat panel | **Close** | Closes the chat and disconnects |
 | Chat panel | Pairing | The four characters, and "Agree in the window of Archi Chat". Only the first time |
 | Chat panel | **Look and change**, **Look only**, **Refuse** | The approval |
-| Chat panel | Missing card | One sentence, one button (**How to install it**, which opens the README, **Get the ChatGPT app**, **Sign in**), and **Try again** |
+| Chat panel | Missing card | One sentence, one button (**How to install it**, which opens the part of the README about the chat in a new tab, **Get the ChatGPT app**, **Sign in**), and **Try again** |
 | Chat panel | Paper clip, field, **Send** or **Stop** | Writing |
 | Chat panel | **Start a new chat** | After the end of one |
 | Top bar | Assistant button | Unchanged. In a narrow workspace, Snap, Sizes and then this button show only their icons, and keep their names for screen readers |

@@ -42,3 +42,20 @@ test("the page holds nothing of the tools for assistants", () => {
     expect(page?.toLowerCase()).not.toContain(word);
   }
 });
+
+test("each file holds the licence of Archi and those of the packages inside it, once", () => {
+  const inside = {
+    "archi.html": ["react-dom", "@radix-ui/react-dialog", "zod"],
+    // The last ones come inside other packages.
+    "archi-mcp.mjs": ["@modelcontextprotocol/server", "ws", "ajv", "fast-uri"],
+    "archi-chat.mjs": ["@agentclientprotocol/codex-acp", "vscode-jsonrpc", "open", "diff"],
+  };
+  for (const [name, packages] of Object.entries(inside)) {
+    const [notices = ""] = readFileSync(resolve(folder, name), "utf8").split("How to Apply These Terms to Your New Programs");
+    expect(notices.length, name).toBeLessThan(120_000);
+    expect(notices.match(/^Copyright \(C\) 2026 Nicolas Bloyet/gm), name).toHaveLength(1);
+    expect(notices.match(/GNU AFFERO GENERAL PUBLIC LICENSE\n/g), name).toHaveLength(1);
+    const lines = notices.split("\n").flatMap((line) => line.split(", "));
+    for (const one of packages) expect(lines.filter((line) => line.replace(/ \d.*/, "") === one), `${one} in ${name}`).toHaveLength(1);
+  }
+});

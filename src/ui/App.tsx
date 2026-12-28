@@ -27,8 +27,7 @@ import { Scale } from "./view-bar/Scale";
 import { ViewBar } from "./view-bar/ViewBar";
 import "./theme.css";
 
-/** `startChat` is only for the prototype in prototype/acp-chat, which has a chat of its own. */
-export function App({ editor, startChat = () => editor.chat.open() }: { editor: Editor; startChat?: () => void }) {
+export function App({ editor }: { editor: Editor }) {
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       // Already used, for example by Escape closing a menu.
@@ -48,6 +47,20 @@ export function App({ editor, startChat = () => editor.chat.open() }: { editor: 
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, [editor]);
+  // The browser would open the file in place of Archi. The chat takes those that are dropped on it first.
+  useEffect(() => {
+    const ignore = (event: DragEvent) => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", ignore);
+    window.addEventListener("drop", ignore);
+    return () => {
+      window.removeEventListener("dragover", ignore);
+      window.removeEventListener("drop", ignore);
+    };
+  }, []);
   return (
     <EditorContext value={editor}>
       <div className="workspace">
@@ -59,7 +72,7 @@ export function App({ editor, startChat = () => editor.chat.open() }: { editor: 
         <WallPanel />
         <OpeningPanel />
         <PiecePanel />
-        <AssistantPanel startChat={startChat} />
+        <AssistantPanel />
         <ViewBar />
         <Scale />
         <WallToolbar />

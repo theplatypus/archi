@@ -335,3 +335,17 @@ lies over the room next door, so one place was in two rooms. Names now count onl
 | The seed of phase 7, `-1311124173`, path `"0"` | Passes |
 | Random edits | 255 series in 6 runs, 760,778 plans. The old rule, asked about the same plans, finds two names in one room in 84 of them, the new one in none |
 | All checks | `npm run check` clean; 1,106 + 258 unit tests; page tests 363 pass, 12 skipped; speed 18 pass; assistant and chat 104 pass in Chrome. The round was stopped before Edge, which is part of the round after the merge of the chat |
+
+## The finished chat, merged
+
+2026-12-29: `b919bae` of `prototype/acp-chat`, with pictures and files, the installation and the licence. `README.md`, `package-lock.json` and
+`src/ui/App.tsx` had conflicts, where both sides had added lines in the same place. `npm run check` passes.
+
+| | Result |
+| --- | --- |
+| `npm test` | 1,375 tests pass |
+| Page in Chrome, Edge and WebKit | 365 pass, 12 skipped |
+| Assistant and chat, Chrome then Edge | 116 and 116 pass |
+| `tests/e2e/speed.spec.ts` | 18 pass, 95% within 17 to 42 ms |
+
+Not tried since the merge: the real Archi Chat with the real Codex. Archi is version 0.3.0 now, so Archi Chat has to be installed again first.

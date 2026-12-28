@@ -44,13 +44,13 @@ describe("texts", () => {
   });
 
   test("something else with the name of a text isn't one", async () => {
-    expect((await add([file("a.txt", bytes("PK\x03\x04\0\0"))])).refusal).toBe("“a.txt” can't be read here. Add a picture or a text file.");
+    expect((await add([file("a.txt", bytes("PK\x03\x04\0\0"))])).refusal).toBe("“a.txt” can’t be read here. Add a picture or a text file.");
   });
 });
 
 describe("refusals", () => {
   test("a PDF, by its content", async () => {
-    expect(await add([file("a.txt", "%PDF-1.7")])).toEqual({ files: [], refusal: "A PDF can't be read here. Take a picture of the page, and add that." });
+    expect(await add([file("a.txt", "%PDF-1.7")])).toEqual({ files: [], refusal: "A PDF can’t be read here. Take a picture of the page, and add that." });
   });
 
   test.each(["run.exe", "plan.archi", "page.html", "drawing.svg"])("%s", async (name) => {
