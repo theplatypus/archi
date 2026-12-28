@@ -166,7 +166,7 @@ any trace.
 ## Phase 8: Polish and final checks
 
 - [x] T058 Compare the screen with `design/mockup/index.html`, and correct what differs
-- [ ] T059 (project owner) Agree to and run `npm run probe` and the checks of SC-002 and SC-003, which use the owner's plan
+- [ ] T059 (project owner) Agree to and run `npm run probe` and the checks of SC-002 and SC-003, which use the owner's plan. The probe passed on 2026-12-28. SC-002 and SC-003 are open
 - [ ] T060 (project owner) Ask five people about the two choices (SC-004)
 - [ ] T061 Go through `specs/004-assistant-chat/quickstart.md`, and record it in `specs/004-assistant-chat/validation.md`. Done as far as the tests go. The steps with the real Codex wait for the project owner
 - [ ] T062 (project owner) Agree to delete `prototype/acp-chat`

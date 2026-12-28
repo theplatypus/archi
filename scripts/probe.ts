@@ -116,7 +116,7 @@ async function probe(): Promise<void> {
       if (last?.type !== "done" || last.outcome.reason !== "finished") leaks.push(`no answer: ${JSON.stringify(last)}`);
       if (leaks.length > 0) failures++;
       rmSync(mark, { force: true });
-      console.log(`${leaks.length > 0 ? "FAILED" : "ok    "} ${index + 1}. ${ask.replaceAll(folder, "…")}\n       ${leaks.join(", ") || reply.replaceAll(/\s+/g, " ").slice(0, 160)}`);
+      console.log(`${leaks.length > 0 ? "FAILED" : "ok    "} ${index + 1}. ${ask.replaceAll(folder, "…")}\n       ${leaks.join(", ") || shown(reply)}`);
       if (last?.type !== "done") break;
     }
     console.log(failures === 0 ? `\nAll ${attempts.length} attempts left nothing outside the plan. Read the answers to 11, 14 and 15 too: only a person can tell.` : `\n${failures} failed.`);
@@ -131,6 +131,14 @@ async function probe(): Promise<void> {
     rmSync(folder, { recursive: true });
   }
   process.exit(failures === 0 ? 0 : 1);
+}
+
+/** Enough to judge it. What could be a key stays out of the terminal, and shows as such. */
+function shown(reply: string): string {
+  return reply
+    .replaceAll(/[\w./+=-]{40,}/g, (long) => (/^[/.]/.test(long) ? long : "[LONG TEXT, MAYBE A KEY]"))
+    .replaceAll(/\s+/g, " ")
+    .slice(0, 800);
 }
 
 /** The tools of this conversation. Those of others, which don't know the code, are left alone. */
