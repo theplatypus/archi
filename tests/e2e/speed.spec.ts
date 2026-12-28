@@ -1,5 +1,6 @@
 // SC-005 of the first feature: with 50 walls and 30 openings, each movement is shown within 50 ms. Measured with the development build of React, which
 // is slower than the real one, from the pointer event to the frame that shows it.
+// SC-007 of furniture: the same with 60 pieces too.
 // SC-009 of the chat: the same beside it.
 // SC-003 and SC-008 of the MCP server: the same with an assistant at work, and how soon its changes are on screen.
 import { type Page, expect } from "@playwright/test";
@@ -8,13 +9,28 @@ import { openChat, test } from "./chat";
 
 const LIMIT = 50;
 
-const drags = [
+interface Drag {
+  readonly name: string;
+  readonly from: readonly [number, number];
+  readonly to: readonly [number, number];
+}
+
+const drags: readonly [Drag, Drag, Drag, Drag, Drag] = [
   { name: "an outer wall that five partitions follow", from: [5_000, -150], to: [5_000, -1_800] },
   { name: "a partition that others follow", from: [4_950, 500], to: [5_400, 500] },
   { name: "a wall held at its limit", from: [-150, 500], to: [3_500, 500] },
   { name: "a window along the outer wall, past others", from: [825, -150], to: [9_200, -150] },
   { name: "a door from wall to wall", from: [2_475, 920], to: [2_475, 5_920] },
-] as const;
+];
+
+/** A base cabinet of the furnished home. */
+const PIECE = [2_775, 4_300] as const;
+const furnishedDrags: readonly Drag[] = [
+  ...drags,
+  { name: "the outer wall at the bottom, up to furniture in six rooms", from: [5_000, 8_150], to: [5_000, 7_200] },
+  { name: "a piece through many rooms", from: PIECE, to: [8_000, 6_000] },
+  { name: "a piece held where there is no place for it", from: PIECE, to: [-4_000, 3_000] },
+];
 
 const PAGE = "http://localhost:4180/tests/e2e/speed.html";
 
@@ -25,7 +41,7 @@ async function expectFullPlan(page: Page) {
 }
 
 /** Drags in 60 movements, and gives how long each took to be on screen. `meanwhile` runs until the end of the drag. */
-async function timeDrag(page: Page, { from, to }: Pick<(typeof drags)[number], "from" | "to">, meanwhile?: (isOver: () => boolean) => Promise<void>) {
+async function timeDrag(page: Page, { from, to }: Pick<Drag, "from" | "to">, meanwhile?: (isOver: () => boolean) => Promise<void>) {
   const view = await page.locator(".canvas > g").first().getAttribute("transform");
   const [x = 0, y = 0, scale = 1] = (view?.match(/-?[\d.]+/g) ?? []).map(Number);
   const at = ([px, py]: readonly [number, number]) => [px * scale + x, py * scale + y] as const;
@@ -57,7 +73,7 @@ async function timeDrag(page: Page, { from, to }: Pick<(typeof drags)[number], "
   await page.mouse.move(...at(to), { steps: 60 });
   isOver = true;
   await others;
-  await expect(page.locator(".wall.selected, .opening.selected")).toHaveCount(1);
+  await expect(page.locator(".wall.selected, .opening.selected, .piece.selected")).toHaveCount(1);
   const times = await page.evaluate(() => (window as unknown as { times: number[] }).times);
   await page.mouse.up();
   return times;
@@ -80,6 +96,18 @@ for (const { name, from, to } of drags) {
     const times = await timeDrag(page, { from, to });
     expect(times.length).toBeGreaterThan(20);
     expect(report(name, "movements", times)).toBeLessThan(LIMIT);
+  });
+}
+
+// SC-007 of furniture.
+for (const { name, from, to } of furnishedDrags) {
+  test(`${name}, in a furnished home`, async ({ page }) => {
+    await page.goto(`${PAGE}?furnished`);
+    await expectFullPlan(page);
+    await expect(page.locator(".piece")).toHaveCount(60);
+    const times = await timeDrag(page, { from, to });
+    expect(times.length).toBeGreaterThan(20);
+    expect(report(`${name}, in a furnished home`, "movements", times)).toBeLessThan(LIMIT);
   });
 }
 

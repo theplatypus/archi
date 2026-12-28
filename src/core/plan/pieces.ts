@@ -101,6 +101,13 @@ function hull(points: readonly Point[]): Point[] {
   return [...half(sorted), ...half(sorted.toReversed())];
 }
 
+/** Whether a shape turns right at each of its points, as most walls do. Its hull is then the shape itself. */
+const isHull = (shape: readonly Point[]) =>
+  shape.every((point, i) => {
+    const [next, after] = [shape[(i + 1) % shape.length] ?? point, shape[(i + 2) % shape.length] ?? point];
+    return (next.x - point.x) * (after.y - next.y) - (next.y - point.y) * (after.x - next.x) > ALMOST_NOTHING;
+  });
+
 /** A wall or a joint as it is drawn, without hollows. */
 interface Solid {
   readonly wall: string;
@@ -115,7 +122,7 @@ function solid(wall: string, outline: readonly Point[]): Solid {
     wall,
     bounds: boundsOf(outline),
     get points() {
-      return (points ??= hull(outline));
+      return (points ??= isHull(outline) ? outline : hull(outline));
     },
   };
 }
@@ -196,17 +203,20 @@ interface Barred {
   readonly edges: readonly Edge[];
 }
 
-function barredFor(piece: Piece, wanted: Point, { bounds: around, points }: Solid): Barred {
+function barredFor(piece: Piece, wanted: Point, solids: readonly Solid[]): Barred[] {
   const own = boxOf({ ...piece, x: 0, y: 0 });
   const { left, right, top, bottom } = boundsOf(own);
-  let edges: readonly Edge[] | undefined;
-  return {
-    bounds: { left: around.left + left, right: around.right + right, top: around.top + top, bottom: around.bottom + bottom },
-    get edges() {
-      // Not turned around, because the box is the same from both sides of its middle.
-      return (edges ??= edgesOf(hull(points.flatMap((a) => own.map((b) => add(a, b)))), wanted));
-    },
-  };
+  return solids.map((wall) => {
+    const { bounds: around } = wall;
+    let edges: readonly Edge[] | undefined;
+    return {
+      bounds: { left: around.left + left, right: around.right + right, top: around.top + top, bottom: around.bottom + bottom },
+      get edges() {
+        // Not turned around, because the box is the same from both sides of its middle.
+        return (edges ??= edgesOf(hull(wall.points.flatMap((a) => own.map((b) => add(a, b)))), wanted));
+      },
+    };
+  });
 }
 
 const edgesOf = (shape: readonly Point[], wanted: Point): Edge[] =>
@@ -237,13 +247,26 @@ function crossing(a: Edge, b: Edge): Point | undefined {
  * edge, or a point where two edges cross. See research.md of furniture, section 3.
  */
 export function nearestPlaceFor(plan: Plan, piece: Piece, wanted: Point, { inRoom = false } = {}): Point | undefined {
-  const solids = solidsOf(plan);
-  const barred = solids.map((wall) => barredFor(piece, wanted, wall));
+  const barred = barredFor(piece, wanted, solidsOf(plan));
   const isPossible = (p: Point) => (!inRoom || roomAround(plan, p) !== undefined) && !barred.some((shape) => isIn(shape, p));
   if (isPossible(wanted)) return { x: wanted.x, y: wanted.y };
+  for (const within of SEARCHED) {
+    const best = nearestOnEdges(barred.filter(({ bounds }) => awayFrom(bounds, wanted) < within), wanted, within, isPossible);
+    if (best) return roundPlace(best);
+  }
+  return undefined;
+}
+
+/** Millimetres around the wanted place. Most places are near, and comparing all edges of a large home takes long. */
+const SEARCHED = [500, 2_000, 6_000, Infinity];
+
+const awayFrom = ({ left, right, top, bottom }: Bounds, { x, y }: Point) => Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+
+/** The nearest possible place on these edges that is closer than `within`. */
+function nearestOnEdges(barred: readonly Barred[], wanted: Point, within: number, isPossible: (p: Point) => boolean): Point | undefined {
   const edges = barred.flatMap((shape) => shape.edges).sort((a, b) => a.away - b.away);
   let best: Point | undefined;
-  let least = Infinity;
+  let least = within;
   const consider = (p: Point | undefined) => {
     if (!p) return;
     const away = distance(p, wanted);
@@ -253,9 +276,12 @@ export function nearestPlaceFor(plan: Plan, piece: Piece, wanted: Point, { inRoo
     // All others are further away.
     if (edge.away >= least) break;
     consider(edge.nearest);
-    for (const other of edges.slice(0, i)) consider(crossing(edge, other));
+    for (let k = 0; k < i; k++) {
+      const other = edges[k];
+      if (other) consider(crossing(edge, other));
+    }
   }
-  return best && roundPlace(best);
+  return best;
 }
 
 /** How far the first wall is from a point, straight ahead. Nothing when there is none. */

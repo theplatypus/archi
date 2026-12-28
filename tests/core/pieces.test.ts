@@ -158,6 +158,16 @@ describe("the nearest place", () => {
       }
     }
   });
+
+  // Close to a wall that isn't the closest one to look at, where a search that ends too early finds a place much further away.
+  test.each([
+    [6_200, 3_000, 3_000, 900, 1_114],
+    [8_000, 3_600, 3_000, 900, 1_076],
+    [6_400, 4_600, 3_600, 2_800, 1_100],
+  ])("at %d, %d, a wall further away is seen too", (x, y, width, depth, away) => {
+    const found = nearestPlaceFor(crowded, at(crowded, x, y, { width, depth }), { x, y }, { inRoom: true });
+    expect(Math.floor(distance(found ?? { x: NaN, y: NaN }, { x, y }))).toBe(away);
+  });
 });
 
 describe("what is around a piece", () => {

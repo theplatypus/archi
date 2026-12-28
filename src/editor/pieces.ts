@@ -158,8 +158,11 @@ export function copyOf(plan: Plan, piece: Piece): Transaction | undefined {
   return { commands: [call("place-piece", { ...same, place: { ...place, angle } })], origin: { kind: "user" }, label: COPY };
 }
 
+const byTop = (a: Piece, b: Piece) => a.aboveFloor + a.height - (b.aboveFloor + b.height);
+
 /** From the lowest top to the highest, so that what is drawn last is what is seen from above. */
-export const fromLowest = (plan: Plan): Piece[] => [...plan.pieces.values()].sort((a, b) => a.aboveFloor + a.height - (b.aboveFloor + b.height));
+export const fromLowest = (plan: Plan): Piece[] => [...plan.pieces.values()].sort(byTop);
 
 /** The pieces under a point, the highest one first. */
-export const piecesAt = (plan: Plan, at: Point): Piece[] => fromLowest(plan).reverse().filter((piece) => contains(boxOf(piece), at));
+export const piecesAt = (plan: Plan, at: Point): Piece[] =>
+  [...plan.pieces.values()].filter((piece) => contains(boxOf(piece), at)).sort(byTop).reverse();

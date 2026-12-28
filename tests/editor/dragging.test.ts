@@ -5,7 +5,7 @@ import type { Grip } from "../../src/editor/modes";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, withWall } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withLock, withOpening, withPiece, withWall } from "../core/build";
 
 /** At this scale, snapping reaches 80 mm. */
 function open(plan: Plan = rectangle) {
@@ -367,5 +367,144 @@ describe("dragging walls with openings", () => {
     tight.select(["p"]);
     tight.typeThickness("30");
     expect(tight.getState().mode).toMatchObject({ kind: "thickness", reason: "No space for the window" });
+  });
+});
+
+describe("dragging walls with furniture", () => {
+  /** Its back touches the right wall. */
+  const against = { angle: 90 };
+  const plan = withPiece(rectangle, "f1", 9_700, 4_000, against);
+  const piece = (editor: Editor, id = "f1") => pieceOf(shownPlan(editor.getState()), id);
+  const middle = (editor: Editor, id = "f1") => [piece(editor, id).x, piece(editor, id).y];
+  const right = (editor: Editor) => {
+    editor.grab(wall(RIGHT), { x: 10_000, y: 1_000 });
+    return (x: number) => editor.dragTo({ x, y: 1_000 }, { freely: true });
+  };
+
+  test("a piece moves aside by what is needed, and comes back in the same gesture", () => {
+    const editor = open(plan);
+    const to = right(editor);
+    for (const x of [8_000, 3_000, 6_000]) {
+      to(x);
+      expect(middle(editor)).toEqual([x - 300, 4_000]);
+      expect(piece(editor)).toMatchObject({ angle: 90, width: 1_500, depth: 600 });
+    }
+    to(10_000);
+    expect(piece(editor)).toEqual(pieceOf(plan, "f1"));
+    editor.drop();
+    expect(editor.getState().plan).toBe(plan);
+    expect(editor.session.history.done).toEqual([]);
+  });
+
+  test("one that was moved aside is where it was shown after the drop, and one undo brings it back", () => {
+    const editor = open(plan);
+    right(editor)(8_000);
+    editor.drop();
+    expect(middle(editor)).toEqual([7_700, 4_000]);
+    expect(editor.session.history.done).toHaveLength(1);
+    editor.undo();
+    expect(editor.getState().plan).toBe(plan);
+  });
+
+  test("a wall that leaves doesn't take it along", () => {
+    const editor = open(plan);
+    right(editor)(12_000);
+    expect(piece(editor)).toBe(pieceOf(plan, "f1"));
+  });
+
+  test("a corner pushes it too, and a selected piece stays selected", () => {
+    const editor = open(withPiece(rectangle, "f1", 9_250, 300));
+    editor.selectPieceAt({ x: 9_250, y: 300 });
+    editor.grab(corner("c2"), { x: 10_000, y: 0 });
+    editor.dragTo({ x: 9_000, y: 1_000 }, { freely: true });
+    expect(middle(editor)).not.toEqual([9_250, 300]);
+    expect(piece(editor).angle).toBe(0);
+    expect(editor.getState().piece).toBe("f1");
+    editor.dragTo({ x: 10_000, y: 0 }, { freely: true });
+    expect(middle(editor)).toEqual([9_250, 300]);
+  });
+
+  test("a partition goes past it, and it is then in the other room at its own place", () => {
+    const divided = withPiece(partitioned(4_000), "f1", 6_000, 4_000, against);
+    const editor = open(divided);
+    editor.grab(wall("p"), { x: 4_000, y: 1_000 });
+    const to = (x: number) => editor.dragTo({ x, y: 1_000 }, { freely: true });
+    to(5_900);
+    expect(middle(editor)).toEqual([6_235, 4_000]);
+    to(6_100);
+    expect(middle(editor)).toEqual([5_765, 4_000]);
+    to(8_000);
+    expect(piece(editor)).toBe(pieceOf(divided, "f1"));
+    expect(mode(editor).reason).toBeUndefined();
+    editor.drop();
+    editor.undo();
+    expect(editor.getState().plan).toBe(divided);
+  });
+
+  test("a window is pushed before it, and gives its reason first", () => {
+    const both = withOpening(plan, "o", TOP, 9_000);
+    const editor = open(both);
+    const to = right(editor);
+    to(5_000);
+    expect(shownPlan(editor.getState()).openings.get("o")?.at).toBe(4_400);
+    expect(middle(editor)).toEqual([4_700, 4_000]);
+    // 120 cm for the window, 60 for the wardrobe.
+    to(700);
+    expect(mode(editor).reason).toBe("No space for the window");
+    expect(shown(editor, "c2")).toEqual([1_200, 0]);
+  });
+
+  test.each([undefined, "Grandma's wardrobe"])("without space left, the wall stops there and the label names the piece, called %s", (name) => {
+    const editor = open(withPiece(rectangle, "f1", 9_700, 4_000, { ...against, ...(name === undefined ? {} : { name }) }));
+    const to = right(editor);
+    for (const x of [500, 100, -3_000, -50_000]) {
+      to(x);
+      expect(mode(editor).reason, `at ${x}`).toBe(`No space for ${name ?? "the wardrobe"}`);
+      expect(shown(editor, "c2")).toEqual([600, 0]);
+      expect(middle(editor)).toEqual([300, 4_000]);
+    }
+    to(8_000);
+    expect(mode(editor).reason).toBeUndefined();
+    expect(middle(editor)).toEqual([7_700, 4_000]);
+  });
+
+  test("a new partition through it moves it to the nearer side, and says when it can't", () => {
+    const draw = (editor: Editor, x: number) => {
+      editor.toggleDrawing("partition");
+      editor.aimWall({ x, y: 8_000 }, { freely: true });
+      editor.placeEnd();
+      editor.aimWall({ x, y: 0 }, { freely: true });
+    };
+    const start = withPiece(rectangle, "f1", 5_000, 4_000, against);
+    const editor = open(start);
+    draw(editor, 5_100);
+    expect(middle(editor)).toEqual([4_765, 4_000]);
+    editor.placeEnd();
+    expect(middle(editor)).toEqual([4_765, 4_000]);
+    editor.undo();
+    expect(editor.getState().plan).toBe(start);
+
+    const full = open(withPiece(rectangle, "f1", 5_000, 4_000, { width: 9_900, depth: 7_900 }));
+    draw(full, 5_000);
+    expect(full.getState().mode).toMatchObject({ kind: "drawing", reason: "No space for the wardrobe" });
+  });
+
+  test("a typed size and a thickness move it too, or name it", () => {
+    const sized = open(plan);
+    sized.openSize({ wall: BOTTOM, side: "right", from: "c3", to: "c4" }, { x: 5_000, y: 7_900 });
+    sized.typeSize({ text: "700", moves: "from" });
+    expect(middle(sized)).toEqual([6_700, 4_000]);
+    sized.typeSize({ text: "50" });
+    expect(sized.getState().mode).toMatchObject({ kind: "sizing", reason: "No space for the wardrobe" });
+    expect(middle(sized)).toEqual([9_700, 4_000]);
+
+    const beside = open(withPiece(partitioned(4_000), "f1", 4_335, 4_000, { angle: 270 }));
+    beside.select(["p"]);
+    beside.typeThickness("27");
+    expect(middle(beside)).toEqual([4_435, 4_000]);
+    const tight = open(withPiece(partitioned(4_000), "f1", 7_017.5, 4_000, { width: 5_900, depth: 7_900 }));
+    tight.select(["p"]);
+    tight.typeThickness("60");
+    expect(tight.getState().mode).toMatchObject({ kind: "thickness", reason: "No space for the wardrobe" });
   });
 });

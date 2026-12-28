@@ -157,17 +157,19 @@ the start.
 
 ### Tests
 
-- [ ] T050 [P] [US4] Extend `tests/editor/dragging.test.ts`: a piece moved aside and brought back in one gesture, a partition that goes past it, a window pushed before it, a new partition through it, and the reason that names it when the pointer is far beyond
-- [ ] T051 [P] [US4] Add the five acceptance scenarios to `tests/e2e/reshape.spec.ts`, each undone in one step
-- [ ] T052 [P] [US4] Measure in `tests/e2e/speed.spec.ts` a wall, a blocked wall and a piece dragged with 50 walls, 30 openings and 60 pieces (SC-007)
+- [X] T050 [P] [US4] Extend `tests/editor/dragging.test.ts`: a piece moved aside and brought back in one gesture, a partition that goes past it, a window pushed before it, a new partition through it, and the reason that names it when the pointer is far beyond
+- [X] T051 [P] [US4] Add the five acceptance scenarios to `tests/e2e/reshape.spec.ts`, each undone in one step
+- [X] T052 [P] [US4] Measure in `tests/e2e/speed.spec.ts` a wall, a blocked wall and a piece dragged with 50 walls, 30 openings and 60 pieces (SC-007)
 
 ### Implementation
 
-- [ ] T053 [US4] Keep pieces, their marks and the reason up to date while walls are dragged, drawn, typed or thickened in `src/editor/store.ts`, `src/ui/canvas/Canvas.tsx` and `src/ui/canvas/GestureHints.tsx` (FR-023, FR-024)
-- [ ] T054 [US4] Bring T052 under 50 ms where it isn't, starting with the work for walls and the drawing of pieces in `src/core/plan/` and `src/ui/canvas/Pieces.tsx`, without fewer tries. Record the times in `specs/005-furniture/validation.md`
+- [X] T053 [US4] Keep pieces, their marks and the reason up to date while walls are dragged, drawn, typed or thickened in `src/editor/store.ts`, `src/ui/canvas/Canvas.tsx` and `src/ui/canvas/GestureHints.tsx` (FR-023, FR-024)
+- [X] T054 [US4] Bring T052 under 50 ms where it isn't, starting with the work for walls and the drawing of pieces in `src/core/plan/` and `src/ui/canvas/Pieces.tsx`, without fewer tries. Record the times in `specs/005-furniture/validation.md`
 - [ ] T055 [US4] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, rules 37 to 45 of `design/README.md` except typing and the handles on the sides, and a piece that goes to the next room when its room gets too small. Then drag walls in an empty plan. Write what feels different in `specs/005-furniture/feel-review.md` and fix it before Phase 7
 
 **Checkpoint**: 🛑 The feel is approved. Nothing is built on top before that.
+
+The project owner chose on 2026-12-28 to build phase 8 before this trial. Phase 7 still waits for it.
 
 ---
 
@@ -252,7 +254,7 @@ Phase 1 ──▶ Phase 2 ──▶ Phase 3 (US1) ──▶ Phase 4 (US2) ──
 - After phase 3, stories 2 to 7 don't need each other's results, with two exceptions: the marks of story 7 come from story 3, and T064 completes the
   panel that T048 starts. They are in this order because they change `src/editor/pieces.ts`, `src/editor/store.ts` and the canvas.
 - In phase 2: T010 → T011 → T012 → T013 → T014, then T015 to T020, then T021 → T022 → T024. T025 needs T014, and T026 needs T021.
-- T055 blocks everything after it.
+- T055 blocks everything after it, except phase 8, which the project owner asked for first.
 - T077 needs phase 9. T078 needs phase 8.
 
 ## Working in Parallel

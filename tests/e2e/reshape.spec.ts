@@ -1,5 +1,5 @@
 // Reshaping a home that has doors and windows, with real pointer gestures. The seven acceptance scenarios of story 3 of
-// doors-and-windows, each undone in one step.
+// doors-and-windows, then the five of story 4 of furniture, each undone in one step.
 import { type Page, expect, test } from "@playwright/test";
 import { centreOf, openRoom } from "./plan-on-screen";
 
@@ -160,4 +160,97 @@ test("an opening is drawn with its wall at every step of a drag", async ({ page 
     expect(apart).toBeLessThan(1);
   }
   await room.drop();
+});
+
+/** The same, with a wardrobe of 150 by 60 cm that nothing else is selected with. */
+async function openWithWardrobe(page: Page, x: number, y: number, partition?: number) {
+  const room = await open(page);
+  if (partition !== undefined) await room.partition(partition);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Furnish").click();
+  await button("Bedroom").click();
+  await page.locator(".kind").getByRole("button", { name: "Wardrobe" }).first().click();
+  await room.move(x, y);
+  await room.click(x, y);
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Escape");
+  await expect(page.locator(".selected, .panel")).toHaveCount(0);
+  const wardrobe = page.locator(".piece");
+  /** Its middle and its angle in the plan, and its size. */
+  const place = async () => {
+    const [, left, top, angle] = /translate\((\S+) (\S+)\) rotate\((\S+)\)/.exec((await wardrobe.getAttribute("transform")) ?? "") ?? [];
+    const body = wardrobe.locator(".body");
+    return { x: Number(left), y: Number(top), angle: Number(angle), size: [await body.getAttribute("width"), await body.getAttribute("height")] };
+  };
+  const [walls, start] = [await room.walls(), await place()];
+  return {
+    ...room,
+    place,
+    start,
+    dropAndUndo: async () => {
+      await room.drop();
+      const dropped = await place();
+      await room.undo.click();
+      expect(await room.walls()).toEqual(walls);
+      expect(await place()).toEqual(start);
+      await expect(room.undo).toBeEnabled();
+      await room.redo.click();
+      expect(await place()).toEqual(dropped);
+      room.expectNoSurprise();
+    },
+  };
+}
+
+test("furniture 1. a wardrobe stays where it is when the wall behind it is dragged away", async ({ page }) => {
+  const room = await openWithWardrobe(page, 9_650, 4_000);
+  expect(room.start).toMatchObject({ x: 9_700, angle: 90 });
+  await room.grab(10_150, 1_000);
+  await room.move(11_150, 1_000);
+  await expect(room.total).toHaveText("88.0 m²");
+  expect(await room.place()).toEqual(room.start);
+  await room.dropAndUndo();
+});
+
+test("furniture 2 and 3. a wall moves a wardrobe aside by what is needed, and it comes back in the same gesture", async ({ page }) => {
+  const room = await openWithWardrobe(page, 9_650, 4_000);
+  await room.grab(10_150, 1_000);
+  await room.move(8_150, 1_000);
+  await expect(room.total).toHaveText("64.0 m²");
+  expect(await room.place()).toEqual({ ...room.start, x: 7_700 });
+  await room.move(10_150, 1_000);
+  await expect(room.total).toHaveText("80.0 m²");
+  expect(await room.place()).toEqual(room.start);
+  await room.move(6_150, 1_000);
+  expect(await room.place()).toEqual({ ...room.start, x: 5_700 });
+  await room.dropAndUndo();
+});
+
+test("furniture 4. a partition goes past a wardrobe, which is then in the other room at its own place", async ({ page }) => {
+  const room = await openWithWardrobe(page, 6_000, 4_000, 3_000);
+  await room.grab(3_000, 1_000);
+  await room.move(5_500, 1_000);
+  // On its right, at first.
+  expect((await room.place()).x).toBeGreaterThan(room.start.x);
+  await room.move(6_500, 1_000);
+  expect((await room.place()).x).toBeLessThan(room.start.x);
+  await room.move(8_500, 1_000);
+  expect(await room.place()).toEqual(room.start);
+  await expect(room.reason).toHaveCount(0);
+  await room.dropAndUndo();
+});
+
+test("furniture 5. without space left, the wall stops and the label names the wardrobe", async ({ page }) => {
+  const room = await openWithWardrobe(page, 9_650, 4_000);
+  await room.grab(10_150, 1_000);
+  await room.move(400, 1_000);
+  await expect(room.reason).toHaveText("No space for the wardrobe");
+  await expect(room.reason).toBeInViewport({ ratio: 1 });
+  await expect(room.total).toHaveText("4.8 m²");
+  const [walls, place] = [await room.walls(), await room.place()];
+  await room.move(-2_500, 1_000);
+  await expect(room.reason).toHaveText("No space for the wardrobe");
+  expect([await room.walls(), await room.place()]).toEqual([walls, place]);
+  await room.move(5_150, 1_000);
+  await expect(room.reason).toHaveCount(0);
+  expect(await room.place()).toEqual({ ...room.start, x: 4_700 });
+  await room.dropAndUndo();
 });

@@ -143,3 +143,39 @@ that changed nothing, which are removed.
 
 One difference from the mockup: when an opening is selected, the sign of a piece in front of it moves past the sizes of the opening. In
 its usual place it hid the width.
+
+## Phase 6: change the walls of a furnished home
+
+2026-12-28. `npm run check` passes.
+
+| | Result |
+| --- | --- |
+| `npm test` | 1,241 tests pass |
+| Page in Chrome, Edge and WebKit | 333 pass, 10 skipped as before |
+| Assistant and chat, Chrome then Edge | 100 and 100 pass |
+| `tests/e2e/speed.spec.ts` | 18 pass |
+
+A first run of the assistant and chat tests failed in 15 of 200, while another project's tests kept the computer busy (load of 84 on 11
+cores). All 200 passed when they ran again, on the same code. The browser tests ran from the same kind of copy as in phase 4.
+
+The acceptance scenarios are in `tests/e2e/reshape.spec.ts`. The editor already did all of it since phase 2, so T053 only needed tests.
+
+### Speed
+
+With 50 walls, 30 openings and 60 pieces, on a quiet computer. The limit is 50 ms for 95% of the movements.
+
+| Dragged | Half | 95% | All |
+| --- | --- | --- | --- |
+| An outer wall that five partitions follow | 16 ms | 33 ms | 38 ms |
+| A partition that others follow | 17 ms | 31 ms | 39 ms |
+| A wall held at its limit | 32 ms | 35 ms | 45 ms |
+| A window along the outer wall | 16 ms | 31 ms | 34 ms |
+| A door from wall to wall | 16 ms | 28 ms | 45 ms |
+| The outer wall at the bottom, up to furniture in six rooms | 16 ms | 33 ms | 40 ms |
+| A piece through many rooms | 16 ms | 33 ms | 35 ms |
+| A piece held where there is no place for it | 16 ms | 31 ms | 33 ms |
+
+Before T054, on a busy computer, a wall held at its limit took 51 ms. The search for the nearest place now looks close by first, and does
+less work for each wall. It gave the same places as before for 2,500 random pieces.
+
+The project owner chose to build phase 8 before the trial of T055 and before phase 7.
