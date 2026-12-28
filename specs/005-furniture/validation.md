@@ -66,3 +66,14 @@ The 12 tries of one movement with `tests/core/fifty-walls.ts`, alternating:
 | With 60 pieces | 16 ms | 22 ms |
 
 Coverings take 0.3 ms. SC-007 has to be confirmed in the browser once pieces are drawn.
+
+## The chat's phases 4 and 5, merged
+
+2026-12-28, merge `93deeb4`, without conflicts. `npm run check` passes.
+
+| | Result |
+| --- | --- |
+| `npm test` | 1,150 tests pass |
+| Page in Chrome, Edge and WebKit | 245 pass, 10 skipped as before |
+| Assistant and chat, Chrome then Edge | 100 and 100 pass |
+| `tests/e2e/speed.spec.ts` | 10 pass, 95% within 17 to 36 ms |
