@@ -12,12 +12,16 @@ export function PieceToolbar() {
   const size = useEditorState((state) => state.size);
   const leftEdge = useLeftEdge();
   const piece = useEditorState((state) => state.plan.pieces.get(state.piece ?? ""));
+  const panel = useEditorState((state) => state.panel);
   const refused = useEditorState((state) => state.refused);
   const isShown = useEditorState(({ mode }) => mode.kind === "idle");
   if (!piece || !isShown) return null;
   const { x, y } = besidePiece(piece, view, size, leftEdge, BUTTONS * BUTTON + EDGES);
   return (
     <Toolbar.Root className="card selection-toolbar" aria-label={`Selected ${calledPiece(piece).replace(/^the /, "")}`} style={{ left: x, top: y }}>
+      <Toolbar.Button className="tool" aria-label="Settings" title="Settings" aria-pressed={panel === "settings"} onClick={() => editor.toggleSettings()}>
+        <Icon name="settings" />
+      </Toolbar.Button>
       <Toolbar.Button className="tool" aria-label="Turn by a quarter" title="Turn by a quarter" onClick={() => editor.turnPiece()}>
         <Icon name="turn" />
       </Toolbar.Button>
@@ -34,7 +38,7 @@ export function PieceToolbar() {
   );
 }
 
-const BUTTONS = 3;
+const BUTTONS = 4;
 /** Pixels, as in theme.css. */
 const BUTTON = 36;
 const EDGES = 8;

@@ -1,18 +1,25 @@
 // What helps during a gesture: the angle at the corner, the lines that attract, and a few words by the pointer.
-import { type Angle, type Plan, type Point, add, angleAt, boxOf, computed, scale } from "../../core";
+import { type Angle, type Opening, type Plan, type Point, add, angleAt, boxOf, computed, scale } from "../../core";
+import { coveringToTell } from "../../editor/covering";
 import type { Drawing } from "../../editor/drawing";
 import type { Dragging, Splitting } from "../../editor/modes";
-import { type Placing, placesOn, sizesSide } from "../../editor/openings";
+import { type Placing, type Sliding, type Widening, placesOn, sizesSide } from "../../editor/openings";
 import type { Furnishing, MovingPiece } from "../../editor/pieces";
 import type { Guide } from "../../editor/snapping";
+import { type EditorState, shownPlan } from "../../editor/store";
 import { type View, toScreen } from "../../editor/view";
 import { useEditorState } from "../useEditor";
+import { SIGN } from "./Coverings";
 import { marksEnd } from "./OpeningMarks";
 
 const FAR = 10_000;
 const HINT_WIDTH = 220;
 const HINT_HEIGHT = 25;
+/** Of a sentence about a covering, which can take a few lines. As in theme.css. */
+const CARE = { width: 340, height: 44 };
 const PAST_CORNER = 12;
+/** Leaves the round handle visible too. */
+const PAST_HANDLE = 32;
 
 export function GestureMarks({ view }: { view: View }) {
   const mode = useEditorState((state) => state.mode);
@@ -73,54 +80,90 @@ function helpFor(mode: Dragging | Splitting | Drawing | Placing | Furnishing | M
 }
 
 /** Which way the sizes of the opening being placed are from its wall, and where they end. */
-function sizesBeside({ place }: Placing, view: View) {
-  const opening = place?.preview.openings.get(place.opening);
-  if (!place || !opening) return undefined;
-  const { on, direction, across, faces } = placesOn(place.preview, opening.wall);
-  const side = sizesSide(place.preview, opening);
+function sizesBeside(plan: Plan, opening: Opening | undefined, view: View) {
+  if (!opening) return undefined;
+  const { on, direction, across, faces } = placesOn(plan, opening.wall);
+  const side = sizesSide(plan, opening);
   const towards = scale(across, side === "right" ? 1 : -1);
-  const end = add(toScreen(view, on(opening.at, faces[side])), scale(towards, marksEnd(place.preview, opening, view) + 8));
+  const end = add(toScreen(view, on(opening.at, faces[side])), scale(towards, marksEnd(plan, opening, view) + 8));
   return { towards, end, isUpright: Math.abs(direction.y) > Math.abs(direction.x) };
 }
 
-/** Past a corner of the piece being placed, because its own sizes are beside its sides. */
-function cornerOf({ place }: Furnishing, view: View) {
-  const piece = place?.preview.pieces.get(place.piece);
+/** Past a corner of the piece being placed or moved, because its own sizes are beside its sides. */
+function cornerOf(state: EditorState, view: View) {
+  const { mode } = state;
+  const isMoving = mode.kind === "moving-piece";
+  const held = isMoving ? mode.grip.id : mode.kind === "furnishing" ? mode.place?.piece : undefined;
+  const piece = shownPlan(state).pieces.get(held ?? "");
   if (!piece) return undefined;
+  const past = isMoving ? PAST_HANDLE : PAST_CORNER;
   const box = boxOf(piece).map((corner) => toScreen(view, corner));
   const xs = box.map(({ x }) => x);
-  return { left: Math.min(...xs) - PAST_CORNER, right: Math.max(...xs) + PAST_CORNER, bottom: Math.max(...box.map(({ y }) => y)) + PAST_CORNER };
+  return { left: Math.min(...xs) - past, right: Math.max(...xs) + past, bottom: Math.max(...box.map(({ y }) => y)) + past };
 }
 
-/** A few words by the pointer: why the plan stops following, or what the tool expects. */
+/** Where the words go, as places of their edges in the workspace. */
+interface Place {
+  readonly left?: number;
+  readonly right?: number;
+  readonly top: number;
+}
+
+/** Past the sizes of an opening that slides or is widened, on their side of the wall. */
+function besideOpening(plan: Plan, { opening }: Sliding | Widening, view: View, width: number): Place | undefined {
+  const sizes = sizesBeside(plan, plan.openings.get(opening), view);
+  if (!sizes) return undefined;
+  const { towards, isUpright } = sizes;
+  // The sign of a piece can be there too.
+  const end = add(sizes.end, scale(towards, 2 * SIGN));
+  if (isUpright) return { ...(towards.x > 0 ? { left: end.x } : { right: width - end.x }), top: end.y - CARE.height / 2 };
+  return { left: Math.max(0, Math.min(width - CARE.width, end.x - CARE.width / 2)), top: Math.max(0, towards.y > 0 ? end.y : end.y - CARE.height) };
+}
+
+/** A few words by the pointer: why the plan stops following, what a piece covers now, or what the tool expects. */
 export function PointerHint() {
-  const mode = useEditorState((state) => state.mode);
-  const view = useEditorState((state) => state.view);
-  const { width, height } = useEditorState((state) => state.size);
-  if ((mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing" && mode.kind !== "furnishing" && mode.kind !== "moving-piece") || !mode.pointer) return null;
+  const state = useEditorState((all) => all);
+  const { mode, view } = state;
+  const { width, height } = state.size;
+  const plan = shownPlan(state);
+  const care = coveringToTell(state);
+  if (mode.kind === "sliding" || mode.kind === "widening") {
+    return care === undefined ? null : <Words text={care} look="care" place={besideOpening(plan, mode, view, width)} />;
+  }
+  if (mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing" && mode.kind !== "furnishing" && mode.kind !== "moving-piece") return null;
+  if (!mode.pointer) return null;
   const typed = mode.kind === "drawing" && mode.typed !== "" ? `${mode.typed} cm. ` : "";
-  const text = mode.reason ? typed + mode.reason : helpFor(mode);
+  const important = mode.reason ?? care;
+  const text = important === undefined ? helpFor(mode) : typed + important;
   if (text === undefined) return null;
+  const look = mode.reason === undefined ? care && "care" : "reason";
+  const size = look === "care" ? CARE : { width: HINT_WIDTH, height: HINT_HEIGHT };
+
   const { x, y } = toScreen(view, mode.pointer);
   // Further away with a tool, to leave the lengths beside the wall readable.
   const away = mode.kind === "dragging" || mode.kind === "moving-piece" ? { x: 16, y: 20 } : { x: 44, y: 52 };
-  const sizes = mode.kind === "placing" ? sizesBeside(mode, view) : undefined;
+  const sizes = mode.kind === "placing" ? sizesBeside(plan, plan.openings.get(mode.place?.opening ?? ""), view) : undefined;
   // On the other side of the pointer when there is no room on its right.
-  const isOnLeft = x + away.x + HINT_WIDTH > width;
+  const isOnLeft = x + away.x + size.width > width;
   const past = sizes?.isUpright && sizes.towards.x > 0 !== isOnLeft ? Math.abs(sizes.end.x - x) : 0;
   const sideways = Math.max(away.x, past);
   const isAbove = sizes?.isUpright === false && sizes.towards.y > 0;
-  const corner = mode.kind === "furnishing" ? cornerOf(mode, view) : undefined;
-  const beside = corner && {
-    ...(corner.right + HINT_WIDTH > width ? { right: width - corner.left } : { left: corner.right }),
-    top: Math.min(corner.bottom, height - HINT_HEIGHT),
+  // When a moved piece stays behind, the reason is by the pointer.
+  const corner = mode.kind === "moving-piece" && look === "reason" ? undefined : cornerOf(state, view);
+  const beside: Place | undefined = corner && {
+    ...(corner.right + size.width > width ? { right: width - corner.left } : { left: corner.right }),
+    top: Math.min(corner.bottom, height - size.height),
   };
-  const place = beside ?? {
+  const byPointer: Place = {
     ...(isOnLeft ? { right: width - x + sideways } : { left: x + sideways }),
-    top: isAbove ? Math.max(0, y - away.y - HINT_HEIGHT) : y + away.y,
+    top: isAbove ? Math.max(0, y - away.y - size.height) : y + away.y,
   };
+  return <Words text={text} look={look} place={beside ?? byPointer} />;
+}
+
+function Words({ text, look, place }: { text: string; look: string | undefined; place: Place | undefined }) {
   return (
-    <div className={mode.reason ? "hint reason" : "hint"} role="status" style={place}>
+    <div className={look === undefined ? "hint" : `hint ${look}`} role="status" style={place}>
       {text}
     </div>
   );

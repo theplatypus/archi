@@ -56,6 +56,8 @@ it.
 ## Shown on the plan
 
 From back to front: floors, pieces that stand on the floor or hang, walls, openings, names of rooms, sizes, marks, handles.
+The stripes and the line of a mark go under the sizes of what is selected, and its sign goes over them. When an opening is
+selected, the sign of a piece in front of it goes past the sizes of the opening, to keep its width readable.
 
 - **Signs**: one for each kind, to scale. The back can be told from the front. A piece above the floor has a dashed outline.
 - **Order of pieces**: from the lowest top to the highest.

@@ -1,0 +1,259 @@
+// The acceptance scenarios of story 3 of furniture: pieces that are too high for a window, or in front of a door.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { type Page, expect, test } from "@playwright/test";
+import { centreOf, openRoom } from "./plan-on-screen";
+import { expectNames, outOfReach, zones } from "./whole-screen";
+
+const example = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi"), "utf8"));
+
+/** Of 120 cm at 5 m along the wall at the top. */
+const WINDOW = { id: "o1", wall: "w1", at: 5_000, kind: "window", width: 1_200, height: 1_200, aboveFloor: 700 };
+const DOOR = { id: "o1", wall: "w1", at: 5_000, kind: "door", width: 900, height: 2_100, type: "single", hinges: "start", opensTo: "left" };
+/** In the middle of the room. */
+const CABINET = { id: "f1", kind: "base-cabinet", x: 5_000, y: 4_000, angle: 0, width: 600, depth: 600, height: 900, aboveFloor: 0 };
+const WHY = "The base cabinet is 90 cm high, the window starts at 70 cm";
+
+/** Opens a plan of one room of 10 by 8 metres, as a file. */
+async function open(page: Page, openings: readonly object[], pieces: readonly object[]) {
+  const plan = {
+    ...example,
+    corners: example.corners.slice(0, 4),
+    walls: example.walls.slice(0, 4).map((wall: object) => ({ ...wall, locked: false })),
+    openings,
+    pieces,
+    rooms: [],
+  };
+  await page.addInitScript((text) => {
+    const file = { kind: "file", name: "House.archi", getFile: () => Promise.resolve(new File([text], "House.archi")) };
+    window.showOpenFilePicker = () => Promise.resolve([file as unknown as FileSystemFileHandle]);
+  }, JSON.stringify(plan));
+  const room = await openRoom(page);
+  await page.keyboard.press("ControlOrMeta+o");
+  await expect(page.locator(".project-name")).toContainText("House");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const marked = page.locator(".covering");
+  const signs = page.locator(".covering-sign");
+  return {
+    ...room,
+    button,
+    marked,
+    signs,
+    care: page.locator(".hint.care"),
+    reasons: page.locator(".panel .reasons p"),
+    settings: (kind: string) => page.getByRole("toolbar", { name: `Selected ${kind}` }).getByRole("button", { name: /ettings/ }),
+    /** Exactly these are marked, each with stripes, a line and a sign. */
+    expectMarked: async (...ids: string[]) => {
+      await expect(marked).toHaveCount(ids.length);
+      await expect(signs).toHaveCount(ids.length);
+      for (const id of ids) {
+        await expect(page.locator(`.covering[data-covering="${id}"]`)).toHaveAttribute("fill", "url(#stripes)");
+        await expect(page.locator(`.covering-sign[data-sign="${id}"]`)).toBeVisible();
+      }
+    },
+  };
+}
+
+test("1 and 2. a cabinet dragged under a window goes there, both are marked at once, and nothing is asked", async ({ page }) => {
+  const room = await open(page, [WINDOW], [CABINET]);
+  await room.expectMarked();
+  await room.grab(5_000, 4_000);
+  await room.move(5_000, 2_000);
+  await expect(room.care).toHaveCount(0);
+  await room.move(5_000, 300);
+  await room.expectMarked("f1", "o1");
+  await expect(room.care).toHaveText(WHY);
+  await expect(room.care).toBeInViewport({ ratio: 1 });
+  await expect(room.reason).toHaveCount(0);
+  await room.drop();
+  await expect(page.locator(".piece")).toHaveAttribute("transform", /^translate\(5000 300\)/);
+  await expect(room.care).toHaveCount(0);
+  await room.expectMarked("f1", "o1");
+
+  // Going on with something else.
+  await room.click(2_000, 6_000);
+  await room.place("Door", 8_000, 8_000);
+  await page.keyboard.press("Escape");
+  await room.expectMarked("f1", "o1");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  room.expectNoSurprise();
+});
+
+test("3. a cabinet no higher than the start of the window marks nothing", async ({ page }) => {
+  const room = await open(page, [WINDOW], [{ ...CABINET, height: 700 }]);
+  await room.grab(5_000, 4_000);
+  await room.move(5_000, 300);
+  await room.expectMarked();
+  await expect(room.care).toHaveCount(0);
+  await room.drop();
+  await expect(page.locator(".piece")).toHaveAttribute("transform", /^translate\(5000 300\)/);
+  await room.expectMarked();
+});
+
+test("4. raising the window, or moving either away, removes both marks", async ({ page }) => {
+  const room = await open(page, [WINDOW], [{ ...CABINET, y: 300 }]);
+  await room.expectMarked("f1", "o1");
+  await room.click(5_000, -150);
+  await room.settings("window").click();
+  const above = page.getByRole("textbox", { name: "Height above the floor in centimetres" });
+  await above.fill("90");
+  // While it is typed.
+  await room.expectMarked();
+  await expect(room.reasons).toHaveCount(0);
+  await above.press("Enter");
+  await room.expectMarked();
+  await above.fill("89");
+  await room.expectMarked("f1", "o1");
+  await expect(room.reasons).toHaveText("The base cabinet is 90 cm high, the window starts at 89 cm.");
+  await above.press("Enter");
+
+  await room.grab(5_000, -150);
+  await room.move(7_500, -150);
+  await room.expectMarked();
+  await room.drop();
+  await room.expectMarked();
+  await room.undo.click();
+  await room.expectMarked("f1", "o1");
+
+  // The size of the selected window is over the cabinet.
+  await room.click(2_000, 6_000);
+  await room.grab(5_000, 300);
+  await room.move(5_000, 3_000);
+  await room.expectMarked();
+  await room.drop();
+  await room.expectMarked();
+});
+
+test("5. the settings of both give the reason, and leave with the selection", async ({ page }) => {
+  const room = await open(page, [WINDOW], [{ ...CABINET, y: 300, name: "Blue cabinet" }]);
+  const reason = "Blue cabinet is 90 cm high, the window starts at 70 cm.";
+  await room.click(5_000, 300);
+  await room.expectMarked("f1", "o1");
+  await room.settings("Blue cabinet").click();
+  const panel = page.getByRole("complementary", { name: "Blue cabinet" });
+  await expect(panel.getByRole("status")).toHaveText(reason);
+  await expect(panel).toContainText("Height90 cm");
+  await expect(room.settings("Blue cabinet")).toHaveAttribute("aria-pressed", "true");
+  await room.click(5_000, -150);
+  await expect(page.getByRole("complementary", { name: "Window" }).getByRole("status")).toHaveText(reason);
+  await room.expectMarked("f1", "o1");
+  await room.click(2_000, 6_000);
+  await expect(page.locator(".panel")).toHaveCount(0);
+});
+
+test("6. an opening placed or slid behind a tall piece goes there, and both are marked", async ({ page }) => {
+  const wardrobe = { ...CABINET, kind: "wardrobe", x: 5_000, y: 300, width: 1_500, height: 2_000 };
+  const room = await open(page, [], [wardrobe]);
+  const why = "The wardrobe is in front of the door";
+  await room.take("Door");
+  await room.move(5_000, -100);
+  await expect(room.marked).toHaveCount(2);
+  await expect(room.care).toHaveText(why);
+  await room.click(5_000, -100);
+  await expect(room.care).toHaveCount(0);
+  await expect(room.marked).toHaveCount(2);
+
+  await room.grab(5_000, -150);
+  await room.move(8_000, -150);
+  await expect(room.marked).toHaveCount(0);
+  await expect(room.care).toHaveCount(0);
+  await room.move(5_300, -150);
+  await expect(room.marked).toHaveCount(2);
+  await expect(room.care).toHaveText(why);
+  await expect(room.care).toBeInViewport({ ratio: 1 });
+  await room.drop();
+  await expect(room.marked).toHaveCount(2);
+  await expect(page.locator(".opening")).toHaveCount(1);
+  room.expectNoSurprise();
+});
+
+test("7. a wall cabinet that starts over the top of a door marks nothing", async ({ page }) => {
+  const over = { ...CABINET, kind: "wall-cabinet", depth: 350, height: 300, aboveFloor: 2_100 };
+  const room = await open(page, [DOOR], [over]);
+  await room.grab(5_000, 4_000);
+  await room.move(5_000, 175);
+  await room.expectMarked();
+  await room.drop();
+  await expect(page.locator(".piece")).toHaveAttribute("transform", /^translate\(5000 175\)/);
+  await room.expectMarked();
+});
+
+test("a piece taken from the list says it before the click, instead of what the click does", async ({ page }) => {
+  const room = await open(page, [WINDOW], []);
+  await room.button("Furnish").click();
+  await room.button("Kitchen").click();
+  await page.locator(".kind").getByRole("button", { name: "Base cabinet" }).first().click();
+  await room.move(5_000, 3_000);
+  await expect(page.locator(".hint")).toHaveText("Click to place. Esc to cancel");
+  await room.move(5_000, 300);
+  await expect(page.locator(".hint")).toHaveText(WHY);
+  await room.click(5_000, 300);
+  await expect(room.marked).toHaveCount(2);
+});
+
+test("a wall that brings its window to a piece says it too", async ({ page }) => {
+  const room = await open(page, [WINDOW], [{ ...CABINET, y: 1_500 }]);
+  await room.grab(2_000, -150);
+  await room.move(2_000, 1_000);
+  await room.expectMarked("f1", "o1");
+  await expect(room.care).toHaveText(WHY);
+  await room.drop();
+  await room.expectMarked("f1", "o1");
+});
+
+test("the marks are over the plan and under the handles, and let clicks through", async ({ page }) => {
+  await open(page, [WINDOW], [{ ...CABINET, y: 300 }]);
+  const sign = await centreOf(page.locator('.covering-sign[data-sign="f1"]'));
+  await page.mouse.click(sign.x, sign.y);
+  await expect(page.locator(".piece.selected")).toHaveCount(1);
+  const isAfter = (first: string, then: string) =>
+    page.evaluate(([a = "", b = ""]) => {
+      const [one, other] = [document.querySelector(a), document.querySelector(b)];
+      return !!one && !!other && (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    }, [first, then]);
+  for (const under of [".floor", ".piece", ".wall-grip", ".opening", ".room", ".size"]) expect(await isAfter(under, ".coverings"), under).toBe(true);
+  expect(await isAfter(".coverings", ".handle.turn")).toBe(true);
+  const window = await centreOf(page.locator('.covering-sign[data-sign="o1"]'));
+  await page.mouse.click(window.x, window.y);
+  await expect(page.locator(".opening.selected")).toHaveCount(1);
+});
+
+test("the sign of a piece doesn't hide the width of the selected window behind it", async ({ page }) => {
+  const room = await open(page, [WINDOW], [{ ...CABINET, y: 300 }]);
+  const sign = page.locator('.covering-sign[data-sign="f1"]');
+  const before = await centreOf(sign);
+  await room.click(5_000, -150);
+  const [mark, width] = [await sign.boundingBox(), await page.locator('[data-opening-size="width"]').boundingBox()];
+  if (!mark || !width) throw new Error("Not on screen.");
+  expect(mark.y).toBeGreaterThanOrEqual(width.y + width.height - 1);
+  await page.keyboard.press("Escape");
+  expect(await centreOf(sign)).toEqual(before);
+});
+
+test("screen readers hear what a piece covers after its name", async ({ page }) => {
+  const room = await open(page, [WINDOW], [{ ...CABINET, y: 300 }, { ...CABINET, id: "f2", x: 1_000 }]);
+  await expect(page.getByRole("img", { name: `Base cabinet. ${WHY}`, exact: true })).toHaveCount(1);
+  await expect(page.getByRole("img", { name: "Base cabinet", exact: true })).toHaveCount(1);
+  await room.grab(5_000, 300);
+  await room.move(5_100, 300);
+  await expect(page.getByRole("status").filter({ hasText: WHY })).toHaveCount(1);
+  await room.drop();
+});
+
+for (const size of [{ width: 1280, height: 800 }, { width: 760, height: 600 }]) {
+  test(`in a window of ${size.width} pixels, the settings of a piece leave everything in reach`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const room = await open(page, [WINDOW], [{ ...CABINET, x: 7_000, name: "A very long name that goes on and on until sixty characters" }]);
+    const before = await zones(page);
+    await room.grab(7_000, 4_000);
+    await room.move(5_000, 300);
+    await expect(room.care).toBeInViewport({ ratio: 1 });
+    await room.drop();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(room.reasons).toHaveCount(1);
+    expect(await zones(page)).toEqual(before);
+    await expectNames(page);
+    expect(await outOfReach(page)).toEqual([]);
+    room.expectNoSurprise();
+  });
+}

@@ -135,15 +135,15 @@ the start.
 
 ### Tests
 
-- [ ] T044 [P] [US3] Write tests in `tests/editor/covering.test.ts`: marks in previews of a piece, an opening and a wall, the label during a gesture, a reason that something is impossible first, and the same accepted edits with every opening covered as with none (FR-011)
-- [ ] T045 [P] [US3] Write `tests/e2e/covering.spec.ts` for the seven acceptance scenarios, from plans that already have the heights to compare, until T060 types them, and check that the marks don't rely on colour alone and that no dialog opens
+- [X] T044 [P] [US3] Write tests in `tests/editor/covering.test.ts`: marks in previews of a piece, an opening and a wall, the label during a gesture, a reason that something is impossible first, and the same accepted edits with every opening covered as with none (FR-011)
+- [X] T045 [P] [US3] Write `tests/e2e/covering.spec.ts` for the seven acceptance scenarios, from plans that already have the heights to compare, until T060 types them, and check that the marks don't rely on colour alone and that no dialog opens
 
 ### Implementation
 
-- [ ] T046 [US3] Draw stripes, line and sign on pieces and openings in `src/ui/canvas/Coverings.tsx`, over everything but the handles, and add them to `src/ui/canvas/Canvas.tsx` and `src/ui/theme.css` (FR-011)
-- [ ] T047 [US3] Show the sentence in amber during a gesture in `src/ui/canvas/GestureHints.tsx` (FR-012)
-- [ ] T048 [US3] Say what covers what in `src/ui/panel/Reasons.tsx`, use it in `src/ui/panel/OpeningPanel.tsx` and in a first `src/ui/panel/PiecePanel.tsx`, and add Settings to `src/ui/selection/PieceToolbar.tsx` (FR-012)
-- [ ] T049 [US3] Announce pieces, coverings and new reasons in `src/ui/canvas/Pieces.tsx` and `src/ui/panel/Reasons.tsx`, as in "For screen readers" in `contracts/editor.md`
+- [X] T046 [US3] Draw stripes, line and sign on pieces and openings in `src/ui/canvas/Coverings.tsx`, over everything but the handles, and add them to `src/ui/canvas/Canvas.tsx` and `src/ui/theme.css` (FR-011)
+- [X] T047 [US3] Show the sentence in amber during a gesture in `src/ui/canvas/GestureHints.tsx` (FR-012)
+- [X] T048 [US3] Say what covers what in `src/ui/panel/Reasons.tsx`, use it in `src/ui/panel/OpeningPanel.tsx` and in a first `src/ui/panel/PiecePanel.tsx`, and add Settings to `src/ui/selection/PieceToolbar.tsx` (FR-012)
+- [X] T049 [US3] Announce pieces, coverings and new reasons in `src/ui/canvas/Pieces.tsx` and `src/ui/panel/Reasons.tsx`, as in "For screen readers" in `contracts/editor.md`
 
 **Checkpoint**: The request behind this feature is met.
 

@@ -3,6 +3,7 @@ import { ToggleGroup } from "radix-ui";
 import type { OpeningSetting } from "../../editor/openings";
 import { useEditor, useEditorState } from "../useEditor";
 import { Panel } from "./Panel";
+import { Reasons } from "./Reasons";
 import { SettingField } from "./SettingField";
 
 const TITLES = { door: "Door", window: "Window", plain: "Opening" } as const;
@@ -51,6 +52,7 @@ export function OpeningPanel() {
       {field("width", "Width", opening.width)}
       {field("height", "Height", opening.height)}
       {opening.kind === "window" && field("aboveFloor", "Height above the floor", opening.aboveFloor)}
+      <Reasons key={opening.id} of={opening.id} />
     </Panel>
   );
 }

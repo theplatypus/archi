@@ -121,3 +121,25 @@ that use these ports either.
 The code was broken on purpose in 22 ways. The tests noticed 21, and the last one after a test was added.
 
 A copy ignores the pieces that are entirely above or below it, as the project owner asked. In the mockup, every piece counts.
+
+## Phase 5: see what doesn't fit under a window
+
+2026-12-28. `npm run check` passes.
+
+| | Result |
+| --- | --- |
+| `npm test` | 1,228 tests pass |
+| Page in Chrome, Edge and WebKit | 325 pass, 10 skipped as before |
+| Assistant and chat, Chrome then Edge | 100 and 100 pass |
+| `tests/e2e/speed.spec.ts`, still without pieces | 10 pass, 95% within 18 to 40 ms |
+
+The browser tests ran from the same kind of copy as in phase 4, with the two corrections of the chat's tests.
+
+The seven acceptance scenarios are in `tests/e2e/covering.spec.ts`. Lowering the piece, in scenario 4, is only covered by a plan that
+already has a cabinet of 70 cm, because the height of a piece can't be typed before T060. Its settings only show its sizes until then.
+
+The code was broken on purpose in 20 ways. The tests noticed 17. One more was noticed after a test was added, and the other two were lines
+that changed nothing, which are removed.
+
+One difference from the mockup: when an opening is selected, the sign of a piece in front of it moves past the sizes of the opening. In
+its usual place it hid the width.

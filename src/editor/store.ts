@@ -30,7 +30,7 @@ const REFUSED_FOR = 1_500;
 /** Milliseconds during which a change by an assistant is pointed out. As long as it takes to fade in theme.css. */
 const NEWS_FOR = 4_000;
 
-/** The open category of the rail, the settings of the selected wall or opening, or the assistant. */
+/** The open category of the rail, the settings of what is selected, or the assistant. */
 export type Panel = "build" | "furnish" | "settings" | "assistant";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
@@ -293,7 +293,7 @@ export class Editor {
     this.#newsTimer = setTimeout(() => this.#set({ news: undefined }), NEWS_FOR);
   }
 
-  /** Opens or closes the settings of the selected wall or opening. */
+  /** Opens or closes the settings of the selected wall, opening or piece. */
   toggleSettings(): void {
     this.finishTyping();
     this.#set({ panel: this.#state.panel === "settings" ? undefined : "settings" });
@@ -764,8 +764,8 @@ export class Editor {
     const { panel: was } = this.#state;
     // Selecting walls, or nothing, leaves the opening and the piece.
     const next = { ...this.#state, ...(change.selection ? { opening: undefined, piece: undefined } : {}), ...change };
-    // The settings are those of an opening or of a single wall.
-    const hasSettings = next.opening !== undefined || next.selection.length === 1;
+    // The settings are those of an opening, a piece or a single wall.
+    const hasSettings = next.opening !== undefined || next.piece !== undefined || next.selection.length === 1;
     this.#state = next.panel === "settings" && !hasSettings ? { ...next, panel: undefined } : next;
     // An attempt to connect ends with its panel, unless it is that of the chat. The assistant then calls this again.
     const isOfChat = this.#state.chat.state !== "closed" && this.#state.chat.state !== "ended";

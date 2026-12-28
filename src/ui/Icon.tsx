@@ -5,6 +5,7 @@ const PATHS = {
   back: "m14 8-4 4 4 4",
   turn: "M19 12a7 7 0 1 1-2.5-5.4M17 2.5v4.5h-4.5",
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  warning: "M12 4 21.5 20H2.5zM12 10v4M12 17v.5",
   wall: "M3 6h18v12H3zM3 12h18M9 6v6M15 12v6",
   partition: "M3 10h18v4H3z",
   door: "M2 20h3M19 20h3M5 20V6a14 14 0 0 1 14 14",

@@ -6,6 +6,7 @@ import { AssistantPanel } from "./panel/AssistantPanel";
 import { BuildPanel } from "./panel/BuildPanel";
 import { FurnishPanel } from "./panel/FurnishPanel";
 import { OpeningPanel } from "./panel/OpeningPanel";
+import { PiecePanel } from "./panel/PiecePanel";
 import { WallPanel } from "./panel/WallPanel";
 import { Rail } from "./rail/Rail";
 import { ChatPanel } from "./chat/ChatPanel";
@@ -56,6 +57,7 @@ export function App({ editor, startChat = () => editor.chat.open() }: { editor: 
         <FurnishPanel />
         <WallPanel />
         <OpeningPanel />
+        <PiecePanel />
         <AssistantPanel startChat={startChat} />
         <ViewBar />
         <Scale />

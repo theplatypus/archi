@@ -5,6 +5,7 @@ import { replacedFace } from "../../editor/openings";
 import { lockInTheWay, shownPlan } from "../../editor/store";
 import type { View } from "../../editor/view";
 import { useEditorState } from "../useEditor";
+import { CoveringSigns, Coverings } from "./Coverings";
 import { DrawingPreview } from "./DrawingPreview";
 import { Fresh } from "./Fresh";
 import { GestureMarks } from "./GestureHints";
@@ -74,8 +75,10 @@ export function Canvas() {
         except={cut?.wall ?? drawn}
         replaced={opening && replacedFace(plan, opening)}
       />
+      <Coverings plan={plan} view={view} selected={piece?.id ?? opening?.id} />
       {opening && <OpeningMarks plan={plan} opening={opening} view={view} canType={mode.kind !== "placing"} />}
       {piece && <PieceMarks plan={plan} piece={piece} view={view} />}
+      <CoveringSigns plan={plan} view={view} selected={opening?.id} />
       <Locks plan={plan} view={view} lit={lit} />
       {cut && <SplitPreview cut={cut} view={view} />}
       <GestureMarks view={view} />
