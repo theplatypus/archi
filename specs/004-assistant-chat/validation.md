@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-27. **Guide**: [quickstart.md](quickstart.md)
 
-**Status**: in progress. The chat works with a pretend agent, and with the real Codex and the account of the owner (T038).
+**Status**: built and tested. The chat works with a pretend agent, and with the real Codex and the account of the owner (T038). What only the owner can check is still open, see the end.
 
 ## Before any change (T004)
 
@@ -117,3 +117,43 @@ Speed beside the chat (SC-009), with an outer wall that five partitions follow:
   Other links, also with a command hidden in them, started nothing.
 - **The guide** opened from disk, without the internet, in Chrome and Edge.
 - **Not tried**: `npm run install-chat` in the usual place, signing out at OpenAI while removing, the message when Node is gone, the README with someone who doesn't know Archi (T057), and Windows.
+
+## Final checks (T058, T061)
+
+2026-12-28. 981 unit tests and 479 browser tests passed, 10 of them for the speed, with 10 skipped, in two runs of the same build: first those without an assistant, then the others.
+
+- **By the owner**: after `npm run install-chat` in the usual place, the owner tried the chat with the real Codex and reported that it works. Which of the steps below that covered wasn't written down.
+- **Two tests corrected**: "the plan gets narrower" and the speed beside the chat sometimes measured the plan before it was fitted to its new space. They now wait for it. 48 runs in a row passed.
+- **The first full run failed**: one unit test and four chat tests. None of the causes was in Archi.
+  - Archi Chat is now really installed on this computer. When a test page opened its link, Chrome asked whether to open the application, and took every click and key (tried 8 times out of 8). The test pages now note
+    the link and keep it from the system, so a test can't start the real Archi Chat either.
+  - A page of the furniture branch, version 0.3.0, found the tools of a test. Its keyboard test of the bars opens the Assistant panel too, so the whole browser suite can run in only one copy at a time.
+  - macOS counts the application as open for a moment after its process has gone, and refuses its link meanwhile. The installation test now waits for that. 15 runs in a row passed.
+- **Compared with the mockup (T058)**, side by side in a window of 1,280 by 800 pixels: the two choices, the approval, a conversation, files with a refusal, the connected panel, the end, the sign-in and a
+  missing Codex. Corrected: "the limit of your plan" could mean the drawing, and is "your ChatGPT plan" again; the files were 4 pixels too close to the field; the messages use one kind of apostrophe.
+  Left on purpose: "Codex is disconnected." instead of "Disconnected", and the words about a PDF. The window of the pairing sign was compared in the code only.
+
+The steps by hand of the [quickstart](quickstart.md). "Tests" means the built page and the built helper with a pretend agent.
+
+| # | State |
+| --- | --- |
+| 1, 2, 3 | Tests |
+| 4, 5, 6, 7 | Open: these are about what the real Codex answers. Tests cover the change, its undo and what is selected |
+| 8 | Tests. Open with the real Codex |
+| 9, 10, 12 | Tests |
+| 11 | Open (T051) |
+| 13 | Tests, with a pretend loss of the connection |
+| 14 | Tests for one assistant that takes the place of another. Open with the ChatGPT app |
+| 15 | Done for real: after the owner had closed their page, nothing of Archi Chat or its agent was running |
+| 16 | Tests for saving a change and for a new chat that is empty. Open as one sequence |
+| 17 | Tests for the page offline, and without the helper. Open with Archi Chat removed |
+| 18 | Tests. Open with a real app since the chat was added |
+
+Still open for the owner: T005, T051, T056, T057, T059, T060 and T062.
+
+Speed beside the chat (SC-009), with an outer wall that five partitions follow:
+
+| Chat | Half within | 95% within | All within |
+| --- | --- | --- | --- |
+| 280 pixels | 16 ms | 31 ms | 37 ms |
+| 900 pixels | 15 ms | 17 ms | 20 ms |

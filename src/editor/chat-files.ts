@@ -46,7 +46,7 @@ async function read(file: File, draw: Draw): Promise<ChatFile | string> {
     bytes = new Uint8Array(await file.arrayBuffer());
   } catch {
     // A folder, or a file that has just been moved.
-    return `“${name}” can't be read. Add a picture or a text file.`;
+    return `“${name}” can’t be read. Add a picture or a text file.`;
   }
   const start = String.fromCharCode(...bytes.subarray(0, 12));
   if (PICTURES.some((picture) => picture.test(start))) {
@@ -56,10 +56,10 @@ async function read(file: File, draw: Draw): Promise<ChatFile | string> {
       return `“${name}” is damaged. Add another picture.`;
     }
   }
-  if (start.startsWith("%PDF")) return "A PDF can't be read here. Take a picture of the page, and add that.";
-  if (/^[^]{4}ftyp(hei|hev|mif)/.test(start)) return `“${name}” can't be read here. Save it as a JPEG, and add that.`;
+  if (start.startsWith("%PDF")) return "A PDF can’t be read here. Take a picture of the page, and add that.";
+  if (/^[^]{4}ftyp(hei|hev|mif)/.test(start)) return `“${name}” can’t be read here. Save it as a JPEG, and add that.`;
   const text = TEXTS.test(name) ? decode(bytes) : undefined;
-  return text === undefined ? `“${name}” can't be read here. Add a picture or a text file.` : { kind: "text", name, text };
+  return text === undefined ? `“${name}” can’t be read here. Add a picture or a text file.` : { kind: "text", name, text };
 }
 
 /**

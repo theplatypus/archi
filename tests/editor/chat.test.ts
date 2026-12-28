@@ -318,11 +318,11 @@ describe("stopping and failing", () => {
   });
 
   test.each<[Outcome, RegExp]>([
-    [{ reason: "limit" }, /^Codex has reached the limit of your plan\. /],
+    [{ reason: "limit" }, /^Codex has reached the limit of your ChatGPT plan\. /],
     [{ reason: "limit", until: new Date().setHours(18, 0, 0, 0) }, /can answer again at 18:00\./],
     [{ reason: "limit", until: new Date(2040, 4, 2, 9, 5).getTime() }, /can answer again on 2 May at 09:05\./],
     [{ reason: "offline" }, /internet/],
-    [{ reason: "failed" }, /couldn't answer/],
+    [{ reason: "failed" }, /couldn’t answer/],
   ])("after %j, the request and its files are back before what was written since", (outcome, note) => {
     const { chat, now, say, finish, notes } = talking();
     chat.setFiles([picture]);
@@ -419,7 +419,7 @@ describe("pictures", () => {
     helper.last.on.said({ ...ready, pictures: false });
     plan.last.on.proved("Codex");
     editor.assistant.approve();
-    const kept = { text: "Draw this", files: [picture], problem: "Codex can't look at pictures. Remove them, and describe what they show." };
+    const kept = { text: "Draw this", files: [picture], problem: "Codex can’t look at pictures. Remove them, and describe what they show." };
     expect(now()).toMatchObject({ state: "ready", draft: kept, waiting: [] });
     chat.send();
     expect(now().draft).toEqual(kept);
@@ -446,7 +446,7 @@ describe("adding files", () => {
     const { chat, now } = talking();
     await chat.addFiles([file("a.txt"), file("b.txt")]);
     await chat.addFiles([file("c.pdf", "%PDF-1.7")]);
-    expect(now().draft).toMatchObject({ files: [{ name: "a.txt" }, { name: "b.txt" }], problem: "A PDF can't be read here. Take a picture of the page, and add that." });
+    expect(now().draft).toMatchObject({ files: [{ name: "a.txt" }, { name: "b.txt" }], problem: "A PDF can’t be read here. Take a picture of the page, and add that." });
     chat.removeFile(0);
     expect(now().draft).toEqual({ text: "", files: [{ kind: "text", name: "b.txt", text: "Bathroom 2 x 3" }] });
   });

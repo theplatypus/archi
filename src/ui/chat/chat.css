@@ -281,6 +281,11 @@
   border: 1px solid var(--line);
 }
 
+/* What is above the row with the field, a little further from it. */
+.chat .writing > :has(+ .add) {
+  margin-bottom: 4px;
+}
+
 .chat .error {
   width: 100%;
   margin: 0;

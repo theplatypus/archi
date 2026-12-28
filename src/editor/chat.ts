@@ -259,7 +259,7 @@ export class Chat {
   #problemWith({ files }: Prompt): string | undefined {
     if (files.length > LIMITS.files) return `A message can have ${LIMITS.files} files. Remove some of them.`;
     const hasPicture = files.some(({ kind }) => kind === "picture");
-    return hasPicture && this.#isReady && !this.#seesPictures ? `${this.#name} can't look at pictures. Remove them, and describe what they show.` : undefined;
+    return hasPicture && this.#isReady && !this.#seesPictures ? `${this.#name} can’t look at pictures. Remove them, and describe what they show.` : undefined;
   }
 
   #addText(text: string): void {
@@ -363,12 +363,12 @@ function notesFor(outcome: Outcome, name: string): Item[] {
       return [{ kind: "note", text: "Stopped. What was already done stays, and undo takes it back." }];
     case "limit": {
       const until = outcome.until === undefined ? "" : `, and can answer again ${whenOf(outcome.until)}`;
-      return [{ kind: "note", text: `${name} has reached the limit of your plan${until}. ${back}` }];
+      return [{ kind: "note", text: `${name} has reached the limit of your ChatGPT plan${until}. ${back}` }];
     }
     case "offline":
-      return [{ kind: "note", text: `${name} can't be reached. Check your internet connection. ${back}` }];
+      return [{ kind: "note", text: `${name} can’t be reached. Check your internet connection. ${back}` }];
     case "failed":
-      return [{ kind: "note", text: `${name} couldn't answer. ${back}` }];
+      return [{ kind: "note", text: `${name} couldn’t answer. ${back}` }];
   }
 }
 

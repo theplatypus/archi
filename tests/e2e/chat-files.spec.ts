@@ -180,9 +180,9 @@ test("what can't be read is refused at once, with what to do instead, and the me
   await field.fill("Draw this");
   const problem = chat.getByRole("alert");
   await pick(PDF);
-  await expect(problem).toHaveText("A PDF can't be read here. Take a picture of the page, and add that.");
+  await expect(problem).toHaveText("A PDF can’t be read here. Take a picture of the page, and add that.");
   await pick({ name: "Plan.dwg", mimeType: "", buffer: Buffer.from("AC1032\0\0") });
-  await expect(problem).toHaveText("“Plan.dwg” can't be read here. Add a picture or a text file.");
+  await expect(problem).toHaveText("“Plan.dwg” can’t be read here. Add a picture or a text file.");
   await pick({ ...PHOTO, buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]) });
   await expect(problem).toHaveText("“Sketch.jpg” is damaged. Add another picture.");
   await expect(waiting).toHaveCount(0);

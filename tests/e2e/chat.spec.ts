@@ -124,9 +124,9 @@ test("a request that couldn't be answered is back in the field, with the reason"
   const { talk, say, chat, field } = await openChat(page);
   await talk();
   for (const [request, reason] of [
-    ["Reach the limit", "Codex has reached the limit of your plan, and can answer again on 1 January at"],
-    ["Lose the connection", "Codex can't be reached."],
-    ["Fail", "Codex couldn't answer."],
+    ["Reach the limit", "Codex has reached the limit of your ChatGPT plan, and can answer again on 1 January at"],
+    ["Lose the connection", "Codex can’t be reached."],
+    ["Fail", "Codex couldn’t answer."],
   ] as const) {
     await say(request);
     await expect(chat.locator(".note").last()).toContainText(reason);
