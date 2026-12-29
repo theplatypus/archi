@@ -154,7 +154,7 @@ and nothing of Cloudflare is needed. Blocks story 2.
 - [ ] T042 (project owner) Settle the web address, the public source and the publisher, D3 to D5 in `plan.md`
 - [x] T043 Put the address of the source in `NOTICE` and as `repository` in `package.json`, which gives the links in `src/ui/About.tsx` and `src/ui/TooSmall.tsx`. Add "Archi for my own computer" there
 - [ ] T044 (project owner) Let people try it, "Check with people" in `quickstart.md`
-- [ ] T045 (project owner) Say yes to going online. Then "Going online" and "Back" in `contracts/hosting.md`
+- [x] T045 (project owner) Say yes to going online. Then "Going online" and "Back" in `contracts/hosting.md`
 
 ---
 

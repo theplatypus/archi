@@ -121,3 +121,14 @@ then Safari, a phone, and the lid closed for one minute and for five. They repor
 | Back to the version before, with `wrangler rollback` | In effect 7 s after the command. The same page as before, and the whole round above passed again in Chrome and WebKit |
 
 Not tried here: going back to a version with other code, as there is only one so far, and hosting on another computer (row 12 of the quickstart), which was only tried with a new clone on the owner's Mac.
+
+## The release (T045)
+
+2026-12-29, commit `0258757`, at <https://archi.theplatypus.workers.dev>, with the owner's yes. They chose to go online before the check with people.
+
+- All checks passed on that commit: 1,542 unit, 627 browser, 238 assistant and chat, 19 speed tests. It was pushed first, as the page links to it.
+- For the first seconds the way to the relay answered 404 now and then. After 12 right answers in a row, the quick check began.
+- The page and the privacy notice served are those built. The round of the test address passed again in Chrome and WebKit, with 20 changes answered within 110 and 147 ms. A phone gets the page that says what Archi is made for.
+- **Back**: tried at the test address. At the real one there is no version before this one yet. Until then, the relay can be switched off, or the whole deleted.
+
+Open: the check with people (SC-001, SC-003), what the law asks of the publisher (D5), and a real assistant at this address, which got the same program as the test address, with links to the source added.
