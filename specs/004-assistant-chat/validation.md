@@ -201,4 +201,4 @@ opened, and every request was answered.
 Tests of another project kept the computer busy, with a load above 40 when the last ones ran. `tests/e2e/chat-furniture.spec.ts` is new: the agent hears that a
 cabinet covers a window, knows which piece is selected, and two undos take back both changes.
 
-Not tried: the real Archi Chat with the real Codex and furniture.
+The project owner then tried the chat with furniture, and reported on 2026-12-29 that it works.
