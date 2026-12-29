@@ -39,9 +39,11 @@ What this means for your data is in the [privacy notice](PRIVACY.md).
 
 ## Build and open it
 
-You need [Node 24](https://nodejs.org). Only the first command uses the internet.
+You need [Node 24](https://nodejs.org) and git. Only the first three lines use the internet.
 
 ```bash
+git clone https://github.com/theplatypus/archi.git
+cd archi
 npm install
 npm run build
 ```
@@ -217,7 +219,7 @@ data is kept. As it is, it names the maker of Archi and Cloudflare, which would 
 made from it.
 
 If you change Archi, its licence asks you to offer your source to the people who use it. Publish it, and give its address in `package.json`, as
-`"repository": "https://…"`. The menu of Archi then links to it. Commit before you build, because the link names the commit.
+`"repository": "https://…"`, in place of the one of Archi. The menu of Archi then links to it. Commit before you build, because the link names the commit.
 
 ### 2. Build and start it
 

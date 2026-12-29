@@ -6,4 +6,7 @@ export const ONLINE = import.meta.env.MODE === "online";
 /** Where the source of exactly this version is. Not there as long as the source isn't public. */
 export const SOURCE = import.meta.env.VITE_SOURCE as string | undefined;
 
+/** How to get the downloaded page, in the README of this version. */
+export const DOWNLOAD = SOURCE === undefined ? undefined : `${SOURCE}#build-and-open-it`;
+
 export const LICENCE = "https://www.gnu.org/licenses/agpl-3.0.html";

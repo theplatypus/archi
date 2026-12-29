@@ -19,8 +19,8 @@ Everything rests on what Claude, ChatGPT and Mistral's assistant really do. So a
 | --- | --- | --- | --- |
 | D1 | Who hosts the page and the relay ([research](research.md#3-where-it-runs-fr-022-fr-031-fr-035-to-fr-037)) | Cloudflare Workers, free plan, with the connections kept in the European Union. The owner creates the account and signs in | The trial |
 | D2 | One new package, for development only ([research](research.md#new-dependencies)) | `wrangler`, about 230 MB with what it brings. Agreed on 2026-12-29 for the trial, where it is installed outside the repository | The trial |
-| D3 | The web address | The free one of Cloudflare for the trial. An address of the owner's own before the release | The release |
-| D4 | Making the source public, with its address in `NOTICE` | On GitHub, only the branch `main` and no tags | The release |
+| D3 | The web address | The free one of Cloudflare for the trial. An address of the owner's own before the release. **Decided on 2026-12-29**: the free one for the release too, as GitHub Pages only hands out files and can't run the relay. Later an address of their own beside it, and the free one goes on working for those who have added it | The release |
+| D4 | Making the source public, with its address in `NOTICE` | On GitHub, only the branch `main` and no tags. **Decided on 2026-12-29**: <https://github.com/theplatypus/archi> | The release |
 | D5 | Who is named as the publisher, and what the law of their country asks for | To be checked by the owner. This plan gives no legal advice | The release |
 
 ## Technical Context

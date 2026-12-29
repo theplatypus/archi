@@ -268,6 +268,9 @@ test("About Archi says what it is, and works with the keyboard without touching 
   await expect(about).toContainText(`Version ${version}. Free software, under the AGPL-3.0 licence.`);
   await expect(about).toContainText("isn’t made, endorsed or sponsored by OpenAI, Anthropic, Mistral AI or any other company");
   await expect(about.getByRole("link", { name: "What happens to my plan (privacy)" })).toHaveAttribute("href", "/privacy");
+  const source = /^https:\/\/github\.com\/theplatypus\/archi\/tree\/[0-9a-f]{40}$/;
+  await expect(about.getByRole("link", { name: "Source of this version" })).toHaveAttribute("href", source);
+  await expect(about.getByRole("link", { name: "Archi for my own computer" })).toHaveAttribute("href", new RegExp(`${source.source.slice(0, -1)}#build-and-open-it$`));
   await expect(about.getByRole("link", { name: "Licence" })).toHaveAttribute("href", "https://www.gnu.org/licenses/agpl-3.0.html");
   await expectNames(page, "[role=dialog]");
   expect((await outOfReach(page)).filter((found) => found.startsWith("Close"))).toEqual([]);
