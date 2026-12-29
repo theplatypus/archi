@@ -16,7 +16,7 @@ export default defineConfig({
   mode: "online",
   appType: "mpa",
   define: { "import.meta.env.VITE_SOURCE": source ? JSON.stringify(source) : "undefined" },
-  plugins: [react(), viteSingleFile(), addNotices(), addHeaders(), addPrivacy()],
+  plugins: [react(), viteSingleFile(), addNotices(), addHeaders(), addPrivacy(source || undefined)],
   build: {
     outDir: "dist/online/page",
     emptyOutDir: true,

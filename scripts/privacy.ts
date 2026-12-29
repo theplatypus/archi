@@ -10,7 +10,7 @@ const escaped = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", 
 const words = (text: string) =>
   escaped(text)
     .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
-    .replace(/\[(.+?)\]\((https:.+?)\)/g, '<a href="$2" rel="noreferrer">$1</a>');
+    .replace(/\[(.+?)\]\(((?:https|mailto):.+?)\)/g, '<a href="$2" rel="noreferrer">$1</a>');
 const idOf = (title: string) => title.toLowerCase().replace(/[^a-z]+/g, "-");
 
 /** Only what the notice uses: titles, paragraphs, lists, links and bold. */
@@ -27,10 +27,12 @@ function pageOf(markdown: string): string {
     .join("\n");
 }
 
-export function privacyPage(notice = read("PRIVACY.md"), holder = read("NOTICE")): string {
+/** `source` is the address of the source of this version, once it is public. */
+export function privacyPage(source?: string, notice = read("PRIVACY.md")): string {
   const part = /^## Archi online\n([\s\S]*?)^## /m.exec(notice)?.[1];
-  const address = /<([^\s@>]+@[^\s>]+)>/.exec(holder)?.[1];
-  if (part === undefined || address === undefined) throw new Error("The privacy notice has no part about Archi online, or nobody to write to.");
+  if (part === undefined || !part.includes("](mailto:")) throw new Error("PRIVACY.md has no part about Archi online, or nobody to write to.");
+  // The last title of the part is that of the Archi without a server.
+  const where = source === undefined ? "Where to get it will be here as soon as Archi's source is public." : `[How to get it](${source}#build-and-open-it)`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -44,19 +46,18 @@ h1 { font-size: 26px; } h2 { margin-top: 32px; font-size: 18px; } li { margin: 8
 </head>
 <body>
 <h1>What happens to my plan</h1>
-${pageOf(part)}
-<h2 id="questions">Questions</h2>
-<p>Write to <a href="mailto:${escaped(address)}">${escaped(address)}</a>.</p>
-<p>Archi isn't made, endorsed or sponsored by any company behind an assistant, nor by Cloudflare.</p>
+${pageOf(`${part.trim()}\n\n${where}`)}
+<h2>Independent</h2>
+<p>Archi isn't made, endorsed or sponsored by any company behind an assistant, or by one that hosts it.</p>
 </body>
 </html>
 `;
 }
 
 /** The host gives it at `/privacy`. */
-export const addPrivacy = (): Plugin => ({
+export const addPrivacy = (source?: string): Plugin => ({
   name: "archi:privacy",
   generateBundle() {
-    this.emitFile({ type: "asset", fileName: "privacy.html", source: privacyPage() });
+    this.emitFile({ type: "asset", fileName: "privacy.html", source: privacyPage(source) });
   },
 });

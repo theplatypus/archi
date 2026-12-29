@@ -58,6 +58,10 @@ This is about Archi as a page on the web, which you use without installing anyth
 **In short**: your plan stays in your browser and in the files that you save. It only leaves your computer when you connect an assistant. It then goes
 through Archi's server to this assistant and the company behind it. Archi's server keeps nothing of it.
 
+### Who runs it
+
+Nicolas Bloyet, who makes Archi. Write to [nicolas.bloyet@gmail.com](mailto:nicolas.bloyet@gmail.com) with any question about this.
+
 ### Without an assistant
 
 Archi has no account, no cookies, no statistics and no advertising. Once the page is there, it sends nothing until you click "Show the code".
@@ -100,8 +104,11 @@ browser to remove it.
 
 ### Without a server
 
-There is also an Archi for your own computer. It has the same editor, works without the internet, and connects to an assistant on the same computer
-without Archi's server.
+There is also an Archi for your own computer. It is one file that opens in your browser, with the same editor and the same project files, and works
+without the internet. Assistants with an app on your computer, such as ChatGPT and Claude Desktop, connect to it without Archi's server. What they see
+still goes to the company behind them.
+
+It takes about 10 minutes and two commands in a terminal, once.
 
 ## Questions
 

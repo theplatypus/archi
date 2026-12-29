@@ -12,7 +12,7 @@ No zone is added or moved. The downloaded Archi keeps its screen. The [mockup](.
 | Interrupted | Left panel, and the sign on the Assistant button | "Connection lost. Archi is trying again." |
 | Trouble | Left panel | Not reachable, full for today, or a page that has to be saved and reloaded, with what to do |
 | "What happens to my plan?" | Left panel, below the two steps, and in the approval | Opens the privacy notice, in one click (FR-031) |
-| "Rather without a server?" | Left panel, last line | Opens the page that says that the downloaded Archi does without the relay, and where to get it |
+| "Rather without a server?" | Left panel, last line | Opens the part "Without a server" of the privacy notice, which says that the downloaded Archi does without the relay, and where to get it |
 | "About Archi" | Project menu, last | Opens a dialog |
 | About | Dialog, like the other dialogs of the project | Version, licence, source of this version, privacy notice, and that no maker of an assistant endorses Archi |
 | Small screen | In place of the editor, below 760 pixels or without a mouse | What Archi is made for. A plan with unsaved changes is never hidden by it: then it is only a line at the top |

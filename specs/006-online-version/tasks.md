@@ -124,8 +124,8 @@ and nothing of Cloudflare is needed. Blocks story 2.
 
 **Independent Test**: Turn off the internet, connect a test assistant with the local tools, and change the plan.
 
-- [ ] T034 [P] [US4] Check in `tests/e2e/assistant-setup.spec.ts` that the downloaded page never looks for the relay, and run all its tests without the internet (SC-012)
-- [ ] T035 [US4] Say in `README.md` how to get the downloaded Archi, and lead to it from "Rather without a server?" in `src/ui/panel/AssistantPanel.tsx`
+- [X] T034 [P] [US4] Check in `tests/e2e/assistant-setup.spec.ts` that the downloaded page never looks for the relay, and run all its tests without the internet (SC-012)
+- [X] T035 [US4] Say in `README.md` how to get the downloaded Archi, and lead to it from "Rather without a server?" in `src/ui/panel/AssistantPanel.tsx`
 
 ---
 

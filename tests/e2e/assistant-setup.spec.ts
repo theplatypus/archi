@@ -107,3 +107,21 @@ test("“First time?” says how to add the tools, and what to do when nothing h
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 0.95 });
 });
+
+test("the page only looks for tools on this computer, and never for the relay of the page for the web", async ({ page, start }) => {
+  const reached = new Set<string>();
+  page.on("request", (request) => reached.add(request.url()));
+  page.on("websocket", (socket) => reached.add(socket.url()));
+  const archi = await openArchi(page);
+  const address = page.url();
+  const assistant = await start("Claude");
+  await connect(archi, assistant);
+  expect((await assistant.ask("describe-plan")).failed).toBe(false);
+  await archi.press("Disconnect");
+  // Also while nobody comes.
+  await archi.code();
+  await page.waitForTimeout(2_500);
+  const others = [...reached].filter((url) => url !== address && !/^(data|blob):/.test(url));
+  expect(others.length).toBeGreaterThan(0);
+  expect(others.filter((url) => !/^(http|ws):\/\/127\.0\.0\.1:4710\d\/$/.test(url))).toEqual([]);
+});

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { build } from "vite";
 import { beforeAll, describe, expect, test, vi } from "vitest";
+import { privacyPage } from "../../scripts/privacy";
 import { headersOf, sourceOf } from "../../scripts/online";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -67,4 +68,20 @@ test("a page with another script than its own isn't built", () => {
 test("the source is that of one commit, and there is no link before it is public", () => {
   expect(sourceOf(undefined, "abc")).toBeUndefined();
   for (const address of ["https://code.example/archi", "https://code.example/archi.git", "https://code.example/archi/"]) expect(sourceOf(address, "abc")).toBe("https://code.example/archi/tree/abc");
+});
+
+describe("the privacy notice", () => {
+  test("says who runs Archi online, and how to do without a server", () => {
+    const page = privacyPage("https://code.example/archi/tree/abc");
+    expect(page).toMatch(/<h2 id="who-runs-it">[\s\S]*href="mailto:[^"]+@[^"]+"/);
+    expect(page).toMatch(/<h2 id="without-a-server">[\s\S]*href="https:\/\/code\.example\/archi\/tree\/abc#build-and-open-it"/);
+    // Nothing of the notice for the downloaded Archi.
+    expect(page).not.toContain("Codex");
+    expect(privacyPage()).not.toContain("#build-and-open-it");
+  });
+
+  test("can't be left out, nor whom to write to", () => {
+    expect(() => privacyPage(undefined, "# Privacy")).toThrow("no part about Archi online");
+    expect(() => privacyPage(undefined, "## Archi online\n\nNothing\n\n## Questions\n")).toThrow("nobody to write to");
+  });
 });

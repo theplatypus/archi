@@ -26,6 +26,17 @@ An AI assistant can also look at your plan and change it, if you want: Codex
 - Knows heights. Furniture that is too high for a window or stands in front of a door is marked, never refused
 - Undoes and redoes everything, and saves to an `.archi` file
 
+## Online, or on your own computer
+
+| | On your own computer | Online |
+| --- | --- | --- |
+| Is | One file that you build and open. It works without the internet | A web page. Nothing to install |
+| Drawing, furnishing, project files | The same | The same. Files also stay on your computer |
+| Assistants | Those with an app on your computer, and Codex in a chat beside the plan. Archi has no server | Also those that run on a website, through Archi's server, which keeps nothing of your plan |
+| Is there now | Yes, [below](#build-and-open-it) | Not yet. You can [try or host it](#host-it-online-yourself) |
+
+What this means for your data is in the [privacy notice](PRIVACY.md).
+
 ## Build and open it
 
 You need [Node 24](https://nodejs.org). Only the first command uses the internet.
@@ -35,7 +46,7 @@ npm install
 npm run build
 ```
 
-This makes four files in the `dist` folder:
+This makes these files in the `dist` folder. The folder `online` in it is only for [hosting Archi](#host-it-online-yourself).
 
 | File | Is |
 | --- | --- |
@@ -116,7 +127,7 @@ This signs you out at OpenAI, and removes the application with everything it has
 
 You can say "add a bathroom of 2 by 3 metres with a door" or "furnish the bedroom" to your assistant, and see it appear in
 Archi. When a piece covers a window or a door, the assistant is told why. You need an
-assistant installed **on your computer**: one that only runs in a browser or on a phone can't reach Archi.
+assistant installed **on your computer**: one that only runs in a browser or on a phone can't reach this Archi, only the [online one](#online-or-on-your-own-computer).
 
 ### 1. Add Archi's tools, once
 
@@ -193,6 +204,7 @@ Archi is made for a computer with a mouse or trackpad and a keyboard, in a windo
 | Command | Does |
 | --- | --- |
 | `npm run dev` | Opens Archi and reloads it on every change |
+| `npm run online` | Builds, then runs the online page and its relay on this computer. Nothing goes online |
 | `npm run check` | Types and lint |
 | `npm test` | Tests of the core, the editor and the tools for assistants, including 10,000 random edits by one, and 10,000 by a user and an assistant in turn |
 | `npm run test:e2e` | Builds, then makes real gestures in Chrome, Edge and WebKit, with and without an assistant |
@@ -210,6 +222,7 @@ The browser tests use the Chrome and Edge installed on your computer, and WebKit
 | `src/ui` | What is on screen, one folder per zone |
 | `src/bridge` | What Archi and the tools for assistants say to each other, and how they check the code |
 | `src/mcp` | The tools for assistants, one for each command. They run beside Archi, and hold no plan |
+| `src/relay` | The relay between the online page and assistants, with the tools of `src/mcp`. It keeps no plan |
 | `src/chat` | Archi Chat, the program between the chat and Codex. `app` has the application around it |
 
 Every change to a plan goes through one list of commands, described in
@@ -229,6 +242,7 @@ Archi is specified before it is built, with [Spec Kit](https://github.com/github
 - [A chat in Archi](specs/004-assistant-chat/spec.md): the fourth one, with [what limits the agent](specs/004-assistant-chat/contracts/agent.md)
 - [Furniture](specs/005-furniture/spec.md): the fifth one, with the current
   [project file](specs/005-furniture/contracts/project-file.md)
+- [Archi online](specs/006-online-version/spec.md): the sixth one, with [what page and relay say to each other](specs/006-online-version/contracts/relay.md)
 
 ## Licence
 
