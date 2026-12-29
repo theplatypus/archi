@@ -176,7 +176,7 @@ Each step ends with all tests passing, a commit and a light tag.
 
 ## Later: an Online Version
 
-Not part of this plan. Written down so that nothing here gets in its way:
+Not part of this plan. It has [a specification of its own](../006-online-version/spec.md) since 2026-12-29, which has chosen the server. Written down here so that nothing gets in its way:
 
 - A free online Archi, to which people connect their own assistant through MCP. Either with the tools of today, which would have to accept the address of the
   site, or through a server that passes requests on, with nothing to install.

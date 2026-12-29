@@ -1,0 +1,42 @@
+# Contract: Hosting
+
+## Addresses
+
+| Address | Gives |
+| --- | --- |
+| `/` | The page |
+| `/privacy` | The privacy notice |
+| `/mcp` | The relay, for assistants |
+| `/page/<place>` | The relay, for the page |
+
+Everything else is a 404. Nothing else is ever put at this address (FR-034).
+
+## Headers of the page
+
+- Scripts: only the one of the page, by its hash. Styles: its own. Connections: only to the same address. Nothing else may be loaded.
+- No other site may show it in a frame. No referrer. No cookies.
+- The browser asks each time whether there is a newer page, so that a reload always gives the newest.
+
+## What is kept
+
+- Logs of single requests are switched off. The relay writes no log of its own, and its error messages hold no contents.
+- The host counts requests, errors and computing time. That is all the maintainer sees (FR-024).
+- The state of a connection ([data-model.md](../data-model.md)) is deleted when it ends. To check in step 5: how long the host can restore deleted state, which the privacy notice then has to say. It would hold hashes and a permission, never a plan.
+- The host sees the address of each visitor and assistant, as any host does.
+
+## Going online
+
+Only the maintainer, signed in with their own account. No password or key is in the repository.
+
+1. All checks pass on the commit, and the working tree is clean.
+2. `npm run build`, once. The browser tests run on that build.
+3. The same files go to the test address, then to the real one, with the number of the commit.
+4. A quick check there: open, draw, save, connect a test client, change, undo.
+
+**Back**: the version before is put back with one command. A change in the list of Durable Object classes would prevent that, so it goes online alone.
+
+**Relay off**: one setting makes `/mcp` and `/page` say that assistants aren't available. The page goes on.
+
+## Elsewhere
+
+The same build runs with `workerd` behind any web server that brings HTTPS. The README gives the steps. Whoever hosts it needs their own privacy notice, and has to offer their source, as the licence says.

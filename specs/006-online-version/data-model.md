@@ -1,0 +1,62 @@
+# Data Model: Archi Online
+
+**Spec**: [spec.md](spec.md) | **Messages**: [contracts/relay.md](contracts/relay.md)
+
+The plan, its commands and the project file don't change.
+
+## Names
+
+| Name | What it is | Who knows it | Until |
+| --- | --- | --- | --- |
+| Code | 12 characters, made by the page as today | The user, the page, the assistant. The relay for a moment, in `connect` | Its first use, 10 minutes without use, or the end of the connection |
+| Place | First 80 bits of SHA-256 of `archi-relay:` and the code | The page, the relay, the assistant as part of the key | The end of the connection |
+| Key | The place and 128 random bits, as 42 characters of the code's alphabet. Made by the relay | The assistant. The relay keeps only a hash | The end of the connection |
+| Pass | 128 random bits, made by the relay so that the same page can come back | The page, in its memory only. The relay keeps only a hash | The end of the connection |
+
+## Connection, in the relay
+
+One for each place. It never holds a code, a plan, a project name, a request or a label.
+
+| Field | Values |
+| --- | --- |
+| `state` | See below |
+| `pass`, `key` | Hashes |
+| `permission` | `change` or `look`, once approved. Only for the words of the relay: the page decides |
+| `until` | When it ends by itself, in the states that wait |
+
+Requests that wait for an answer are in memory only, by number.
+
+```text
+            page opens            assistant gives the code         user approves
+  (nothing) ──────────▶ open ───────────────────────────▶ asking ───────────────▶ on
+                         │ 10 minutes                       │ refused               │ ▲
+                         ▼                                  ▼                       ▼ │ the same page, with its pass
+                       ended ◀──────────────────────────────┴──── 2 minutes ──── interrupted
+```
+
+- `asking` can be interrupted too, and then goes on asking.
+- `ended`: all fields are deleted, the page's connection is closed, the place is free. A code is never made twice in practice.
+- Also ends from any state: the user disconnects, the page says goodbye, or the page asks for something that has no place.
+- A second page at the same place, without the pass, is refused.
+
+## Connection, in the page
+
+`Connection` in `assistant.ts` gets two additions:
+
+| State | Addition |
+| --- | --- |
+| `code` | `trouble`: `unreachable`, `full` or `old-page`. The code isn't shown then |
+| `asking`, `on` | `isInterrupted`: the way to the relay is lost, and the page tries to come back |
+
+The page keeps the code, the pass and the connection in memory only. Closing or reloading the page ends them.
+
+## Limits
+
+| What | Limit | Beyond it |
+| --- | --- | --- |
+| One message | 1,000,000 characters, as today | The assistant and the panel say that it is too large |
+| Requests on one connection | 120 a minute, 4 at the same time | The assistant is told to wait |
+| New connections of pages from one visitor | 20 a minute | The panel says to try again in a minute |
+| Failed codes from one address | 60 a minute, counted roughly | `connect` says to try again in a minute |
+
+The numbers are first choices. Step 5 checks them with real use, and changes them here.
