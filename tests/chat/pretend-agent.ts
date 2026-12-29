@@ -12,6 +12,12 @@ const BATHROOM = [
   { name: "name-room", input: { x: 1_500, y: 1_000, name: "Bathroom" } },
 ];
 
+/** The cabinet is higher than the window starts, which is allowed and comes with a warning. */
+const CABINET = [
+  { name: "place-opening", input: { kind: "window", wall: "w1", at: 5_000, aboveFloor: 700, newOpening: "low" } },
+  { name: "place-piece", input: { kind: "base-cabinet", place: { wall: "w1", side: "right", at: 5_000 }, newPiece: "cabinet" } },
+];
+
 let plan: Client | undefined;
 let calls = 0;
 let stop = () => {};
@@ -79,6 +85,19 @@ const app = acp
         await add();
         await say("There is a bathroom now, 3 by 2 metres.", "b");
         break;
+      case "Put a cabinet before a window": {
+        const { version } = JSON.parse(await use("describe-plan")) as { version: string };
+        const { warnings } = JSON.parse(await use("change-plan", { version, label: "Add a cabinet", commands: CABINET })) as { warnings: { message: string }[] };
+        await say(warnings.map(({ message }) => message).join(", ") || "No warning came.");
+        break;
+      }
+      case "Make this one 90 cm wide": {
+        const { version, selected } = JSON.parse(await use("describe-plan")) as { version: string; selected: { id: string; kind: string }[] };
+        const [one] = selected;
+        await use("change-plan", { version, label: "Widen it", commands: [{ name: "set-piece", input: { piece: one?.id, width: 900 } }] });
+        await say(`Selected: ${selected.map(({ id, kind }) => `${kind} ${id}`).join(", ") || "nothing"}`);
+        break;
+      }
       case "What have you got?":
         await say(JSON.stringify({ env: process.env, folder: process.cwd(), files: readdirSync("."), tools: (await plan?.listTools())?.tools.map(({ name }) => name), pid: process.pid }));
         break;
@@ -99,7 +118,7 @@ const app = acp
       }
       case "Start others": {
         const [first, second] = [1, 2].map(() => spawn("/bin/sh", ["-c", "trap '' TERM INT HUP; sleep 600"], { stdio: "ignore" }));
-        await say(JSON.stringify([process.pid, first?.pid, second?.pid]));
+        await say(JSON.stringify({ pids: [process.pid, first?.pid, second?.pid], folder: process.cwd() }));
         break;
       }
       case "Take your time":

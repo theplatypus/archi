@@ -1,8 +1,7 @@
 // Nothing keeps running when the chat is over, however it ends. See "Ending" of contracts/agent.md, and SC-008.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, dirname } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { chatPorts } from "../../src/bridge/chat";
 import { makeCode } from "../../src/bridge/proof";
@@ -48,18 +47,19 @@ const isRunning = (pid: number) => {
 /** A chat whose agent has started two programs that don't want to end. */
 async function chat() {
   const { helper, port } = await start();
-  const before = new Set(readdirSync(tmpdir()));
   const page = await TestChatPage.unknown(port);
   expect(await page.next()).toMatchObject({ type: "paired" });
   page.send({ type: "start", code: makeCode() });
   expect(await page.next()).toMatchObject({ type: "ready" });
   page.send({ type: "prompt", text: "Start others", files: [] });
   const message = await page.next();
-  const pids = JSON.parse(message !== "closed" && message.type === "text" ? message.text : "") as number[];
+  const { pids, folder: work } = JSON.parse(message !== "closed" && message.type === "text" ? message.text : "") as { pids: number[]; folder: string };
   expect(pids.map(isRunning)).toEqual([true, true, true]);
-  const folders = readdirSync(tmpdir()).filter((name) => name.startsWith("archi-chat-") && !before.has(name)).map((name) => join(tmpdir(), name));
-  expect(folders.length).toBeGreaterThan(0);
-  const nothingIsLeft = () => expect.poll(() => [...pids.filter(isRunning), ...folders.filter(existsSync)], { timeout: 5_000 }).toEqual([]);
+  // The folder of this chat only: other tests have chats of their own at the same time.
+  const folder = dirname(work);
+  expect(basename(folder)).toMatch(/^archi-chat-/);
+  expect(existsSync(folder)).toBe(true);
+  const nothingIsLeft = () => expect.poll(() => [...pids.filter(isRunning), ...[folder].filter(existsSync)], { timeout: 5_000 }).toEqual([]);
   return { helper, page, pids, nothingIsLeft };
 }
 

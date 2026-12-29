@@ -186,3 +186,19 @@ opened, and every request was answered.
 - **Close to the goal**: small changes have less than 2 seconds to spare at the slowest. Codex often reads the plan again after a change, which is a part of that time.
 - **An observation**: for one office, Codex called the change twice. Whether the first one was refused, or both are steps to undo, wasn't recorded.
 - **What this doesn't show**: one run, one evening, one connection, simple requests in English on simple plans. The computer was busy with other work (a load of 40 to 50), which can only have made it slower.
+
+## With furniture, on `main`
+
+2026-12-29, on `efc5759`, which merges this chat and furniture, with the tests of this commit.
+
+| | Result |
+| --- | --- |
+| `npm run check` | Passes |
+| Page in Chrome, Edge and WebKit | 365 pass, 12 skipped |
+| Assistant, chat and speed, in Chrome and Edge | 251 of 252 pass. In Edge, "one assistant at a time" waited more than 5 seconds for Codex to start, and then passed 8 times out of 8 |
+| `npm test` | 1,375 pass in the last two of four runs. The first found the folder of another test, which is corrected. The second took more than the 20 seconds of the random edits |
+
+Tests of another project kept the computer busy, with a load above 40 when the last ones ran. `tests/e2e/chat-furniture.spec.ts` is new: the agent hears that a
+cabinet covers a window, knows which piece is selected, and two undos take back both changes.
+
+Not tried: the real Archi Chat with the real Codex and furniture.
