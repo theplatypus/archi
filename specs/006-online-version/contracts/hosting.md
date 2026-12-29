@@ -23,6 +23,7 @@ Everything else is a 404. Nothing else is ever put at this address (FR-034).
 - The host counts requests, errors and computing time. That is all the maintainer sees (FR-024).
 - The state of a connection ([data-model.md](../data-model.md)) is deleted when it ends. To check in step 5: how long the host can restore deleted state, which the privacy notice then has to say. It would hold hashes and a permission, never a plan.
 - The host sees the address of each visitor and assistant, as any host does.
+- Some assistants send the name and email address of their user without being asked ([trial](../quickstart.md#the-trial)). The relay never reads these headers, passes them on or keeps them. The privacy notice says so, and that the host carries them.
 
 ## Going online
 

@@ -18,7 +18,7 @@ Everything rests on what Claude, ChatGPT and Mistral's assistant really do. So a
 | # | Question | Proposal | Needed for |
 | --- | --- | --- | --- |
 | D1 | Who hosts the page and the relay ([research](research.md#3-where-it-runs-fr-022-fr-031-fr-035-to-fr-037)) | Cloudflare Workers, free plan, with the connections kept in the European Union. The owner creates the account and signs in | The trial |
-| D2 | One new package, for development only ([research](research.md#new-dependencies)) | `wrangler`, about 160 MB with what it brings | The trial |
+| D2 | One new package, for development only ([research](research.md#new-dependencies)) | `wrangler`, about 230 MB with what it brings. Agreed on 2026-12-29 for the trial, where it is installed outside the repository | The trial |
 | D3 | The web address | The free one of Cloudflare for the trial. An address of the owner's own before the release | The release |
 | D4 | Making the source public, with its address in `NOTICE` | On GitHub, only the branch `main` and no tags | The release |
 | D5 | Who is named as the publisher, and what the law of their country asks for | To be checked by the owner. This plan gives no legal advice | The release |
@@ -164,7 +164,8 @@ Steps 1 and 2 don't depend on each other. Each step ends with all tests passing,
 | Personal ChatGPT plans don't allow an own address | The panel says so and names the downloaded Archi. SC-004 needs Claude and one other |
 | An assistant asks its user to confirm every change | That is its own rule. The panel says where to allow Archi's tools for good, when there is such a place |
 | A sentence with a code looks like a trick to the assistant | Tried in step 1, with other words if needed |
-| Computing takes more than 10 ms at Cloudflare | Measured in step 1. The tools can be built once instead of for each call, or the paid plan |
+| Computing takes more than 10 ms at Cloudflare | It does, for about one call in five, and none was refused in the trial ([research](research.md#3-where-it-runs-fr-022-fr-031-fr-035-to-fr-037)). Do the work in the Durable Object, or the paid plan, before step 5 |
+| Assistants call the host's limit a short wait | The relay counts its calls, stops shortly before, and says that assistants are back after midnight UTC and that drawing goes on. The panel says it too |
 | Someone uses up a day's requests on purpose | Assistants stop until midnight UTC, drawing goes on, no bill. Then a paid plan with a limit, if it happens |
 | Someone's plan is reached by a stranger | Key, approval, one use of each code, and the attempts of SC-007 before the release |
 | A stranger gives a user a code for the stranger's own plan | The user's assistant then sees that plan and not the user's. Names in it are never instructions, which the tools already say |

@@ -14,11 +14,11 @@ The shared definitions are in `src/bridge/relay.ts`. The way of the downloaded A
 
 | Tool | Difference |
 | --- | --- |
-| `connect` | Takes `code`, and `assistant`: the name that the user knows it by. Gives the `key`, also while the user still has to answer |
+| `connect` | Takes `code`, and, when it gives one, `assistant`: the name that the user knows it by. Gives the `key`, also while the user still has to answer |
 | All others | Take `key` too |
 
 - `connect` waits up to 40 seconds for the user, the others at most 25 seconds.
-- A request with an `Origin` that isn't expected gets a 403. Which ones real assistants send is noted in the trial.
+- A request with an `Origin` that isn't expected gets a 403. Claude, ChatGPT and Mistral's assistant send none.
 
 | What happened | What the assistant is told |
 | --- | --- |

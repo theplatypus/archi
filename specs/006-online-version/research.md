@@ -34,7 +34,7 @@ gives it others, and an option that adds the key to the inputs. So what assistan
 
 **Tried**: `createMcpHandler` of the MCP package that Archi already has (2.6.0) with these tools, as a web service.
 
-- A client of 2025-06-18 and the package's own client both get the 24 tools and an answer. The newest version of MCP is documented, not tried.
+- A client of 2025-06-18 and the package's own client both get the 24 tools and an answer. A request of 2026-07-28, written by hand, works too.
 - Computing time for one call, with everything built anew: 1.5 ms in the middle, 5.6 ms for the slowest 5 of 100. For the list of tools: 1.8 and 5.1 ms. The list is 33 KB.
 - The name of an older client is only said in its first message, which the relay has forgotten at the next one. So `connect` also asks the assistant for the name that its user knows. Neither is
   checked, and the panel shows it as "calls itself".
@@ -65,7 +65,22 @@ Documented on 2026-12-29:
 **Decision**: the rules of a connection are in one file that knows nothing of Cloudflare. Around it is a thin layer. Others host the same build with `workerd`, without an account at Cloudflare.
 If the check of step 7 shows that this is too hard for them, a second thin layer for Node takes its place, with the `ws` package that Archi already has.
 
-**Not known**: computing time at Cloudflare, whose computers may be slower; how good the limit per visitor on the free plan is.
+**Tried** with `wrangler` on the owner's computer, with the server of the trial:
+
+- Archi's tools, and even its editor, run in `workerd` without a change to their code. The bundle is 1.6 MB; the free plan [allows 64 MB](https://developers.cloudflare.com/workers/platform/limits/#worker-size).
+- A call takes 2 to 4 ms of computing on average, with the note that the trial writes. A `ping`, which does nothing with them, already takes 2.4 ms, so building the 24 tools anew each time is likely a large part.
+- The setting that keeps Durable Objects in the European Union doesn't exist in `workerd`: it stops with an error. So it is a setting of its own, on at Cloudflare and off for tests and for others who host Archi.
+- `connect` can't be the name of a method that the Worker calls on a Durable Object, because every such object already has one.
+- When the server restarts, a connection goes on with the same key, once its state is stored.
+
+**Tried** at Cloudflare on 2026-12-29, with the trial online (T7, not good enough):
+
+- A call takes 5 to 7 ms of computing in the middle, up to 26 ms. 17 of 72 recorded calls took more than the 10 ms of the free plan. With the tools prepared while the server starts, it was 11 of 50, up to 21 ms.
+  Cloudflare refused none of about 650 calls, but [may do so](https://developers.cloudflare.com/workers/platform/limits/#cpu-time).
+- To settle before step 5: do the work in the Durable Object, whose page names 30 seconds but also says that the limits of Workers apply, or take the paid plan, or another host.
+- The answer comes after about 90 ms, for 300 calls from the owner's computer. A connection survives a new version of the server.
+
+**Not known**: whether Cloudflare refuses calls that take too long when there are many; how good the limit per visitor on the free plan is.
 
 ## 4. How a plan is found from a code (FR-013, SC-007)
 
@@ -115,6 +130,6 @@ To be agreed as D2. Nothing is added to the page.
 
 | Package | For | Licence | Size |
 | --- | --- | --- | --- |
-| `wrangler` 4.177.0, for development only | Runs the relay on this computer for tests, puts it online, goes back to the version before | MIT or Apache-2.0 | About 10 MB, and about 150 MB for `workerd`, which it brings, both from npm |
+| `wrangler` 4.177.0, for development only | Runs the relay on this computer for tests, puts it online, goes back to the version before | MIT or Apache-2.0 | About 230 MB on the disk with what it brings, mostly `workerd`, all from npm |
 
 *Not chosen*: Cloudflare's `agents` package. It brings much more than the relay needs, and ties it to Cloudflare.

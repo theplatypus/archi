@@ -6,8 +6,10 @@
 
 Before anything is built. Throwaway code, outside the repository.
 
-**What is put online**: a small server with Archi's real tools and a made-up flat of three rooms, which it keeps in memory for each key. There is no page: a code is accepted once, and "the user" approves after 30 seconds by itself.
-It holds nothing of a real person, and notes only the names of headers, versions of MCP, times and whether the key was right.
+**What is put online**: a small server with Archi's real tools and a made-up flat of three rooms, one for each connection. There is no page: 14 codes made beforehand are accepted once each and no others, and "the user" approves after 30 seconds by itself.
+The last code pretends, after two calls, that the day's requests are used up (T8).
+It holds nothing of a real person. It notes the names of headers, where a request says it comes from (`Origin`), name and version of the assistant's program, versions of MCP, tools called, times and whether code and key were right.
+Never a code, a key, an address or what was asked for.
 
 **What the owner does**
 
@@ -32,6 +34,28 @@ It holds nothing of a real person, and notes only the names of headers, versions
 Assistants that the owner has no account for are noted as not tried, and the panel doesn't promise them.
 
 The answers go into [research.md](research.md), and change this plan where needed.
+
+**On the owner's computer, 2026-12-29**: a test client connects, reads, changes, undoes and is refused where it should be, with four versions of MCP. A code works once, also while the first one still waits.
+`connect` answers after 30 seconds, or after 40 with "not yet", and the same key works later. The plan and its undo survive a restart. This answers none of T1 to T8, which need the real assistants and the real host.
+
+**With real assistants, from 2026-12-29** (from what the owner saw, and the notes of the server):
+
+| # | ChatGPT, desktop app | ChatGPT, website | Claude, website | Mistral Vibe, website |
+| --- | --- | --- | --- | --- |
+| T1 | Added without a sign-in | The same, on a Plus plan, as a custom connector | The same | The same |
+| T2 | Connected from the sentence. Its first `connect` was refused, most likely for a wrong or missing input, and it repaired that itself | **Not connected**: it was given a code that the app had used, and was refused as it should be | Connected at the first call | Connected at the first call |
+| T3 | Right in all 9 calls | Not tried | Right in the only call | Right in both calls |
+| T4 | 30 seconds, twice | Not tried | 30 seconds | 30 seconds |
+| T5 | Not noted | Not noted | Not noted | Not noted |
+| T6 | `codex-mcp-client`, MCP 2025-06-18 | `openai-mcp`, 2026-07-28 | `Anthropic/ClaudeAI`, 2026-07-28 | `mistral-mcp-client`, 2026-07-28 |
+| T8 | Says that it is limited for now and that nothing was changed, but not until when | Not tried | Not tried | Not tried |
+
+- **What stops the work doesn't apply**: Claude and Mistral's assistant connect without a sign-in, and pass the key on. The owner considers the concept as validated.
+- **Not shown by the trial**: a change to the plan by Claude or Mistral's assistant (Mistral's only tried one with `try-change`), a connection from ChatGPT's website, and a key after many messages.
+  They are checked with the real relay, in the checks by hand 3 to 5, before the release.
+- None of them sends an `Origin`. Mistral's asks what the server is and for the list of tools before each call, so a call costs three requests.
+- **Mistral's sends the email address, first name and last name of its user** with each request, as headers. ChatGPT's website sends a number for the user and one for the conversation. The trial has noted the names of
+  these headers, and not what was in them.
 
 ## What the tests cover
 
