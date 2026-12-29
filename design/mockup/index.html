@@ -190,6 +190,10 @@
   #files { display: flex; flex-wrap: wrap; gap: 6px; } #files:empty { display: none; } #files p { width: 100%; margin: 0; color: var(--mark); font-size: 13px; }
   #drop { position: absolute; inset: 8px; z-index: 2; display: none; place-items: center; padding: 20px; border: 2px dashed var(--guide); border-radius: 12px; background: #fffffff0; color: var(--guide); font-weight: 600; text-align: center; pointer-events: none; }
   #chat.over #drop { display: grid; }
+  #plan-use { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: -4px 0 -6px; color: var(--muted); font-size: 12px; } #plan-use[hidden] { display: none; }
+  #chat .link { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+  /* Mockup only: where OpenAI's logo would be, if OpenAI allows it. Not a drawing of it. */
+  #chat .mark { display: none; } #chat.marks .mark { display: inline-block; width: 16px; height: 16px; margin-right: 7px; border: 1.5px dashed currentColor; border-radius: 4px; vertical-align: -3px; }
   #say .add { min-width: 38px; border: 1px solid var(--line); }
   #say { display: flex; gap: 6px; }
   #say input { flex: 1; min-width: 0; padding: 0 10px; height: 38px; border: 1px solid #aab4c3; border-radius: 8px; user-select: text; -webkit-user-select: text; }
@@ -259,9 +263,11 @@
     <label for="setup">When the chat starts</label>
     <select id="setup"><option value="ready">Everything is ready</option><option value="pair">It is the first time</option><option value="helper">Archi Chat is missing</option><option value="agent">Codex is missing</option><option value="old">Codex is too old</option><option value="login">Codex isn’t signed in</option><option value="version">Archi Chat is of another version</option></select>
     <label for="tries">Try a request</label><select id="tries"></select>
+    <label><input type="checkbox" id="marks"> Show the place for OpenAI’s logo</label>
   </details>
   <div id="files"></div><input type="file" id="pick" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.csv,.md">
   <form id="say"><button type="button" class="tool add" id="add" aria-label="Add pictures or text files" title="Add pictures or text files. You can also drop or paste them here"><svg class="icon" viewBox="0 0 24 24"><path d="m20 11-8.500 8.500a5 5 0 0 1-7-7L13 4a3.300 3.300 0 0 1 4.700 4.700l-8.500 8.500a1.600 1.600 0 0 1-2.300-2.300L14.500 7.300"/></svg></button><input id="text" aria-label="Message" placeholder="Ask for a change" autocomplete="off"><button class="tool primary">Send</button></form>
+  <div id="plan-use" hidden><span><i class="mark"></i>Using ChatGPT plan</span><button class="link" data-usage>Manage usage</button></div>
   <div id="drop">Drop pictures or text files to add them to your message</div>
 </aside></div>
 
@@ -1427,7 +1433,7 @@ function helperPanel() {
   if (state === "choose") return `<p>Ask for changes in your own words. Where do you want to talk?</p>
     <button class="choice way" data-helper="here">Here, next to my plan<small>Opens a chat in Archi. Nothing to copy.</small><small>You need: Codex on this computer. Archi helps you the first time.</small></button>
     <button class="choice way" data-helper="app">In my assistant’s app<small>Stay in ChatGPT or Claude. You paste one sentence there.</small><small>You need: its app on this computer, with Archi’s tools.</small></button>`;
-  if (["starting", "pairing", "missing"].includes(state)) return `<p>The chat is ${state === "starting" ? "starting" : "waiting for you"}, on the right.</p>`;
+  if (["starting", "pairing", "missing", "welcome"].includes(state)) return `<p>The chat is ${state === "starting" ? "starting" : "waiting for you"}, on the right.</p>`;
   if (state === "code") return `<p>Say this to your assistant:</p><div class="say">Connect to Archi with the code <b>${helper.code}</b></div>
     <button class="tool primary wide" data-helper="copy">Copy</button>
     <p style="margin-top:14px">Paste it there, then come back here and click Connect.</p><button class="tool plain wide" data-helper="back">Back</button>
@@ -1588,13 +1594,14 @@ const width = { min: 280, usual: 360, max: 900 };
 
 function drawChat() {
   const { state } = helper, log = $("log"), isLow = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-  let html = said.map(({ who, text, state, files }) => (files?.length ? `<div class="sent">${files.map(f => f.url ? `<img src="${f.url}" alt="${esc(f.name)}" title="${esc(f.name)}">` : chip(f)).join("")}</div>` : "") + (text || !files ? `<p class="${who} ${state || ""}">${esc(text)}</p>` : "")).join("");
+  let html = said.map(({ who, text, state, files }) => (files?.length ? `<div class="sent">${files.map(f => f.url ? `<img src="${f.url}" alt="${esc(f.name)}" title="${esc(f.name)}">` : chip(f)).join("")}</div>` : "") + (who === "limit" ? `<div class="ask" role="alert"><p><b><i class="mark"></i>The limit of your ChatGPT plan is reached</b></p><p>${esc(text)}</p><button class="tool primary wide" data-usage>Manage usage</button></div>` : text || !files ? `<p class="${who} ${state || ""}">${esc(text)}</p>` : "")).join("");
   if (state === "starting") html += '<p class="note">Starting Codex…</p>';
   if (state === "missing") {
     const why = $("setup").value, [title, text, act] = MISSING[why], isLogin = why === "login";
-    html += `<div class="ask" role="alert"><p><b>${title}</b></p><p>${text}</p><button class="tool ${isLogin ? "primary" : "plain"} wide" data-chat="${isLogin ? "login" : "how"}">${act}</button>${isLogin ? "<small>Archi isn’t made or endorsed by OpenAI</small>" : '<button class="tool primary wide" data-chat="again">Try again</button>'}</div>`;
+    html += `<div class="ask" role="alert"><p><b>${title}</b></p><p>${text}</p><button class="tool ${isLogin ? "primary" : "plain"} wide" data-chat="${isLogin ? "login" : "how"}">${isLogin ? '<i class="mark"></i>' : ""}${act}</button>${isLogin ? "<small>Archi isn’t made or endorsed by OpenAI</small>" : '<button class="tool primary wide" data-chat="again">Try again</button>'}</div>`;
   }
   if (state === "pairing") html += `<div class="ask" role="alert"><p><b>Is this you?</b></p><p>Archi Chat has opened a window and asks if this page may use it. Agree there if it shows this too:</p><p class="sign">K7QF</p><small>Only the first time</small></div>`;
+  if (state === "welcome") html += `<div class="ask" role="alert"><p><b><i class="mark"></i>You’re using your ChatGPT plan</b></p><p>What you ask here counts towards its limits. You can see and manage that in the settings of ChatGPT.</p><button class="tool primary wide" data-chat="gotit">Got it</button><small>Only the first time</small></div>`;
   if (state === "asks") html += `<div class="ask" role="alert"><p>Codex will send the whole plan, and the files you add, to its AI service. What may it do?</p>
     <button class="tool primary wide" data-chat="change">Look and change</button><small>You can undo everything it does</small><button class="tool plain wide" data-chat="look">Look only</button><button class="tool plain wide" data-chat="refuse">Refuse</button></div>`;
   if (state === "off") html += '<button class="tool plain" data-chat="again" style="width:100%;height:38px">Start a new chat</button>';
@@ -1604,6 +1611,7 @@ function drawChat() {
   const b = $("say").lastElementChild;
   b.textContent = turn ? "Stop" : "Send"; b.className = turn ? "tool stop" : "tool primary"; b.type = turn ? "button" : "submit";
   $("say").hidden = state === "off" || state === "missing"; $("say").style.display = $("files").style.display = $("say").hidden ? "none" : "";
+  $("plan-use").hidden = state !== "on";
 }
 /** After the workspace got wider or narrower. */
 function makeRoom() { if (fitted) fit(); else render(); $("edge").setAttribute("aria-valuenow", $("chat").offsetWidth); }
@@ -1643,7 +1651,7 @@ async function work({ text, files: given }) {
     for (const word of words.split(/(?<= )/)) { one.text += word; drawChat(); await pause(35); if (isOver()) return; }
   };
   drawChat(); await pause(500); if (isOver()) return;
-  if (ask === "limit") { turn = null; said.push({ who: "note", text: "Codex has reached the limit of your ChatGPT plan, and can answer again at 18:00. Your request is back in the field below." }); $("text").value = text; files = given; drawFiles(); drawChat(); return; }
+  if (ask === "limit") { turn = null; said.push({ who: "limit", text: "Codex can answer again at 18:00. Your request is back in the field below." }); $("text").value = text; files = given; drawFiles(); drawChat(); return; }
   if (ask === "crash") { endChat("Codex has stopped. Your plan is safe, with everything it had done."); return; }
   if (!await step("Look at the plan", () => pause(700).then(() => ({})))) return;
   if (given.length) {
@@ -1679,12 +1687,18 @@ $("log").onclick = e => {
   if (act === "how") { e.target.textContent = MISSING[$("setup").value][3]; return; }
   if (act === "login") {
     e.target.textContent = "Waiting for OpenAI’s page…"; e.target.disabled = true; const mine = startChat.last;
-    pause(2500).then(() => { if (startChat.last === mine && helper.state === "missing") { helper.state = "asks"; drawChat(); render(); } }); return;
+    pause(2500).then(() => { if (startChat.last === mine && helper.state === "missing") { helper.state = "welcome"; drawChat(); render(); } }); return;
   }
+  if (act === "gotit") { helper.state = "asks"; drawChat(); render(); return; }
   if (act === "refuse") { endChat("You refused. Codex saw nothing of your plan."); return; }
   Object.assign(helper, { state: "on", may: act }); $("text").focus(); render();
   const next = waiting.shift(); if (next) work(next); else drawChat();
 };
+$("chat").addEventListener("click", e => {
+  const b = e.target.closest("[data-usage]"); if (!b || b.textContent !== "Manage usage") return;
+  b.textContent = "Opens ChatGPT, not here"; setTimeout(() => { b.textContent = "Manage usage"; }, 2000);
+});
+$("marks").onchange = e => $("chat").classList.toggle("marks", e.target.checked);
 $("add").onclick = () => $("pick").click();
 $("pick").onchange = e => { addFiles([...e.target.files]); e.target.value = ""; };
 $("files").onclick = e => { const b = e.target.closest("[data-drop]"); if (b) { files.splice(+b.dataset.drop, 1); refusal = ""; drawFiles(); $("text").focus(); } };
