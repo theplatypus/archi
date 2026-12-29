@@ -52,7 +52,7 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-/* The plan and everything on it. Keeps the top left corner of the window, which the canvas counts on. */
+/* The plan and everything on it. */
 .workspace {
   position: absolute;
   inset: 0;
@@ -231,6 +231,75 @@ input:focus-visible {
 
 .dialog .tool {
   padding: 0 12px;
+}
+
+.about p {
+  margin-bottom: 10px;
+}
+
+.about ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.about li {
+  margin: 6px 0;
+}
+
+.about a,
+.too-small a {
+  color: var(--ink);
+  text-underline-offset: 2px;
+}
+
+/* In place of the editor, on a phone or in a small window. */
+.too-small {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 28px;
+  overflow: auto;
+  text-align: center;
+}
+
+.too-small > * {
+  max-width: 380px;
+  margin: 0 auto 12px;
+}
+
+.too-small img {
+  width: 72px;
+  height: 72px;
+}
+
+.too-small h1 {
+  font-size: 20px;
+}
+
+.too-small p {
+  color: var(--muted);
+}
+
+/* The same as a line, above a plan with unsaved changes. */
+.narrow {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 34px;
+  margin: 0;
+  padding: 7px 12px;
+  overflow: hidden;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.narrow ~ .workspace {
+  top: 34px;
 }
 
 /* Wide enough for 1 000 m², so that the buttons stay in place while the area changes. */

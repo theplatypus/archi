@@ -7,7 +7,7 @@ const floor = async (page: Page) => {
 };
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/archi.html");
+  await page.goto("");
 });
 
 test("Archi opens on a room of 80 m², fitted on screen", async ({ page }) => {

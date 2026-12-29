@@ -7,7 +7,8 @@ import { strFromU8, unzipSync } from "fflate";
 const folder = resolve(import.meta.dirname, "../../dist");
 
 test("Archi is one file that opens from disk, offline", async ({ page, context }) => {
-  expect(readdirSync(folder).toSorted()).toEqual(["archi-chat.mjs", "archi-mcp.mjs", "archi.html", "archi.mcpb"]);
+  expect(readdirSync(folder).toSorted()).toEqual(["archi-chat.mjs", "archi-mcp.mjs", "archi.html", "archi.mcpb", "online"]);
+  expect(readdirSync(resolve(folder, "online")).toSorted()).toEqual(["_headers", "index.html"]);
 
   const address = pathToFileURL(resolve(folder, "archi.html")).href;
   const others: string[] = [];

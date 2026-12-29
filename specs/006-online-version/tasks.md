@@ -74,16 +74,16 @@ and nothing of Cloudflare is needed. Blocks story 2.
 
 ### Tests
 
-- [ ] T014 [P] [US1] Run the browser tests of the editor on the online page too, in `playwright.config.ts`
-- [ ] T015 [P] [US1] Write `tests/e2e/online.spec.ts` for the scenarios of story 1: headers, a frame of another site, no request after loading (SC-009), no internet, the project's files in both pages (SC-011), a small screen with and without unsaved changes
-- [ ] T016 [P] [US1] Write `tests/relay/build.test.ts`: nothing of the chat, of Codex or of a program on the user's computer in the online file (FR-007, FR-008), and `archi.html` as before
+- [X] T014 [P] [US1] Run the browser tests of the editor on the online page too, in `playwright.config.ts`
+- [X] T015 [P] [US1] Write `tests/e2e/online.spec.ts` for the scenarios of story 1: headers, a frame of another site, no request after loading (SC-009), no internet, the project's files in both pages (SC-011), a small screen with and without unsaved changes
+- [X] T016 [P] [US1] Write `tests/relay/build.test.ts`: nothing of the chat, of Codex or of a program on the user's computer in the online file (FR-007, FR-008), and `archi.html` as before
 
 ### Implementation
 
-- [ ] T017 [US1] Let `src/editor/store.ts` take its ways to assistants from outside, and choose them in `src/main.tsx` when building
-- [ ] T018 [US1] Build `dist/online/` with its headers in `vite.online.config.ts` and `package.json`, as in "Headers of the page" in `contracts/hosting.md`
-- [ ] T019 [US1] Add "About Archi" in `src/ui/About.tsx` and `src/ui/top-bar/ProjectMenu.tsx`, with the version and the source of that version (FR-032)
-- [ ] T020 [US1] Say what Archi is made for in `src/ui/TooSmall.tsx`, never over a plan with unsaved changes
+- [X] T017 [US1] Let `src/editor/store.ts` take its ways to assistants from outside, and choose them in `src/main.tsx` when building
+- [X] T018 [US1] Build `dist/online/` with its headers in `vite.online.config.ts` and `package.json`, as in "Headers of the page" in `contracts/hosting.md`
+- [X] T019 [US1] Add "About Archi" in `src/ui/About.tsx` and `src/ui/top-bar/ProjectMenu.tsx`, with the version and the source of that version (FR-032)
+- [X] T020 [US1] Say what Archi is made for in `src/ui/TooSmall.tsx`, never over a plan with unsaved changes
 
 **Checkpoint**: The page could go online alone. Until the next phase, its Assistant button isn't there.
 
@@ -108,10 +108,10 @@ and nothing of Cloudflare is needed. Blocks story 2.
 - [ ] T026 (project owner) Agree to add `wrangler` to `package.json`, D2 in `plan.md`
 - [ ] T027 [US2] Join the rules, the tools and Cloudflare in `src/relay/worker.ts` and `wrangler.jsonc`: the Worker only finds the place, the Durable Object does the work, as in `research.md` section 3
 - [ ] T028 [US2] Stop shortly before the end of the host's day, and tell assistants and the page when it goes on, in `src/relay/worker.ts`
-- [ ] T029 [US2] Reach the relay from the page in `src/editor/relay-link.ts`, and show an interruption in `src/editor/link.ts` and `src/editor/assistant.ts`: `trouble` and `isInterrupted` as in "Connection, in the page" in `data-model.md`
+- [ ] T029 [US2] Reach the relay from the page in `src/editor/relay-link.ts`, and show an interruption in `src/editor/link.ts` and `src/editor/assistant.ts`. Set zod to `jitless` in `src/main.tsx`, because the headers forbid what it tries otherwise: `trouble` and `isInterrupted` as in "Connection, in the page" in `data-model.md`
 - [ ] T030 [US2] Show the two steps, the trouble and the interruption in `src/ui/panel/AssistantPanel.tsx`, `src/ui/panel/assistants.ts` and `src/ui/top-bar/AssistantButton.tsx`, as in `contracts/editor.md`
 - [ ] T031 [US3] Say in the approval, in `src/ui/panel/AssistantPanel.tsx`, where the plan goes
-- [ ] T032 [US3] Write the online part of `PRIVACY.md` and serve it at `/privacy`, after checking how long the host can restore deleted state
+- [ ] T032 [US3] Write the online part of `PRIVACY.md` and serve it at `/privacy`, with its links in `src/ui/About.tsx` and `src/ui/TooSmall.tsx`, after checking how long the host can restore deleted state
 - [ ] T033 (project owner) Check the steps for Claude, ChatGPT and Mistral in `src/ui/panel/assistants.ts` against their settings
 
 **Checkpoint**: 🛑 The owner has tried it on their computer.
@@ -152,7 +152,7 @@ and nothing of Cloudflare is needed. Blocks story 2.
 ## Phase 8: Release
 
 - [ ] T042 (project owner) Settle the web address, the public source and the publisher, D3 to D5 in `plan.md`
-- [ ] T043 Put the address of the source in `NOTICE` and `src/ui/About.tsx`
+- [ ] T043 Put the address of the source in `NOTICE` and as `repository` in `package.json`, which gives the links in `src/ui/About.tsx` and `src/ui/TooSmall.tsx`. Add "Archi for my own computer" there
 - [ ] T044 (project owner) Let people try it, "Check with people" in `quickstart.md`
 - [ ] T045 (project owner) Say yes to going online. Then "Going online" and "Back" in `contracts/hosting.md`
 

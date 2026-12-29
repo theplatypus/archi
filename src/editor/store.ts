@@ -4,11 +4,10 @@ import { type Call, type Door, type DoorType, type InputOf, PIECE_KINDS, type Pi
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import type { News } from "./changes";
-import { Chat, type ChatLink, type Conversation } from "./chat";
-import { browserChatLink } from "./chat-link";
+import { type Chat, type Conversation, NO_CHAT } from "./chat";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
-import { type Link, browserLink } from "./link";
+import { type Link, noLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
 import { type Furnishing, type MovingPiece, type PieceGrip, type PiecePart, type PieceSetting, type PieceSizing, type SettingPiece, type Stretching, aimPiece, copyOf, dragPiece, grabPiece, openPieceSize, piecesAt, quarterTurn, resizePiece, startFurnishing, stretch, typePieceSetting, typePieceSize } from "./pieces";
@@ -114,12 +113,15 @@ export const hasUnsavedChanges = ({ plan, saved }: EditorState): boolean => !sam
 
 export const projectName = ({ file }: EditorState): string => file?.name.replace(/\.archi$/i, "") ?? "Untitled";
 
+/** `tell` hears of every change of the conversation. */
+export type MakeChat = (assistant: Assistant, tell: (conversation: Conversation) => void) => Chat;
+
 export class Editor {
   #session: Session;
   #stopFollowing: () => void;
   readonly #files: Files;
   readonly assistant: Assistant;
-  readonly chat: Chat;
+  readonly #chat: Chat | undefined;
   /** True while a file window is open or a file is being written. */
   #isBusy = false;
   #refusedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -128,11 +130,12 @@ export class Editor {
   #state: EditorState;
   readonly #listeners = new Set<() => void>();
 
-  constructor(session: Session = new Session(), size: Size = { width: 1_280, height: 800 }, files: Files = browserFiles, link: Link = browserLink, chatLink: ChatLink = browserChatLink) {
+  /** The ways to assistants come from outside, because the page for the web has others. Without them, there are none. */
+  constructor(session: Session = new Session(), size: Size = { width: 1_280, height: 800 }, files: Files = browserFiles, link: Link = noLink, makeChat?: MakeChat) {
     this.#session = session;
     this.#files = files;
     this.assistant = new Assistant(this, link, (connection, hasLeft) => this.#showConnection(connection, hasLeft));
-    this.chat = new Chat(this.assistant, chatLink, (chat) => this.#set({ chat }));
+    this.#chat = makeChat?.(this.assistant, (chat) => this.#set({ chat }));
     const { plan } = session;
     this.#state = {
       plan,
@@ -152,10 +155,16 @@ export class Editor {
       notice: undefined,
       refused: undefined,
       assistant: this.assistant.connection,
-      chat: this.chat.conversation,
+      chat: this.#chat?.conversation ?? NO_CHAT,
       news: undefined,
     };
     this.#stopFollowing = session.subscribe(() => this.#followSession());
+  }
+
+  /** Only for the parts of the screen that belong to it. */
+  get chat(): Chat {
+    if (!this.#chat) throw new Error("This page has no chat.");
+    return this.#chat;
   }
 
   /** Another one after opening or creating a project. */
@@ -789,7 +798,7 @@ export class Editor {
   #showConnection(assistant: Connection, hasLeft: boolean): void {
     const isOver = assistant.state === "off" && this.#state.panel === "assistant";
     this.#set({ assistant, ...(isOver && { panel: undefined }) });
-    this.chat.follow(assistant, hasLeft);
+    this.#chat?.follow(assistant, hasLeft);
   }
 
   #set(change: Partial<EditorState>): void {

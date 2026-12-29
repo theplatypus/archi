@@ -31,6 +31,9 @@ export interface Link {
   readonly look: (code: string, on: LinkEvents) => Line;
 }
 
+/** Finds nobody, for a page without a way to assistants. */
+export const noLink: Link = { look: () => ({ send: () => undefined, close: () => undefined }) };
+
 /** Knocks on every port of this computer that the tools may use, and enters where something answers. */
 export const browserLink: Link = {
   look(shownCode, on) {

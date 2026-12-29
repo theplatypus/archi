@@ -67,13 +67,13 @@ export interface ChatLink {
 }
 
 const EMPTY: Draft = { text: "", files: [] };
-const CLOSED: Conversation = { state: "closed", items: [], waiting: [], draft: EMPTY };
+export const NO_CHAT: Conversation = { state: "closed", items: [], waiting: [], draft: EMPTY };
 
 export class Chat {
   readonly #assistant: Assistant;
   readonly #link: ChatLink;
   readonly #tell: (conversation: Conversation) => void;
-  #now: Conversation = CLOSED;
+  #now: Conversation = NO_CHAT;
   #line: ChatLine | undefined;
   /** Counts the attempts, so that nothing from an earlier one is heard. */
   #attempt = 0;
@@ -108,7 +108,7 @@ export class Chat {
   /** Starts an empty conversation, and ends any other assistant. What is written and not sent stays. */
   open(): void {
     const { state, draft } = this.#now;
-    if (state === "closed" || state === "ended") this.#start({ ...CLOSED, state: "starting", draft });
+    if (state === "closed" || state === "ended") this.#start({ ...NO_CHAT, state: "starting", draft });
   }
 
   /** After what was missing is there. */
@@ -123,7 +123,7 @@ export class Chat {
     this.#closings++;
     this.#isSending = false;
     this.#leave();
-    this.#become(CLOSED);
+    this.#become(NO_CHAT);
   }
 
   write(text: string): void {

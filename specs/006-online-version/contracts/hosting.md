@@ -13,7 +13,7 @@ Everything else is a 404. Nothing else is ever put at this address (FR-034).
 
 ## Headers of the page
 
-- Scripts: only the one of the page, by its hash. Styles: its own. Connections: only to the same address. Nothing else may be loaded.
+- Scripts: only the one of the page, by its hash. Styles: only those in the page. Menus and dialogs add one while they are open, so these have no hash. Connections: only to the same address. Nothing else may be loaded.
 - No other site may show it in a frame. No referrer. No cookies.
 - The browser asks each time whether there is a newer page, so that a reload always gives the newest.
 

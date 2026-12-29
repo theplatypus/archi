@@ -11,7 +11,7 @@ export async function openRoom(page: Page) {
     void dialog.dismiss();
   });
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/archi.html");
+  await page.goto("");
 
   const box = await page.locator(".floor").boundingBox();
   if (!box) throw new Error("There is no floor on screen.");

@@ -11,7 +11,7 @@
   },
   "scripts": {
     "dev": "vite --open",
-    "build": "vite build && vite build --config vite.tools.config.ts && vite build --config vite.chat.config.ts && node scripts/pack-tools.ts",
+    "build": "vite build && vite build --config vite.online.config.ts && vite build --config vite.tools.config.ts && vite build --config vite.chat.config.ts && node scripts/pack-tools.ts",
     "check": "tsc -p tsconfig.json && tsc -p src/core/tsconfig.json && oxlint --type-aware --deny-warnings",
     "test": "vitest run",
     "install-chat": "node scripts/install-chat.ts",

@@ -2,6 +2,7 @@
 import { type RefObject, useLayoutEffect } from "react";
 import { pan, zoomTo } from "../../editor/view";
 import { useEditor } from "../useEditor";
+import { placeOn } from "./placeOn";
 
 /** A mouse wheel moves by large steps straight down or up. A trackpad doesn't. */
 const WHEEL_STEP = 40;
@@ -17,7 +18,7 @@ export function useView(canvas: RefObject<SVGSVGElement | null>): void {
       const pinch = event.ctrlKey || event.metaKey;
       if (pinch || (Math.abs(event.deltaY) >= WHEEL_STEP && event.deltaX === 0)) {
         const factor = Math.exp(-event.deltaY * (pinch ? 0.01 : 0.002));
-        editor.look((view) => zoomTo(view, view.scale * factor, { x: event.clientX, y: event.clientY }));
+        editor.look((view) => zoomTo(view, view.scale * factor, placeOn(event)));
       } else editor.look((view) => pan(view, { x: -event.deltaX, y: -event.deltaY }));
     };
     measure();

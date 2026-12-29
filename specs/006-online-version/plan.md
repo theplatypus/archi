@@ -97,6 +97,7 @@ src/
 │   ├── link.ts          ~ A connection can be interrupted and come back
 │   ├── relay-link.ts    + The way to the relay: opens, comes back, gives up
 │   ├── assistant.ts     ~ Shows an interruption
+│   ├── downloaded.ts    + The ways of the downloaded page: programs on the user's computer
 │   └── store.ts         ~ Takes its ways from outside, so that the online page has no chat
 ├── mcp/
 │   ├── tools.ts         ~ With a key, when the way needs one
@@ -111,9 +112,11 @@ src/
 │   ├── top-bar/ProjectMenu.tsx   ~ About Archi
 │   ├── About.tsx        + Version, licence, source, privacy notice
 │   └── TooSmall.tsx     + What Archi is made for
-└── main.tsx             ~ Chooses the ways, fixed at build time
+├── online.ts            + Which of the two pages this is, fixed at build time
+└── main.tsx             ~ Chooses the ways
 
-vite.online.config.ts    + Page and headers for the web
+vite.online.config.ts    + Page for the web
+scripts/online.ts        + Its headers, and the address of its source
 wrangler.jsonc           + What goes online. No secret in it
 PRIVACY.md, README.md    ~ The online Archi, and hosting it elsewhere
 .oxlintrc.json, playwright.config.ts, package.json  ~

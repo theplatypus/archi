@@ -6,7 +6,7 @@ import { version } from "../../package.json";
 export { version };
 
 /** The tools listen on the first free one. The page looks at all of them. */
-export const ports: readonly number[] = Array.from({ length: 10 }, (_, index) => 47_100 + index);
+export const ports: readonly number[] = /* @__PURE__ */ Array.from({ length: 10 }, (_, index) => 47_100 + index);
 
 /** In characters. */
 export const largestMessage = 1_000_000;

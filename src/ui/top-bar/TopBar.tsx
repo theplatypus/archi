@@ -2,6 +2,7 @@ import { Toolbar } from "radix-ui";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { type Step, computed, formatArea } from "../../core";
 import { shownPlan } from "../../editor/store";
+import { ONLINE } from "../../online";
 import { Icon } from "../Icon";
 import { shortcut } from "../shortcut";
 import { useEditor, useEditorState } from "../useEditor";
@@ -52,8 +53,12 @@ export function TopBar() {
       <span className="total" title="Total area">
         {formatArea(totalArea)}
       </span>
-      <span className="separator" />
-      <AssistantButton />
+      {!ONLINE && (
+        <>
+          <span className="separator" />
+          <AssistantButton />
+        </>
+      )}
     </Toolbar.Root>
   );
 }

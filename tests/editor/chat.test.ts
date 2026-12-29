@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 import type { ChatFile, Outcome } from "../../src/bridge/chat";
 import { Session } from "../../src/core";
+import { Chat } from "../../src/editor/chat";
 import type { Files } from "../../src/editor/files";
 import { Editor } from "../../src/editor/store";
 import { FakeChatLink } from "./fake-chat-link";
@@ -14,7 +15,7 @@ const files: Files = { choose: () => Promise.resolve(undefined), save: () => Pro
 function start() {
   const plan = new FakeLink();
   const helper = new FakeChatLink();
-  const editor = new Editor(new Session(), { width: 1_280, height: 800 }, files, plan, helper);
+  const editor = new Editor(new Session(), { width: 1_280, height: 800 }, files, plan, (assistant, tell) => new Chat(assistant, helper, tell));
   const { chat } = editor;
   return {
     editor,

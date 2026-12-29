@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { isForFiles, press } from "../editor/shortcuts";
 import type { Editor } from "../editor/store";
+import { ONLINE } from "../online";
 import { AssistantPanel } from "./panel/AssistantPanel";
 import { BuildPanel } from "./panel/BuildPanel";
 import { FurnishPanel } from "./panel/FurnishPanel";
@@ -21,6 +22,7 @@ import { PieceToolbar } from "./selection/PieceToolbar";
 import { SizeField } from "./selection/SizeField";
 import { WallToolbar } from "./selection/WallToolbar";
 import { ProjectDialogs } from "./top-bar/ProjectDialogs";
+import { TooSmall } from "./TooSmall";
 import { TopBar } from "./top-bar/TopBar";
 import { EditorContext } from "./useEditor";
 import { Scale } from "./view-bar/Scale";
@@ -28,6 +30,20 @@ import { ViewBar } from "./view-bar/ViewBar";
 import "./theme.css";
 
 export function App({ editor }: { editor: Editor }) {
+  return (
+    <EditorContext value={editor}>
+      {ONLINE ? (
+        <TooSmall>
+          <Workspace editor={editor} />
+        </TooSmall>
+      ) : (
+        <Workspace editor={editor} />
+      )}
+    </EditorContext>
+  );
+}
+
+function Workspace({ editor }: { editor: Editor }) {
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       // Already used, for example by Escape closing a menu.
@@ -35,7 +51,8 @@ export function App({ editor }: { editor: Editor }) {
       // In the chat, only the file keys mean the plan.
       const isInChat = event.target instanceof Element && event.target.closest(".chat") !== null;
       if (isInChat && !isForFiles(event)) return;
-      if (editor.getState().notice) {
+      const isInDialog = event.target instanceof Element && event.target.closest("[role=dialog]") !== null;
+      if (isInDialog || editor.getState().notice) {
         if (isForFiles(event)) event.preventDefault();
         return;
       }
@@ -62,7 +79,7 @@ export function App({ editor }: { editor: Editor }) {
     };
   }, []);
   return (
-    <EditorContext value={editor}>
+    <>
       <div className="workspace">
         <Canvas />
         <TopBar />
@@ -72,7 +89,7 @@ export function App({ editor }: { editor: Editor }) {
         <WallPanel />
         <OpeningPanel />
         <PiecePanel />
-        <AssistantPanel />
+        {!ONLINE && <AssistantPanel />}
         <ViewBar />
         <Scale />
         <WallToolbar />
@@ -85,8 +102,8 @@ export function App({ editor }: { editor: Editor }) {
         <PointerHint />
         <News />
       </div>
-      <ChatPanel />
+      {!ONLINE && <ChatPanel />}
       <ProjectDialogs />
-    </EditorContext>
+    </>
   );
 }

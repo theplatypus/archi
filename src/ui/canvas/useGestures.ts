@@ -7,6 +7,7 @@ import { type PiecePart, piecesAt } from "../../editor/pieces";
 import type { Held } from "../../editor/store";
 import { pan, toPlan } from "../../editor/view";
 import { useEditor } from "../useEditor";
+import { placeOn } from "./placeOn";
 import { openingSizeAt } from "./OpeningMarks";
 import { pieceSizeAt } from "./PieceMarks";
 import { nameAt } from "./RoomLabel";
@@ -53,8 +54,6 @@ function gripAt(target: EventTarget): { grip: Held; cursor: string } | undefined
 /** Whether a press goes to the furniture at that point, also when the name of a room is over it. */
 const isOnFurniture = (target: EventTarget) => target instanceof Element && target.closest("[data-piece], [data-name-x]") !== null;
 
-/** The canvas starts in the top left corner of the window. */
-const at = (event: PointerEvent): Point => ({ x: event.clientX, y: event.clientY });
 
 const isInside = ({ clientWidth, clientHeight }: Element, { x, y }: Point) => x >= 0 && y >= 0 && x < clientWidth && y < clientHeight;
 
@@ -76,7 +75,7 @@ export function useGestures() {
     /** Only matters with a tool. */
     const aim = (event: PointerEvent) => {
       const { mode, view } = editor.getState();
-      const point = toPlan(view, at(event));
+      const point = toPlan(view, placeOn(event));
       const freely = event.altKey;
       if (mode.kind === "drawing") editor.aimWall(point, { freely });
       if (mode.kind === "placing") editor.aimOpening(point, { freely });
@@ -107,14 +106,14 @@ export function useGestures() {
         if (held?.grip.kind === "wall") editor.select([held.grip.id]);
         if (held?.grip.kind === "opening") editor.selectOpening(held.grip.id);
         const { plan, view, piece: selected } = editor.getState();
-        const place = toPlan(view, at(event));
+        const place = toPlan(view, placeOn(event));
         const pieces = event.button === 0 && isOnFurniture(event.target) ? piecesAt(plan, place) : [];
         if (pieces.length > 0) editor.selectPieceAt(place);
         const { piece } = editor.getState();
         press.current = {
           pointer: event.pointerId,
-          start: at(event),
-          last: at(event),
+          start: placeOn(event),
+          last: placeOn(event),
           grip: pieces.length > 0 && piece !== undefined ? { kind: "piece", id: piece } : held?.grip,
           size: event.button === 0 ? sizeAt(event.target) : undefined,
           openingSize: event.button === 0 ? openingSizeAt(event.target) : undefined,
@@ -130,7 +129,7 @@ export function useGestures() {
         if (!current) return aim(event);
         if (current.pointer !== event.pointerId) return;
         const { grip, start, last } = current;
-        const now = at(event);
+        const now = placeOn(event);
         const { view } = editor.getState();
         if (!current.moving) {
           if (distance(now, start) < DRAG_STARTS) return;
@@ -144,7 +143,7 @@ export function useGestures() {
       onPointerUp(event: PointerEvent<SVGSVGElement>) {
         const current = press.current;
         if (current?.pointer !== event.pointerId) return;
-        if (current.grip && !isInside(event.currentTarget, at(event))) return interrupt();
+        if (current.grip && !isInside(event.currentTarget, placeOn(event))) return interrupt();
         end();
         if (current.moving) editor.drop();
         else if (current.size) editor.openSize(current.size, toPlan(editor.getState().view, current.start));
