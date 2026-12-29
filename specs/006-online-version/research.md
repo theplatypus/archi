@@ -73,6 +73,8 @@ If the check of step 7 shows that this is too hard for them, a second thin layer
 - `connect` can't be the name of a method that the Worker calls on a Durable Object, because every such object already has one.
 - When the server restarts, a connection goes on with the same key, once its state is stored.
 
+**Tried** with `workerd` alone, on a clean copy ([validation](validation.md#hosted-without-cloudflare-fr-037)): it serves the page, its headers and the relay from a settings file of its own. So the second layer for Node isn't needed.
+
 **Tried** at Cloudflare on 2026-12-29, with the trial online (T7):
 
 - With all the work in the Worker, 17 of 72 recorded calls took more than the 10 ms of the free plan, up to 26 ms. Preparing the tools at the start left 11 of 50. None was refused.

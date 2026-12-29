@@ -1,0 +1,21 @@
+{
+  // For hosting Archi without Cloudflare: the same page and relay as in wrangler.jsonc, run by the program `workerd`. See README.md.
+  "name": "archi",
+  "main": "dist/online/relay.mjs",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "dist/online/page",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/mcp", "/page/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PLANS", "class_name": "Plan" },
+      { "name": "DAYS", "class_name": "Day" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Plan", "Day"] }],
+  // "RELAY": "off" stops assistants, once workerd has started again. MOST_A_DAY is how many requests of assistants and pages are answered in a day.
+  "vars": { "RELAY": "on", "MOST_A_DAY": "90000" }
+}

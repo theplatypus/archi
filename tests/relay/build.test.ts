@@ -1,5 +1,6 @@
 // What is in each of the two pages, built here from the same source.
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { build } from "vite";
 import { beforeAll, describe, expect, test, vi } from "vitest";
@@ -84,4 +85,14 @@ describe("the privacy notice", () => {
     expect(() => privacyPage(undefined, "# Privacy")).toThrow("no part about Archi online");
     expect(() => privacyPage(undefined, "## Archi online\n\nNothing\n\n## Questions\n")).toThrow("nobody to write to");
   });
+});
+
+test("the settings for hosting Archi without Cloudflare are the same, but for what only Cloudflare has", () => {
+  const read = (file: string) => JSON.parse(readFileSync(resolve(root, file), "utf8").replace(/^\s*\/\/.*$/gm, "")) as Record<string, unknown> & { vars: Record<string, string> };
+  const [theirs, own] = [read("wrangler.jsonc"), read("workerd.jsonc")];
+  const { $schema, workers_dev, preview_urls, send_metrics, observability, vars, ...same } = theirs;
+  expect([$schema, workers_dev, preview_urls, send_metrics, observability]).not.toContain(undefined);
+  const { KEPT_IN, ...ownVars } = vars;
+  expect(KEPT_IN).toBe("eu");
+  expect(own).toEqual({ ...same, vars: ownVars });
 });

@@ -199,6 +199,69 @@ or from the extensions in Claude Desktop's settings. In Claude Code, run `claude
 
 Archi is made for a computer with a mouse or trackpad and a keyboard, in a window at least 760 pixels wide.
 
+## Host it online yourself
+
+You can put Archi on a web address of your own, for your association or your company, with everything that assistants need. You don't need an
+account at Cloudflare: its program [workerd](https://github.com/cloudflare/workerd), which is open source and comes with `npm install`, runs on your own computer or server.
+
+You need:
+
+- A computer with Mac or Linux that is always on and can be reached from the internet, with [Node 24](https://nodejs.org)
+- A web address that leads to it, used for nothing else. Browsers give everything at one address the same rights
+- A web server that brings HTTPS, such as [Caddy](https://caddyserver.com). Assistants on the web only accept addresses with HTTPS
+
+### 1. Say who you are
+
+In `PRIVACY.md`, change the part "Archi online". It says who runs the page, whom to write to, which company the server is at, and where
+data is kept. As it is, it names the maker of Archi and Cloudflare, which would be wrong for yours. The privacy page of your Archi is
+made from it.
+
+If you change Archi, its licence asks you to offer your source to the people who use it. Publish it, and give its address in `package.json`, as
+`"repository": "https://…"`. The menu of Archi then links to it. Commit before you build, because the link names the commit.
+
+### 2. Build and start it
+
+```bash
+npm install
+npm run build
+npm run host
+```
+
+Page and relay now answer at <http://127.0.0.1:8787>, for this computer only. The program has to keep running, for example as a service of
+your system. Ctrl+C stops it. A service has to send the same signal, `SIGINT` (`KillSignal=SIGINT` for systemd), because with the usual one it waits until
+every page is closed. While it is stopped, people can go on drawing in a page that is open, without their assistant.
+
+### 3. Put HTTPS in front
+
+With Caddy, this is the whole `Caddyfile`. Caddy gets the certificate by itself, if the ports 80 and 443 can be reached:
+
+```text
+archi.example.org {
+    reverse_proxy 127.0.0.1:8787 {
+        header_up CF-Connecting-IP {remote_host}
+    }
+}
+```
+
+With another web server, take care of these:
+
+- It passes on WebSockets, and the `Host` that the visitor asked for
+- It sets the header `CF-Connecting-IP` to the address of the visitor, in place of one that the visitor sent. The relay needs it to hold back somebody who
+  tries codes. Without it, there is no limit for each visitor
+- It writes no list of visits, or your privacy notice says so
+
+Assistants then use `https://archi.example.org/mcp`. The page shows the address by itself.
+
+### Settings, and new versions
+
+- To stop assistants and keep the page, set `RELAY` to `off` in `workerd.jsonc`, and start it again.
+- `MOST_A_DAY` there is how many requests are answered in a day.
+- `workerd` keeps connections in the folder `.workerd`, never a plan. Delete it while the program is stopped, and people only have to connect again.
+- For a new version, get its source, build, and start again. Open pages connect again by themselves if that takes less than 2 minutes.
+- The makers of `workerd` say that it isn't a sandbox for programs that you don't trust. Here it only runs Archi's.
+
+You are responsible for your copy: for the data of the people who use it, and for what the law of your country asks of a website.
+
 ## Work on it
 
 | Command | Does |

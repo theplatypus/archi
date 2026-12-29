@@ -1,5 +1,6 @@
 // The page for the web, the relay and an assistant, together as they would be online, on this computer.
 import { expect } from "@playwright/test";
+import { RelayHere } from "../relay/start-relay";
 import { assistantButton, button, connect, panel, showCode, test } from "./online-relay";
 
 for (const protocol of ["older", "newest"] as const) {
@@ -136,4 +137,27 @@ test("two plans at the same time stay apart", async ({ page, relay, context }) =
   await mine.ask("name-room", { version: (await mine.read()).version, x: 5_000, y: 4_000, name: "Studio" });
   expect((await mine.read()).rooms.map(({ name }) => name)).toEqual(["Studio"]);
   expect(JSON.stringify(await theirs.read())).not.toContain("Studio");
+});
+
+test("hosted without Cloudflare, page and assistant work the same, also after it was started again", async ({ page }) => {
+  const relay = await RelayHere.start({}, "workerd");
+  try {
+    const answer = await page.request.get(relay.address);
+    expect(answer.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect((await page.request.get(`${relay.address}/privacy`)).status()).toBe(200);
+    expect((await page.request.get(`${relay.address}/nothing`)).status()).toBe(404);
+    await page.goto(relay.address);
+    const { ask, read } = await connect(page, await relay.assistant());
+    await relay.stop();
+    await expect(panel(page)).toContainText("Connection lost");
+    await relay.run();
+    await expect(panel(page)).toContainText("Claude is connected", { timeout: 20_000 });
+    const named = await ask("name-room", { version: (await read()).version, x: 5_000, y: 4_000, name: "Studio" });
+    expect(named.failed, named.text).toBe(false);
+    await expect(page.locator(".canvas")).toContainText("Studio");
+    await button(page, "Disconnect").click();
+    await expect.poll(async () => (await ask("describe-plan")).text).toContain("There is no connection with this key");
+  } finally {
+    await relay.remove();
+  }
 });

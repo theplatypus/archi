@@ -25,12 +25,16 @@ export class RelayHere {
   /** Everything its program has said. */
   written = "";
 
-  private constructor(port: number) {
+  readonly #by: "wrangler" | "workerd";
+
+  private constructor(port: number, by: "wrangler" | "workerd") {
     this.port = port;
+    this.#by = by;
   }
 
-  static async start(settings: Readonly<Record<string, string>> = {}): Promise<RelayHere> {
-    const relay = new RelayHere(await freePort());
+  /** `workerd` alone is how others host Archi, with the settings of its own file. */
+  static async start(settings: Readonly<Record<string, string>> = {}, by: "wrangler" | "workerd" = "wrangler"): Promise<RelayHere> {
+    const relay = new RelayHere(await freePort(), by);
     await relay.run(settings);
     return relay;
   }
@@ -44,7 +48,9 @@ export class RelayHere {
     const vars = Object.entries({ KEPT_IN: "here", ...settings }).flatMap(([name, value]) => ["--var", `${name}:${value}`]);
     const wrangler = join(root, "node_modules/wrangler/bin/wrangler.js");
     const given = ["dev", "--ip", "127.0.0.1", "--port", String(this.port), "--inspector-port", "0", "--persist-to", this.#folder, "--show-interactive-dev-session=false", ...vars];
-    const started = spawn(process.execPath, [wrangler, ...given], { cwd: root, stdio: "pipe", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
+    const alone = ["serve", "--experimental", "workerd.jsonc", "--socket-addr", `http=127.0.0.1:${this.port}`, "--data-dir", this.#folder];
+    const [program, words] = this.#by === "workerd" ? [join(root, "node_modules/.bin/workerd"), alone] : [process.execPath, [wrangler, ...given]];
+    const started = spawn(program, words, { cwd: root, stdio: "pipe", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
     this.#process = started;
     const hear = (data: Buffer) => {
       this.written += data.toString();
@@ -65,7 +71,8 @@ export class RelayHere {
     this.#process = undefined;
     if (!started || started.exitCode !== null || started.signalCode !== null) return;
     const ended = new Promise((done) => started.once("exit", done));
-    started.kill("SIGTERM");
+    // With the usual signal, `workerd` waits for the pages that are open.
+    started.kill(this.#by === "workerd" ? "SIGINT" : "SIGTERM");
     await ended;
   }
 

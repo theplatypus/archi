@@ -44,4 +44,10 @@ Only the maintainer, signed in with their own account. No password or key is in 
 
 ## Elsewhere
 
-The same build runs with `workerd` behind any web server that brings HTTPS. The README gives the steps. Whoever hosts it needs their own privacy notice, and has to offer their source, as the licence says.
+The same build runs with `workerd` alone, behind any web server that brings HTTPS. [The README](../../../README.md#host-it-online-yourself) gives the steps.
+
+- `workerd.jsonc` has its settings, because `workerd` refuses some of `wrangler.jsonc`, and can't keep data in the European Union by itself. A test compares the two.
+- The web server in front says who the visitor is, in the header `cf-connecting-ip`, as Cloudflare does. Without it, the limits for each visitor don't apply. All others do.
+- `workerd` listens on the computer itself only, so that nobody gets past the web server.
+- It is stopped with `SIGINT`. With `SIGTERM` it waits until every page has gone.
+- Deleted state is gone with its file. Whoever hosts it needs their own privacy notice, and has to offer their source if they change Archi, as the licence says.

@@ -135,8 +135,8 @@ and nothing of Cloudflare is needed. Blocks story 2.
 
 **Independent Test**: Follow only the README on another folder of this computer.
 
-- [ ] T036 [US5] Write in `README.md` how to host page and relay with `workerd`, and which duties come with it
-- [ ] T037 [US5] Follow it with a clean copy, and note what happens in `specs/006-online-version/validation.md`
+- [X] T036 [US5] Write in `README.md` how to host page and relay with `workerd`, and which duties come with it
+- [X] T037 [US5] Follow it with a clean copy, and note what happens in `specs/006-online-version/validation.md`
 
 ---
 
