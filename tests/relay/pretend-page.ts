@@ -12,7 +12,13 @@ export class PretendRelay {
   stored: string | undefined;
   /** Everything it has ever written. */
   readonly written: string[] = [];
-  room = this.#start();
+  readonly #place: string;
+  room: Room;
+
+  constructor(at = place) {
+    this.#place = at;
+    this.room = this.#start();
+  }
 
   get kept(): Kept | undefined {
     return this.stored === undefined ? undefined : (JSON.parse(this.stored) as Kept);
@@ -28,7 +34,7 @@ export class PretendRelay {
       this.stored = kept && JSON.stringify(kept);
       if (this.stored !== undefined) this.written.push(this.stored);
     };
-    return new Room(place, { keep, patience }, this.kept, line);
+    return new Room(() => this.#place, { keep, patience }, this.kept, line);
   }
 }
 

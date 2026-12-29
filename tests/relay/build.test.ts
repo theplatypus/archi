@@ -21,7 +21,7 @@ const withoutNotices = (page: string) => page.replace(/<!--[\s\S]*?-->/, "").rep
 
 /** Words of the chat, of Codex, and of the ways to programs on the user's computer. */
 const ONLY_DOWNLOADED = ["Codex", "Archi Chat", "ChatGPT plan", "archi.mcpb", "127.0.0.1", "ws://", "localhost", "loopback-network", "47100", "47120", ".chat{"];
-const ONLY_ONLINE = ["About Archi", "Archi needs a computer", "This window is narrow"];
+const ONLY_ONLINE = ["About Archi", "Archi needs a computer", "This window is narrow", "Show the code", "/privacy", "/page/", "It calls itself"];
 
 describe("the two pages", () => {
   let online: Record<string, string>;
@@ -32,7 +32,7 @@ describe("the two pages", () => {
   }, 60_000);
 
   test("the one for the web comes with its headers, and the downloaded one alone", () => {
-    expect(Object.keys(online).toSorted()).toEqual(["_headers", "index.html"]);
+    expect(Object.keys(online).toSorted()).toEqual(["_headers", "index.html", "privacy.html"]);
     expect(Object.keys(downloaded)).toEqual(["archi.html"]);
   });
 

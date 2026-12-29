@@ -25,6 +25,9 @@ export function About({ isOpen, onClose, onClosed }: { isOpen: boolean; onClose:
               </li>
             )}
             <li>
+              <Away to="/privacy">What happens to my plan (privacy)</Away>
+            </li>
+            <li>
               <Away to={LICENCE}>Licence</Away>
             </li>
           </ul>

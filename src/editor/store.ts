@@ -797,7 +797,8 @@ export class Editor {
   /** The panel has nothing left to show when an attempt or a connection ends. */
   #showConnection(assistant: Connection, hasLeft: boolean): void {
     const isOver = assistant.state === "off" && this.#state.panel === "assistant";
-    this.#set({ assistant, ...(isOver && { panel: undefined }) });
+    // What went wrong is said there, also when the panel was closed.
+    this.#set({ assistant, ...(isOver && { panel: undefined }), ...(assistant.state === "trouble" && { panel: "assistant" }) });
     this.#chat?.follow(assistant, hasLeft);
   }
 

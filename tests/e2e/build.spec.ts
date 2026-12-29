@@ -8,7 +8,8 @@ const folder = resolve(import.meta.dirname, "../../dist");
 
 test("Archi is one file that opens from disk, offline", async ({ page, context }) => {
   expect(readdirSync(folder).toSorted()).toEqual(["archi-chat.mjs", "archi-mcp.mjs", "archi.html", "archi.mcpb", "online"]);
-  expect(readdirSync(resolve(folder, "online")).toSorted()).toEqual(["_headers", "index.html"]);
+  expect(readdirSync(resolve(folder, "online")).toSorted()).toEqual(["page", "relay.mjs"]);
+  expect(readdirSync(resolve(folder, "online/page")).toSorted()).toEqual(["_headers", "index.html", "privacy.html"]);
 
   const address = pathToFileURL(resolve(folder, "archi.html")).href;
   const others: string[] = [];

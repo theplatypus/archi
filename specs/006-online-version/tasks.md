@@ -97,21 +97,21 @@ and nothing of Cloudflare is needed. Blocks story 2.
 
 ### Tests
 
-- [ ] T021 [P] [US2] Write tests in `tests/editor/relay-link.test.ts` with a fake relay: coming back after 0, 1, 2, 4 and 8 seconds and then every 10, giving up after 2 minutes, no change made twice, a full relay, another number, an answer that is too large
-- [ ] T022 [P] [US2] Write `tests/e2e/online-assistant.spec.ts` with the built page, the built relay and an MCP client: connect, read, change, refuse, "Look only", undo, a lost way, the relay started again, the relay off (SC-010)
-- [ ] T023 [P] [US3] Write `tests/e2e/online-traces.spec.ts`: no connection before "Show the code", and no mark of plans, names, requests or codes in what the relay kept or wrote (SC-008)
-- [ ] T024 [P] [US2] Write `tests/relay/intruders.test.ts`: 100,000 attempts with guessed, old, used and foreign codes and keys, and from other websites (SC-007)
-- [ ] T025 [P] [US2] Write `tests/relay/worker.test.ts`: addresses, `Origin`, headers about a person never passed on, a call from the Worker of the version before, the count of the day
+- [X] T021 [P] [US2] Write tests in `tests/editor/relay-link.test.ts` with a fake relay: coming back after 0, 1, 2, 4 and 8 seconds and then every 10, giving up after 2 minutes, no change made twice, a full relay, another number, an answer that is too large
+- [X] T022 [P] [US2] Write `tests/e2e/online-assistant.spec.ts` with the built page, the built relay and an MCP client: connect, read, change, refuse, "Look only", undo, a lost way, the relay started again, the relay off (SC-010)
+- [X] T023 [P] [US3] Write `tests/e2e/online-traces.spec.ts`: no connection before "Show the code", and no mark of plans, names, requests or codes in what the relay kept or wrote (SC-008)
+- [X] T024 [P] [US2] Write `tests/relay/intruders.test.ts`: 100,000 attempts with guessed, old, used and foreign codes and keys, and from other websites (SC-007)
+- [X] T025 [P] [US2] Write `tests/relay/worker.test.ts`: addresses, `Origin`, headers about a person never passed on, a call from the Worker of the version before, the count of the day
 
 ### Implementation
 
-- [ ] T026 (project owner) Agree to add `wrangler` to `package.json`, D2 in `plan.md`
-- [ ] T027 [US2] Join the rules, the tools and Cloudflare in `src/relay/worker.ts` and `wrangler.jsonc`: the Worker only finds the place, the Durable Object does the work, as in `research.md` section 3
-- [ ] T028 [US2] Stop shortly before the end of the host's day, and tell assistants and the page when it goes on, in `src/relay/worker.ts`
-- [ ] T029 [US2] Reach the relay from the page in `src/editor/relay-link.ts`, and show an interruption in `src/editor/link.ts` and `src/editor/assistant.ts`. Set zod to `jitless` in `src/main.tsx`, because the headers forbid what it tries otherwise: `trouble` and `isInterrupted` as in "Connection, in the page" in `data-model.md`
-- [ ] T030 [US2] Show the two steps, the trouble and the interruption in `src/ui/panel/AssistantPanel.tsx`, `src/ui/panel/assistants.ts` and `src/ui/top-bar/AssistantButton.tsx`, as in `contracts/editor.md`
-- [ ] T031 [US3] Say in the approval, in `src/ui/panel/AssistantPanel.tsx`, where the plan goes
-- [ ] T032 [US3] Write the online part of `PRIVACY.md` and serve it at `/privacy`, with its links in `src/ui/About.tsx` and `src/ui/TooSmall.tsx`, after checking how long the host can restore deleted state
+- [X] T026 (project owner) Agree to add `wrangler` to `package.json`, D2 in `plan.md`
+- [X] T027 [US2] Join the rules, the tools and Cloudflare in `src/relay/worker.ts` and `wrangler.jsonc`: the Worker only finds the place, the Durable Object does the work, as in `research.md` section 3
+- [X] T028 [US2] Stop shortly before the end of the host's day, and tell assistants and the page when it goes on, in `src/relay/worker.ts`
+- [X] T029 [US2] Reach the relay from the page in `src/editor/relay-link.ts`, and show an interruption in `src/editor/link.ts` and `src/editor/assistant.ts`. Set zod to `jitless` in `src/main.tsx`, because the headers forbid what it tries otherwise: `trouble` and `isInterrupted` as in "Connection, in the page" in `data-model.md`
+- [X] T030 [US2] Show the two steps, the trouble and the interruption in `src/ui/panel/AssistantPanel.tsx`, `src/ui/panel/assistants.ts` and `src/ui/top-bar/AssistantButton.tsx`, as in `contracts/editor.md`
+- [X] T031 [US3] Say in the approval, in `src/ui/panel/AssistantPanel.tsx`, where the plan goes
+- [X] T032 [US3] Write the online part of `PRIVACY.md` and serve it at `/privacy`, with its links in `src/ui/About.tsx` and `src/ui/TooSmall.tsx`, after checking how long the host can restore deleted state
 - [ ] T033 (project owner) Check the steps for Claude, ChatGPT and Mistral in `src/ui/panel/assistants.ts` against their settings
 
 **Checkpoint**: 🛑 The owner has tried it on their computer.

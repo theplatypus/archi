@@ -46,11 +46,12 @@ taken for the one to another request.
 
 ## Connection, in the page
 
-`Connection` in `assistant.ts` gets two additions:
+`Connection` in `assistant.ts` gets these additions:
 
 | State | Addition |
 | --- | --- |
-| `code` | `trouble`: `unreachable`, `full` or `old-page`. The code isn't shown then |
+| `code` | `isOpening`: the relay doesn't know the page yet, so the code isn't shown |
+| `trouble`, a new state | `trouble`: `unreachable`, `full`, `too-many`, `old-page`, `expired` (nobody used the code) or `ended` (away for 2 minutes). There is no code then. The panel opens to say it |
 | `asking`, `on` | `isInterrupted`: the way to the relay is lost, and the page tries to come back |
 
 The page keeps the code, the pass and the connection in memory only. Closing or reloading the page ends them.

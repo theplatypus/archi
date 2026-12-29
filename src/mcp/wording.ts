@@ -71,6 +71,12 @@ export const CONNECT_ONLINE = {
 
 export const KEY = "The key that connect gave you, exactly as it was. The same in every call";
 
+const GOES_ON = "Tell the user. They can go on drawing in Archi without you.";
+export const RELAY_IS_FULL = `Archi's server has reached what it can do in a day. Nothing was sent. It goes on at midnight UTC, so don't try again before. ${GOES_ON}`;
+export const RELAY_IS_OFF = `Archi's server doesn't let assistants in at the moment. Nothing was sent. Don't try again unless the user asks you to. ${GOES_ON}`;
+/** It may have broken off in the middle. */
+export const RELAY_IS_LOST = "Archi's server couldn't answer, and a change may have been made or not. Wait a minute, then call describe-plan with the same key, before anything else.";
+
 export const READING =
   " Also gives the name of the project, the version of the plan, what the user has selected now, which is what they call this wall or this one, and whether you may change the plan.";
 

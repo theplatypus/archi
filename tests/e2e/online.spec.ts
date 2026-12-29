@@ -195,14 +195,60 @@ test("the browser asks before a plan with unsaved changes is left", async ({ pag
   await expect(room.total).toHaveText("72.0 m²");
 });
 
-test("there is no sign of an assistant, the chat or Codex yet", async ({ page }) => {
+test("there is no sign of the chat or Codex, nor of programs on this computer", async ({ page }) => {
   await page.goto(ONLINE);
   await page.locator(".project-name").click();
   await expect(page.getByRole("menuitem")).toHaveText([/^New/, /^Open/, /^Save/, /^Save as/, "About Archi"]);
   await page.keyboard.press("Escape");
-  await expect(page.getByText(/assistant|chat|codex/i)).toHaveCount(0);
-  await expect(page.locator(".assistant")).toHaveCount(0);
+  await page.locator(".assistant").click();
+  await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible();
+  await expect(page.getByText(/chat(?!gpt)|codex|archi\.mcpb|readme/i)).toHaveCount(0);
 });
+
+test("the privacy notice is one click away, and says it in words", async ({ page, request }) => {
+  const errors = troubles(page);
+  await page.goto(`${ONLINE}privacy#without-a-server`);
+  await expect(page.getByRole("heading", { name: "What happens to my plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Without a server" })).toBeInViewport();
+  const text = await page.locator("body").innerText();
+  for (const word of ["Cloudflare", "30 days", "European Union", "email address", "read\nwhat", "Disconnect"].map((part) => part.replace("\n", " "))) expect(text).toContain(word);
+  expect(text).not.toMatch(/\*\*|\]\(|###/);
+  expect(errors).toEqual([]);
+  expect((await request.get(`${ONLINE}privacy`)).headers()["content-security-policy"]).toContain("default-src 'none'");
+});
+
+for (const [reason, title, action] of [
+  ["full", "Assistants are used up for today", undefined],
+  ["too-many", "Too many tries", "Try again"],
+  ["other-number", "There is a newer Archi", "Save…"],
+] as const) {
+  test(`the panel says what to do when the relay says ${reason}, and the plan stays`, async ({ page }) => {
+    await withoutFileWindows(page);
+    await page.routeWebSocket(/\/page\//, (socket) => {
+      socket.onMessage(() => {
+        socket.send(JSON.stringify({ type: "bye", reason }));
+        void socket.close();
+      });
+    });
+    const room = await openRoom(page);
+    await pull(room);
+    await page.locator(".assistant").click();
+    await page.getByRole("button", { name: "Show the code" }).click();
+    const panel = page.getByRole("complementary", { name: "Assistant" });
+    await expect(panel.locator(".trouble")).toContainText(title);
+    await expect(panel.getByRole("link", { name: "What happens to my plan?" })).toHaveAttribute("href", "/privacy");
+    if (reason === "full") await expect(panel).toContainText(/after midnight UTC, which is \d{1,2}:\d\d for you/);
+    if (action === undefined) await expect(panel.locator(".primary")).toHaveCount(0);
+    else await expect(panel.getByRole("button", { name: action })).toBeFocused();
+    if (reason === "other-number") {
+      const download = page.waitForEvent("download");
+      await page.keyboard.press("Enter");
+      expect((await download).suggestedFilename()).toMatch(/\.archi$/);
+    }
+    await expect(room.total).toHaveText("72.0 m²");
+    room.expectNoSurprise();
+  });
+}
 
 test("About Archi says what it is, and works with the keyboard without touching the plan", async ({ page }) => {
   const { version } = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")) as { version: string };
@@ -219,6 +265,7 @@ test("About Archi says what it is, and works with the keyboard without touching 
   const about = page.getByRole("dialog", { name: "About Archi" });
   await expect(about).toContainText(`Version ${version}. Free software, under the AGPL-3.0 licence.`);
   await expect(about).toContainText("isn’t made, endorsed or sponsored by OpenAI, Anthropic, Mistral AI or any other company");
+  await expect(about.getByRole("link", { name: "What happens to my plan (privacy)" })).toHaveAttribute("href", "/privacy");
   await expect(about.getByRole("link", { name: "Licence" })).toHaveAttribute("href", "https://www.gnu.org/licenses/agpl-3.0.html");
   await expectNames(page, "[role=dialog]");
   expect((await outOfReach(page)).filter((found) => found.startsWith("Close"))).toEqual([]);
@@ -242,6 +289,7 @@ test.describe("too small", () => {
     await expect(madeFor(page)).toBeVisible();
     await expect(page.getByText("in a window at least 760 pixels wide")).toBeInViewport({ ratio: 1 });
     await expect(page.locator(".workspace")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
     await page.setViewportSize({ width: 760, height: 600 });
     await expect(madeFor(page)).toHaveCount(0);
     await expect(page.getByTitle("Total area")).toHaveText("80.0 m²");

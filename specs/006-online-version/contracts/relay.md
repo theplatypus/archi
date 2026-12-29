@@ -42,7 +42,7 @@ Only with the `Origin` of the page itself. JSON, one per message, checked with a
 | Page | `permission` | The new one |
 | Relay | `request` | As in the bridge: `id`, `action` and its fields |
 | Page | `answer` | `id` and the result, as in the bridge |
-| Either | `bye` | `reason`: `refused`, `disconnected`, `too-late`, `other-number`, `full`, `wrong` |
+| Either | `bye` | `reason`: `refused`, `disconnected`, `too-late`, `other-number`, `full`, `too-many`, `wrong` |
 
 And a short sign of life every 30 seconds, which the relay's host answers without waking the relay.
 

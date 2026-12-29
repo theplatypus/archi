@@ -1,0 +1,139 @@
+// The page for the web, the relay and an assistant, together as they would be online, on this computer.
+import { expect } from "@playwright/test";
+import { assistantButton, button, connect, panel, showCode, test } from "./online-relay";
+
+for (const protocol of ["older", "newest"] as const) {
+  test(`an assistant with the ${protocol} protocol connects, reads, changes and undoes`, async ({ page, relay }) => {
+    await page.goto(relay.address);
+    const assistant = await relay.assistant(protocol);
+    expect((await assistant.client.listTools()).tools.length).toBeGreaterThan(20);
+    const { ask, read, code } = await connect(page, assistant);
+    await expect(panel(page)).toContainText("Claude is connected");
+    await expect(assistantButton(page)).toHaveText("Claude");
+
+    const plan = await read();
+    expect(plan.mayChange).toBe(true);
+    const named = await ask("name-room", { version: plan.version, x: 5_000, y: 4_000, name: "Studio" });
+    expect(named.failed, named.text).toBe(false);
+    await expect(page.locator(".canvas")).toContainText("Studio");
+    await expect(page.locator(".news")).toContainText("Claude: ");
+    // Refused, with the reason, and nothing changes.
+    const refused = await ask("place-opening", { version: (await read()).version, wall: "nope", at: 1, kind: "door" });
+    expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("nope") as unknown });
+    expect((await ask("undo-change", { version: (await read()).version })).failed).toBe(false);
+    await expect(page.locator(".canvas")).not.toContainText("Studio");
+
+    // The code worked once.
+    expect(await assistant.ask("connect", { code })).toMatchObject({ failed: true, text: expect.stringContaining("No open Archi shows this code") as unknown });
+    await button(page, "Disconnect").click();
+    await expect.poll(async () => (await ask("describe-plan")).text).toContain("There is no connection with this key");
+  });
+}
+
+test("the approval says where the plan goes, and the user can refuse, or only let it look", async ({ page, relay }) => {
+  await page.goto(relay.address);
+  const assistant = await relay.assistant();
+  const first = assistant.ask("connect", { code: await showCode(page), assistant: "Claude" });
+  await expect(panel(page)).toContainText("An assistant wants to connect. It calls itself Claude");
+  await expect(panel(page)).toContainText("goes through Archi’s server, which keeps nothing of it, to this assistant and the company behind it");
+  await expect(panel(page)).toContainText("Only connect if you have just given it the code.");
+  await expect(panel(page).getByRole("link", { name: "More" })).toHaveAttribute("href", "/privacy");
+  await button(page, "Refuse").click();
+  expect(await first).toMatchObject({ failed: true, text: expect.stringContaining("refused the connection") as unknown });
+  await expect(panel(page)).toHaveCount(0);
+
+  const { ask, read } = await connect(page, assistant, "Claude", "look");
+  const { version, mayChange } = await read();
+  expect(mayChange).toBe(false);
+  expect((await ask("name-room", { version, x: 5_000, y: 4_000, name: "Studio" })).text).toContain("only lets you look");
+  await button(page, /^Look and change/).click();
+  await expect.poll(async () => (await read()).mayChange).toBe(true);
+});
+
+test("the first step is for once: it says where to add Archi, and folds away after a first connection", async ({ page, relay, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(relay.address);
+  await assistantButton(page).click();
+  const step = panel(page).locator("details.step");
+  await expect(step).toHaveAttribute("open", "");
+  for (const [name, words] of [["Claude", "every Claude plan"], ["ChatGPT", "Plus plan"], ["Mistral", "only its administrator"], ["Another", "web address of an MCP server"]] as const) {
+    await button(page, name).click();
+    await expect(step).toContainText(words);
+    await expect(step.locator(".address")).toHaveText(`${relay.address}/mcp`);
+  }
+  await button(page, "Copy the address").click();
+  await expect(button(page, "Copied")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${relay.address}/mcp`);
+  await assistantButton(page).click();
+
+  await connect(page, await relay.assistant());
+  await button(page, "Disconnect").click();
+  await page.reload();
+  await assistantButton(page).click();
+  await expect(step).not.toHaveAttribute("open", "");
+  await expect(button(page, "Show the code")).toBeVisible();
+});
+
+test("the relay is started again: the same connection comes back by itself, and changes are made once", async ({ page, relay }) => {
+  await page.goto(relay.address);
+  const { ask, read } = await connect(page, await relay.assistant());
+  const { version } = await read();
+  await relay.stop();
+  await expect(panel(page)).toContainText("Connection lost. Archi is trying again");
+  await expect(assistantButton(page)).toHaveAttribute("data-state", "lost");
+  // The user goes on drawing meanwhile.
+  await page.keyboard.press("Escape");
+  await relay.run();
+  await expect(assistantButton(page)).toHaveAttribute("data-state", "on", { timeout: 20_000 });
+  expect((await ask("name-room", { version, x: 5_000, y: 4_000, name: "Studio" })).failed).toBe(false);
+  // Sent again by an assistant that didn't get the answer.
+  expect((await ask("name-room", { version, x: 5_000, y: 4_000, name: "Studio" })).text).toContain("has changed since you read it");
+  expect((await read()).rooms.map(({ name }) => name)).toEqual(["Studio"]);
+});
+
+test("without the internet for a moment, the page comes back as soon as it is there", async ({ page, relay, context }) => {
+  await page.goto(relay.address);
+  const { read } = await connect(page, await relay.assistant());
+  await context.setOffline(true);
+  await expect(assistantButton(page)).toHaveAttribute("data-state", "lost");
+  await page.waitForTimeout(1_000);
+  await context.setOffline(false);
+  await expect(assistantButton(page)).toHaveAttribute("data-state", "on");
+  expect((await read()).mayChange).toBe(true);
+});
+
+test("the relay off: assistants and the panel say so, and drawing and saving go on", async ({ page, relay }) => {
+  await relay.stop();
+  await relay.run({ RELAY: "off" });
+  await page.goto(relay.address);
+  await assistantButton(page).click();
+  await button(page, "Show the code").click();
+  await expect(panel(page)).toContainText("Assistants can’t connect right now");
+  await expect(button(page, "Try again")).toBeFocused();
+  await expect(panel(page).getByRole("link", { name: "What happens to my plan?" })).toBeVisible();
+  for (const protocol of ["older", "newest"] as const) {
+    const { ask } = await relay.assistant(protocol);
+    expect(await ask("connect", { code: "2222-2222-2222" })).toMatchObject({ failed: true, text: expect.stringContaining("doesn't let assistants in") as unknown });
+  }
+
+  // Drawing goes on.
+  await page.locator(".project-name").click();
+  await page.getByRole("menuitem", { name: "New" }).click();
+  await expect(page.getByTitle("Total area")).toHaveText("80.0 m²");
+  // And assistants come back once it is on.
+  await relay.stop();
+  await relay.run();
+  await button(page, "Close").click();
+  await connect(page, await relay.assistant());
+});
+
+test("two plans at the same time stay apart", async ({ page, relay, context }) => {
+  const other = await context.newPage();
+  await page.goto(relay.address);
+  await other.goto(relay.address);
+  const assistant = await relay.assistant();
+  const [mine, theirs] = [await connect(page, assistant), await connect(other, assistant, "Mistral")];
+  await mine.ask("name-room", { version: (await mine.read()).version, x: 5_000, y: 4_000, name: "Studio" });
+  expect((await mine.read()).rooms.map(({ name }) => name)).toEqual(["Studio"]);
+  expect(JSON.stringify(await theirs.read())).not.toContain("Studio");
+});

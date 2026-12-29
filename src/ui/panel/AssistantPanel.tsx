@@ -1,10 +1,13 @@
 // Connects an assistant to the open plan, and shows what it may do. See contracts/editor.md of the MCP server.
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { type Permission, isOlder } from "../../bridge/messages";
 import type { Connection } from "../../editor/assistant";
+import { ONLINE } from "../../online";
 import { Icon, type IconName } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
+import { Lost, Steps, WhereItGoes } from "./OnlineAssistant";
 import { Panel } from "./Panel";
+import { rememberIt } from "./assistants";
 
 const PERMISSIONS = [
   { permission: "change", name: "Look and change", note: "You can undo everything it does" },
@@ -15,6 +18,7 @@ export const PERMISSION_ICONS: Record<Permission, IconName> = { change: "pencil"
 
 /** Milliseconds during which the button says that the sentence is copied. */
 const COPIED_FOR = 2_000;
+const COPIED = "Copied";
 
 export function AssistantPanel() {
   const editor = useEditor();
@@ -32,11 +36,22 @@ export function AssistantPanel() {
   }
   return (
     <Panel title="Assistant" onClose={() => editor.toggleAssistant()}>
-      {(connection.state === "off" || connection.state === "code") && <Ways {...(connection.state === "code" && { code: connection })} />}
-      {connection.state === "asking" && <Asking {...connection} />}
-      {connection.state === "on" && <On {...connection} />}
+      <Content connection={connection} />
     </Panel>
   );
+}
+
+function Content({ connection }: { connection: Connection }) {
+  const isOn = connection.state === "on";
+  useEffect(() => {
+    if (ONLINE && isOn) rememberIt();
+  }, [isOn]);
+  if (connection.state === "asking" || connection.state === "on") {
+    if (ONLINE && connection.isInterrupted) return <Lost connection={connection} />;
+    return connection.state === "on" ? <On {...connection} /> : <Asking {...connection} />;
+  }
+  if (ONLINE) return <Steps connection={connection} />;
+  return <Ways {...(connection.state === "code" && { code: connection })} />;
 }
 
 /** Where the user wants to talk: beside the plan, or in the app of their assistant. */
@@ -77,29 +92,34 @@ function Ways({ code }: { code?: Extract<Connection, { state: "code" }> }) {
   );
 }
 
+/** What a button to copy a text says, and what it does. */
+export function useCopy(from: RefObject<HTMLElement | null>, label = "Copy"): [label: string, copy: () => void] {
+  const [said, setSaid] = useState<string>();
+  useEffect(() => {
+    if (said !== COPIED) return;
+    const timer = setTimeout(() => setSaid(undefined), COPIED_FOR);
+    return () => clearTimeout(timer);
+  }, [said]);
+  const copy = async () => {
+    const text = from.current?.textContent ?? "";
+    try {
+      await navigator.clipboard.writeText(text);
+      setSaid(COPIED);
+    } catch {
+      // The browser doesn't allow it. The text is then selected, ready for the usual shortcut.
+      if (from.current) getSelection()?.selectAllChildren(from.current);
+      setSaid("Press Copy on your keyboard");
+    }
+  };
+  return [said ?? label, () => void copy()];
+}
+
 /** What comes with it stays above the help, which can be too long for a small window. */
 function Code({ code, otherVersion, isBlocked = false, children }: Extract<Connection, { state: "code" }> & { children: ReactNode }) {
   const sentence = useRef<HTMLParagraphElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
   useEffect(() => copyButton.current?.focus(), []);
-  const [copy, setCopy] = useState("Copy");
-  useEffect(() => {
-    if (copy !== "Copied") return;
-    const timer = setTimeout(() => setCopy("Copy"), COPIED_FOR);
-    return () => clearTimeout(timer);
-  }, [copy]);
-
-  const copySentence = async () => {
-    const text = sentence.current?.textContent ?? "";
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopy("Copied");
-    } catch {
-      // The browser doesn't allow it. The text is then selected, ready for the usual shortcut.
-      if (sentence.current) getSelection()?.selectAllChildren(sentence.current);
-      setCopy("Press Copy on your keyboard");
-    }
-  };
+  const [copy, copySentence] = useCopy(sentence);
   return (
     <>
       {otherVersion !== undefined && (
@@ -116,7 +136,7 @@ function Code({ code, otherVersion, isBlocked = false, children }: Extract<Conne
       <p className="sentence" ref={sentence}>
         Connect to Archi with the code <b>{code}</b>
       </p>
-      <button type="button" className="tool primary wide" ref={copyButton} onClick={() => void copySentence()}>
+      <button type="button" className="tool primary wide" ref={copyButton} onClick={copySentence}>
         {copy}
       </button>
       {children}
@@ -138,9 +158,9 @@ function Asking({ name, permission }: Extract<Connection, { state: "asking" }>) 
   }, []);
   return (
     <>
-      <Who icon="plug">{name} wants to connect</Who>
+      <Who icon="plug">{ONLINE ? `An assistant wants to connect. It calls itself ${name}` : `${name} wants to connect`}</Who>
       <Permissions chosen={permission} />
-      <p>It will read the whole plan, and may send it to the AI service it uses.</p>
+      {ONLINE ? <WhereItGoes /> : <p>It will read the whole plan, and may send it to the AI service it uses.</p>}
       <button type="button" className="tool primary wide" ref={connect} onClick={() => editor.assistant.approve()}>
         Connect
       </button>
@@ -166,7 +186,7 @@ function On({ name, permission }: Extract<Connection, { state: "on" }>) {
 }
 
 /** Read out by screen readers when it changes. */
-function Who({ icon, children }: { icon: IconName; children: ReactNode }) {
+export function Who({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
     <p className="who" role="status">
       <Icon name={icon} />

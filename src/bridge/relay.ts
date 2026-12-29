@@ -16,7 +16,7 @@ const KEY_LENGTH = PLACE_LENGTH + 26;
 
 const bye = z.strictObject({
   type: z.literal("bye"),
-  reason: z.enum(["refused", "disconnected", "too-late", "other-number", "full", "wrong"]),
+  reason: z.enum(["refused", "disconnected", "too-late", "other-number", "full", "too-many", "wrong"]),
 });
 
 export const fromRelay = z.union([

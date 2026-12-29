@@ -11,7 +11,8 @@
   },
   "scripts": {
     "dev": "vite --open",
-    "build": "vite build && vite build --config vite.online.config.ts && vite build --config vite.tools.config.ts && vite build --config vite.chat.config.ts && node scripts/pack-tools.ts",
+    "build": "vite build && vite build --config vite.online.config.ts && vite build --config vite.relay.config.ts && vite build --config vite.tools.config.ts && vite build --config vite.chat.config.ts && node scripts/pack-tools.ts",
+    "online": "npm run build && wrangler dev --ip 127.0.0.1 --port 8787 --var KEPT_IN:here",
     "check": "tsc -p tsconfig.json && tsc -p src/core/tsconfig.json && oxlint --type-aware --deny-warnings",
     "test": "vitest run",
     "install-chat": "node scripts/install-chat.ts",
@@ -45,7 +46,8 @@
     "typescript": "7.1.2",
     "vite": "8.4.5",
     "vite-plugin-singlefile": "2.3.4",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "@openai/codex": "$@openai/codex"

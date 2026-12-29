@@ -42,7 +42,7 @@ type WithoutId<R> = R extends unknown ? Omit<R, "id" | "type"> : never;
 type Decided = (outcome: { readonly permission: Permission } | undefined) => void;
 
 export class Room {
-  readonly #place: string;
+  readonly #place: () => string;
   readonly #keep: Surroundings["keep"];
   readonly #patience: typeof PATIENCE;
   readonly #now: () => number;
@@ -57,8 +57,8 @@ export class Room {
   /** One message after the other, because checking a pass takes a moment. */
   #last: Promise<unknown> = Promise.resolve();
 
-  /** With what was kept, and the way to the page if it has outlived the relay's memory. */
-  constructor(place: string, { keep, patience = PATIENCE, now = Date.now }: Surroundings, kept?: Kept, line?: Line) {
+  /** `place` is asked for once an assistant connects. With what was kept, and the way to the page if it has outlived the relay's memory. */
+  constructor(place: () => string, { keep, patience = PATIENCE, now = Date.now }: Surroundings, kept?: Kept, line?: Line) {
     this.#place = place;
     this.#keep = keep;
     this.#patience = patience;
@@ -106,7 +106,7 @@ export class Room {
 
   /** The assistant has the code of this place. It works once. */
   async connect(name: string): Promise<KeyedOutcome> {
-    const key = makeKey(this.#place);
+    const key = makeKey(this.#place());
     const hash = await hashOf(key);
     // Nothing may wait between here and the change, or two assistants could use the same code.
     this.tick();

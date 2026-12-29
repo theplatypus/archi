@@ -58,6 +58,18 @@ The answers go into [research.md](research.md), and change this plan where neede
 - **Mistral's sends the email address, first name and last name of its user** with each request, as headers. ChatGPT's website sends a number for the user and one for the conversation. The trial has noted the names of
   these headers, and not what was in them.
 
+## Try it on this computer
+
+`npm run online` builds everything and runs page and relay on this computer, with Cloudflare's own program. Nothing goes online. Open the address it says,
+<http://127.0.0.1:8787>.
+
+Only assistants that run on this computer reach that address, not those on the websites of Claude, ChatGPT or Mistral. For Claude Code:
+`claude mcp add --transport http archi-here http://127.0.0.1:8787/mcp`, and afterwards `claude mcp remove archi-here`.
+
+1. Connect, and ask for a bathroom with a door. Undo it in Archi.
+2. Stop the program with Ctrl+C: the panel says that the connection is lost. Start it again within 2 minutes: it comes back by itself.
+3. Read "What happens to my plan?".
+
 ## What the tests cover
 
 `npm run check`, `npm test` and `npm run test:e2e` must pass first. `npm run test:e2e -- online` starts the built page and the built relay on this computer, with an MCP client as the assistant. Expect:

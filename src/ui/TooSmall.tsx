@@ -40,11 +40,10 @@ function MadeFor() {
       <h1>Archi needs a computer</h1>
       <p>Archi is for drawing and furnishing a home, wall by wall, with a mouse or a trackpad.</p>
       <p>Open this address on a computer, in a window at least 760 pixels wide.</p>
-      {SOURCE !== undefined && (
-        <p>
-          <Away to={SOURCE}>Source</Away>
-        </p>
-      )}
+      <p className="links">
+        <Away to="/privacy">Privacy</Away>
+        {SOURCE !== undefined && <Away to={SOURCE}>Source</Away>}
+      </p>
     </main>
   );
 }

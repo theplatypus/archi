@@ -1,0 +1,29 @@
+{
+  // What goes online: the built page and its relay. There is no secret in it. See specs/006-online-version/contracts/hosting.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "archi",
+  "main": "dist/online/relay.mjs",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  // No log of requests, nor of errors.
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "dist/online/page",
+    // Everything else is a file or a 404, which the relay has nothing to do with.
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/mcp", "/page/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PLANS", "class_name": "Plan" },
+      { "name": "DAYS", "class_name": "Day" }
+    ]
+  },
+  // Never changed, only added to. An update that adds to it can't be taken back, so it goes online alone.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Plan", "Day"] }],
+  // "RELAY": "off" stops assistants at once. On this computer, KEPT_IN has to be empty.
+  "vars": { "RELAY": "on", "KEPT_IN": "eu", "MOST_A_DAY": "90000" }
+}

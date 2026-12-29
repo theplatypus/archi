@@ -22,7 +22,7 @@ export default defineConfig({
     { name: "chrome", testIgnore: others, use: { channel: "chrome" } },
     { name: "edge", testIgnore: others, use: { channel: "msedge" } },
     // The editor is the same in the page for the web.
-    { name: "online", testIgnore: [...others, "build.spec.ts", "online.spec.ts"], use: { channel: "chrome", baseURL: online } },
+    { name: "online", testIgnore: [...others, "build.spec.ts", "online*.spec.ts"], use: { channel: "chrome", baseURL: online } },
     // One browser after the other, because pages find the tools of all of them.
     { name: "assistant-chrome", testMatch: "{assistant,chat}*.spec.ts", workers: 1, use: { channel: "chrome" } },
     { name: "assistant-edge", testMatch: "{assistant,chat}*.spec.ts", dependencies: ["assistant-chrome"], workers: 1, use: { channel: "msedge" } },

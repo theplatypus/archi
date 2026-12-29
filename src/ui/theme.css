@@ -247,7 +247,14 @@ input:focus-visible {
   margin: 6px 0;
 }
 
+.too-small .links {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+
 .about a,
+.panel a,
 .too-small a {
   color: var(--ink);
   text-underline-offset: 2px;
@@ -328,6 +335,10 @@ input:focus-visible {
   color: var(--mark);
 }
 
+.top-bar .assistant[data-state="lost"] {
+  color: var(--muted);
+}
+
 .top-bar .assistant[data-state="on"] {
   color: var(--guide);
   font-weight: 600;
@@ -397,7 +408,7 @@ input:focus-visible {
 }
 
 /* Furniture and the code of the assistant with its help can be too long. They stop above the view bar. */
-.panel:has(.sentence, .room-type, .kind, .reasons, .settings) {
+.panel:has(.sentence, .step, .trouble, .room-type, .kind, .reasons, .settings) {
   max-height: calc(100% - 152px);
   overflow-y: auto;
   /* What gets the focus stays clear of the title, which doesn't scroll. */
@@ -643,8 +654,94 @@ input:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.panel .who:has(+ .lost) {
+  color: var(--ink);
+}
+
 .panel .who .icon {
   flex: none;
+}
+
+/* The page for the web: adding Archi to the assistant, then connecting the plan. */
+.panel .step {
+  padding-bottom: 12px;
+}
+
+.panel .step + .step {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.panel .step > :is(summary, h3) {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.panel .step[open] > summary {
+  margin-bottom: 8px;
+}
+
+.panel .step p {
+  margin: 0 0 6px;
+}
+
+.panel .step > h3 + p {
+  margin-top: 8px;
+}
+
+.panel .step p.sentence {
+  margin: 8px 0;
+}
+
+.panel .step .primary + p {
+  margin: 12px 0 0;
+}
+
+.panel .step p.address {
+  margin: 0;
+  padding: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.panel .whom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.panel .whom .choice {
+  justify-content: center;
+  margin: 0;
+  padding: 7px 4px;
+}
+
+.panel .foot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.panel .foot p {
+  margin: 0;
+}
+
+.panel .foot p + p {
+  margin-top: 6px;
+}
+
+.panel .trouble {
+  margin: 0 0 10px;
+  color: var(--ink);
+}
+
+.panel .trouble b {
+  display: block;
+  margin-bottom: 4px;
 }
 
 .choice.permission {

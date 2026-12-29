@@ -4,16 +4,18 @@ import type { ByeReason, Permission, Request, Result } from "../bridge/messages"
 import { makeCode } from "../bridge/proof";
 import { type Agent, type CommandResult, type Plan, type Step, type Transaction, call, capabilityOf, newCoverings } from "../core";
 import { changesBetween } from "./changes";
-import type { Line, Link } from "./link";
+import type { Line, Link, Trouble } from "./link";
 import { type Editor, isGesture, projectName } from "./store";
 
 export type Connection =
   | { readonly state: "off" }
   /** Waiting for an assistant that knows the code. */
-  | { readonly state: "code"; readonly code: string; readonly otherVersion?: string; readonly isBlocked?: boolean }
+  | { readonly state: "code"; readonly code: string; readonly otherVersion?: string; readonly isBlocked?: boolean; readonly isOpening?: boolean }
+  /** There is no way to an assistant. The user can try again. Only in the page for the web, like `isInterrupted`. */
+  | { readonly state: "trouble"; readonly trouble: Trouble }
   /** One knows it. The user has to approve. */
-  | { readonly state: "asking"; readonly name: string; readonly permission: Permission }
-  | { readonly state: "on"; readonly name: string; readonly permission: Permission };
+  | { readonly state: "asking"; readonly name: string; readonly permission: Permission; readonly isInterrupted?: boolean }
+  | { readonly state: "on"; readonly name: string; readonly permission: Permission; readonly isInterrupted?: boolean };
 
 type Selected = Extract<Result, { status: "read" }>["selected"][number];
 
@@ -47,7 +49,7 @@ export class Assistant {
 
   /** Looks for tools that know a new code, and gives it. Without one when an assistant is there already. */
   open(): string | undefined {
-    if (this.#connection.state !== "off") return undefined;
+    if (this.#connection.state !== "off" && this.#connection.state !== "trouble") return undefined;
     const attempt = ++this.#attempt;
     const current =
       <Given extends unknown[]>(hear: (...given: Given) => void) =>
@@ -73,13 +75,31 @@ export class Assistant {
         this.#end();
         if (was.state === "on") this.#editor.announce(`${was.name} is disconnected`);
       }),
+      opening: current((isOpening) => {
+        const was = this.#connection;
+        if (was.state === "code" && (was.isOpening ?? false) !== isOpening) this.#become({ ...was, isOpening });
+      }),
+      interrupted: current((isInterrupted) => {
+        const was = this.#connection;
+        if (was.state !== "asking" && was.state !== "on") return;
+        this.#become({ ...was, isInterrupted });
+        this.#editor.announce(isInterrupted ? `Connection to ${was.name} lost. Archi is trying again` : `${was.name} is connected again`);
+      }),
+      failed: current((trouble) => {
+        const was = this.#connection;
+        this.#forget();
+        this.#become({ state: "trouble", trouble }, true);
+        if (was.state === "on") this.#editor.announce(`${was.name} is disconnected`);
+      }),
+      tooLarge: current(() => this.#editor.announce("This home is too large to be sent to an assistant")),
     });
     return code;
   }
 
   /** Ends an attempt. A connection stays. */
   closePanel(): void {
-    if (this.#connection.state === "code") this.#end("disconnected");
+    const { state } = this.#connection;
+    if (state === "code" || state === "trouble") this.#end("disconnected");
     else this.refuse();
   }
 
@@ -118,13 +138,17 @@ export class Assistant {
 
   /** Without a reason, the tools are already gone. */
   #end(reason?: ByeReason): void {
+    if (reason) this.#line?.close(reason);
+    this.#forget();
+    this.#become({ state: "off" }, reason === undefined);
+  }
+
+  #forget(): void {
     this.#attempt++;
     for (const timer of this.#waiting.values()) clearTimeout(timer);
     this.#waiting.clear();
     this.#stopWatching?.();
-    if (reason) this.#line?.close(reason);
     this.#line = undefined;
-    this.#become({ state: "off" }, reason === undefined);
   }
 
   #become(connection: Connection, hasLeft = false): void {

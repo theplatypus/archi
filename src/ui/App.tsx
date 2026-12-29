@@ -89,7 +89,7 @@ function Workspace({ editor }: { editor: Editor }) {
         <WallPanel />
         <OpeningPanel />
         <PiecePanel />
-        {!ONLINE && <AssistantPanel />}
+        <AssistantPanel />
         <ViewBar />
         <Scale />
         <WallToolbar />

@@ -10,23 +10,25 @@ export function AssistantButton() {
   const connection = useEditorState((state) => state.assistant);
   const isOpen = useEditorState((state) => state.panel === "assistant");
   const { state } = connection;
+  const isLost = (state === "asking" || state === "on") && connection.isInterrupted === true;
   const title = titleOf(connection);
   return (
     <Toolbar.Button
       className="tool assistant"
-      data-state={state}
+      data-state={isLost ? "lost" : state}
       aria-label={title}
       aria-expanded={isOpen}
       title={title}
       onClick={() => editor.toggleAssistant()}
     >
-      <Icon name={state === "on" ? PERMISSION_ICONS[connection.permission] : "plug"} />
+      <Icon name={isLost ? "unplug" : state === "on" ? PERMISSION_ICONS[connection.permission] : "plug"} />
       <span>{state === "on" ? connection.name : "Assistant"}</span>
     </Toolbar.Button>
   );
 }
 
 function titleOf(connection: Connection): string {
+  if ((connection.state === "asking" || connection.state === "on") && connection.isInterrupted) return `Connection to ${connection.name} lost. Archi is trying again`;
   if (connection.state === "asking") return `${connection.name} wants to connect`;
   if (connection.state !== "on") return "Connect an AI assistant to this plan";
   return `${connection.name} is connected and ${connection.permission === "change" ? "can look and change" : "can only look"}`;

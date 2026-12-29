@@ -5,6 +5,21 @@ import { isProof, makeNonce, prove, readCode } from "../bridge/proof";
 /** Milliseconds between two looks at the ports. */
 const LOOK_EVERY = 1_000;
 
+/** Why there is no way to an assistant, or no more. */
+export type Trouble =
+  /** The relay can't be reached. */
+  | "unreachable"
+  /** The relay has done what it can for today. */
+  | "full"
+  /** This visitor has opened too many ways in the last minute. */
+  | "too-many"
+  /** The relay is newer than the page. */
+  | "old-page"
+  /** Nobody has used the code in time. */
+  | "expired"
+  /** An assistant was there. The way was lost for too long. */
+  | "ended";
+
 /** What comes from the tools. Nothing here is allowed yet: assistant.ts decides. */
 export interface LinkEvents {
   /** An assistant has proved that it knows the code. */
@@ -16,6 +31,14 @@ export interface LinkEvents {
   readonly request: (request: Request) => void;
   /** The tools that had proved themselves are gone, or left. */
   readonly gone: () => void;
+  /** Only through the relay: whether the code can't be used yet, because nobody waits there. */
+  readonly opening?: (isOpening: boolean) => void;
+  /** Only through the relay: the way is lost for a moment, or there again. */
+  readonly interrupted?: (isInterrupted: boolean) => void;
+  /** Only through the relay: it is over. */
+  readonly failed?: (trouble: Trouble) => void;
+  /** Only through the relay: what the assistant wanted to know was too large to be sent. */
+  readonly tooLarge?: () => void;
 }
 
 export interface Line {

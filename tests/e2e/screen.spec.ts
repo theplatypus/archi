@@ -15,7 +15,7 @@ const WALLS = [
   ["left", -150, 6_500],
 ] as const;
 
-/** The page for the web can't connect an assistant yet. */
+/** The page for the web has another Assistant panel. */
 const isOnline = () => test.info().project.name === "online";
 
 async function open(page: Page) {
@@ -179,14 +179,24 @@ test.describe("in the smallest window", () => {
     await room.button("Build").click();
     expect(await outOfReach(page)).toEqual([]);
     await room.button("Close").click();
-    if (!isOnline()) {
-      await room.button("Connect an AI assistant to this plan").click();
-      expect(await outOfReach(page)).toEqual([]);
+    await room.button("Connect an AI assistant to this plan").click();
+    expect(await outOfReach(page)).toEqual([]);
+    if (isOnline()) {
+      for (const name of ["Claude", "ChatGPT", "Mistral", "Another"]) {
+        await room.button(name).click();
+        // Too long for this window, so it scrolls. Each control can then be reached.
+        for (const control of await page.getByRole("complementary", { name: "Assistant" }).getByRole("button").all()) {
+          await control.scrollIntoViewIfNeeded();
+          const text = (await control.getAttribute("aria-label")) ?? (await control.textContent()) ?? "";
+          expect((await outOfReach(page)).filter((found) => found.startsWith(`${text}:`))).toEqual([]);
+        }
+      }
+    } else {
       await page.getByRole("button", { name: "In my assistant’s app" }).click();
       await page.getByText("First time?").click();
       expect(await outOfReach(page)).toEqual([]);
-      await room.button("Close").click();
     }
+    await room.button("Close").click();
     for (const [, x, y] of WALLS) {
       await room.click(x, y);
       expect(await outOfReach(page)).toEqual([]);
@@ -357,11 +367,17 @@ test.describe("with the keyboard", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".project-name")).toBeFocused();
 
-    if (isOnline()) return room.expectNoSurprise();
     await arrowTo(page, "Connect an AI assistant to this plan", "End");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible();
     await expectNames(page);
+    if (isOnline()) {
+      for (const name of ["ChatGPT", "Copy the address", "Show the code", "What happens to my plan?", "Rather without a server?"]) {
+        await tabTo(page, name);
+        if (name === "ChatGPT") await page.keyboard.press("Enter");
+      }
+      return room.expectNoSurprise();
+    }
     await tabTo(page, "In my assistant’s app");
     await page.keyboard.press("Enter");
     await expectNames(page);
