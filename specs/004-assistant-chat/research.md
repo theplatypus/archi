@@ -45,8 +45,10 @@ service that Archi pays for, never this sign-in. The first online version has ne
 **Read again on 2026-12-28**: the [terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) in force since 2026-11-04, and the pages for open-source apps. For the downloaded Archi:
 
 - Fits already: no payment for using the plan, the user's own computer only, a pass that stays there in a private file, the app's own name, no password asked, a way to sign out.
-- To do before a release: a short notice on what is sent to whom, shown before anything is processed (the approval and the README say most of it), and a line that Archi isn't made or endorsed by OpenAI.
-- To check before a release: OpenAI's rules for its buttons ask for "Continue with ChatGPT", and Archi's button says "Sign in".
+- Done on 2026-12-29: `PRIVACY.md`, with its main points on the card where the user signs in, because section 2.3 wants the notice shown before any data is processed. A line in the card, `NOTICE` and `README.md` that Archi isn't made or endorsed by OpenAI (section 5). The button says "Continue with ChatGPT", as [OpenAI's rules](https://developers.openai.com/siwc/ui-ux-guidelines) ask.
+- Not done, because the approved mockup doesn't have it. The same rules also ask for: OpenAI's own button with the ChatGPT logo; a window after the first sign-in, saying that the plan is used; "Using ChatGPT plan" near the field, with a link "Manage usage" to <https://chatgpt.com/settings/usage>; and that link first when the limit is reached. The logo isn't under a free licence, and may only be used as OpenAI allows.
+- Not clear: whether `profile` and `email` may be left out when signing in. OpenAI's page lists both. Archi Chat doesn't use or keep them, and section 2.3 allows only what is needed. It takes a try with a real account.
+- Whoever publishes Archi has to tell OpenAI at once about a weakness or a leak that may affect users (section 2.3).
 - Not to use: OpenAI's own kit for this sign-in. Its licence is for noncommercial use, which doesn't fit AGPL. Archi has its own code for it.
 - Not said: how long the preview lasts, and whether the registration without a form stays as it is. One page speaks of "a select group of commercial partners", which seems to be about the other way in.
 

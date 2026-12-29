@@ -115,7 +115,10 @@ test("the user signs in once, and the chat goes on by itself", async ({ page, he
   const { start, chat, press } = await openChat(page);
   await start();
   await expect(chat).toContainText("Archi never sees your password.");
-  await press("Sign in");
+  // Before anything is sent.
+  await expect(chat).toContainText("What you write, the files you add and your whole plan will go to OpenAI, once you have agreed.");
+  await expect(chat).toContainText("Archi isn’t made or endorsed by OpenAI");
+  await press("Continue with ChatGPT");
   await expect(chat).toContainText("What may it do?");
 });
 

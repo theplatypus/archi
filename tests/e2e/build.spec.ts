@@ -54,6 +54,7 @@ test("each file holds the licence of Archi and those of the packages inside it, 
     const [notices = ""] = readFileSync(resolve(folder, name), "utf8").split("How to Apply These Terms to Your New Programs");
     expect(notices.length, name).toBeLessThan(120_000);
     expect(notices.match(/^Copyright \(C\) 2026 Nicolas Bloyet/gm), name).toHaveLength(1);
+    expect(notices, name).toContain("It isn't made, endorsed or sponsored by OpenAI");
     expect(notices.match(/GNU AFFERO GENERAL PUBLIC LICENSE\n/g), name).toHaveLength(1);
     const lines = notices.split("\n").flatMap((line) => line.split(", "));
     for (const one of packages) expect(lines.filter((line) => line.replace(/ \d.*/, "") === one), `${one} in ${name}`).toHaveLength(1);

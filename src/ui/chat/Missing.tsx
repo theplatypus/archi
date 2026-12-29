@@ -50,17 +50,25 @@ export function Missing({ what }: { what: What }) {
       </p>
       <p>{text}</p>
       {what === "sign-in" ? (
-        <button
-          type="button"
-          className="tool primary wide"
-          disabled={isSigningIn}
-          onClick={() => {
-            setSigningIn(true);
-            chat.signIn();
-          }}
-        >
-          {isSigningIn ? "Waiting for OpenAI’s page…" : "Sign in"}
-        </button>
+        <>
+          {/* OpenAI asks for this before anything is processed. The whole notice is PRIVACY.md. */}
+          <p>
+            What you write, the files you add and your whole plan will go to OpenAI, once you have agreed. Your sign-in stays on this computer,
+            and whoever makes Archi gets nothing.
+          </p>
+          <button
+            type="button"
+            className="tool primary wide"
+            disabled={isSigningIn}
+            onClick={() => {
+              setSigningIn(true);
+              chat.signIn();
+            }}
+          >
+            {isSigningIn ? "Waiting for OpenAI’s page…" : "Continue with ChatGPT"}
+          </button>
+          <small>Archi isn’t made or endorsed by OpenAI</small>
+        </>
       ) : (
         <>
           {way && (

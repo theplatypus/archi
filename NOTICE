@@ -12,5 +12,9 @@ PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
 The text of that licence comes with Archi. It is also at
 <https://www.gnu.org/licenses/agpl-3.0.html>.
 
+Archi is an independent project. It isn't made, endorsed or sponsored by OpenAI,
+Anthropic or any other company behind an assistant. ChatGPT and Codex are
+trademarks of OpenAI, and Claude is one of Anthropic.
+
 The built files of Archi hold code of other packages, under their own licences,
 which are in those files.

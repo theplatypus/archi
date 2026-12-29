@@ -78,7 +78,7 @@ closes by itself afterwards. If Archi was waiting, click **Try again** there.
 1. Open Archi, click **Assistant** at the top, then **Here, next to my plan**.
 2. The browser asks whether to open Archi Chat. Allow it. It may ask each time.
 3. The first time, a window of Archi Chat shows four characters. If the chat shows the same ones, click **Allow**.
-4. The first time, click **Sign in**, and sign in on OpenAI's page.
+4. The first time, click **Continue with ChatGPT**, and sign in on OpenAI's page.
 5. Choose **Look and change** or **Look only**.
 
 From then on, just write. Click on a wall, a door, a window or a piece of furniture to talk about "this one". Undo takes back what Codex did.
@@ -94,6 +94,8 @@ paste them on the chat. A PDF can't be read: take a picture of the page.
 - The conversation is gone when you close the chat. OpenAI may keep it, as with ChatGPT.
 - Archi never sees your password. OpenAI gives Archi Chat a pass, which stays in a file that only your user can read, in
   `~/Library/Application Support/Archi Chat`.
+
+All of it is in the [privacy notice](PRIVACY.md). Archi is an independent project: it isn't made, endorsed or sponsored by OpenAI.
 
 ### When the chat doesn't work
 
@@ -236,3 +238,6 @@ Archi is free software under the [GNU Affero General Public License, version 3](
 and host it. If you pass it on, or let people use your changed version over a network, you have to offer them its source under the same
 licence. It comes without any warranty. The packages that Archi uses keep their own licences,
 which are at the top of each built file.
+
+Archi is an independent project. It isn't made, endorsed or sponsored by OpenAI, Anthropic or any other company behind an assistant. What
+happens with your data is in the [privacy notice](PRIVACY.md).
