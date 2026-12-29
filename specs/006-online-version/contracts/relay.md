@@ -36,9 +36,9 @@ Only with the `Origin` of the page itself. JSON, one per message, checked with a
 | From | Message | Fields |
 | --- | --- | --- |
 | Page | `hello` | `number` of the messages. `pass` when it comes back |
-| Relay | `ready` | `pass`. New for a new connection |
-| Relay | `asking` | `name` that the assistant gives |
-| Page | `approved` | `permission` |
+| Relay | `ready` | `pass`, only for a new connection |
+| Relay | `asking` | `name` that the assistant gives. Said again after coming back, while the user hasn't answered |
+| Page | `approved` | `permission`. Said again after coming back, as the first one may have been lost |
 | Page | `permission` | The new one |
 | Relay | `request` | As in the bridge: `id`, `action` and its fields |
 | Page | `answer` | `id` and the result, as in the bridge |
@@ -52,6 +52,7 @@ And a short sign of life every 30 seconds, which the relay's host answers withou
 2. The assistant calls `connect`. The relay makes the key, forgets the code and sends `asking`.
 3. The user approves in the page. From then on, requests with this key are passed on.
 4. When the way is lost, the page comes back with its pass: at once, then after 1, 2, 4 and 8 seconds and every 10 seconds, for 2 minutes. Requests are never sent again by the relay.
+   A page that comes back before the relay has noticed takes the place of its old way.
 5. `bye` from either side, or 2 minutes without the page, ends it.
 
 ## What the page never trusts

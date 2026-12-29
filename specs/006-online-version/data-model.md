@@ -19,12 +19,15 @@ One for each place. It never holds a code, a plan, a project name, a request or 
 
 | Field | Values |
 | --- | --- |
-| `state` | See below |
+| `state` | `open`, `asking` or `on`. A page that is away keeps its state, and has `awayUntil` |
 | `pass`, `key` | Hashes |
 | `permission` | `change` or `look`, once approved. Only for the words of the relay: the page decides |
-| `until` | When it ends by itself, in the states that wait |
+| `name` | How the assistant calls itself, while the user is asked. Deleted with their answer |
+| `unusedUntil` | When a code that nobody uses ends. Coming back doesn't move it |
+| `awayUntil` | When a page that is away has been away for too long |
 
-Requests that wait for an answer are in memory only, by number.
+Requests that wait for an answer are in memory only, by number. The numbers begin at random, so that after the relay has lost its memory a late answer isn't
+taken for the one to another request.
 
 ```text
             page opens            assistant gives the code         user approves
@@ -34,7 +37,9 @@ Requests that wait for an answer are in memory only, by number.
                        ended ◀──────────────────────────────┴──── 2 minutes ──── interrupted
 ```
 
-- `asking` can be interrupted too, and then goes on asking.
+- `open` and `asking` can be interrupted too. While `open` is, an assistant with the code is told to try again, and the code isn't used up.
+  `asking` goes on asking.
+- When the relay has lost its memory and the way to the page with it, the 2 minutes begin then.
 - `ended`: all fields are deleted, the page's connection is closed, the place is free. A code is never made twice in practice.
 - Also ends from any state: the user disconnects, the page says goodbye, or the page asks for something that has no place.
 - A second page at the same place, without the pass, is refused.

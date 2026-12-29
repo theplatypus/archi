@@ -2,15 +2,17 @@
 // sending it. Browsers and Node share this cryptography. See contracts/bridge.md.
 
 /** Without the characters that are easily mistaken for another: 0, 1, I and O. */
-const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const CODE_LENGTH = 12;
 
 /** A new code, in groups of four, for the user to pass on. */
 export function makeCode(): string {
-  // 256 is a multiple of 32, so every character is as likely.
-  const code = Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (byte) => ALPHABET[byte % ALPHABET.length]).join("");
-  return code.replace(/.{4}(?=.)/g, "$&-");
+  return randomLetters(CODE_LENGTH).replace(/.{4}(?=.)/g, "$&-");
 }
+
+/** Five bits each. 256 is a multiple of 32, so every character is as likely. */
+export const randomLetters = (count: number): string =>
+  Array.from(crypto.getRandomValues(new Uint8Array(count)), (byte) => ALPHABET[byte % ALPHABET.length]).join("");
 
 /** The code in a text, without its dashes. Forgives what an assistant may do to it: lower case, spaces, quotes. */
 export function readCode(text: string): string | undefined {
@@ -50,4 +52,4 @@ const linesOf = ({ program = "archi", role, pageNonce, toolsNonce, port }: Facts
 const keyOf = ({ code }: Facts) =>
   crypto.subtle.importKey("raw", new TextEncoder().encode(code), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 
-const toHex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+export const toHex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");

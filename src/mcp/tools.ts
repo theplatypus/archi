@@ -3,17 +3,63 @@ import { type CallToolResult, CLIENT_INFO_META_KEY, type Implementation, type Js
 import { z } from "zod";
 import { version } from "../bridge/messages";
 import { type Capability, type CommandInfo, listCommands } from "../core";
-import type { Door, Reply } from "./door";
-import { CHANGE, CHANGING, CHAT_INSTRUCTIONS, CHAT_IS_OVER, CONNECT, INSTRUCTIONS, NO_PORT, NO_VERSION, READING, type Sent, TRY, UNDO, VERSION, aboutConnecting, whyNot } from "./wording";
+import type { Ask, Door } from "./door";
+import {
+  CHANGE,
+  CHANGING,
+  CHAT_INSTRUCTIONS,
+  CHAT_IS_OVER,
+  CONNECT,
+  CONNECT_ONLINE,
+  INSTRUCTIONS,
+  KEY,
+  type KeyedOutcome,
+  type KeyedReply,
+  NO_PORT,
+  NO_VERSION,
+  ONLINE_INSTRUCTIONS,
+  READING,
+  type Sent,
+  TRY,
+  UNDO,
+  VERSION,
+  aboutConnecting,
+  aboutConnectingOnline,
+  whyNot,
+  whyNotOnline,
+} from "./wording";
 
 /** The way to the plan. The chat's helper connects by itself, so its tools can't. */
-type Way = Pick<Door, "ask"> & Partial<Pick<Door, "connect">>;
+type LocalWay = Pick<Door, "ask"> & Partial<Pick<Door, "connect">>;
+
+/** The way through the relay. Nobody stays connected there, so a key comes with each call. */
+export interface KeyedWay {
+  readonly connectWithKey: (code: string, name: string) => Promise<KeyedOutcome>;
+  /** The key as the assistant gave it. It may be anything. */
+  readonly askWithKey: (key: string, request: Ask) => Promise<KeyedReply>;
+}
+
+type Way = LocalWay | KeyedWay;
+const isKeyed = (way: Way): way is KeyedWay => "askWithKey" in way;
 
 /** Without a way, every port was taken. The assistant is then told, rather than finding no tools. */
 export function createServer(door: Way | undefined, commands: readonly CommandInfo[] = listCommands()): McpServer {
-  const isChat = door !== undefined && door.connect === undefined;
-  const server = new McpServer({ name: "archi", title: "Archi", version }, { instructions: isChat ? CHAT_INSTRUCTIONS : INSTRUCTIONS });
-  const answer = (reply: Reply, sent?: Sent) => (isChat && reply.status === "not-connected" ? failure(CHAT_IS_OVER) : answerFor(reply, sent));
+  const keyed = door && isKeyed(door) ? door : undefined;
+  const local = door && !isKeyed(door) ? door : undefined;
+  const isChat = local !== undefined && local.connect === undefined;
+  const server = new McpServer(
+    { name: "archi", title: "Archi", version },
+    { instructions: keyed ? ONLINE_INSTRUCTIONS : isChat ? CHAT_INSTRUCTIONS : INSTRUCTIONS },
+  );
+  /** Passes a request on, and says what came of it. */
+  const ask = async (key: unknown, request: Ask, sent?: Sent): Promise<CallToolResult> => {
+    if (keyed) return answerFor(await keyed.askWithKey(typeof key === "string" ? key : "", request), whyNotOnline, sent);
+    if (!local) return failure(NO_PORT);
+    const reply = await local.ask(request);
+    return isChat && reply.status === "not-connected" ? failure(CHAT_IS_OVER) : answerFor(reply, whyNot, sent);
+  };
+  /** What every tool but `connect` takes too, when the way needs it. */
+  const key = keyed ? { key: z.string().max(200).describe(KEY) } : {};
 
   /** How the assistant calls itself. The newer protocol says it with each request. */
   const nameOf = (context: ServerContext): string => {
@@ -23,7 +69,24 @@ export function createServer(door: Way | undefined, commands: readonly CommandIn
     return client?.title ?? client?.name ?? "";
   };
 
-  if (!isChat) {
+  if (keyed) {
+    server.registerTool(
+      "connect",
+      {
+        title: CONNECT_ONLINE.title,
+        description: CONNECT_ONLINE.description,
+        inputSchema: z.strictObject({
+          code: z.string().max(200).describe(CONNECT_ONLINE.code),
+          assistant: z.string().max(200).describe(CONNECT_ONLINE.assistant).optional(),
+        }),
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      async ({ code, assistant }, context) => {
+        const { text, failed } = aboutConnectingOnline(await keyed.connectWithKey(code, assistant?.trim() || nameOf(context)));
+        return failed ? failure(text) : success(text);
+      },
+    );
+  } else if (!isChat) {
     server.registerTool(
       "connect",
       {
@@ -33,8 +96,8 @@ export function createServer(door: Way | undefined, commands: readonly CommandIn
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async ({ code }, context) => {
-        if (!door?.connect) return failure(NO_PORT);
-        const { text, failed } = aboutConnecting(await door.connect(code, nameOf(context)));
+        if (!local?.connect) return failure(NO_PORT);
+        const { text, failed } = aboutConnecting(await local.connect(code, nameOf(context)));
         return failed ? failure(text) : success(text);
       },
     );
@@ -42,19 +105,20 @@ export function createServer(door: Way | undefined, commands: readonly CommandIn
 
   for (const { name, title, description, capability, inputSchema } of commands) {
     if (capability === "read") {
-      server.registerTool(name, { title, description: description + READING, inputSchema: z.strictObject({}), annotations: LOOKS }, async () => {
-        if (!door) return failure(NO_PORT);
-        return answer(await door.ask({ action: "read" }));
-      });
+      server.registerTool(name, { title, description: description + READING, inputSchema: z.strictObject(key), annotations: LOOKS }, async (given) =>
+        ask(given.key, { action: "read" }),
+      );
       continue;
     }
     server.registerTool(
       name,
-      { title, description: description + CHANGING, inputSchema: withVersion(inputSchema), annotations: changes(capability) },
-      async ({ version: seen, ...input }) => {
+      { title, description: description + CHANGING, inputSchema: withVersion(inputSchema, keyed !== undefined), annotations: changes(capability) },
+      async (given) => {
+        const { version: seen, ...rest } = given;
+        const { key: _, ...withoutKey } = rest;
         if (!door) return failure(NO_PORT);
         if (typeof seen !== "string" || seen.length > 100) return failure(NO_VERSION);
-        return answer(await door.ask({ action: "change", version: seen, commands: [{ name, input }] }), { count: 1 });
+        return ask(given.key, { action: "change", version: seen, commands: [{ name, input: keyed ? withoutKey : rest }] }, { count: 1 });
       },
     );
   }
@@ -68,13 +132,10 @@ export function createServer(door: Way | undefined, commands: readonly CommandIn
     {
       title: CHANGE.title,
       description: CHANGE.description,
-      inputSchema: z.strictObject({ version: seen, label: z.string().describe(CHANGE.label), commands: list.describe(CHANGE.commands) }),
+      inputSchema: z.strictObject({ ...key, version: seen, label: z.string().describe(CHANGE.label), commands: list.describe(CHANGE.commands) }),
       annotations: changes("delete"),
     },
-    async (change) => {
-      if (!door) return failure(NO_PORT);
-      return answer(await door.ask({ action: "change", ...change }), { count: change.commands.length });
-    },
+    async ({ key: given, ...change }) => ask(given, { action: "change", ...change }, { count: change.commands.length }),
   );
 
   server.registerTool(
@@ -82,13 +143,10 @@ export function createServer(door: Way | undefined, commands: readonly CommandIn
     {
       title: TRY.title,
       description: TRY.description,
-      inputSchema: z.strictObject({ version: seen, commands: list.describe(TRY.commands) }),
+      inputSchema: z.strictObject({ ...key, version: seen, commands: list.describe(TRY.commands) }),
       annotations: LOOKS,
     },
-    async (change) => {
-      if (!door) return failure(NO_PORT);
-      return answer(await door.ask({ action: "try", ...change }), { count: change.commands.length, isTry: true });
-    },
+    async ({ key: given, ...change }) => ask(given, { action: "try", ...change }, { count: change.commands.length, isTry: true }),
   );
 
   server.registerTool(
@@ -96,13 +154,10 @@ export function createServer(door: Way | undefined, commands: readonly CommandIn
     {
       title: UNDO.title,
       description: UNDO.description,
-      inputSchema: z.strictObject({ version: seen }),
+      inputSchema: z.strictObject({ ...key, version: seen }),
       annotations: changes("delete"),
     },
-    async (change) => {
-      if (!door) return failure(NO_PORT);
-      return answer(await door.ask({ action: "undo", ...change }), { count: 1 });
-    },
+    async ({ key: given, ...change }) => ask(given, { action: "undo", ...change }, { count: 1 }),
   );
   return server;
 }
@@ -119,18 +174,20 @@ const UNCHECKED: jsonSchemaValidator = {
 };
 
 /**
- * The inputs of a command, and the version. The assistant sees them, but Archi checks them, so that wrong ones are
+ * The inputs of a command, the key if the way needs one, and the version. The assistant sees them, but Archi checks them, so that wrong ones are
  * explained like any other refusal.
  */
-function withVersion(schema: object) {
+function withVersion(schema: object, needsKey: boolean) {
   const { properties, required = [], ...rest } = schema as { readonly properties?: object; readonly required?: readonly string[] };
+  const seen = { type: "string", maxLength: 100, description: VERSION } as const;
+  const added: Record<string, object> = needsKey ? { key: { type: "string", maxLength: 200, description: KEY }, version: seen } : { version: seen };
   return fromJsonSchema<Record<string, unknown>>(
-    { ...rest, type: "object", properties: { ...properties, version: { type: "string", maxLength: 100, description: VERSION } }, required: [...required, "version"] },
+    { ...rest, type: "object", properties: { ...properties, ...added }, required: [...required, ...Object.keys(added)] },
     UNCHECKED,
   );
 }
 
-function answerFor(reply: Reply, sent?: Sent): CallToolResult {
+function answerFor(reply: KeyedReply, explain: typeof whyNotOnline, sent?: Sent): CallToolResult {
   switch (reply.status) {
     case "read": {
       const { project, version: seen, selected, mayChange, plan } = reply;
@@ -143,7 +200,7 @@ function answerFor(reply: Reply, sent?: Sent): CallToolResult {
       return success(JSON.stringify(result));
     }
     default:
-      return failure(whyNot(reply, sent));
+      return failure(explain(reply, sent));
   }
 }
 

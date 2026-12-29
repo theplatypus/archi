@@ -49,18 +49,18 @@ and nothing of Cloudflare is needed. Blocks story 2.
 
 ### Tests
 
-- [ ] T005 [P] Write tests in `tests/bridge/relay.test.ts` for "For the page" and "Number" in `contracts/relay.md`: each message read, unknown and oversized ones refused, another number told apart, place and key, and a fingerprint of the messages and commands that has to change together with the number
-- [ ] T006 [P] Write tests in `tests/relay/room.test.ts` for "Connection, in the relay" in `data-model.md`: every arrow of the states, one use of a code, wrong keys and passes, coming back, a late answer, the relay forgetting its memory, and nothing kept after the end
-- [ ] T007 [P] Write tests in `tests/relay/limits.test.ts` for "Limits" in `data-model.md`: at the limit, beyond it, after the time, and one visitor beside another
-- [ ] T008 [P] Write tests in `tests/relay/tools.test.ts` with a real MCP client for "For assistants" in `contracts/relay.md`: the same tools as today with a key, and each answer of its second table. `tests/mcp/tools.test.ts` stays as it is
+- [X] T005 [P] Write tests in `tests/bridge/relay.test.ts` for "For the page" and "Number" in `contracts/relay.md`: each message read, unknown and oversized ones refused, another number told apart, place and key, and a fingerprint of the messages and commands that has to change together with the number
+- [X] T006 [P] Write tests in `tests/relay/room.test.ts` for "Connection, in the relay" in `data-model.md`: every arrow of the states, one use of a code, wrong keys and passes, coming back, a late answer, the relay forgetting its memory, and nothing kept after the end
+- [X] T007 [P] Write tests in `tests/relay/limits.test.ts` for "Limits" in `data-model.md`: at the limit, beyond it, after the time, and one visitor beside another
+- [X] T008 [P] Write tests in `tests/relay/tools.test.ts` with a real MCP client for "For assistants" in `contracts/relay.md`: the same tools as today with a key, and each answer of its second table. `tests/mcp/tools.test.ts` stays as it is
 
 ### Implementation
 
-- [ ] T009 Write the messages, their number, the place and the key in `src/bridge/relay.ts`, with the requests and answers of `src/bridge/messages.ts`
-- [ ] T010 [P] Write the limits in `src/relay/limits.ts`, with the numbers under "Limits" in `data-model.md`
-- [ ] T011 Write the rules of one connection in `src/relay/room.ts`: `Connection.state`, `Connection.pass`, `Connection.key`, `Connection.permission` and `Connection.until` as in `data-model.md`
-- [ ] T012 Let `src/mcp/tools.ts` and `src/mcp/wording.ts` ask for a key when the way needs one, as in `contracts/relay.md`, without changing a word for the local tools
-- [ ] T013 Forbid imports between `src/relay` and the page, the chat or the core's insides in `.oxlintrc.json`, and anything of Cloudflare in `room.ts` and `limits.ts`
+- [X] T009 Write the messages, their number, the place and the key in `src/bridge/relay.ts`, with the requests and answers of `src/bridge/messages.ts`
+- [X] T010 [P] Write the limits in `src/relay/limits.ts`, with the numbers under "Limits" in `data-model.md`
+- [X] T011 Write the rules of one connection in `src/relay/room.ts`: `Connection.state`, `Connection.pass`, `Connection.key`, `Connection.permission`, `Connection.name`, `Connection.unusedUntil` and `Connection.awayUntil` as in `data-model.md`
+- [X] T012 Let `src/mcp/tools.ts` and `src/mcp/wording.ts` ask for a key when the way needs one, as in `contracts/relay.md`, without changing a word for the local tools
+- [X] T013 Forbid imports between `src/relay` and the page, the chat or the core's insides in `.oxlintrc.json`, and anything of Cloudflare in `room.ts` and `limits.ts`
 
 **Checkpoint**: All earlier tests pass unchanged.
 

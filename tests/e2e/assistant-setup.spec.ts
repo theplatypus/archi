@@ -92,13 +92,14 @@ test("nothing is said about the browser while tools can be reached, or when ther
 
 test("“First time?” says how to add the tools, and what to do when nothing happens", async ({ page }) => {
   const archi = await openArchi(page);
+  // Before the panel looks around: it would find the tools of an assistant that runs on this computer anyway.
+  await setAccess(page, "denied");
+  await page.evaluate(() => (window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))));
   await archi.code();
   await archi.panel.getByText("First time?").click();
   for (const words of ["archi.mcpb", "ChatGPT", "README", "Quit your assistant"]) await expect(archi.panel).toContainText(words);
   // In the smallest window with the longest message, it scrolls, and leaves the bar below alone.
   await page.setViewportSize({ width: 760, height: 600 });
-  await setAccess(page, "denied");
-  await page.evaluate(() => (window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))));
   await expect(archi.panel.getByRole("alert")).toBeVisible();
   const [box, bar] = [await archi.panel.boundingBox(), await page.locator(".view-bar").boundingBox()];
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(bar?.y ?? 0);

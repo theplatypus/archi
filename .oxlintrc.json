@@ -12,6 +12,7 @@
           {
             "patterns": [
               { "group": ["**/mcp/**"], "message": "The page doesn't know the tools. They share src/bridge." },
+              { "group": ["**/relay/**"], "message": "The page doesn't know the relay. They share src/bridge." },
               { "group": ["**/src/chat/**", "../chat/**", "../../chat/**"], "message": "The page doesn't know the chat's helper. They share src/bridge." },
               { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
             ]
@@ -28,7 +29,7 @@
             "paths": ["react", "react-dom", "radix-ui"],
             "patterns": [
               {
-                "group": ["**/editor/**", "**/ui/**", "**/bridge/**", "**/mcp/**", "**/chat/**"],
+                "group": ["**/editor/**", "**/ui/**", "**/bridge/**", "**/mcp/**", "**/chat/**", "**/relay/**"],
                 "message": "The core doesn't know the editor, the screen or the tools."
               }
             ]
@@ -46,6 +47,7 @@
             "patterns": [
               { "group": ["**/editor/**", "**/ui/**"], "message": "The tools don't know the page. They share src/bridge." },
               { "group": ["**/chat/**"], "message": "The chat's helper uses the tools, not the other way round." },
+              { "group": ["**/relay/**"], "message": "The relay uses the tools, not the other way round." },
               { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
             ]
           }
@@ -61,7 +63,39 @@
             "paths": ["react", "react-dom", "radix-ui"],
             "patterns": [
               { "group": ["**/editor/**", "**/ui/**"], "message": "The chat's helper doesn't know the page. They share src/bridge." },
+              { "group": ["**/relay/**"], "message": "The chat's helper stays on the user's computer." },
               { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/relay/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": ["react", "react-dom", "radix-ui", "ws"],
+            "patterns": [
+              { "group": ["node:*"], "message": "The relay runs without Node." },
+              { "group": ["**/editor/**", "**/ui/**"], "message": "The relay doesn't know the page. They share src/bridge." },
+              { "group": ["**/chat/**"], "message": "The relay has nothing to do with the chat." },
+              { "group": ["**/core/**", "!**/core/index"], "message": "Import from src/core/index.ts only." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/relay/room.ts", "src/relay/limits.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["cloudflare:*", "@cloudflare/*", "wrangler", "node:*", "ws", "**/worker"], "message": "The rules know nothing of the host, so that they run anywhere." },
+              { "group": ["**/core", "**/core/**", "**/editor/**", "**/ui/**", "**/chat/**"], "message": "The rules only know the bridge, and how the tools answer." }
             ]
           }
         ]
@@ -77,7 +111,7 @@
             "patterns": [
               { "group": ["node:*", "@modelcontextprotocol/*"], "message": "The bridge runs in the browser too." },
               {
-                "group": ["**/core/**", "**/editor/**", "**/ui/**", "**/mcp/**", "**/chat/**"],
+                "group": ["**/core/**", "**/editor/**", "**/ui/**", "**/mcp/**", "**/chat/**", "**/relay/**"],
                 "message": "The bridge knows nothing else of Archi."
               }
             ]

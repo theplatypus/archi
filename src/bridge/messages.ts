@@ -19,8 +19,8 @@ export function plain(text: string, longest: number): string {
 
 export const nonce = z.string().regex(/^[0-9a-f]{32}$/);
 export const proof = z.string().regex(/^[0-9a-f]{64}$/);
-const id = z.int().positive();
-const permission = z.enum(["change", "look"]);
+export const id = z.int().positive();
+export const permission = z.enum(["change", "look"]);
 /** The session and revision of a plan, in one text. */
 const planVersion = z.string().max(100);
 const ids = z.array(z.string());
@@ -35,7 +35,7 @@ const bye = z.strictObject({
   reason: z.enum(["refused", "disconnected", "replaced", "wrong-code", "other-version"]),
 });
 
-const request = z.discriminatedUnion("action", [
+export const request = z.discriminatedUnion("action", [
   z.strictObject({ type: z.literal("request"), id, action: z.literal("read") }),
   z.strictObject({ type: z.literal("request"), id, action: z.literal("change"), version: planVersion, label: label.optional(), commands }),
   z.strictObject({ type: z.literal("request"), id, action: z.literal("try"), version: planVersion, commands }),
@@ -45,7 +45,7 @@ const request = z.discriminatedUnion("action", [
 /** An opening that a piece covers since the change. Never a reason to refuse it. */
 const warnings = z.array(z.strictObject({ piece: z.string(), opening: z.string(), message: z.string() }));
 
-const result = z.discriminatedUnion("status", [
+export const result = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("read"),
     version: planVersion,
