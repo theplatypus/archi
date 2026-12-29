@@ -36,11 +36,11 @@ Only the maintainer, signed in with their own account. No password or key is in 
 3. The same files go to the test address, then to the real one, with the number of the commit.
 4. A quick check there: open, draw, save, connect a test client, change, undo.
 
-**Back**: the version before is put back with one command. A change in the list of Durable Object classes would prevent that, so it goes online alone.
+**Back**: the version before is put back with one command, `wrangler rollback <version> --name <name>`. `wrangler deployments list --name <name>` shows the versions. A change in the list of Durable Object classes would prevent that, so it goes online alone.
 
 **During an update**, old and new versions answer side by side for some minutes. So the Worker and the Durable Object have to understand the version before, and the quick check comes after that time.
 
-**Relay off**: one setting makes `/mcp` and `/page` say that assistants aren't available. The page goes on.
+**Relay off**: one setting, `wrangler deploy --name <name> --var RELAY:off`, makes `/mcp` and `/page` say that assistants aren't available. The page goes on.
 
 ## Elsewhere
 

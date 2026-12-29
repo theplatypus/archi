@@ -112,7 +112,7 @@ and nothing of Cloudflare is needed. Blocks story 2.
 - [X] T030 [US2] Show the two steps, the trouble and the interruption in `src/ui/panel/AssistantPanel.tsx`, `src/ui/panel/assistants.ts` and `src/ui/top-bar/AssistantButton.tsx`, as in `contracts/editor.md`
 - [X] T031 [US3] Say in the approval, in `src/ui/panel/AssistantPanel.tsx`, where the plan goes
 - [X] T032 [US3] Write the online part of `PRIVACY.md` and serve it at `/privacy`, with its links in `src/ui/About.tsx` and `src/ui/TooSmall.tsx`, after checking how long the host can restore deleted state
-- [ ] T033 (project owner) Check the steps for Claude, ChatGPT and Mistral in `src/ui/panel/assistants.ts` against their settings
+- [x] T033 (project owner) Check the steps for Claude, ChatGPT and Mistral in `src/ui/panel/assistants.ts` against their settings
 
 **Checkpoint**: 🛑 The owner has tried it on their computer.
 
@@ -145,7 +145,7 @@ and nothing of Cloudflare is needed. Blocks story 2.
 - [x] T038 [P] Measure 200 plans with one request a minute each, and 50 walls, in `tests/relay/load.test.ts` (SC-005, SC-006), and correct the limits in `data-model.md`
 - [x] T039 [P] Compare the built page with the mockup, with the keyboard and a screen reader, in Chrome, Edge and WebKit
 - [x] T040 Review the whole change for security, and record SC-001 to SC-012 in `specs/006-online-version/validation.md`
-- [ ] T041 (project owner) Agree to a test address, then do "Check by hand" in `quickstart.md` there
+- [x] T041 (project owner) Agree to a test address, then do "Check by hand" in `quickstart.md` there
 
 ---
 

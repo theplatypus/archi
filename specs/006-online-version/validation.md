@@ -47,7 +47,7 @@ Not tried: Caddy, whose settings come from its documentation, a certificate from
 | SC-001, ten people draw and save | Open. Needs people |
 | SC-002, drawing within 3 seconds | Met. 10 first visits each: at most 0.4 s with 10 Mbit/s, at most 0.9 s with 5 Mbit/s and a computer slowed down four times. The distance to Cloudflare is only imitated |
 | SC-003, five people get a first change | Open. Needs people |
-| SC-004, real assistants | Shown by the trial: Claude, ChatGPT Plus and Mistral's assistant each connected and worked. To repeat with the final relay, in T041 |
+| SC-004, real assistants | Met. The owner used Claude, ChatGPT Plus and Mistral's assistant in the trial, and again with the final relay at the test address |
 | SC-005, visible within a second | Met. 40 changes in a home with 50 walls and 30 openings: 95% on screen within 36 ms, all within 150 ms. On the internet, the way to the relay and back comes on top |
 | SC-006, 200 plans at the same time | Met, see below |
 | SC-007, 100,000 attempts | Met: `tests/relay/intruders.test.ts`. The review found another way in, see below |
@@ -92,3 +92,32 @@ Not reviewed: Cloudflare's own settings, quotas and copies, and the packages tha
 - **Found in WebKit**: a click on a value in the settings put the cursor behind it, so that typing 20 over 30 gave 3020. The downloaded Archi had it too. Corrected, with `tests/e2e/fields.spec.ts` in all three.
 - **Not faults of Archi**: WebKit tells whole pixels only, which moves a wall by up to 15 mm in tests that expect round numbers. Its Tab key passes over buttons, unless Option is held or Safari's settings say otherwise. With Option, all tests of the keyboard passed.
 - **Screen reader**: every control has a name, and the request to connect, a lost connection and what can go wrong are announced as a status. That is what the tests see. Nobody has listened to it with VoiceOver yet.
+
+## At the test address (T041)
+
+2026-12-29, commit `9f16304`, at Cloudflare with the owner's agreement, under a name of its own. The address isn't announced to anyone.
+What a program could try, from the owner's home, in Chrome and WebKit:
+
+| Tried | Result |
+| --- | --- |
+| Open, draw, save | Ready to draw after 0.2 to 0.3 s. The page served is the one built, with its headers |
+| Connect a test assistant, use the code twice | Connected after the approval. The second time was refused |
+| 20 changes one after the other | Answered within 122 ms in Chrome and 150 ms in WebKit, all shown |
+| Internet cut for a moment | The page came back by itself, with the same connection |
+| Undo, disconnect | One undo took back one change. After that, the key was worth nothing |
+| Another website, an empty code, other addresses | Refused |
+
+Just after the first publication, the way from the page to the relay answered 404, and the code didn't appear. A few minutes later it always worked: 25 of 25 tries, and every round.
+So the quick check waits for a few minutes, as [hosting.md](contracts/hosting.md#going-online) says.
+
+**By the owner**, the same day: adding Archi with only what the panel says, connecting, a bathroom and its undo, with Claude, ChatGPT and Mistral's assistant,
+then Safari, a phone, and the lid closed for one minute and for five. They reported that it all works. No times or details were noted.
+
+**Going back and relay off**, with the page and the relay asked every two seconds from outside:
+
+| Did | Result |
+| --- | --- |
+| Relay off, with `wrangler deploy --var RELAY:off` | In effect 14 s after the command. Assistants are told so, the panel says that assistants can't connect right now, and the page was there all the time |
+| Back to the version before, with `wrangler rollback` | In effect 7 s after the command. The same page as before, and the whole round above passed again in Chrome and WebKit |
+
+Not tried here: going back to a version with other code, as there is only one so far, and hosting on another computer (row 12 of the quickstart), which was only tried with a new clone on the owner's Mac.
