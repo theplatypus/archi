@@ -16,7 +16,7 @@ const WALLS = [
 ] as const;
 
 /** The page for the web has another Assistant panel. */
-const isOnline = () => test.info().project.name === "online";
+const isOnline = () => test.info().project.use.baseURL === "http://localhost:4181/";
 
 async function open(page: Page) {
   const room = await openRoom(page);

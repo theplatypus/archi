@@ -8,7 +8,7 @@ The plan, its commands and the project file don't change.
 
 | Name | What it is | Who knows it | Until |
 | --- | --- | --- | --- |
-| Code | 12 characters, made by the page as today | The user, the page, the assistant. The relay for a moment, in `connect` | Its first use, 10 minutes without use, or the end of the connection |
+| Code | 12 characters, made by the page as today. One that can't be read leads nowhere, and neither does the example in the tools | The user, the page, the assistant. The relay for a moment, in `connect` | Its first use, 10 minutes without use, or the end of the connection |
 | Place | First 80 bits of SHA-256 of `archi-relay:` and the code | The page, the relay, the assistant as part of the key | The end of the connection |
 | Key | The place and 128 random bits, as 42 characters of the code's alphabet. Made by the relay | The assistant. The relay keeps only a hash | The end of the connection |
 | Pass | 128 random bits, made by the relay so that the same page can come back | The page, in its memory only. The relay keeps only a hash | The end of the connection |
@@ -62,7 +62,11 @@ The page keeps the code, the pass and the connection in memory only. Closing or 
 | --- | --- | --- |
 | One message | 1,000,000 characters, as today | The assistant and the panel say that it is too large |
 | Requests on one connection | 120 a minute, 4 at the same time | The assistant is told to wait |
+| Messages of a page on one connection | 240 a minute, 20 of them a changed permission | The connection ends |
+| A page that says nothing at first | 10 seconds | It is closed |
 | New connections of pages from one visitor | 20 a minute | The panel says to try again in a minute |
 | Failed codes from one address | 60 a minute, counted roughly | `connect` says to try again in a minute |
 
-The numbers are first choices. Step 5 checks them with real use, and changes them here.
+A visitor is an address, or the first half of a long one (IPv6), because one home has very many of those.
+
+The limits left 200 plans with a change a minute each undisturbed ([validation](validation.md#200-plans-at-the-same-time-sc-005-sc-006)). Real use may still change them.

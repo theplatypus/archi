@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 const address = "http://localhost:4179/archi.html";
 /** The page for the web, with its headers. */
 const online = "http://localhost:4181/";
-const others = ["speed.spec.ts", "{assistant,chat}*.spec.ts"];
+const others = ["speed*.spec.ts", "{assistant,chat}*.spec.ts"];
 
 // Tests run on the built page. They use a local address because the browser's private storage, which stands in
 // for the save window, doesn't exist for a page on disk. build.spec.ts covers the page on disk.
@@ -27,8 +27,8 @@ export default defineConfig({
     { name: "assistant-chrome", testMatch: "{assistant,chat}*.spec.ts", workers: 1, use: { channel: "chrome" } },
     { name: "assistant-edge", testMatch: "{assistant,chat}*.spec.ts", dependencies: ["assistant-chrome"], workers: 1, use: { channel: "msedge" } },
     // Alone and one at a time, so that other tests don't slow it down.
-    { name: "speed", testMatch: "speed.spec.ts", dependencies: ["chrome", "edge", "online", "assistant-edge"], workers: 1, use: { channel: "chrome" } },
+    { name: "speed", testMatch: "speed*.spec.ts", dependencies: ["chrome", "edge", "online", "assistant-edge"], workers: 1, use: { channel: "chrome" } },
     // Browsers without file access download a copy instead. Needs `npx playwright install webkit`.
-    { name: "webkit", testMatch: "files.spec.ts", use: { browserName: "webkit" } },
+    { name: "webkit", testMatch: ["files.spec.ts", "fields.spec.ts", "online*.spec.ts"], use: { browserName: "webkit" } },
   ],
 });

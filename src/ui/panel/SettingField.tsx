@@ -61,6 +61,12 @@ export function TextField({ name, label = name, value, unit, placeholder, maxLen
             maxLength={maxLength}
             value={text}
             onFocus={(event) => event.target.select()}
+            onMouseDown={(event) => {
+              // Safari puts the cursor where the pointer is, after the focus, and what is typed would be added to the old value.
+              if (document.activeElement === event.currentTarget || event.button !== 0) return;
+              event.preventDefault();
+              event.currentTarget.focus();
+            }}
             onChange={(event) => {
               typed(event.target.value);
               onType(event.target.value);

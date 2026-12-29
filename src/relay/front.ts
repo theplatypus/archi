@@ -54,6 +54,7 @@ export class Front {
     const place = /^\/page\/([^/]+)$/.exec(pathname)?.[1];
     if (pathname !== "/mcp" && place === undefined) return refusal(404, "Not found");
     this.#count(host);
+    for (const rates of [this.#pages, this.#wrongCodes]) rates.forget(this.#now());
     const origin = request.headers.get("origin");
     if (place !== undefined) return isFrom(origin, address) ? this.#page(request, place, host) : refusal(403, "Not from here");
     // Assistants send none. Another website could otherwise use the assistant of its visitor.
@@ -85,7 +86,8 @@ export class Front {
     if (asked && this.#isFull(host)) return failed(asked.id, RELAY_IS_FULL);
     const visitor = visitorOf(request);
     const isTooMany = asked?.code !== undefined && visitor !== undefined && this.#wrongCodes.isOver(visitor, this.#now());
-    const place = isTooMany ? undefined : asked?.code === undefined ? asked?.place : await placeOf(asked.code);
+    // Without a code that can be read there is no place. That of an empty one is known to all, and a stranger could wait there.
+    const place = isTooMany ? undefined : asked?.code ? await placeOf(asked.code) : asked?.place;
     const headers = [...request.headers].filter(([name]) => PASSED.includes(name));
     this.#desk = (this.#desk + 1) % DESKS;
     try {
@@ -152,7 +154,22 @@ const partsOf = (value: unknown) => (typeof value === "object" && value !== null
 const isFrom = (origin: string | null, address: string) => origin !== null && URL.parse(origin)?.host === address;
 
 /** Only in memory, for the limits. Elsewhere than at Cloudflare nobody says it, and all visitors would share one limit. */
-const visitorOf = (request: Request) => request.headers.get("cf-connecting-ip") ?? undefined;
+function visitorOf(request: Request): string | undefined {
+  const address = request.headers.get("cf-connecting-ip");
+  return address === null ? undefined : networkOf(address);
+}
+
+/** One home or server has at least 2^64 addresses of the longer kind, so only their first half says who it is. */
+export function networkOf(address: string): string {
+  if (!address.includes(":")) return address;
+  const short = /^::ffff:([\d.]+)$/i.exec(address)?.[1];
+  if (short !== undefined) return short;
+  const [before = "", after] = address.toLowerCase().split("::");
+  const parts = (text = "") => (text === "" ? [] : text.split(":"));
+  const [first, last] = [parts(before), parts(after)];
+  const all = after === undefined ? first : [...first, ...Array.from({ length: Math.max(0, 8 - first.length - last.length) }, () => "0"), ...last];
+  return all.slice(0, 4).map((part) => part.replace(/^0+(?=.)/, "")).join(":");
+}
 
 const OURS = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
 const refusal = (status: number, text: string, headers: Record<string, string> = {}) => new Response(text, { status, headers: { ...OURS, ...headers } });

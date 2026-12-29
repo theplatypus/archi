@@ -50,4 +50,4 @@ The same build runs with `workerd` alone, behind any web server that brings HTTP
 - The web server in front says who the visitor is, in the header `cf-connecting-ip`, as Cloudflare does. Without it, the limits for each visitor don't apply. All others do.
 - `workerd` listens on the computer itself only, so that nobody gets past the web server.
 - It is stopped with `SIGINT`. With `SIGTERM` it waits until every page has gone.
-- Deleted state is gone with its file. Whoever hosts it needs their own privacy notice, and has to offer their source if they change Archi, as the licence says.
+- Deleted state leaves an empty file in the folder of `workerd`, also after a key that nobody has. The folder can be deleted while the program is stopped. Whoever hosts it needs their own privacy notice, and has to offer their source if they change Archi, as the licence says.

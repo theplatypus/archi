@@ -6,6 +6,10 @@ export const LIMITS = {
   requests: 120,
   /** On one connection, that wait for an answer. */
   atOnce: 4,
+  /** What a page says on one connection, in a minute. Twice as much as it has to answer. */
+  messages: 240,
+  /** Changes of what the assistant may do, in a minute. Each one is written down, and the host allows only so many writes. */
+  permissions: 20,
   /** New connections of pages from one visitor, in a minute. */
   pages: 20,
   /** From one address, in a minute. */
@@ -36,12 +40,12 @@ export class Rates {
   }
 
   isOver(who: string, now: number): boolean {
-    this.#forget(now);
+    this.forget(now);
     return (this.#minutes.get(who)?.count ?? 0) >= this.#most;
   }
 
   count(who: string, now: number): void {
-    this.#forget(now);
+    this.forget(now);
     const minute = this.#minutes.get(who);
     if (minute) {
       minute.count++;
@@ -59,7 +63,8 @@ export class Rates {
     return true;
   }
 
-  #forget(now: number): void {
+  /** Whoever was counted more than a minute ago. */
+  forget(now: number): void {
     for (const [who, { since }] of this.#minutes) {
       if (now - since < MINUTE) return;
       this.#minutes.delete(who);

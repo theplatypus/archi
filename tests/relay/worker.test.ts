@@ -3,8 +3,9 @@ import { describe, expect, test } from "vitest";
 import { largestMessage } from "../../src/bridge/messages";
 import { readCode } from "../../src/bridge/proof";
 import { placeOf } from "../../src/bridge/relay";
+import * as wording from "../../src/mcp/wording";
 import { serve } from "../../src/relay/desk";
-import { COUNTED } from "../../src/relay/front";
+import { COUNTED, networkOf } from "../../src/relay/front";
 import { LIMITS } from "../../src/relay/limits";
 import { ADDRESS, PretendHost } from "./pretend-host";
 import { PretendRelay } from "./pretend-page";
@@ -132,6 +133,46 @@ describe("limits", () => {
     host.now += 60_000;
     expect((await host.call("connect", { code: "2222-2222-2222" }, from)).text).toContain("No open Archi");
   });
+
+  test("a stranger who waits where unreadable codes would lead gets nobody", async () => {
+    const host = new PretendHost();
+    const stranger = await host.page(await placeOf(""));
+    const from = { "cf-connecting-ip": "192.0.2.7" };
+    const example = /[A-Z\d]{4}(-[A-Z\d]{4}){2}/.exec(wording.CONNECT_ONLINE.code)?.[0] ?? "";
+    expect(example).toHaveLength(14);
+    const unreadable = ["", " ", "K7QF-2M9X-PD4", "K7QF-2M9X-PD4RR", "K7QF-2M9X-PD40", example];
+    for (const given of unreadable) expect((await host.call("connect", { code: given }, from)).text).toContain("No open Archi shows this code");
+    expect(stranger.heard.map(({ type }) => type)).toEqual(["ready"]);
+    expect(host.given.every(({ name, given }) => name.startsWith("desk ") && given.place === undefined)).toBe(true);
+    // They count as wrong ones.
+    for (let index = unreadable.length; index < LIMITS.wrongCodes; index++) await host.call("connect", { code: "" }, from);
+    expect((await host.call("connect", { code: "" }, from)).text).toContain("Too many wrong codes");
+  });
+
+  test("no word for assistants holds a code that could be real", () => {
+    const words = JSON.stringify(Object.values(wording).filter((one) => typeof one !== "function"));
+    const codes = words.match(/\b[A-Z\d]{4}(-[A-Z\d]{4}){2}\b/g) ?? [];
+    expect(codes.length).toBeGreaterThan(2);
+    expect(codes.map(readCode).filter(Boolean)).toEqual([]);
+  });
+
+  test("a visitor with very many addresses is still one", async () => {
+    const host = new PretendHost();
+    for (let index = 0; index <= LIMITS.pages; index++) await host.ask(`/page/${place}`, { headers: { ...upgrade, "cf-connecting-ip": `2001:db8:0:7::${index.toString(16)}` } });
+    expect(host.opened).toHaveLength(LIMITS.pages);
+    await host.ask(`/page/${place}`, { headers: { ...upgrade, "cf-connecting-ip": "2001:db8:0:8::1" } });
+    expect(host.opened).toHaveLength(LIMITS.pages + 1);
+  });
+
+  test.each([
+    ["192.0.2.7", "192.0.2.7"],
+    ["::ffff:192.0.2.7", "192.0.2.7"],
+    ["2001:DB8:0:7:1:2:3:4", "2001:db8:0:7"],
+    ["2001:0db8:0000:0007::1", "2001:db8:0:7"],
+    ["2001:db8::1", "2001:db8:0:0"],
+    ["2001:db8::", "2001:db8:0:0"],
+    ["::1", "0:0:0:0"],
+  ])("%s is of %s", (address, network) => expect(networkOf(address)).toBe(network));
 
   test("a visitor who opens too many pages is told so", async () => {
     const host = new PretendHost();

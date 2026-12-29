@@ -47,6 +47,8 @@ export class Room {
   readonly #patience: typeof PATIENCE;
   readonly #now: () => number;
   readonly #rates = new Rates(LIMITS.requests);
+  readonly #messages = new Rates(LIMITS.messages);
+  readonly #permissions = new Rates(LIMITS.permissions);
   readonly #questions = new Map<number, (reply: KeyedReply) => void>();
   // Not from 1: after the relay has lost its memory, a late answer could be taken for the one to another request.
   #lastId = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
@@ -84,6 +86,7 @@ export class Room {
     return this.#next(async () => {
       this.tick();
       if (line !== this.#line) return this.#welcome(line, text);
+      if (!this.#messages.allows("page", this.#now())) return this.#end("too-many");
       const message = readMessage(fromOnlinePage, text);
       if (!message || !this.#isExpected(message)) this.#end("wrong");
     });
@@ -200,13 +203,14 @@ export class Room {
         // Also said again by a page that comes back, as it can't know whether the first one arrived.
         if (kept.state === "open") return false;
         const { name: _, ...rest } = kept;
-        this.#change({ ...rest, state: "on", permission: message.permission });
+        if (kept.state === "asking") this.#change({ ...rest, state: "on", permission: message.permission });
+        else this.#allow(kept, message.permission);
         this.#decide({ permission: message.permission });
         return true;
       }
       case "permission":
         if (kept.state !== "on") return false;
-        this.#change({ ...kept, permission: message.permission });
+        this.#allow(kept, message.permission);
         return true;
       case "answer":
         // One that comes too late has nobody waiting for it.
@@ -216,6 +220,12 @@ export class Room {
         this.#end();
         return true;
     }
+  }
+
+  #allow(kept: Kept, permission: Permission): void {
+    if (kept.permission === permission) return;
+    if (this.#permissions.allows("page", this.#now())) this.#change({ ...kept, permission });
+    else this.#end("too-many");
   }
 
   #change(kept: Kept): void {

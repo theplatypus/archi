@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type Result, largestMessage } from "../../src/bridge/messages";
 import { number } from "../../src/bridge/relay";
+import { LIMITS } from "../../src/relay/limits";
 import { PretendPage, PretendRelay, patience } from "./pretend-page";
 
 afterEach(() => vi.useRealTimers());
@@ -231,6 +232,35 @@ describe("requests", () => {
     const { relay, page } = await on();
     await page.send({ type: "permission", permission: "look" });
     expect(relay.kept?.permission).toBe("look");
+  });
+
+  test("the same permission again isn't written down, and changing it without end stops the connection", async () => {
+    const { relay, page, key } = await on("look");
+    const { length } = relay.written;
+    for (let index = 0; index < 50; index++) await page.send({ type: index % 2 ? "permission" : "approved", permission: "look" });
+    expect(relay.written).toHaveLength(length);
+    for (let index = 0; index < LIMITS.permissions; index++) await page.send({ type: "permission", permission: index % 2 ? "look" : "change" });
+    expect(relay.written).toHaveLength(length + LIMITS.permissions);
+    expect(relay.kept?.state).toBe("on");
+    await page.send({ type: "permission", permission: "change" });
+    expect(page.last).toEqual({ type: "bye", reason: "too-many" });
+    expect(relay.written).toHaveLength(length + LIMITS.permissions);
+    expect(await ask(relay, key)).toEqual({ status: "not-connected" });
+  });
+
+  test("a page that never stops talking is stopped, and a minute later all is well for one that did", async () => {
+    const { relay, page, key } = await on();
+    // The approval was the first one.
+    const talk = async (times: number) => {
+      for (let index = 0; index < times; index++) await page.send({ type: "answer", id: 1, result: changed });
+    };
+    await talk(LIMITS.messages - 1);
+    vi.advanceTimersByTime(60_000);
+    await talk(LIMITS.messages);
+    expect(relay.kept?.state).toBe("on");
+    await talk(1);
+    expect(page.last).toEqual({ type: "bye", reason: "too-many" });
+    expect(await ask(relay, key)).toEqual({ status: "not-connected" });
   });
 
   test("nonsense from the page ends the connection", async () => {

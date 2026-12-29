@@ -37,3 +37,58 @@ Corrected on the way:
 - While a page is open, `workerd` doesn't stop with the signal that services usually get. The README names the one that works.
 
 Not tried: Caddy, whose settings come from its documentation, a certificate from a public authority, Linux, and a real assistant on the web, which needs an address that can be reached from the internet.
+
+## Success criteria
+
+2026-12-29, on the owner's Mac. Nothing was online for it, so what follows is about the built page and the built relay on one computer.
+
+| Criterion | Result |
+| --- | --- |
+| SC-001, ten people draw and save | Open. Needs people |
+| SC-002, drawing within 3 seconds | Met. 10 first visits each: at most 0.4 s with 10 Mbit/s, at most 0.9 s with 5 Mbit/s and a computer slowed down four times. The distance to Cloudflare is only imitated |
+| SC-003, five people get a first change | Open. Needs people |
+| SC-004, real assistants | Shown by the trial: Claude, ChatGPT Plus and Mistral's assistant each connected and worked. To repeat with the final relay, in T041 |
+| SC-005, visible within a second | Met. 40 changes in a home with 50 walls and 30 openings: 95% on screen within 36 ms, all within 150 ms. On the internet, the way to the relay and back comes on top |
+| SC-006, 200 plans at the same time | Met, see below |
+| SC-007, 100,000 attempts | Met: `tests/relay/intruders.test.ts`. The review found another way in, see below |
+| SC-008, no marks | Met: names, codes and keys of 200 connections, searched in all files and all output of `workerd`, during and after. `online-traces.spec.ts` also searches for headers about a person |
+| SC-009, 30 minutes of silence | Met. 720 drags, 144 undos, 144 saved files and 144 opened ones in half an hour, in Chrome: the page itself was the only request |
+| SC-010, without the relay | Met. All tests of the editor run on the online page from a server that has no relay |
+| SC-011, the same plan in both | Met: `online.spec.ts`, in Chrome, Edge and WebKit |
+| SC-012, the downloaded Archi | Met, see above |
+
+## 200 plans at the same time (SC-005, SC-006)
+
+`tests/relay/load.test.ts`: 200 real editors with 50 walls each, without a screen, through the built relay in `workerd`. Each gets one change, at a random moment. The time is from sending it until it is in the plan.
+
+| Spread over | Half | 95% | All |
+| --- | --- | --- | --- |
+| 60 s, as in the criterion | 7 ms | 117 ms | 673 ms |
+| 10 s, as in every run of the tests | 4 ms | 13 ms | 31 ms |
+| 2 s | 9 ms | 50 ms | 63 ms |
+
+The first row is slower because other programs kept the computer very busy. No plan got the change of another one, and none got its own twice. No limit was in the way.
+
+## Review for security (T040)
+
+A second reader went through the relay, the messages, the panel, the settings and the privacy notice, and tried what looked weak. Corrected, each with a test:
+
+| Found | Weight | Now |
+| --- | --- | --- |
+| A code that can't be read led to a place that anyone can compute, and the example in the tools was a possible code. A stranger could wait there, and an assistant that drops a letter would have worked on the stranger's plan and read the stranger's words | High | Such codes lead nowhere, and count as wrong. The example has a 0 and a 1, which no code has |
+| What a page says had no limit. One connection could use up what the host lets Archi write in a day, without being counted | Medium | 240 messages a minute, 20 of them a changed permission. The same permission again isn't written |
+| Limits for each visitor used the whole address, but one home has 2^64 long ones | Medium | The first half counts |
+| Connections that never said a word stayed open | Low | Told to go after 10 seconds |
+| Old addresses stayed in memory until the next page or code | Low | Forgotten with any request after a minute, and the privacy notice says when |
+| With `workerd` alone, each key that nobody has leaves a small file | Low | Not changed. The README says to delete the folder now and then |
+
+What remains, as in the risks of the [plan](plan.md#risks): someone who wants to can use up the requests of a day, and a stranger can talk a user into giving their assistant the stranger's code.
+Not reviewed: Cloudflare's own settings, quotas and copies, and the packages that Archi uses.
+
+## The page in Chrome, Edge and WebKit (T039)
+
+- **Mockup**: six states of the panel beside the approved mockup, among them the lost connection. Same words, order and colours, at most 4 pixels apart.
+- **Pointer and keyboard**: the tests of the online page now run in WebKit too. The tests of the whole editor were also run once on the online page in Edge and WebKit. All passed in Edge.
+- **Found in WebKit**: a click on a value in the settings put the cursor behind it, so that typing 20 over 30 gave 3020. The downloaded Archi had it too. Corrected, with `tests/e2e/fields.spec.ts` in all three.
+- **Not faults of Archi**: WebKit tells whole pixels only, which moves a wall by up to 15 mm in tests that expect round numbers. Its Tab key passes over buttons, unless Option is held or Safari's settings say otherwise. With Option, all tests of the keyboard passed.
+- **Screen reader**: every control has a name, and the request to connect, a lost connection and what can go wrong are announced as a status. That is what the tests see. Nobody has listened to it with VoiceOver yet.

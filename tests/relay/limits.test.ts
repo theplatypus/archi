@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { LIMITS, Rates } from "../../src/relay/limits";
 
 test("the limits are those of the data model", () => {
-  expect(LIMITS).toEqual({ requests: 120, atOnce: 4, pages: 20, wrongCodes: 60 });
+  expect(LIMITS).toEqual({ requests: 120, atOnce: 4, messages: 240, permissions: 20, pages: 20, wrongCodes: 60 });
 });
 
 test("so many a minute, and again in the next one", () => {

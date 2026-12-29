@@ -85,7 +85,16 @@ export class RelayHere {
   get kept(): string {
     return readdirSync(this.#folder, { recursive: true, withFileTypes: true })
       .filter((file) => file.isFile())
-      .map((file) => readFileSync(join(file.parentPath, file.name), "latin1"))
+      .map((file) => {
+        const path = join(file.parentPath, file.name);
+        try {
+          return readFileSync(path, "latin1");
+        } catch (error) {
+          // Its program can remove a file at any moment.
+          if (error instanceof Error && "code" in error && error.code === "ENOENT") return "";
+          throw error;
+        }
+      })
       .join("\n");
   }
 

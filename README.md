@@ -256,7 +256,8 @@ Assistants then use `https://archi.example.org/mcp`. The page shows the address 
 
 - To stop assistants and keep the page, set `RELAY` to `off` in `workerd.jsonc`, and start it again.
 - `MOST_A_DAY` there is how many requests are answered in a day.
-- `workerd` keeps connections in the folder `.workerd`, never a plan. Delete it while the program is stopped, and people only have to connect again.
+- `workerd` keeps connections in the folder `.workerd`, never a plan. Small files of old ones stay there, so delete the folder now and then while the program is
+  stopped. People only have to connect again.
 - For a new version, get its source, build, and start again. Open pages connect again by themselves if that takes less than 2 minutes.
 - The makers of `workerd` say that it isn't a sandbox for programs that you don't trust. Here it only runs Archi's.
 

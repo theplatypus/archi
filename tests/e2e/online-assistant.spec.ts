@@ -51,8 +51,10 @@ test("the approval says where the plan goes, and the user can refuse, or only le
   await expect.poll(async () => (await read()).mayChange).toBe(true);
 });
 
-test("the first step is for once: it says where to add Archi, and folds away after a first connection", async ({ page, relay, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("the first step is for once: it says where to add Archi, and folds away after a first connection", async ({ page, relay, context, browserName }) => {
+  // WebKit never lets a test read what was copied.
+  const canRead = browserName === "chromium";
+  if (canRead) await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(relay.address);
   await assistantButton(page).click();
   const step = panel(page).locator("details.step");
@@ -64,7 +66,7 @@ test("the first step is for once: it says where to add Archi, and folds away aft
   }
   await button(page, "Copy the address").click();
   await expect(button(page, "Copied")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${relay.address}/mcp`);
+  if (canRead) expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${relay.address}/mcp`);
   await assistantButton(page).click();
 
   await connect(page, await relay.assistant());

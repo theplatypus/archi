@@ -18,9 +18,12 @@ export type KeyedReply = Reply | { readonly status: "away" | "too-many" };
 
 type Failure = Exclude<KeyedReply, { status: "read" | "changed" | "tried" | "undone" }>;
 
+/** No real code has a 0 or a 1. An assistant that gives this one could otherwise be led to a stranger who waits for it. */
+const EXAMPLE = "A1B0-C1D0-E1F0";
+
 const HOW_TO_CONNECT =
   "Ask the user to open Archi, click Assistant at the top, and give you the sentence that is shown there. " +
-  "It holds a code such as K7QF-2M9X-PD4R. Then call connect with that code.";
+  `It holds a code such as ${EXAMPLE}. Then call connect with that code.`;
 const HOW_TO_GET_A_KEY = `${HOW_TO_CONNECT} It answers with a key, which every other tool needs.`;
 
 const WHAT = "Archi is a floor planner. These tools work on the home that is open in Archi on the user's computer.";
@@ -58,7 +61,7 @@ export const CONNECT = {
   description:
     `Connects to the plan that is open in Archi, with the code that Archi shows. ${HOW_TO_CONNECT} ` +
     "The user is then asked in Archi, so tell them to look there. Waits for their answer for up to 50 seconds. Changes nothing in the plan.",
-  code: "The code from the sentence, such as K7QF-2M9X-PD4R",
+  code: `The code from the sentence, such as ${EXAMPLE}`,
 };
 
 export const CONNECT_ONLINE = {

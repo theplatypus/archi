@@ -85,7 +85,8 @@ An assistant such as Claude, ChatGPT or Mistral's only gets to your plan after y
   until you have answered, and two secrets, scrambled so that nobody can read them. All this is deleted when it ends. Cloudflare could restore what was
   deleted for up to 30 days. It never holds a plan, a name in it, a request or the code.
 - How many requests there were today, from everybody together
-- For about a minute, and only in memory, the address of a computer that opens a connection or gives a wrong code, so that nobody can stop the others
+- Only in memory, the address of a computer that opens a connection or gives a wrong code, or its first half, so that nobody can stop the others. It is
+  forgotten when somebody uses the server more than a minute later
 
 What is kept is in the European Union. On their way, messages can pass through computers of Cloudflare in other countries.
 

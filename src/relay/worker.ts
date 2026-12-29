@@ -19,11 +19,14 @@ interface Env {
 
 /** At one place. One of them is the page, and others may try. */
 const MOST_WAYS = 4;
+/** Milliseconds for a page to say who it is. */
+const SAYS_HELLO_WITHIN = 10_000;
 const DAY = 24 * 60 * 60_000;
 
 /** One connected plan, and a desk for what needs none. */
 export class Plan extends DurableObject<Env> {
   readonly #lines = new Map<WebSocket, Line>();
+  readonly #silent = new Map<WebSocket, ReturnType<typeof setTimeout>>();
   readonly #room: Room;
   /** Known once an assistant comes, who brings it. */
   #place = "";
@@ -47,10 +50,12 @@ export class Plan extends DurableObject<Env> {
     const { 0: theirs, 1: ours } = new WebSocketPair();
     // The host keeps it while this program sleeps.
     this.ctx.acceptWebSocket(ours);
+    this.#silent.set(ours, setTimeout(() => ours.close(1000), SAYS_HELLO_WITHIN));
     return new Response(null, { status: 101, webSocket: theirs });
   }
 
   override async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    this.#hasSpoken(socket);
     const line = this.#lineOf(socket);
     await this.#room.hear(line, typeof data === "string" ? data : "");
     if (this.#room.isCurrent(line) && socket.deserializeAttachment() !== true) socket.serializeAttachment(true);
@@ -68,7 +73,13 @@ export class Plan extends DurableObject<Env> {
     this.#room.tick();
   }
 
+  #hasSpoken(socket: WebSocket): void {
+    clearTimeout(this.#silent.get(socket));
+    this.#silent.delete(socket);
+  }
+
   async #lose(socket: WebSocket): Promise<void> {
+    this.#hasSpoken(socket);
     await this.#room.lost(this.#lineOf(socket));
     this.#lines.delete(socket);
   }
