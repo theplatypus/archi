@@ -102,6 +102,8 @@ provoke, such as a missing program or a limit that is reached.
 33. When something is missing, the chat says which one thing to do next, and offers to try again. The first time, it shows four
     characters: the user agrees in the window of Archi Chat, which shows the same. After signing in, it goes on by itself. When the limit is reached,
     the request goes back into the field.
+    After the first sign-in, a card says once that the chat uses the user's ChatGPT plan. A small line below the field says it all the
+    time, and leads to its settings. At the limit of the plan, a card says when it goes on. Approved on 2026-12-29.
 34. Closing the panel disconnects. A new chat starts empty.
 35. Pictures and text files are added with the paper clip, by dropping them on the chat or by pasting them. They wait above the
     field, with a cross to remove each one, and are sent with the message.

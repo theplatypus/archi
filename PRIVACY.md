@@ -33,7 +33,7 @@ Codex is OpenAI's own program. What OpenAI does with all this, and how long it k
 **What stays on your computer**
 
 - The pass, and a number that stands for this computer, in `~/Library/Application Support/Archi Chat`. Only your user can read it
-- A key in your browser, so that Archi Chat knows this page again
+- In your browser, a key so that Archi Chat knows this page again, and that you have read whose plan the chat uses
 - The conversation, only while the chat is open
 
 **How to end it**
@@ -41,7 +41,7 @@ Codex is OpenAI's own program. What OpenAI does with all this, and how long it k
 - Close the chat: the conversation is deleted from your computer. OpenAI may still have it.
 - Run `npm run install-chat -- remove` in the folder of Archi: this signs you out at OpenAI, and deletes Archi Chat with all it has kept.
   When OpenAI can't be reached, remove Archi in the settings of ChatGPT too.
-- Delete the data of the Archi page in your browser: this deletes the key.
+- Delete the data of the Archi page in your browser: this deletes both.
 
 The chat isn't for children under 13, or under the age at which your country lets them agree to this themselves.
 

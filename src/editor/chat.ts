@@ -11,7 +11,9 @@ export type Item =
   | { readonly kind: "agent"; readonly text: string }
   | { readonly kind: "action"; readonly id: string; readonly words: string; readonly state: Action["state"] }
   /** What Archi says. */
-  | { readonly kind: "note"; readonly text: string };
+  | { readonly kind: "note"; readonly text: string }
+  /** The plan at the AI service is used up. With when it goes on. */
+  | { readonly kind: "limit"; readonly text: string };
 
 export type Missing = "helper" | "agent" | "agent-old" | "sign-in" | "other-version" | "blocked";
 
@@ -27,6 +29,8 @@ export interface Conversation {
   /** While the user is asked in the window of the helper: what that window shows too. */
   readonly sign?: string;
   readonly missing?: Missing;
+  /** In `asking`, after the first sign-in: the user reads first that the chat uses their plan at the AI service. */
+  readonly tellsUse?: true;
   readonly items: readonly Item[];
   /** Written before the agent was ready, or while an earlier one waited. */
   readonly waiting: readonly Prompt[];
@@ -57,6 +61,9 @@ export interface ChatLine {
 export interface ChatLink {
   /** Starts the helper and the agent, which then connects to the plan with this code. */
   readonly open: (code: string, on: ChatEvents) => ChatLine;
+  /** Whether the user of this browser has read that the chat uses their plan at the AI service. */
+  readonly knowsUse: () => boolean;
+  readonly noteUse: () => void;
 }
 
 const EMPTY: Draft = { text: "", files: [] };
@@ -72,6 +79,8 @@ export class Chat {
   #attempt = 0;
   /** Whether the agent can answer. The user may still have to approve. */
   #isReady = false;
+  /** The user was asked to sign in since the chat was started. */
+  #wasSignedOut = false;
   #seesPictures = false;
   /** What the agent works on. */
   #sent: Prompt | undefined;
@@ -178,14 +187,26 @@ export class Chat {
     if (this.#now.missing === "sign-in") this.#line?.signIn();
   }
 
+  /** The user has read that the chat uses their plan at the AI service. */
+  understand(): void {
+    const { tellsUse, ...rest } = this.#now;
+    if (!tellsUse) return;
+    this.#link.noteUse();
+    this.#become(rest);
+  }
+
   /** The connection to the plan has changed. */
   follow(connection: Connection, hasLeft: boolean): void {
     if (!this.#line) return;
     // The agent may be missed here before its helper can say that it has stopped.
     if (connection.state === "off") return hasLeft ? this.#stopped() : this.#end();
-    if (connection.state === "asking") this.#change({ state: "asking", agent: connection.name });
+    if (connection.state === "asking") {
+      const tellsUse = this.#wasSignedOut && !this.#link.knowsUse();
+      this.#change({ state: "asking", agent: connection.name, ...(tellsUse && { tellsUse }) });
+    }
     else if (connection.state === "on" && this.#now.state === "asking") {
-      this.#change({ state: this.#isReady ? "ready" : "starting" });
+      const { tellsUse: _, ...rest } = this.#now;
+      this.#become({ ...rest, state: this.#isReady ? "ready" : "starting" });
       this.#goOn();
     }
   }
@@ -201,6 +222,7 @@ export class Chat {
       };
     this.#assistant.giveWay();
     this.#isReady = false;
+    this.#wasSignedOut = false;
     this.#become(conversation);
     const code = this.#assistant.open();
     if (code === undefined) throw new Error("Another assistant is still connected");
@@ -219,6 +241,7 @@ export class Chat {
   #miss(missing: Missing): void {
     // The helper goes on after the user has signed in. Everything else starts again.
     if (missing !== "sign-in") this.#leave();
+    else this.#wasSignedOut = true;
     // Also in the middle of a chat, when the service doesn't accept the user any more.
     this.#isReady = false;
     if (this.#sent) this.#giveBack();
@@ -308,7 +331,7 @@ export class Chat {
     const wasAsking = this.#now.state === "asking";
     this.#leave();
     this.#giveBack();
-    const { missing: _, sign: __, ...rest } = this.#now;
+    const { missing: _, sign: __, tellsUse: ___, ...rest } = this.#now;
     const text = note ?? (wasAsking ? `You refused. ${this.#name} saw nothing of your plan.` : `${this.#name} is disconnected.`);
     this.#become({ ...rest, state: "ended", items: [...this.#settled(), { kind: "note", text }] });
   }
@@ -362,8 +385,8 @@ function notesFor(outcome: Outcome, name: string): Item[] {
     case "stopped":
       return [{ kind: "note", text: "Stopped. What was already done stays, and undo takes it back." }];
     case "limit": {
-      const until = outcome.until === undefined ? "" : `, and can answer again ${whenOf(outcome.until)}`;
-      return [{ kind: "note", text: `${name} has reached the limit of your ChatGPT plan${until}. ${back}` }];
+      const until = outcome.until === undefined ? "" : `${name} can answer again ${whenOf(outcome.until)}. `;
+      return [{ kind: "limit", text: `${until}${back}` }];
     }
     case "offline":
       return [{ kind: "note", text: `${name} can’t be reached. Check your internet connection. ${back}` }];

@@ -202,3 +202,16 @@ Tests of another project kept the computer busy, with a load above 40 when the l
 cabinet covers a window, knows which piece is selected, and two undos take back both changes.
 
 The project owner then tried the chat with furniture, and reported on 2026-12-29 that it works.
+
+## What OpenAI asks to show
+
+2026-12-29, with the card after the first sign-in, the line below the field and the card at the limit of the plan.
+
+| | Result |
+| --- | --- |
+| `npm run check`, `npm test` | Pass, 1,377 tests |
+| Assistant and chat, in Chrome and Edge | 236 pass |
+| Page in Chrome, Edge and WebKit | 365 pass, 12 skipped |
+
+Found on the way, and corrected: when a button of the chat disappeared, the keyboard went to the plan instead of the field, since files can be added.
+Not run: the speed tests, as nothing of the plan has changed. Not tried: a first sign-in and a reached limit with the real Codex.

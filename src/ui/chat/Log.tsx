@@ -4,13 +4,14 @@ import { useEditor, useEditorState } from "../useEditor";
 import { Approval, Pairing } from "./Approval";
 import { SentFiles } from "./Files";
 import { Missing } from "./Missing";
+import { LIMIT, LimitReached, UseTold } from "./Use";
 
 /** Pixels from the end within which the user is taken to follow. */
 const NEAR = 40;
 
 export function Log() {
   const editor = useEditor();
-  const { state, items, waiting, agent = "Codex", sign, missing } = useEditorState((all) => all.chat);
+  const { state, items, waiting, agent = "Codex", sign, missing, tellsUse } = useEditorState((all) => all.chat);
   const log = useRef<HTMLDivElement>(null);
   const isAtEnd = useRef(true);
   // After every change, unless the user has gone back to read.
@@ -34,7 +35,7 @@ export function Log() {
       {state === "starting" && sign === undefined && <p className="note">Starting {agent}…</p>}
       {sign !== undefined && <Pairing sign={sign} />}
       {state === "missing" && missing && <Missing what={missing} />}
-      {state === "asking" && <Approval agent={agent} />}
+      {state === "asking" && (tellsUse ? <UseTold /> : <Approval agent={agent} />)}
       {waiting.length > 0 && state !== "working" && state !== "missing" && <p className="note">Sent as soon as {agent} is ready</p>}
       {isWorking && <p className="note">Working…</p>}
       {state === "ended" && (
@@ -63,16 +64,30 @@ function Shown({ item, isUnfinished }: { item: Item; isUnfinished: boolean }) {
       return <p className={`did ${item.state}`}>{item.words}</p>;
     case "note":
       return <p className="note">{item.text}</p>;
+    case "limit":
+      return <LimitReached text={item.text} />;
   }
 }
 
 /** Tells a screen reader what is new. An answer only once it is finished, not piece by piece. */
 function Spoken({ items, isWorking }: { items: readonly Item[]; isWorking: boolean }) {
   const last = items.findLast((item, index) => item.kind !== "user" && !(item.kind === "agent" && isWorking && index === items.length - 1));
-  const text = last?.kind === "action" ? `${last.words}: ${{ doing: "under way", done: "done", failed: "not done" }[last.state]}` : last?.kind === "user" ? "" : last?.text;
   return (
     <p className="spoken" role="status">
-      {text}
+      {last && wordsOf(last)}
     </p>
   );
+}
+
+function wordsOf(item: Item): string {
+  switch (item.kind) {
+    case "user":
+      return "";
+    case "action":
+      return `${item.words}: ${{ doing: "under way", done: "done", failed: "not done" }[item.state]}`;
+    case "limit":
+      return `${LIMIT}. ${item.text}`;
+    default:
+      return item.text;
+  }
 }

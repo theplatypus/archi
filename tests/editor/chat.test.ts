@@ -26,7 +26,7 @@ function start() {
       chat.write(text);
       chat.send();
     },
-    notes: () => chat.conversation.items.flatMap((item) => (item.kind === "note" ? [item.text] : [])),
+    notes: () => chat.conversation.items.flatMap((item) => (item.kind === "note" || item.kind === "limit" ? [item.text] : [])),
     finish: (outcome: Outcome) => helper.last.on.said({ type: "done", outcome }),
   };
 }
@@ -70,6 +70,48 @@ describe("starting", () => {
     expect(now().sign).toBe("K7QF");
     helper.last.on.pairing(undefined);
     expect("sign" in now()).toBe(false);
+  });
+
+  test("after the first sign-in, the user reads whose plan is used before approving, and never again", () => {
+    const { chat, now, helper, plan, editor } = start();
+    const signIn = (isReadyFirst: boolean) => {
+      helper.last.on.missing("sign-in");
+      if (isReadyFirst) helper.last.on.said(ready);
+      plan.last.on.proved("Codex");
+    };
+    chat.open();
+    signIn(false);
+    expect(now()).toMatchObject({ state: "asking", tellsUse: true });
+    // Not read yet, so it comes again.
+    chat.close();
+    chat.open();
+    expect("tellsUse" in now()).toBe(false);
+    signIn(true);
+    expect(now()).toMatchObject({ state: "asking", tellsUse: true });
+    chat.understand();
+    expect(now().state).toBe("asking");
+    expect("tellsUse" in now()).toBe(false);
+    editor.assistant.approve();
+    expect(now().state).toBe("ready");
+    chat.close();
+    chat.open();
+    signIn(false);
+    expect(now().state).toBe("asking");
+    expect("tellsUse" in now()).toBe(false);
+  });
+
+  test("who is signed in already isn't told about the plan, and refusing ends the chat as before", () => {
+    const { chat, now, helper, plan, editor } = start();
+    chat.open();
+    plan.last.on.proved("Codex");
+    expect("tellsUse" in now()).toBe(false);
+    chat.close();
+    chat.open();
+    helper.last.on.missing("sign-in");
+    plan.last.on.proved("Codex");
+    editor.assistant.refuse();
+    expect(now().state).toBe("ended");
+    expect("tellsUse" in now()).toBe(false);
   });
 
   test("opening the chat doesn't open the Assistant panel, and closes it", () => {
@@ -318,8 +360,8 @@ describe("stopping and failing", () => {
   });
 
   test.each<[Outcome, RegExp]>([
-    [{ reason: "limit" }, /^Codex has reached the limit of your ChatGPT plan\. /],
-    [{ reason: "limit", until: new Date().setHours(18, 0, 0, 0) }, /can answer again at 18:00\./],
+    [{ reason: "limit" }, /^Your request is back in the field below\.$/],
+    [{ reason: "limit", until: new Date().setHours(18, 0, 0, 0) }, /^Codex can answer again at 18:00\. Your request/],
     [{ reason: "limit", until: new Date(2040, 4, 2, 9, 5).getTime() }, /can answer again on 2 May at 09:05\./],
     [{ reason: "offline" }, /internet/],
     [{ reason: "failed" }, /couldn’t answer/],

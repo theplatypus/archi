@@ -111,15 +111,32 @@ test("another program on a port of the helper doesn't keep it from starting", as
 });
 
 test("the user signs in once, and the chat goes on by itself", async ({ page, helper }) => {
-  helper().set("missing", "sign-in");
-  const { start, chat, press } = await openChat(page);
+  const running = helper();
+  running.set("missing", "sign-in");
+  const { start, chat, press, field } = await openChat(page);
   await start();
   await expect(chat).toContainText("Archi never sees your password.");
   // Before anything is sent.
   await expect(chat).toContainText("What you write, the files you add and your whole plan will go to OpenAI, once you have agreed.");
   await expect(chat).toContainText("Archi isn’t made or endorsed by OpenAI");
   await press("Continue with ChatGPT");
+  // Once: whose plan it uses.
+  await expect(chat).toContainText("You’re using your ChatGPT plan");
+  await expect(chat).not.toContainText("What may it do?");
+  await press("Got it");
   await expect(chat).toContainText("What may it do?");
+  // The next key must not mean the plan.
+  await expect(field).toBeFocused();
+  await expect(chat).not.toContainText("Using ChatGPT plan");
+  await press("Look and change");
+  await expect(chat).toContainText("Using ChatGPT plan");
+
+  await press("Close the chat");
+  running.set("missing", "sign-in");
+  await start();
+  await press("Continue with ChatGPT");
+  await expect(chat).toContainText("What may it do?");
+  await expect(chat).not.toContainText("You’re using your ChatGPT plan");
 });
 
 test("a request that couldn't be answered is back in the field, with the reason", async ({ page, helper }) => {
@@ -127,7 +144,6 @@ test("a request that couldn't be answered is back in the field, with the reason"
   const { talk, say, chat, field } = await openChat(page);
   await talk();
   for (const [request, reason] of [
-    ["Reach the limit", "Codex has reached the limit of your ChatGPT plan, and can answer again on 1 January at"],
     ["Lose the connection", "Codex can’t be reached."],
     ["Fail", "Codex couldn’t answer."],
   ] as const) {
@@ -135,6 +151,35 @@ test("a request that couldn't be answered is back in the field, with the reason"
     await expect(chat.locator(".note").last()).toContainText(reason);
     await expect(field).toHaveValue(request);
   }
+});
+
+test("at the limit of the plan, the chat says when it goes on, and both ways lead to the settings of ChatGPT", async ({ page, helper, context }) => {
+  const settings = "https://chatgpt.com/settings/usage";
+  await context.route(`${settings}**`, (route) => route.fulfill({ contentType: "text/html", body: "<p>Usage</p>" }));
+  helper();
+  const { talk, say, chat, field, errors } = await openChat(page);
+  await talk();
+  await say("Reach the limit");
+  const card = chat.locator(".ask");
+  await expect(card).toContainText("The limit of your ChatGPT plan is reached");
+  await expect(card).toContainText("Codex can answer again on 1 January at");
+  await expect(field).toHaveValue("Reach the limit");
+  await expect(chat.getByRole("status")).toContainText("The limit of your ChatGPT plan is reached. Codex can answer again");
+  const buttons = chat.getByRole("button", { name: "Manage usage" });
+  await expect(buttons).toHaveCount(2);
+  for (const button of await buttons.all()) {
+    const opened = context.waitForEvent("page");
+    await button.click();
+    const other = await opened;
+    await other.waitForLoadState();
+    expect(other.url()).toBe(settings);
+    expect(await other.evaluate(() => [window.opener, document.referrer])).toEqual([null, ""]);
+    await other.close();
+  }
+  // The chat goes on.
+  await say("Look at my plan");
+  await expect(chat.locator(".did.done")).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
 
 test("when Codex stops by itself the plan stays, and a new chat starts empty", async ({ page, helper }) => {

@@ -18,6 +18,8 @@ const START = "archi-chat:start";
 const KEPT = "archi-chat";
 const kept = z.strictObject({ pairing: z.string(), key: z.string() });
 type Kept = z.infer<typeof kept>;
+/** There once the user has read that the chat uses their plan at the AI service. */
+const KNOWS_USE = "archi-chat-use";
 
 /** Without the characters that look alike. */
 const SIGNS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -179,6 +181,20 @@ export const browserChatLink: ChatLink = {
       stop: () => say({ type: "stop" }),
       close: () => finish(),
     };
+  },
+  knowsUse() {
+    try {
+      return localStorage.getItem(KNOWS_USE) !== null;
+    } catch {
+      return false;
+    }
+  },
+  noteUse() {
+    try {
+      localStorage.setItem(KNOWS_USE, "read");
+    } catch {
+      // Told again after the next sign-in.
+    }
   },
 };
 

@@ -147,6 +147,27 @@
   text-align: center;
 }
 
+/* Closer to the field, which it is about. */
+.chat .use {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -4px 0 -6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chat .link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* For screen readers only. */
 .chat .log .spoken {
   position: absolute;

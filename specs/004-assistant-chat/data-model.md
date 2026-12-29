@@ -15,6 +15,7 @@ The plan and the project file don't change. The connection to the plan, its perm
 | `waiting` | Messages written before the agent was ready, in order |
 | `draft` | The text and the files that aren't sent yet, and why a file or the message was refused |
 | `sign` | Only while the user is asked in the window of the helper: the four characters that it shows too |
+| `tellsUse` | Only in `asking`, until the user has read once that the chat uses their ChatGPT plan |
 | `missing` | Only in `missing`: `helper`, `agent`, `agent-old`, `sign-in`, `other-version` |
 
 ```text
@@ -43,7 +44,8 @@ The plan and the project file don't change. The connection to the plan, its perm
 | `user` | The text, and the files with a small picture |
 | `agent` | Text, which grows while it arrives. Shown as text only |
 | `action` | What the agent did, in plain words, and `doing`, `done` or `failed` |
-| `note` | What Archi says: stopped, limit reached, ended |
+| `note` | What Archi says: stopped, not reached, ended |
+| `limit` | The ChatGPT plan is used up, and when Codex can answer again |
 
 The words of an `action` come from Archi, never from the agent, except the label of a change:
 
@@ -74,6 +76,8 @@ before its files are ready waits for them. Files stay in the page, never on disk
 | Helper | The same for each paired page, with its date. At most 20, the oldest goes first | In a file that only the user can read |
 
 It gives a page the right to ask, not to read a plan: the user still approves each chat.
+
+The page also keeps, in the storage of the browser, that the user has read whose plan the chat uses.
 
 ## Pass of the agent's service
 

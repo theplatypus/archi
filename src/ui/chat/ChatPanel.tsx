@@ -5,6 +5,7 @@ import { useEditor, useEditorState } from "../useEditor";
 import { Edge, useChatWidth } from "./Edge";
 import { useGivenFiles } from "./Files";
 import { Log } from "./Log";
+import { UseLine } from "./Use";
 import { Writing } from "./Writing";
 import "./chat.css";
 
@@ -19,10 +20,11 @@ function Open({ width }: { width: ReturnType<typeof useChatWidth> }) {
   const editor = useEditor();
   const state = useEditorState((all) => all.chat.state);
   const agent = useEditorState((all) => all.chat.agent) ?? "Codex";
+  const tellsUse = useEditorState((all) => all.chat.tellsUse);
   const panel = useRef<HTMLElement>(null);
   // Back to where the chat was opened from.
   useEffect(() => () => document.querySelector<HTMLElement>(".top-bar .assistant")?.focus(), []);
-  useKeptFocus(panel, state);
+  useKeptFocus(panel, tellsUse ? "told" : state);
   const isWriting = state !== "ended" && state !== "missing";
   const { isOver, handlers } = useGivenFiles(isWriting);
   return (
@@ -37,6 +39,7 @@ function Open({ width }: { width: ReturnType<typeof useChatWidth> }) {
       </header>
       <Log />
       {isWriting && <Writing />}
+      {(state === "ready" || state === "working") && <UseLine />}
       {isOver && <div className="drop">Drop pictures or text files to add them to your message</div>}
     </aside>
   );
@@ -46,7 +49,7 @@ function Open({ width }: { width: ReturnType<typeof useChatWidth> }) {
  * Keeps the keyboard in the chat when what had it is gone, such as the field when the agent stops. The next key would
  * mean the plan otherwise, where Backspace deletes a wall.
  */
-function useKeptFocus(panel: RefObject<HTMLElement | null>, state: string): void {
+function useKeptFocus(panel: RefObject<HTMLElement | null>, shown: string): void {
   const isInside = useRef(false);
   useEffect(() => {
     const follow = ({ target }: Event) => {
@@ -62,6 +65,6 @@ function useKeptFocus(panel: RefObject<HTMLElement | null>, state: string): void
   }, [panel]);
   useEffect(() => {
     const isLost = document.activeElement === null || document.activeElement === document.body;
-    if (isInside.current && isLost) (panel.current?.querySelector<HTMLElement>(".writing input") ?? panel.current)?.focus();
-  }, [panel, state]);
+    if (isInside.current && isLost) (panel.current?.querySelector<HTMLElement>(".writing input[type=text]") ?? panel.current)?.focus();
+  }, [panel, shown]);
 }

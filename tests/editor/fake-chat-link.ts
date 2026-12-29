@@ -7,6 +7,7 @@ export class FakeChatLink implements ChatLink {
   readonly prompts: Prompt[] = [];
   stops = 0;
   signIns = 0;
+  isUseKnown = false;
 
   open(code: string, on: ChatEvents) {
     const line = { code, on, isClosed: false };
@@ -21,6 +22,14 @@ export class FakeChatLink implements ChatLink {
       },
       close: () => void (line.isClosed = true),
     };
+  }
+
+  knowsUse() {
+    return this.isUseKnown;
+  }
+
+  noteUse() {
+    this.isUseKnown = true;
   }
 
   get last() {
