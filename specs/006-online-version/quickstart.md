@@ -53,6 +53,7 @@ The answers go into [research.md](research.md), and change this plan where neede
 - **What stops the work doesn't apply**: Claude and Mistral's assistant connect without a sign-in, and pass the key on. The owner considers the concept as validated.
 - **Not shown by the trial**: a change to the plan by Claude or Mistral's assistant (Mistral's only tried one with `try-change`), a connection from ChatGPT's website, and a key after many messages.
   They are checked with the real relay, in the checks by hand 3 to 5, before the release.
+- T7: not good enough at first, then at most 5 ms in the Worker, with the work moved into the Durable Object ([research](research.md#3-where-it-runs-fr-022-fr-031-fr-035-to-fr-037)).
 - None of them sends an `Origin`. Mistral's asks what the server is and for the list of tools before each call, so a call costs three requests.
 - **Mistral's sends the email address, first name and last name of its user** with each request, as headers. ChatGPT's website sends a number for the user and one for the conversation. The trial has noted the names of
   these headers, and not what was in them.

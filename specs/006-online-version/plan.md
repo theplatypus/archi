@@ -40,7 +40,7 @@ assistants only by hand
 
 **Performance Goals**: 95 of 100 changes visible within 1 second, with 200 plans connected (SC-005, SC-006). First visitor can draw within 3 seconds (SC-002)
 
-**Constraints**: At most 10 ms of computing for a call. An answer within 25 seconds, and 40 for `connect`. No contents in logs. The downloaded page unchanged
+**Constraints**: At most 10 ms of computing for a call in the Worker, so the work is done in the Durable Object. An answer within 25 seconds, and 40 for `connect`. No contents in logs. The downloaded page unchanged
 
 **Scale/Scope**: 1 more build, 1 server, 24 tools as today, 10 messages, 2 changed parts of the screen
 
@@ -164,7 +164,8 @@ Steps 1 and 2 don't depend on each other. Each step ends with all tests passing,
 | Personal ChatGPT plans don't allow an own address | The panel says so and names the downloaded Archi. SC-004 needs Claude and one other |
 | An assistant asks its user to confirm every change | That is its own rule. The panel says where to allow Archi's tools for good, when there is such a place |
 | A sentence with a code looks like a trick to the assistant | Tried in step 1, with other words if needed |
-| Computing takes more than 10 ms at Cloudflare | It does, for about one call in five, and none was refused in the trial ([research](research.md#3-where-it-runs-fr-022-fr-031-fr-035-to-fr-037)). Do the work in the Durable Object, or the paid plan, before step 5 |
+| Computing takes more than 10 ms at Cloudflare | Solved in the trial: the Durable Object does the work, and the Worker in front takes at most 5 ms ([research](research.md#3-where-it-runs-fr-022-fr-031-fr-035-to-fr-037)) |
+| Old and new parts of the relay meet for some minutes after an update | What the Worker and the Durable Object say to each other can only be extended. Anything unknown is answered with "try again shortly", and tested |
 | Assistants call the host's limit a short wait | The relay counts its calls, stops shortly before, and says that assistants are back after midnight UTC and that drawing goes on. The panel says it too |
 | Someone uses up a day's requests on purpose | Assistants stop until midnight UTC, drawing goes on, no bill. Then a paid plan with a limit, if it happens |
 | Someone's plan is reached by a stranger | Key, approval, one use of each code, and the attempts of SC-007 before the release |

@@ -73,14 +73,17 @@ If the check of step 7 shows that this is too hard for them, a second thin layer
 - `connect` can't be the name of a method that the Worker calls on a Durable Object, because every such object already has one.
 - When the server restarts, a connection goes on with the same key, once its state is stored.
 
-**Tried** at Cloudflare on 2026-12-29, with the trial online (T7, not good enough):
+**Tried** at Cloudflare on 2026-12-29, with the trial online (T7):
 
-- A call takes 5 to 7 ms of computing in the middle, up to 26 ms. 17 of 72 recorded calls took more than the 10 ms of the free plan. With the tools prepared while the server starts, it was 11 of 50, up to 21 ms.
-  Cloudflare refused none of about 650 calls, but [may do so](https://developers.cloudflare.com/workers/platform/limits/#cpu-time).
-- To settle before step 5: do the work in the Durable Object, whose page names 30 seconds but also says that the limits of Workers apply, or take the paid plan, or another host.
-- The answer comes after about 90 ms, for 300 calls from the owner's computer. A connection survives a new version of the server.
+- With all the work in the Worker, 17 of 72 recorded calls took more than the 10 ms of the free plan, up to 26 ms. Preparing the tools at the start left 11 of 50. None was refused.
+- **Decision**: the Worker only finds the place, from the code or the key, and hands the request on. The Durable Object of the plan does everything about MCP. What needs no plan, such as the list of
+  tools or a wrong key, goes to one of a few Durable Objects without a plan. Then the Worker takes 1 ms in the middle and at most 5 ms, in 129 recorded calls.
+- Durable Objects have [30 seconds](https://developers.cloudflare.com/durable-objects/platform/limits/) for a call, on the free plan too: one computed for more than 8 seconds and wasn't stopped. The page of Cloudflare says so in one place, and in
+  another that the limits of Workers apply.
+- The answer comes after about 80 ms, for 600 calls from the owner's computer. A connection survives a new version of the server.
+- **For some minutes after an update, the old and the new version answer side by side**, and a new Worker can meet an old Durable Object. 12 of 300 calls failed for that reason.
 
-**Not known**: whether Cloudflare refuses calls that take too long when there are many; how good the limit per visitor on the free plan is.
+**Not known**: how good the limit per visitor on the free plan is.
 
 ## 4. How a plan is found from a code (FR-013, SC-007)
 
