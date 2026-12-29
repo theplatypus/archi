@@ -33,7 +33,7 @@ An AI assistant can also look at your plan and change it, if you want: Codex
 | Is | One file that you build and open. It works without the internet | A web page. Nothing to install |
 | Drawing, furnishing, project files | The same | The same. Files also stay on your computer |
 | Assistants | Those with an app on your computer, and Codex in a chat beside the plan. Archi has no server | Also those that run on a website, through Archi's server, which keeps nothing of your plan |
-| Is there now | Yes, [below](#build-and-open-it) | Not yet. You can [try or host it](#host-it-online-yourself) |
+| Get it | [Build it](#build-and-open-it), once | Open <https://archi.theplatypus.workers.dev>, or [host it yourself](#host-it-online-yourself) |
 
 What this means for your data is in the [privacy notice](PRIVACY.md).
 
