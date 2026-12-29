@@ -9,6 +9,8 @@ import { type Point, add, contains, cross, distance, dot, length, rightOf, scale
 
 /** How far a piece may be inside a wall, in millimetres. More than any rounding. */
 const TOLERANCE = 0.5;
+/** A piece is found a place with the tolerance alone. The plan is then checked with this much more, or a rounding could make the two disagree. */
+const ROUNDING = 0.01;
 /** The back of a piece this close to a wall touches it. */
 const TOUCHING = 1;
 /** Places are kept to a millionth of a millimetre, as those of openings. */
@@ -145,7 +147,7 @@ function solidsOf(plan: Plan): readonly Solid[] {
 }
 
 /** Whether two shapes without hollows overlap by more than the tolerance, whatever the direction. */
-export function overlap(a: readonly Point[], b: readonly Point[]): boolean {
+export function overlap(a: readonly Point[], b: readonly Point[], tolerance = TOLERANCE): boolean {
   if (a.length < 3 || b.length < 3) return false;
   return [a, b].every((shape) =>
     shape.every((point, i) => {
@@ -164,7 +166,7 @@ export function overlap(a: readonly Point[], b: readonly Point[]): boolean {
         if (at < otherLeast) otherLeast = at;
         if (at > otherMost) otherMost = at;
       }
-      return Math.min(most, otherMost) - Math.max(least, otherLeast) > TOLERANCE;
+      return Math.min(most, otherMost) - Math.max(least, otherLeast) > tolerance;
     }),
   );
 }
@@ -175,7 +177,7 @@ const isNear = (a: Bounds, b: Bounds) =>
 /** The wall that a piece overlaps, if there is one. */
 export function wallUnder(plan: Plan, piece: Piece): string | undefined {
   const { points, bounds } = shapeOf(piece);
-  return solidsOf(plan).find((wall) => isNear(bounds, wall.bounds) && overlap(points, wall.points))?.wall;
+  return solidsOf(plan).find((wall) => isNear(bounds, wall.bounds) && overlap(points, wall.points, TOLERANCE + ROUNDING))?.wall;
 }
 
 const outlineBounds = once((outline: readonly Point[]) => boundsOf(outline));

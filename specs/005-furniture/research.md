@@ -26,7 +26,8 @@ middle doesn't move when the piece turns.
 three or more walls meet. An overlap of up to 0.5 mm is accepted.
 
 **Rationale**: What the user sees is what is checked. The tolerance is above any rounding, and half of what walls themselves
-are allowed. Overlaps don't add up, because each check looks at the plan and not at the last move.
+are allowed. The place for a piece is looked for with 0.5 mm, and the plan checked with 0.51 mm. With the same number for both, a wall that went exactly 0.5 mm into a piece could be
+accepted because of a rounding, and the saved project refused as damaged. Overlaps don't add up, because each check looks at the plan and not at the last move.
 
 **Measured**: 333,206 points taken 1 mm inside the faces of rooms, on 1,500 randomly reshaped plans. None was inside one of these
 shapes, so a piece can touch every face of every room, corners included.

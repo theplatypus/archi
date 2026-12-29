@@ -78,7 +78,7 @@ These join the earlier rules, for every accepted edit and every opened file. Wal
 
 | Rule | Reason shown |
 | --- | --- |
-| The box of a piece overlaps no solid part by more than 0.5 mm | No space for the *piece* |
+| The box of a piece overlaps no solid part by more than 0.5 mm, and 0.01 mm for roundings | No space for the *piece* |
 | Its fields are within the limits above, and its kind is in the list | Invalid input, or damaged project |
 
 Pieces may overlap each other, be outside every room, and cover openings.

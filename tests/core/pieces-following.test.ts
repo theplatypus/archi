@@ -1,8 +1,10 @@
 // What furniture does when walls change. See "Following walls" in data-model.md of furniture.
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { type Call, type Plan, Session, call, roomAround } from "../../src/core";
+import { type Call, type Plan, Session, call, readProject, roomAround, samePlan, writeProject } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
 import { runCommand } from "../../src/core/commands/registry";
+import { problemIn } from "../../src/core/plan/rules";
 import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withLock, withOpening, withPiece, withWall } from "./build";
 
 function after(plan: Plan, command: Call): Plan {
@@ -178,4 +180,34 @@ test("a wall that is upright except for a rounding still pushes a piece aside", 
   plan = withPiece(plan, "f1", 485, 4_500, { width: 900, depth: 900, angle: 270 });
   const next = after(plan, call("set-thickness", { wall: "upright", thickness: 300 }));
   expect(placeOf(next)).toEqual({ x: 600, y: 4_500 });
+});
+
+describe("a wall that goes exactly half a millimetre into a piece", () => {
+  // As far as is accepted. Found by random edits: a rounding made the change accepted, and the saved project damaged.
+  const expectWhole = (plan: Plan) => {
+    expect(problemIn(plan)).toBeUndefined();
+    const read = readProject(writeProject(plan));
+    expect("plan" in read && samePlan(read.plan, plan)).toBe(true);
+  };
+
+  test("leaves a plan that can be opened again, when a size is shared between both sides", () => {
+    const plan = withPiece(partitioned(), "f1", 300, 300, { kind: "base-cabinet", width: 600, depth: 600, height: 900, angle: 180 });
+    const next = after(plan, call("set-size", { wall: TOP, side: "right", from: "c1", to: "p-a", length: 3_964, moves: "both", keepAngles: true }));
+    expect(next.corners.get("c1")?.x).toBeCloseTo(0.5, 6);
+    expectWhole(next);
+  });
+
+  test("does so with any sizes, places and angles", async () => {
+    const sizes = fc.record({ width: fc.integer({ min: 300, max: 2_400 }), depth: fc.integer({ min: 300, max: 1_000 }), angle: fc.constantFrom(0, 90, 180, 270, 30, 45, 200.5), by: fc.constantFrom(0.5, 0.499_999_999, 0.500_000_001, 0.500_4, 0.51, 0.52), start: fc.integer({ min: 0, max: 3_000 }) });
+    await fc.assert(
+      fc.property(sizes, ({ width, depth, angle, by, start }) => {
+        const moved = after(rectangle, inwards(TOP, start + 0.1));
+        const [sin, cos] = [Math.sin((angle * Math.PI) / 180), Math.cos((angle * Math.PI) / 180)];
+        // Touches the wall with its side or its corner.
+        const y = start + 0.1 + (Math.abs(width * sin) + Math.abs(depth * cos)) / 2;
+        expectWhole(after(withPiece(moved, "f1", 5_000, y, { width, depth, angle }), inwards(TOP, by)));
+      }),
+      { numRuns: 1_000 },
+    );
+  });
 });
