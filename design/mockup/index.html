@@ -202,6 +202,33 @@
   #cheat summary { cursor: pointer; font-weight: 600; } #cheat label { display: block; margin: 8px 0 2px; color: var(--muted); }
   #cheat select { width: 100%; height: 28px; padding: 0 6px; border: 1px solid #cfc7a4; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
 
+  /* Archi online. No zone is added: the panel, the menu of the project, a dialog, and a page for screens that are too small. */
+  body:not(.online) .online-only { display: none !important; }
+  body.online #top > .name { display: none; }
+  #menu { top: 66px; min-width: 210px; padding: 6px; z-index: 6; } #menu[hidden] { display: none; }
+  #menu button { display: flex; align-items: center; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; text-align: left; } #menu button:hover:not(:disabled) { background: var(--paper); }
+  #menu button:disabled { opacity: .45; cursor: default; } #menu hr { height: 1px; margin: 6px 10px; border: 0; background: var(--line); }
+  #panel .who .icon { flex: none; }
+  #helper.lost { color: var(--muted); }
+  #panel .step { margin: 0; padding: 0 0 12px; } #panel .step + .step { padding-top: 12px; border-top: 1px solid var(--line); }
+  #panel .step > summary, #panel .step > h3 { margin: 0 0 8px; color: var(--ink); font-size: 14px; font-weight: 600; } #panel .step:not([open]) > summary { margin: 0; }
+  #panel .whom { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; } #panel .whom .choice { justify-content: center; margin: 0; padding: 7px 4px; }
+  #panel .step p { margin: 0 0 6px; } #panel .say.address { margin: 0; padding: 8px; font-size: 13px; overflow-wrap: anywhere; }
+  #panel .foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+  .words { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+  #panel .trouble { margin-bottom: 10px; color: var(--ink); } #panel .trouble b { display: block; margin-bottom: 4px; }
+  #about { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 12px; color: var(--ink); box-shadow: 0 1px 2px #26324a26, 0 6px 18px #26324a1a; } #about::backdrop { background: #26324a59; }
+  #about h2 { margin: 0 0 6px; font-size: 17px; } #about p { margin: 0 0 10px; color: var(--muted); } #about ul { margin: 0 0 12px; padding: 0; list-style: none; } #about li { margin: 6px 0; } #about .actions { text-align: right; } #about .tool { padding: 0 14px; }
+  #small { position: fixed; inset: 0; z-index: 20; display: none; place-content: center; padding: 28px; background: var(--paper); text-align: center; }
+  #small > * { max-width: 380px; margin: 0 auto 12px; } #small h1 { font-size: 20px; } #small p { color: var(--muted); } #small img { width: 72px; height: 72px; } #small .words { display: inline; margin: 0 8px; }
+  #tight { display: none; position: fixed; inset: 0 0 auto; height: 34px; padding: 7px 12px; background: var(--ink); color: #fff; font-size: 13px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.online.small:not(.kept) #small { display: grid; } body.online.small.kept #tight { display: block; } body.online.small.kept #page { top: 34px; }
+  /* Mockup only: which of the two Archis is shown */
+  #edition { position: absolute; top: 12px; left: 12px; height: 48px; padding: 0 8px; display: flex; align-items: center; gap: 5px; border: 2px dashed var(--muted); border-radius: 12px; background: #fffbe9; font-size: 12px; }
+  #edition a { padding: 5px 7px; border-radius: 6px; color: inherit; text-decoration: none; } #edition a[aria-current] { background: var(--ink); color: #fff; }
+  @container space (max-width: 1240px) { #edition { top: auto; left: 12px; bottom: 60px; height: 34px; } }
+  #pretend select { width: 100%; height: 28px; margin-top: 4px; padding: 0 6px; border: 1px solid #cfc7a4; border-radius: 6px; background: #fff; color: inherit; font: inherit; } #pretend .try { display: block; margin-top: 10px; }
+
   /* Not part of Archi: stands in for the assistant's own window */
   #pretend { position: absolute; right: 12px; bottom: 12px; width: 232px; padding: 12px; border: 2px dashed var(--muted); border-radius: 12px; background: #fffbe9; font-size: 13px; z-index: 5; }
   #pretend[hidden] { display: none; }
@@ -217,7 +244,7 @@
 <svg id="plan" aria-label="Floor plan"></svg>
 
 <div id="top" class="card" role="toolbar" aria-label="Project">
-  <span class="name">Ground floor</span><span class="sep"></span>
+  <button class="tool online-only" id="project" aria-haspopup="menu" aria-expanded="false" title="Untitled">Untitled<svg class="icon" style="width:16px" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><span class="name">Ground floor</span><span class="sep"></span>
   <button class="tool" id="undo" title="Undo (⌘Z)" aria-label="Undo"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <button class="tool" id="redo" title="Redo (⇧⌘Z)" aria-label="Redo"><svg class="icon" viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
   <span class="sep"></span>
@@ -235,6 +262,10 @@
   <button data-cat="decorate"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h13v5H4zM17 6h3v6h-8v3M10.500 15h3v6h-3z"/></svg>Decorate</button>
   <button data-cat="networks"><svg class="icon" viewBox="0 0 24 24"><path d="M13 3 6 13h5l-1 8 8-11h-6z"/></svg>Networks</button>
 </nav>
+<div id="menu" class="card" role="menu" hidden>
+  <button role="menuitem" disabled>New</button><button role="menuitem" disabled>Open…</button><button role="menuitem" disabled>Save</button><button role="menuitem" disabled>Save as…</button><hr>
+  <button role="menuitem" data-menu="assistant">Connect an assistant</button><button role="menuitem" data-menu="about">About Archi</button>
+</div>
 <aside id="panel" class="card" hidden></aside>
 
 <div id="view" class="card" role="toolbar" aria-label="View">
@@ -254,6 +285,7 @@
 <div id="hint" role="status" hidden></div>
 <div id="news" role="status" hidden></div>
 <section id="pretend" aria-label="Mockup only: the assistant" hidden></section>
+<nav id="edition" aria-label="Mockup only: which Archi">Mockup only <a href="#">Downloaded</a><a href="#online">Online</a></nav>
 </div>
 <aside id="chat" aria-label="Chat" hidden>
   <div id="edge" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the chat" aria-valuemin="280" aria-valuemax="900" title="Drag to resize. Double-click for the usual width"></div>
@@ -271,6 +303,17 @@
   <div id="drop">Drop pictures or text files to add them to your message</div>
 </aside></div>
 
+<div id="tight" role="status">This window is narrow for Archi. Your plan is still here: make the window wider.</div>
+<section id="small"><img src="../icon.svg" alt=""><h1>Archi needs a computer</h1>
+  <p>Archi is for drawing and furnishing a home, wall by wall, with a mouse or a trackpad.</p>
+  <p>Open this address on a computer, in a window at least 760 pixels wide.</p>
+  <p><button class="words" data-away="the privacy notice">Privacy</button><button class="words" data-away="the source of this version">Source</button></p></section>
+<dialog id="about" aria-labelledby="about-title"><h2 id="about-title">About Archi</h2>
+  <p>Version 0.3.0. Free software, under the AGPL-3.0 licence.</p>
+  <ul><li><button class="words" data-away="the privacy notice">What happens to my plan (privacy)</button></li><li><button class="words" data-away="the source of this version">Source of this version</button></li>
+  <li><button class="words" data-away="the licence">Licence</button></li><li><button class="words" data-away="the page of the downloaded Archi">Archi for my own computer</button></li></ul>
+  <p>Archi is an independent project. It isn’t made, endorsed or sponsored by OpenAI, Anthropic, Mistral AI or any other company behind an assistant.</p>
+  <div class="actions"><button class="tool primary" id="enough">Close</button></div></dialog>
 <script id="geometry">
 /* Throwaway geometry for the mockup. Lengths in cm, y points down.
    A plan is a graph: nodes (points) joined by walls. A node may sit `on` another wall (a T-join).
@@ -1418,18 +1461,67 @@ function openRename(i) {
 const PLUG = '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>', PENCIL = '<path d="m4 20 1-5L16 4l4 4L9 19zM13 7l4 4"/>', EYE = '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.500"/>';
 const helper = { state: "off", way: null, name: "Claude", may: "change", code: "", seen: false, answer: "" };   // off, choose, code, starting, missing, asks, on. The way is "app" or "here"
 const newCode = () => Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 32)]).join("")).join("-");
+/* Archi online, with #online at the end of the address of this file. */
+const online = location.hash === "#online", ADDRESS = "https://archi.example/mcp";
+document.body.classList.toggle("online", online);
+const UNPLUG = '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4M3 21 21 3"/>';
+const WHOM = {
+  Claude: { needs: "Works on every Claude plan.", where: "In Claude’s settings, open Connectors and add a custom one, named Archi, with this address:" },
+  ChatGPT: { needs: "Tried with a Plus plan.", where: "In ChatGPT’s settings, add a custom connector, named Archi, without a sign-in, with this address:" },
+  Mistral: { needs: "On a team’s account, only its administrator can add it.", where: "In Vibe, add a custom connector, named Archi, without a sign-in, with this address:" },
+  Another: { needs: "It must accept the web address of an MCP server, without a sign-in. Google’s Gemini app only does in some countries.", where: "Give it this address:" },
+};
+const web = { whom: "", known: false };   // the chosen assistant, and whether this browser has connected one before
+function firstStep(isOpen) {
+  const one = WHOM[web.whom];
+  return `<details class="step" ${isOpen ? "open" : ""}><summary>1. Add Archi, only once</summary>
+    <div class="whom" role="group" aria-label="Your assistant">${Object.keys(WHOM).map(k => `<button class="choice" data-whom="${k}" aria-pressed="${web.whom === k}">${k}</button>`).join("")}</div>`
+    + (one ? `<p>${one.needs}</p><p>${one.where}</p><div class="say address">${ADDRESS}</div><button class="tool plain wide" data-helper="address">Copy the address</button>` : "") + "</details>";
+}
+const FOOT = `<div class="foot"><p><button class="words" data-away="the privacy notice">What happens to my plan?</button></p>
+  <p style="margin-top:6px"><button class="words" data-away="the page of the downloaded Archi">Rather without a server?</button></p></div>`;
+const TROUBLE = {
+  ended: ["The connection has ended", "Archi couldn’t reach its server for 2 minutes. Your plan is still here. Connect again with a new code.", "Show a new code", "code"],
+  away: ["Assistants can’t connect right now", "Archi’s server doesn’t answer. You can go on drawing and saving.", "Try again", "code"],
+  full: ["Assistants are used up for today", "They work again after midnight UTC, which is 1:00 for you. You can go on drawing and saving.", "", ""],
+  old: ["There is a newer Archi", "This page is too old for assistants. Save your plan, then load the page again. Nothing changes until you do.", "Save…", "save"],
+};
+function onlinePanel() {
+  const { state, name, may } = helper, isKnown = web.known;
+  if (state === "start") return firstStep(!isKnown) + `<div class="step"><h3>2. Connect this plan</h3><p>You get a sentence to paste there.</p><button class="tool primary wide" data-helper="code">Show the code</button></div>` + FOOT;
+  if (state === "code") return firstStep(false) + `<div class="step"><h3>2. Connect this plan</h3><p>Say this to your assistant:</p><div class="say">Connect to Archi with the code <b>${helper.code}</b></div>
+    <button class="tool primary wide" data-helper="copy">Copy</button><p style="margin-top:12px">Then come back here and click Connect. The code works once, for 10 minutes.</p></div>` + FOOT;
+  const choices = `<button class="choice may" data-helper="change" aria-pressed="${may === "change"}">Look and change<small>You can undo everything it does</small></button>
+    <button class="choice may" data-helper="look" aria-pressed="${may === "look"}">Look only</button>`;
+  if (state === "asks") return `<div class="who">${icon(PLUG)}<span>An assistant wants to connect. It calls itself ${esc(name)}</span></div>${choices}
+    <p style="margin-top:10px">Your whole plan then goes through Archi’s server, which keeps nothing of it, to this assistant and the company behind it. <button class="words" data-away="the privacy notice">More</button></p>
+    <p style="margin-top:8px">Only connect if you have just given it the code.</p>
+    <button class="tool primary wide" data-helper="yes">Connect</button><button class="tool plain wide" data-helper="no">Refuse</button>`;
+  if (state === "lost") return `<div class="who" style="color:var(--ink)" role="status">${icon(UNPLUG)}<span>Connection lost. Archi is trying again</span></div>
+    <p>You can go on drawing. ${esc(name)} can’t see or change your plan until it is back.</p><button class="tool plain wide" data-helper="no">Disconnect</button>`;
+  if (TROUBLE[state]) { const [title, text, button, act] = TROUBLE[state]; return `<p class="trouble" role="status"><b>${title}</b>${text}</p>${button ? `<button class="tool primary wide" data-helper="${act}">${button}</button>` : ""}` + FOOT; }
+  return `<div class="who">${icon(may === "change" ? PENCIL : EYE)}${esc(name)} is connected</div>${choices}
+    <p style="margin-top:10px">Select a wall, a door, a window or a piece of furniture to talk about “this one”.</p>
+    <button class="tool plain wide" data-helper="no">Disconnect</button>`;
+}
+/* A message under the top bar, for 4 seconds. */
+function say(text) { news = text; render(); setTimeout(() => { if (news === text) { news = null; render(); } }, 4000); }
 const sentence = () => `Connect to Archi with the code ${helper.code}`;
 function drawHelper() {
   const { state, name, may } = helper, b = $("helper"), on = state === "on", does = may === "change" ? "can look and change" : "can only look";
   const html = icon(on ? may === "change" ? PENCIL : EYE : PLUG) + `<span>${on ? esc(name) : "Assistant"}</span>`;
   if (b.dataset.html !== html) b.innerHTML = b.dataset.html = html;
-  b.className = "tool" + (on ? " on" : state === "asks" ? " asks" : "");
-  b.title = on ? `${name} is connected and ${does}` : "Connect an AI assistant to this plan";
+  if (state === "lost") {
+    const cut = icon(UNPLUG) + `<span>${esc(name)}</span>`; if (b.dataset.html !== cut) b.innerHTML = b.dataset.html = cut;
+  }
+  b.className = "tool" + (state === "lost" ? " lost" : on ? " on" : state === "asks" ? " asks" : "");
+  b.title = state === "lost" ? `Connection to ${name} lost. Archi is trying again` : on ? `${name} is connected and ${does}` : "Connect an AI assistant to this plan";
   b.setAttribute("aria-label", b.title); b.setAttribute("aria-expanded", panel === "helper");
   $("news").hidden = !news; $("news").textContent = news || "";
 }
 function helperPanel() {
   const { state, name, may } = helper;
+  if (online) return onlinePanel();
   if (state === "choose") return `<p>Ask for changes in your own words. Where do you want to talk?</p>
     <button class="choice way" data-helper="here">Here, next to my plan<small>Opens a chat in Archi. Nothing to copy.</small><small>You need: Codex on this computer. Archi helps you the first time.</small></button>
     <button class="choice way" data-helper="app">In my assistant’s app<small>Stay in ChatGPT or Claude. You paste one sentence there.</small><small>You need: its app on this computer, with Archi’s tools.</small></button>`;
@@ -1449,19 +1541,22 @@ function helperPanel() {
 }
 function helperAct(act, b) {
   if (act === "copy") { navigator.clipboard?.writeText(sentence()).then(() => { b.textContent = "Copied"; }, () => { b.textContent = "Select the text to copy it"; }); return; }
+  if (act === "address") { navigator.clipboard?.writeText(ADDRESS).then(() => { b.textContent = "Copied"; }, () => { b.textContent = "Select the text to copy it"; }); return; }
+  if (act === "save") { say("Saves the plan, not in this mockup"); return; }
+  if (act === "code") Object.assign(helper, helper.server === "away" || helper.server === "full" || helper.server === "old" ? { state: helper.server } : { state: "code", way: "app", name: ["", "Another"].includes(web.whom) ? "Claude" : web.whom, code: newCode() });
   if (act === "here") { startChat(); return; }
   if (act === "app") Object.assign(helper, { state: "code", way: "app", name: "Claude", code: newCode() });
   if (act === "back") helper.state = "choose";
   if (act === "no" && helper.way === "here") { panel = null; endChat("Disconnected"); return; }
   if (act === "change" || act === "look") helper.may = act;
-  if (act === "yes") { helper.state = "on"; helper.answer = "Connected."; }
+  if (act === "yes") { helper.state = "on"; helper.answer = "Connected."; web.known = true; }
   if (act === "no") { helper.state = "off"; helper.may = "change"; helper.answer = ""; panel = null; }
   render(); drawPretend();
 }
 $("helper").onclick = () => {
   cancelAll();
   if (panel === "helper") panel = null;
-  else { panel = "helper"; helper.seen = true; if (helper.state === "off") helper.state = "choose"; }
+  else { panel = "helper"; helper.seen = true; if (helper.state === "off") helper.state = online ? "start" : "choose"; }
   render(); drawPretend();
 };
 
@@ -1470,14 +1565,32 @@ function drawPretend() {
   const box = $("pretend"), { state } = helper;
   box.hidden = !helper.seen || !$("chat").hidden;
   if (box.hidden) return;
-  const list = { off: [], choose: [], code: [["code", "Say the sentence with the code"]], asks: [],
+  const list = { off: [], choose: [], start: [], lost: [["window", "Put a window in this wall"]], ended: [], away: [], full: [], old: [], code: [["code", "Say the sentence with the code"]], asks: [],
     on: [["bath", "Add a bathroom with a door"], ["window", "Put a window in this wall"], ["move", "Move this wall by 50 cm"], ["cabinet", "Put a cabinet under this window"], ["back", "Take back your last change"]] }[state];
-  const text = { off: "Not connected.", choose: "Choose in Archi, on the left, where you want to talk.", code: "Do what you would do in the assistant's window:", asks: "Waiting for your answer in Archi, on the left.", on: "Ask it to:" }[state];
+  const text = { off: "Not connected.", choose: "Choose in Archi, on the left, where you want to talk.", code: "Do what you would do in the assistant's window:", asks: "Waiting for your answer in Archi, on the left.", on: "Ask it to:", start: "Add Archi to it, then show the code, both on the left.", lost: "Ask it to:", ended: "Not connected any more.", away: "Not connected.", full: "Not connected.", old: "Not connected." }[state];
   box.innerHTML = `<h2>Mockup only: the assistant</h2><p>${text}</p>` + list.map(([k, t]) => `<button data-ask="${k}">${t}</button>`).join("")
-    + (state === "on" ? `<label><input type="checkbox" id="later" ${helper.later ? "checked" : ""}> Wait 3 seconds, to try while dragging</label>` : "") + `<output>${esc(helper.answer)}</output>`;
+    + (state === "on" ? `<label><input type="checkbox" id="later" ${helper.later ? "checked" : ""}> Wait 3 seconds, to try while dragging</label>` : "")
+    + (online ? `<label class="try" for="provoke">Try what is hard to provoke</label><select id="provoke"><option value="">Choose…</option>${state === "on" ? '<option value="blink">Lose the internet for 5 seconds</option><option value="end">Lose it for more than 2 minutes</option>' : ""}
+      <option value="away">Archi’s server is down</option><option value="full">Assistants are used up for today</option><option value="old">A newer Archi is out</option><option value="fine">Everything works again</option><option value="new">Come here for the first time</option><option value="small">Open it on a small screen</option></select>` : "") + `<output>${esc(helper.answer)}</output>`;
 }
 const answer = text => { if (helper.way === "here") { hear?.(text); return; } helper.answer = text; drawPretend(); };
-$("pretend").onchange = e => { if (e.target.id === "later") helper.later = e.target.checked; };
+$("pretend").onchange = e => { if (e.target.id === "later") helper.later = e.target.checked; if (e.target.id === "provoke") provoke(e.target.value); };
+function provoke(what) {
+  helper.answer = "";
+  if (what === "blink" || what === "end") {
+    helper.state = "lost"; say(`Connection to ${helper.name} lost. Archi is trying again`);
+    setTimeout(() => {
+      if (helper.state !== "lost") return;
+      if (what === "blink") { helper.state = "on"; say(`${helper.name} is connected again`); }
+      else { helper.state = "ended"; panel = "helper"; say(`${helper.name} is disconnected`); }
+      drawPretend();
+    }, 5000);
+  } else if (what === "small") { document.body.classList.add("small"); document.body.classList.toggle("kept", past.length > 0); setTimeout(fits, 5000); }
+  else if (what === "new") { cancelAll(); Object.assign(web, { whom: "", known: false }); Object.assign(helper, { state: "start", may: "change", server: "" }); panel = "helper"; }
+  else if (what === "fine") { helper.server = ""; if (TROUBLE[helper.state]) helper.state = "start"; }
+  else if (what) { helper.server = what; helper.state = what; panel = "helper"; }
+  render(); drawPretend();
+}
 $("pretend").onclick = e => {
   const ask = e.target.closest("[data-ask]")?.dataset.ask; if (!ask) return;
   if (ask === "code") { helper.state = "asks"; helper.answer = ""; panel = "helper"; render(); drawPretend(); return; }
@@ -1486,6 +1599,7 @@ $("pretend").onclick = e => {
 };
 /* A change waits for the end of a gesture, for at most 10 seconds. */
 function request(ask, since = performance.now()) {
+  if (helper.state === "lost") { answer("Archi can’t be reached for a moment. Nothing was sent. Try again shortly."); return; }
   if (helper.state !== "on") { answer("No plan is connected."); return; }
   if (helper.may === "look") { answer("Refused: Archi only lets it look."); return; }
   if (drag?.live || draw?.from) {
@@ -1955,7 +2069,7 @@ function controls(P, rooms) {
 }
 function drawPanel(P) {
   const box = $("panel"), w = sel[0];
-  if (panel !== "helper" && ["choose", "code", "asks"].includes(helper.state) && !(helper.way === "here" && !$("chat").hidden)) helper.state = "off";   // a code only works while it is shown
+  if (panel !== "helper" && ["choose", "code", "asks", "start", ...Object.keys(TROUBLE)].includes(helper.state) && !(helper.way === "here" && !$("chat").hidden)) helper.state = "off";   // a code only works while it is shown
   if (panel === "wall" && !w && !op && !item) panel = null;
   box.hidden = !panel || ((mode === "draw" || mode === "put") && space.clientWidth <= 1100);   // out of the way while drawing in a small window
   const head = t => `<header><h2>${t}</h2><button class="tool" data-act="close" aria-label="Close">${icon('<path d="m7 7 10 10M17 7 7 17"/>')}</button></header>`;
@@ -2001,6 +2115,7 @@ function drawPanel(P) {
 $("panel").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.helper) helperAct(b.dataset.helper, b);
+  if (b.dataset.whom) { web.whom = web.whom === b.dataset.whom ? "" : b.dataset.whom; render(); $("panel").querySelector(`[data-whom="${b.dataset.whom}"]`)?.focus(); }
   if (b.dataset.act === "close") { cancelAll(); panel = null; render(); }
   if (b.dataset.draw) draw?.kind === b.dataset.draw ? (cancelAll(), render()) : setMode("draw", b.dataset.draw);
   if (b.dataset.put) put?.kind === b.dataset.put ? (cancelAll(), render()) : setMode("put", b.dataset.put);
@@ -2036,8 +2151,24 @@ $("actions").onclick = e => {
 $("undo").onclick = () => travel(past, future); $("redo").onclick = () => travel(future, past);
 $("magnet").onclick = () => { snapOn = !snapOn; render(); }; $("ruler").onclick = () => { allSizes = !allSizes; render(); };
 $("zoom").oninput = e => zoomTo(Math.exp(+e.target.value)); $("in").onclick = () => zoomTo(z * 1.25); $("out").onclick = () => zoomTo(z / 1.25); $("fit").onclick = fit;
-addEventListener("resize", fit);
-fit();
+/* ---------- Archi online: menu, About, small screens ---------- */
+function fits() {
+  const isSmall = innerWidth < 760 || !matchMedia("(any-pointer: fine)").matches;
+  document.body.classList.toggle("small", isSmall); document.body.classList.toggle("kept", past.length > 0); fit();
+}
+const showMenu = on => { $("menu").hidden = !on; $("project").setAttribute("aria-expanded", on); if (on) { $("menu").style.left = $("project").getBoundingClientRect().left + "px"; $("menu").querySelector("[data-menu]").focus(); } };
+$("project").onclick = () => showMenu($("menu").hidden);
+$("menu").onclick = e => { const act = e.target.closest("[data-menu]")?.dataset.menu; if (!act) return; showMenu(false); if (act === "about") $("about").showModal(); else if (panel !== "helper") $("helper").click(); };
+$("menu").onkeydown = e => { e.stopPropagation(); const all = [...$("menu").querySelectorAll("[data-menu]")], i = all.indexOf(document.activeElement); if (e.key === "Escape") { showMenu(false); $("project").focus(); } if (e.key === "ArrowDown" || e.key === "ArrowUp") all[(i + 1) % all.length].focus(); };
+addEventListener("pointerdown", e => { if (!$("menu").hidden && !e.target.closest("#menu, #project")) showMenu(false); }, true);
+$("about").onkeydown = e => e.stopPropagation(); $("enough").onclick = () => $("about").close();
+addEventListener("click", e => { const to = e.target.closest?.("[data-away]")?.dataset.away; if (to) { $("about").close(); say(`Opens ${to}, not in this mockup`); } });
+$("edition").querySelectorAll("a").forEach(a => { if ((a.hash === "#online") === online) a.setAttribute("aria-current", "true"); });
+addEventListener("hashchange", () => location.reload());
+$("helper").addEventListener("click", () => showMenu(false));
+if (online) document.title += " online";
+addEventListener("resize", fits);
+fits();
 </script>
 </body>
 </html>

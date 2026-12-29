@@ -4,6 +4,7 @@ Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows)
 [The assistant](#the-assistant) was approved on 2026-12-24.
 [The chat](#the-chat), which adds a zone, was approved on 2026-12-27.
 [Furniture](#furniture) was approved on 2026-12-27.
+[Archi online](#archi-online) was approved on 2026-12-29.
 
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
@@ -133,6 +134,27 @@ low window and a cabinet that is too high for it.
 44. A piece that isn't on the floor, such as a wall cabinet, has a dashed outline. Where pieces are one above the other, a click selects the highest one,
     and clicking again the next one below.
 45. Pieces may overlap, as a chair does under a table. They have no lock.
+
+## Archi online
+
+For [spec 006](../specs/006-online-version/spec.md). No zone changes, and the downloaded Archi keeps its screen. The yellow switch at the top left
+isn't part of Archi: it shows one or the other. The other yellow box also tries what is hard to provoke, such as a lost connection.
+
+46. The Assistant panel has two steps: adding Archi to the assistant, only once, and connecting this plan. The first one gives the address to
+    copy and where to put it, for the chosen assistant. It is folded away once an assistant has been connected in this browser.
+47. "Show the code" is what opens the way to Archi's server. Before that, the page sends nothing. The panel has neither the chat nor Codex.
+48. The approval says that the name is what the assistant calls itself, where the plan goes, and to connect only if the user has just given
+    the code. The choice between "Look and change" and "Look only" is the same as before.
+49. When the connection is lost, the button gets a crossed-out plug and the panel says that Archi is trying again. The same connection comes back by itself
+    within 2 minutes. After that, the panel says that it has ended, and offers a new code.
+50. When Archi's server is down, used up for the day, or newer than the page, only the panel says so, with what to do. Drawing and saving go on.
+51. "What happens to my plan?" and "Rather without a server?" are always at the bottom of the two steps. They lead to the privacy notice and to the
+    downloaded Archi.
+52. "About Archi", last in the project menu, has the version, the licence, the source, the privacy notice, and that no maker of an assistant endorses Archi.
+53. On a phone or in a window below 760 pixels, a page says what Archi is made for. When the plan has unsaved changes, it is only a line at the top, above
+    the workspace and never over it.
+
+The address in the mockup, the version and the steps in each assistant are examples until the release.
 
 ## Planned for later
 
