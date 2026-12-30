@@ -13,8 +13,8 @@ const NEXT_ROW = 23;
 /** Millimetres. Less than this reads as 0 cm. */
 const LEAST = 5;
 
-/** Pixels, without any margin. */
-const widthOf = (length: number) => formatLength(length).length * 7.6 + 25;
+/** Pixels, without any margin. Enough for the wide letters of Linux too. */
+const widthOf = (length: number) => formatLength(length).length * 7.6 + 30;
 
 function stretchesOf(plan: Plan, opening: Opening, view: View) {
   const space = spaceOf(plan, opening.id);

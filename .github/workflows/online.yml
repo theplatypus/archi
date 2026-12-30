@@ -23,8 +23,12 @@ jobs:
         include:
           - name: Types and unit tests
             run: npm run check && npx vitest run
-          - name: Browsers
-            run: npx playwright install --with-deps webkit && npx playwright test --project=chrome --project=edge --project=online --project=webkit
+          - name: Chrome
+            run: npx playwright test --project=chrome
+          - name: Edge
+            run: npx playwright test --project=edge
+          - name: The page for the web, and WebKit
+            run: npx playwright install --with-deps webkit && npx playwright test --project=online --project=webkit
           - name: Assistants in Chrome
             run: npx playwright test --project=assistant-chrome
           - name: Assistants in Edge

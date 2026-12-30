@@ -8,9 +8,12 @@ import { Editor } from "../../src/editor/store";
 import type { Line } from "../../src/relay/room";
 import { PretendRelay } from "../relay/pretend-page";
 
-/** Enough rounds for the hashes, which don't follow the pretended clock. */
+/** The hashes don't follow the pretended clock. Each round waits for one of its own, so that a slow computer has done the others by then. */
 async function settle() {
-  for (let round = 0; round < 40; round++) await new Promise((resolve) => setImmediate(resolve));
+  for (let round = 0; round < 40; round++) {
+    await crypto.subtle.digest("SHA-256", new Uint8Array(1));
+    await new Promise((resolve) => setImmediate(resolve));
+  }
 }
 async function pass(milliseconds: number) {
   await settle();
