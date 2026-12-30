@@ -32,6 +32,7 @@ Everything else is a 404. Nothing else is ever put at this address (FR-034).
 Each push to `main` goes online by itself, once all checks have passed on that commit. [`online.yml`](../../../.github/workflows/online.yml) does it on GitHub's computers:
 
 1. It builds the commit and runs the types, unit, browser, assistant and speed tests, side by side. One failure, and nothing goes online.
+   Those computers run Linux. They are slower than the maintainer's Mac, so there 95% of movements have 200 ms instead of 50. The tests that install the chat on a Mac skip themselves. The maintainer runs these, and the speed tests with their real limit, on a Mac before pushing.
 2. If `main` hasn't moved on meanwhile, it builds the same commit again and publishes it at the real address, with the number of the commit.
 3. It waits until page and privacy notice are those just built, and the relay answers, 12 times in a row. If that takes more than 5 minutes, the run fails. It doesn't go back by itself.
 

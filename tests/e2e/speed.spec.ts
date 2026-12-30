@@ -7,7 +7,8 @@ import { type Page, expect } from "@playwright/test";
 import { connect, openArchi } from "./assistant";
 import { openChat, test } from "./chat";
 
-const LIMIT = 50;
+/** GitHub's shared computers are slower and uneven: there the test only stops what has become far too slow. */
+const LIMIT = process.env["GITHUB_ACTIONS"] ? 200 : 50;
 
 interface Drag {
   readonly name: string;

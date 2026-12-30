@@ -14,8 +14,8 @@ permissions:
 jobs:
   checks:
     name: ${{ matrix.name }}
-    # A Mac, because some tests need one. It comes with Chrome and Edge.
-    runs-on: macos-26
+    # Linux, because GitHub has too few Macs. It comes with Chrome and Edge. The tests that need a Mac skip themselves.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -24,7 +24,7 @@ jobs:
           - name: Types and unit tests
             run: npm run check && npx vitest run
           - name: Browsers
-            run: npx playwright install webkit && npx playwright test --project=chrome --project=edge --project=online --project=webkit
+            run: npx playwright install --with-deps webkit && npx playwright test --project=chrome --project=edge --project=online --project=webkit
           - name: Assistants in Chrome
             run: npx playwright test --project=assistant-chrome
           - name: Assistants in Edge
