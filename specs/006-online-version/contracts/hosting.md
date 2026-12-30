@@ -29,18 +29,22 @@ Everything else is a 404. Nothing else is ever put at this address (FR-034).
 
 ## Going online
 
-Only the maintainer, signed in with their own account. No password or key is in the repository.
+Each push to `main` goes online by itself, once all checks have passed on that commit. [`online.yml`](../../../.github/workflows/online.yml) does it on GitHub's computers:
 
-1. All checks pass on the commit, and the working tree is clean.
-2. `npm run build`, once. The browser tests run on that build.
-3. The same files go to the test address, then to the real one, with the number of the commit.
-4. A quick check there: open, draw, save, connect a test client, change, undo.
+1. It builds the commit and runs the types, unit, browser, assistant and speed tests, side by side. One failure, and nothing goes online.
+2. If `main` hasn't moved on meanwhile, it builds the same commit again and publishes it at the real address, with the number of the commit.
+3. It waits until page and privacy notice are those just built, and the relay answers, 12 times in a row. If that takes more than 5 minutes, the run fails. It doesn't go back by itself.
 
-**Back**: the version before is put back with one command, `wrangler rollback <version> --name <name>`. `wrangler deployments list --name <name>` shows the versions. A change in the list of Durable Object classes would prevent that, so it goes online alone.
+Pull requests are checked and never published. No key is in the repository. The one of Cloudflare is in the environment `online` at GitHub, which only `main` may use. It can change
+Workers of that account and nothing else, and has an end date.
+
+The test address isn't part of this. To try something there first, the maintainer builds it and runs `wrangler deploy --name archi-test`, signed in with their own account.
+
+**Back**: the version before is put back with one command, `wrangler rollback <version> --name <name>`. `wrangler deployments list --name <name>` shows the versions. The next push publishes `main` again, so what was wrong is corrected or reverted there first. A change in the list of Durable Object classes would prevent that, so it goes online alone.
 
 **During an update**, old and new versions answer side by side for some minutes. So the Worker and the Durable Object have to understand the version before, and the quick check comes after that time.
 
-**Relay off**: one setting, `wrangler deploy --name <name> --var RELAY:off`, makes `/mcp` and `/page` say that assistants aren't available. The page goes on.
+**Relay off**: one setting, `wrangler deploy --name <name> --var RELAY:off`, makes `/mcp` and `/page` say that assistants aren't available. The page goes on. The next push would switch it on again, so the variable `RELAY` at GitHub is set to `off` too, until it is solved.
 
 ## Elsewhere
 

@@ -1,0 +1,88 @@
+# Checks every change, and puts main online when all checks have passed. See specs/006-online-version/contracts/hosting.md.
+name: Online
+
+on:
+  push:
+    branches: [main]
+  # Checks only. Nothing of a pull request goes online, and it never sees the key.
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: ${{ matrix.name }}
+    # A Mac, because some tests need one. It comes with Chrome and Edge.
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Types and unit tests
+            run: npm run check && npx vitest run
+          - name: Browsers
+            run: npx playwright install webkit && npx playwright test --project=chrome --project=edge --project=online --project=webkit
+          - name: Assistants in Chrome
+            run: npx playwright test --project=assistant-chrome
+          - name: Assistants in Edge
+            run: npx playwright test --project=assistant-edge --no-deps
+          - name: Speed
+            run: npx playwright test --project=speed --no-deps
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: ${{ matrix.run }}
+
+  online:
+    name: Put it online
+    needs: checks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Holds the key. Only main may use it.
+    environment:
+      name: online
+      url: https://archi.theplatypus.workers.dev
+    # One after the other.
+    concurrency:
+      group: online
+      cancel-in-progress: false
+    env:
+      ADDRESS: https://archi.theplatypus.workers.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Is it still the newest?
+        id: newest
+        run: |
+          now=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          if [ "$now" = "$GITHUB_SHA" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "::notice::main has moved on to $now, which goes online instead"; fi
+      - name: Publish
+        if: steps.newest.outputs.yes == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # "off" stops assistants, also in the versions that follow.
+          RELAY: ${{ vars.RELAY || 'on' }}
+        run: npx --no-install wrangler deploy --message "${GITHUB_SHA::7}" --var "RELAY:$RELAY"
+      - name: Does it answer?
+        if: steps.newest.outputs.yes == 'true'
+        env:
+          # 403: the relay is there, and refuses who isn't Archi's page. 503: it is switched off.
+          EXPECTED: ${{ vars.RELAY == 'off' && '503' || '403' }}
+        run: node scripts/answers.ts "$ADDRESS" "$EXPECTED"
