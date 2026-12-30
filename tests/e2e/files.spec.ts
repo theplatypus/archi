@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 import { FURNITURE_BY_ROOM, PIECE_KINDS } from "../../src/core/plan/kinds";
-import { centreOf, openRoom } from "./plan-on-screen";
+import { centreOf, listenForFileWindows, openRoom } from "./plan-on-screen";
 
 const EXAMPLE = resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi");
 const example = readFileSync(EXAMPLE, "utf8");
@@ -495,6 +495,7 @@ test("saving works while a size is being typed", async ({ page }) => {
 
 test.describe("without file access, as in Safari and Firefox", () => {
   test("saving downloads a copy that opens again", async ({ page, context }, info) => {
+    listenForFileWindows(page);
     await page.addInitScript(() => {
       window.showOpenFilePicker = undefined;
       window.showSaveFilePicker = undefined;

@@ -1,5 +1,11 @@
 import { type Locator, type Page, expect } from "@playwright/test";
 
+/**
+ * Playwright only catches the window that asks for a file while a test listens. It starts to listen too late for a window that a key opens at once,
+ * so a test that uses keys listens from its beginning.
+ */
+export const listenForFileWindows = (page: Page) => page.on("filechooser", () => {});
+
 type OpeningTool = "Door" | "Window" | "Opening";
 
 /** What a test needs to drag things on the starting room. Positions are in millimetres in the plan. */

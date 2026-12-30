@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 import { writeProject } from "../../src/core";
 import { furnished, large } from "../core/fifty-walls";
-import { openRoom } from "./plan-on-screen";
+import { listenForFileWindows, openRoom } from "./plan-on-screen";
 import { expectNames, outOfReach } from "./whole-screen";
 
 const ONLINE = "http://localhost:4181/";
@@ -31,13 +31,17 @@ function troubles(page: Page): string[] {
 }
 
 /** The browser then gives a copy to save, and asks for a file to open, which tests can answer. */
-const withoutFileWindows = (page: Page) =>
-  page.addInitScript(() => {
+const withoutFileWindows = (page: Page) => {
+  listenForFileWindows(page);
+  return page.addInitScript(() => {
     Reflect.deleteProperty(window, "showSaveFilePicker");
     Reflect.deleteProperty(window, "showOpenFilePicker");
   });
+};
 
 async function choose(page: Page, item: string | RegExp) {
+  // On Linux, the browser slows a tab down that is behind another one.
+  await page.bringToFront();
   await page.locator(".project-name").click();
   await page.getByRole("menuitem", { name: item }).click();
 }
