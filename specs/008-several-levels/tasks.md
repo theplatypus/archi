@@ -197,10 +197,10 @@ also tries here, comes with story 3.
 
 ## Phase 8: Polish and final checks
 
-- [ ] T067 Compare the top bar, the list and the settings with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, check that the bar fits at 760 pixels with the chat open, and correct what differs
-- [ ] T068 [P] Run 10,000 random edits with `tests/core/random-edits.test.ts` and record the result in `specs/008-several-levels/validation.md` (SC-007, SC-008)
-- [ ] T069 [P] Describe floors and format 5 in `README.md`, and that projects saved before can't be opened
-- [ ] T070 Go through `specs/008-several-levels/quickstart.md`, except the parts for people, and record it in `specs/008-several-levels/validation.md`
+- [X] T067 Compare the top bar, the list and the settings with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, check that the bar fits at 760 pixels with the chat open, and correct what differs
+- [X] T068 [P] Run 10,000 random edits with `tests/core/random-edits.test.ts` and record the result in `specs/008-several-levels/validation.md` (SC-007, SC-008)
+- [X] T069 [P] Describe floors and format 5 in `README.md`, and that projects saved before can't be opened
+- [X] T070 Go through `specs/008-several-levels/quickstart.md`, except the parts for people, and record it in `specs/008-several-levels/validation.md`
 - [ ] T071 (project owner) Ask an assistant 10 times for an upper floor with two bedrooms and a corridor (SC-010), and note the results in `specs/008-several-levels/validation.md`. If fewer than 9 succeed, correct the instructions in `src/mcp/wording.ts` and try again
 - [ ] T072 (project owner) Try floors with five people who have never used Archi (SC-001, SC-012), and note the results in `specs/008-several-levels/validation.md`
 - [ ] T073 (project owner) Compare the feel with the mockup, and a home with one floor with Archi before this feature (SC-011), and note it in `specs/008-several-levels/feel-review.md`

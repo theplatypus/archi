@@ -509,6 +509,17 @@ input:focus-visible {
   }
 }
 
+/* As beside the chat in the smallest window. The arrows go, so that the names stay readable. */
+@container workspace (max-width: 540px) {
+  :is(.project-name, .floor-name) {
+    padding: 0 6px;
+  }
+
+  :is(.project-name, .floor-name) .icon {
+    display: none;
+  }
+}
+
 /* Left rail and panel */
 .rail {
   top: 76px;
@@ -547,7 +558,7 @@ input:focus-visible {
 }
 
 /* Furniture and the code of the assistant with its help can be too long. They stop above the view bar. */
-.panel:has(.sentence, .step, .trouble, .room-type, .kind, .reasons, .settings, .ways) {
+.panel:has(.sentence, .step, .trouble, .room-type, .kind, .reasons, .settings, .floor-settings, .ways) {
   max-height: calc(100% - 152px);
   overflow-y: auto;
   /* What gets the focus stays clear of the title, which doesn't scroll. */
@@ -567,7 +578,7 @@ input:focus-visible {
   background: var(--sheet);
 }
 
-.panel:has(.room-type, .kind, .settings, .ways) {
+.panel:has(.room-type, .kind, .settings, .floor-settings, .ways) {
   scrollbar-width: thin;
 }
 

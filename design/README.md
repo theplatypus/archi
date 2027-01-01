@@ -197,7 +197,7 @@ settings of a floor use the left panel. The yellow button "open a house with fou
 71. Furniture, doors and windows that are too tall for the ceiling get the amber marks of furniture, with the two heights as the reason. Amber now means "doesn't fit in height", and still refuses nothing.
 72. Undo is the same for all floors. It says on which floor the step was, and shows that floor.
 73. An assistant can change a floor that isn't shown. The user stays where they are, and the message names the floor.
-74. The top bar has one more name in it. When the workspace gets narrow, Snap and Sizes lose their words at 740 pixels, and the assistant button at 640.
+74. The top bar has one more name in it. When the workspace gets narrow, Snap and Sizes lose their words at 740 pixels, and the assistant button at 640. At 540, the two names lose their arrows.
 
 ## Planned for later
 

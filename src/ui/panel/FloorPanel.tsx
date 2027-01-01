@@ -28,7 +28,7 @@ export function FloorPanel() {
   return (
     <Panel title="Floor" onClose={() => editor.closeFloorSettings()}>
       {/* Another floor starts with fields of its own. */}
-      <div key={shown} className="settings">
+      <div key={shown} className="floor-settings">
         <TextField name="Name" value={floor.name ?? ""} placeholder={usualNameOf(home, shown)} maxLength={FLOOR_LIMITS.name.max} {...shared("name")} />
         <SettingField name="Ceiling height" value={floor.ceiling} {...shared("ceiling")} />
         <SettingField name={above ? `Thickness up to ${floorName(home, above.id)}` : "Thickness up to a floor above"} value={floor.thickness} {...shared("thickness")} />

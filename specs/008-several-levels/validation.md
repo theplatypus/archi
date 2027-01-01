@@ -132,3 +132,46 @@ The four scenarios of story 6, without levels, run with the local tools and thro
 stayed on theirs as long as it was there.
 
 Archi Chat was still in use. The 166 tests of the chat, and of who may talk to Archi, have to run on this code once its ports are free.
+
+## Phase 8: final checks (2027-01-02)
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Passed |
+| `npm test` | 1,862 tests in 79 files, all passed |
+| `npx playwright test` in Chrome, Edge, WebKit and the page for the web, with assistants in Chrome and Edge | 857 passed, 14 skipped. One new test didn't apply to the page for the web, which asks for a larger window there. It is now left out, and the tests of the screen passed again |
+| Speed | 21 drags and changes, all within their limits |
+
+Not checked: the 166 tests of the chat, and of who may talk to Archi. Archi Chat was in use during phases 4 to 8, and it has the ports that they need.
+
+### Compared with the mockup (T067)
+
+At 1,440 and 1,000 pixels, the list, the settings of a floor and the message after deleting one have the same words, places, letters and colours as in the mockup. Two things were corrected:
+
+- The settings of a floor had the smaller letters and spaces that were made for furniture. They now have the usual ones.
+- The top bar didn't fit beside the chat in the smallest window: it was 505 pixels wide in a space of 480. This came with the name of the floor in phase 4, and only the tests of the chat would have shown it. At 540 pixels and less, the names of
+  the project and of the floor now lose their arrows, and the bar is 453 pixels wide. A test that doesn't need the chat checks this.
+
+### Random edits (T068, SC-007 and SC-008)
+
+Each test ran 4 times with 10,000 series of edits, instead of its usual 2,500 or 800. No failure: every plan stayed possible, no other floor changed, no lock was added, each home reopened the same, and undoing everything gave the first
+home back.
+
+| Run | One floor: accepted | Refused | Several floors: accepted | Refused | With other floors to leave alone | Floors added | Floors deleted |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 59,685 | 46,162 | 36,037 | 36,256 | 25,520 | 10,911 | 4,633 |
+| 2 | 60,075 | 46,159 | 35,812 | 35,551 | 25,420 | 11,070 | 4,707 |
+| 3 | 60,221 | 45,763 | 36,262 | 35,977 | 26,071 | 10,935 | 4,771 |
+| 4 | 60,220 | 46,373 | 36,123 | 35,501 | 25,661 | 10,910 | 4,769 |
+
+### Quickstart (T070)
+
+A script went through the 20 steps in Chrome, with the built `dist/archi.html` and no internet connection. All are as described, and no dialog opened. Step 20 was checked with a workspace as wide as beside the chat, without the chat itself.
+The example opens on the ground floor with its four floors, and is saved the same. The example of furniture, in format 3, is refused with the reason.
+
+The requests to an assistant were only checked with the tests, which send what an assistant would send. No real assistant was asked: that is T071.
+
+### A drag with little margin
+
+A wall held at its limit takes the longest: in 4 runs with five floors, 95% of the movements were shown within 46 ms, for a limit of 50, and once within 49 ms in phase 7. Floors aren't the reason: a furnished home with one floor took 46 to 49 ms in these 4 runs.
+This is measured with the development build of React, which is slower than the real one.

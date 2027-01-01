@@ -17,6 +17,8 @@ An AI assistant can also look at your plan and change it, if you want: Codex
 - Shows inside and outside sizes. Click one to type another
 - Splits, locks, thickens and deletes walls
 - Names rooms and gives their areas
+- Holds up to 20 floors, from basements to attics, in one project. A new one can start with the same outside walls. The next floor shows faded under
+  the one you draw, and its walls attract yours. Each floor has its own name, ceiling height and thickness
 - Places doors, windows and plain openings, slides them along a wall or onto another, and resizes them by dragging or
   typing. Doors are single, double or sliding
 - Shows how each window opens, and lets you choose: one leaf, two leaves, sliding, tilting or fixed, to which side, and whether its leaves
@@ -25,7 +27,7 @@ An AI assistant can also look at your plan and change it, if you want: Codex
 - Furnishes rooms with 39 kinds of furniture in their usual sizes, sorted by type of room. A kitchen cabinet, for example, is one
   click for 30 to 120 cm. Move, turn, copy and resize pieces by dragging or typing
 - Turns the back of a piece to the wall and lines it up with its neighbours. When a wall reaches a piece, it moves aside
-- Knows heights. Furniture that is too high for a window or stands in front of a door is marked, never refused
+- Knows heights. Furniture that is too high for a window or for the ceiling, or stands in front of a door, is marked, never refused
 - Undoes and redoes everything, and saves to an `.archi` file
 
 ## Online, or on your own computer
@@ -62,7 +64,7 @@ This makes these files in the `dist` folder. The folder `online` in it is only f
 In Chrome and Edge, saving updates the same file. Other browsers, such as
 Safari, download a new copy each time.
 
-The project file is now in format 4, which holds how each window opens. Projects saved before, in format 1, 2 or 3, can't be opened any
+The project file is now in format 5, which holds all the floors of a home. Projects saved before, in format 1 to 4, can't be opened any
 more: until version 1.0, Archi doesn't convert older files.
 
 ## Talk to Codex beside your plan

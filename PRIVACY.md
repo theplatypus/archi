@@ -1,7 +1,7 @@
 # Privacy
 
 This is about Archi as you install it on your own computer. The page on the web has its own part: [Archi online](#archi-online).
-Last changed on 29 December 2026.
+Last changed on 1 January 2027.
 
 **In short**: whoever makes Archi gets nothing from you. Without an assistant, nothing leaves your computer. With the chat, what you
 write, the files you add and your whole plan go to OpenAI.
@@ -19,7 +19,7 @@ The chat only starts when you ask for it. You sign in with your own ChatGPT acco
 - What you write in the chat
 - The pictures and text files you add, with their names. Archi makes pictures smaller first, and leaves out what is hidden in them, such as
   the place where a photo was taken. A text file goes as it is
-- The whole plan, with the names you gave to the project, its rooms and its furniture, and what is selected
+- The whole plan, with the names you gave to the project, its floors, its rooms and its furniture, and what is selected
 - What any connection shows, such as the address of your computer on the internet
 
 Codex is OpenAI's own program. What OpenAI does with all this, and how long it keeps it, is in
@@ -53,7 +53,7 @@ the company behind it. Its own privacy policy applies. Archi keeps nothing about
 
 ## Archi online
 
-This is about Archi as a page on the web, which you use without installing anything. Last changed on 29 December 2026.
+This is about Archi as a page on the web, which you use without installing anything. Last changed on 1 January 2027.
 
 **In short**: your plan stays in your browser and in the files that you save. It only leaves your computer when you connect an assistant. It then goes
 through Archi's server to this assistant and the company behind it. Archi's server keeps nothing of it.
@@ -73,7 +73,7 @@ your computer on the internet, and which browser you use.
 
 An assistant such as Claude, ChatGPT or Mistral's only gets to your plan after you have given it the code and clicked Connect. Until you disconnect:
 
-- It can read the whole plan, with the names you gave to the project, its rooms and its furniture, and what is selected. This goes to the company
+- It can read the whole plan, with the names you gave to the project, its floors, its rooms and its furniture, and what is selected. This goes to the company
   behind the assistant, and its own privacy policy applies.
 - What it asks for and what Archi answers go through Archi's server. Both ways are encrypted, but the server itself has to be able to read
   what it passes on. It doesn't look at it, write it down or keep it.
