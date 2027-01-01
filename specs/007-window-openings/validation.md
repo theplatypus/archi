@@ -141,4 +141,4 @@ The example opens with its six windows, and that of furniture is refused: "This 
 
 The project owner tried this version with an assistant other than Claude, and validated it on 2027-01-01. The number of successes out of 10 wasn't noted.
 
-The checks with people (T049), and the comparison by eye with the mockup and the merge (T050), are still to do by the project owner.
+The project owner decided on the merge on the same day (T050). The checks with people (T049), and the comparison by eye with the mockup (T050), are still to do.
