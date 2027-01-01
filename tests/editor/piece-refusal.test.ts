@@ -1,12 +1,12 @@
 // The reason shown on screen names the piece that has no space.
 import { expect, test } from "vitest";
-import { Session, call } from "../../src/core";
+import { call } from "../../src/core";
 import { tryOut } from "../../src/editor/modes";
-import { TOP, rectangle, withLock, withPiece } from "../core/build";
+import { TOP, rectangle, withLock, withPiece, OneFloor } from "../core/build";
 
 const furnished = withPiece(rectangle, "f1", 5_000, 4_000, { kind: "double-bed", width: 9_000, depth: 7_000 });
 const reasonFor = (plan: typeof furnished, distance: number) => {
-  const tried = tryOut(new Session(plan), call("move-wall", { wall: TOP, distance }));
+  const tried = tryOut(new OneFloor(plan), call("move-wall", { wall: TOP, distance }));
   return tried.ok ? undefined : tried.refused;
 };
 

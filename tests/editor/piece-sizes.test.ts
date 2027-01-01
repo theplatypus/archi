@@ -1,14 +1,14 @@
 // Stretching a piece by its sides, and typing its width, its depth or a distance on the plan. See contracts/editor.md of furniture.
 import { describe, expect, test } from "vitest";
-import { type Piece, type Plan, Session, boxOf, wallUnder } from "../../src/core";
+import { type Piece, type Plan, boxOf, wallUnder } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import type { PiecePart, PieceSide } from "../../src/editor/pieces";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { partitioned, pieceOf, rectangle, withPiece } from "../core/build";
+import { partitioned, pieceOf, rectangle, withPiece, OneFloor } from "../core/build";
 
 function open(plan: Plan) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   editor.selectPieceAt(pieceOf(plan, "f1"));
   return editor;

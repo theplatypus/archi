@@ -1,5 +1,11 @@
 // Small helpers to describe plans in tests. Lengths in millimetres.
+import type { Answer, Call, CommandResult, Home, Refusal, Transaction } from "../../src/core";
+import { describe } from "../../src/core/commands/describe-plan";
+import { runCommand } from "../../src/core/commands/registry";
+import { readProject, writeProject } from "../../src/core/format";
+import { homeOf } from "../../src/core/home/home";
 import { PIECE_KINDS } from "../../src/core/plan/kinds";
+import { Session } from "../../src/core/session/session";
 import { type Corner, type Opening, type Piece, type Plan, type Wall, startingPlan } from "../../src/core/plan/model";
 
 export const rectangle = startingPlan("rectangle");
@@ -82,4 +88,62 @@ export function pieceOf(plan: Plan, id: string): Piece {
   const piece = plan.pieces.get(id);
   if (!piece) throw new Error(`The plan has no piece ${id}.`);
   return piece;
+}
+
+/** A home with one floor, `s1`, and this plan on it. */
+export { homeOf };
+
+/** What its `run` gives, without saying that it is about the only floor. */
+export type PlanAnswer = Exclude<Answer, { status: "accepted" }> | (Extract<Answer, { status: "accepted" }> & { readonly plan: Plan });
+
+/** A session about a single floor, for the many tests in which floors don't matter. Starts from a plan, and gives plans. */
+export class OneFloor extends Session {
+  constructor(plan: Plan = rectangle) {
+    super(homeOf(plan));
+  }
+
+  get plan(): Plan {
+    return onlyPlan(this.home);
+  }
+
+  override run(transaction: Transaction): PlanAnswer {
+    const answer = super.run(transaction);
+    if (answer.status === "refused") return { ...answer, refusal: withoutFloor(answer.refusal) };
+    return answer.status === "accepted" ? { ...answer, plan: onlyPlan(answer.home), results: answer.results } : answer;
+  }
+}
+
+/** The plan of a home with one floor. */
+export function onlyPlan({ floors }: Home): Plan {
+  const [floor] = floors;
+  if (!floor || floors.length > 1) throw new Error(`There are ${floors.length} floors.`);
+  return floor.plan;
+}
+
+function withoutFloor<T extends object>(given: T & { readonly floor?: string }): T {
+  const { floor, ...rest } = given;
+  return floor === undefined ? given : (rest as unknown as T);
+}
+
+/** Runs a command on a plan, as the only floor of a home. */
+export function runOn(plan: Plan, command: Call): { readonly plan: Plan; readonly result: CommandResult } | { readonly refusal: Refusal } {
+  const ran = runCommand(homeOf(plan), command);
+  return "refusal" in ran ? { refusal: withoutFloor(ran.refusal) } : { plan: onlyPlan(ran.home), result: withoutFloor(ran.result) };
+}
+
+/** What describe-plan says of a plan, as the only floor of a home. */
+export function describeOn(plan: Plan) {
+  const { floors, pieceKinds } = describe(homeOf(plan));
+  const [floor] = floors;
+  if (!floor || !("corners" in floor)) throw new Error("The floor isn't described.");
+  return { ...(floor as Required<typeof floor>), pieceKinds };
+}
+
+/** A project file with a single floor. */
+export const writePlan = (plan: Plan): string => writeProject(homeOf(plan));
+
+/** The plan of a project file with a single floor. */
+export function readPlan(text: string): { readonly plan: Plan } | { readonly problem: string } {
+  const reading = readProject(text);
+  return "home" in reading ? { plan: onlyPlan(reading.home) } : reading;
 }

@@ -1,5 +1,6 @@
 // What a command is. See contracts/commands.md.
 import { z } from "zod";
+import type { Home } from "../home/home";
 import { type PieceKind, pieceKinds } from "../plan/kinds";
 import { type DoorType, ID_PATTERN, LIMITS, type Opening, type Plan, type WindowType, cornerOf, directionOf, reach } from "../plan/model";
 import { angleFacing, calledPiece, normalAngle, roundPlace } from "../plan/pieces";
@@ -11,8 +12,8 @@ export type Capability = "read" | "edit" | "lock" | "delete" | "replace";
 export type Refusal =
   | { readonly code: "unknown-command"; readonly message: string }
   | { readonly code: "invalid-input"; readonly message: string; readonly issues: readonly string[] }
-  | { readonly code: "unknown-element"; readonly message: string; readonly id: string }
-  | ({ readonly code: "impossible"; readonly message: string } & Problem);
+  | { readonly code: "unknown-element"; readonly message: string; readonly id: string; readonly floor?: string }
+  | ({ readonly code: "impossible"; readonly message: string; readonly floor?: string } & Problem);
 
 export type Outcome =
   | {
@@ -24,17 +25,31 @@ export type Outcome =
     }
   | { readonly refusal: Refusal };
 
-export interface Command<Name extends string = string, Input = never> {
+interface Described<Name extends string, Input> {
   readonly name: Name;
   readonly title: string;
   readonly description: string;
   readonly capability: Capability;
   readonly input: z.ZodType<Input>;
+}
+
+/** About the plan of one floor. The registry adds which one to its inputs, so the command knows of no other. */
+export interface Command<Name extends string = string, Input = never> extends Described<Name, Input> {
   /** Set when the command moves walls, so that a room can't be turned inside out. */
   readonly moves?: boolean;
   /** Never changes the plan it is given. */
   readonly run: (plan: Plan, input: Input) => Outcome;
 }
+
+export type HomeOutcome = { readonly home: Home; /** The floor that it was about. */ readonly floor?: string; readonly data?: unknown } | { readonly refusal: Refusal };
+
+/** About the floors themselves, or all of them. */
+export interface HomeCommand<Name extends string = string, Input = never> extends Described<Name, Input> {
+  /** Never changes the home it is given. */
+  readonly runOnHome: (home: Home, input: Input) => HomeOutcome;
+}
+
+export const defineHomeCommand = <const Name extends string, Input>(command: HomeCommand<Name, Input>) => command;
 
 export const defineCommand = <const Name extends string, Input>(command: Command<Name, Input>) => command;
 
@@ -106,4 +121,8 @@ export function refusedFor(problem: Problem, plan: Plan): { readonly refusal: Re
 
 export const unknownElement = (kind: "wall" | "corner" | "opening" | "piece", name: string): { readonly refusal: Refusal } => ({
   refusal: { code: "unknown-element", message: `The plan has no ${kind} ${name}.`, id: name },
+});
+
+export const unknownFloor = (name: string): { readonly refusal: Refusal } => ({
+  refusal: { code: "unknown-element", message: `The home has no floor ${name}.`, id: name },
 });

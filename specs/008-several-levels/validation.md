@@ -38,3 +38,18 @@ Time to show each of 60 movements, in milliseconds. The limit is 50 for 95% of t
 Besides: 30 changes by an assistant took 15, 24 and 45 ms, and 40 changes through the relay 15, 34 and 45 ms.
 
 The code was compared with what the plan assumed (T004): same files, format 4, Archi 0.4.0 and relay number 2. Nothing had to be corrected but the branch.
+
+## Phase 2: a home with one floor (2027-01-01)
+
+Archi looks and behaves as before, and saves format 5.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Passed |
+| `npm test` | 1,664 tests. All passed but `tests/relay/load.test.ts`, which ran on the page of an earlier build. It passes on the new one |
+| `npx playwright test` in Chrome, Edge, WebKit and the page for the web | Passed but one, which met tests of another copy of Archi on the same ports. Repeated three times alone, it passed |
+| The tests with assistants in Edge | 110 passed. 12 of the chat couldn't run: see below |
+| Speed | 95% of the movements within 40 ms or less. 2 tests beside the chat couldn't run: see below |
+
+An installed Archi Chat of an earlier version was in use on this computer from the middle of the run in Edge. It had the ports of the helper, so these 14 tests of the chat met it instead of theirs, and the page said that the
+versions don't match, as it should. The same 12 passed in Chrome before that.

@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { type Piece, type Plan, Session, boxOf, call, overlap, roomAround, wallUnder } from "../../src/core";
+import { type Piece, type Plan, boxOf, call, overlap, roomAround, wallUnder } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { partitioned, pieceOf, rectangle, withPiece, withWall } from "../core/build";
+import { partitioned, pieceOf, rectangle, withPiece, withWall, OneFloor } from "../core/build";
 
 /** At this scale, a piece turns to a wall 140 mm behind its back, and sides attract within 80 mm. */
 function open(plan: Plan, selected = "f1") {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   const { x, y } = pieceOf(plan, selected);
   editor.selectPieceAt({ x, y });

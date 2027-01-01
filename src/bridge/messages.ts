@@ -36,7 +36,7 @@ const bye = z.strictObject({
 });
 
 export const request = z.discriminatedUnion("action", [
-  z.strictObject({ type: z.literal("request"), id, action: z.literal("read") }),
+  z.strictObject({ type: z.literal("request"), id, action: z.literal("read"), /** The one to give in full. All of them without it. */ floor: z.string().max(100).optional() }),
   z.strictObject({ type: z.literal("request"), id, action: z.literal("change"), version: planVersion, label: label.optional(), commands }),
   z.strictObject({ type: z.literal("request"), id, action: z.literal("try"), version: planVersion, commands }),
   z.strictObject({ type: z.literal("request"), id, action: z.literal("undo"), version: planVersion }),

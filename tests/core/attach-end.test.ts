@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { type Call, type Plan, Session, call, computed } from "../../src/core";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall } from "./build";
+import { type Call, type Plan, call, computed } from "../../src/core";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall, OneFloor } from "./build";
 
-const run = (plan: Plan, ...commands: Call[]) => new Session(plan).run({ commands, origin: { kind: "user" } });
+const run = (plan: Plan, ...commands: Call[]) => new OneFloor(plan).run({ commands, origin: { kind: "user" } });
 
 function after(plan: Plan, ...commands: Call[]): Plan {
   const answer = run(plan, ...commands);
@@ -29,7 +29,7 @@ describe("attach-end", () => {
   test("to a corner, the free one disappears, and the other end stays in place", () => {
     const answer = run(hanging, attach({ corner: "c3" }));
     if (answer.status !== "accepted") throw new Error("refused");
-    expect(answer.results).toEqual([{ created: [], removed: ["q-b"] }]);
+    expect(answer.results).toEqual([{ floor: "s1", created: [], removed: ["q-b"] }]);
     expect(answer.plan.walls.get("q")).toMatchObject({ start: "q-a", end: "c3" });
     expect(answer.plan.corners.get("q-a")).toBe(hanging.corners.get("q-a"));
     expect(rooms(answer.plan)).toBe(2);

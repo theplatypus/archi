@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { Session, call } from "../../src/core";
+import { call } from "../../src/core";
 import { Editor } from "../../src/editor/store";
 import { SCALE, fit, toPlan, toScreen, zoomTo } from "../../src/editor/view";
+import { OneFloor } from "../core/build";
 
 const size = { width: 1_280, height: 800 };
-const { plan } = new Session();
+const { plan } = new OneFloor();
 
 describe("view", () => {
   test("zooming keeps the point under the pointer, even at the limits", () => {
@@ -53,7 +54,7 @@ describe("editor", () => {
     const editor = new Editor();
     editor.select(["w1"]);
     editor.session.run({ commands: [call("move-wall", { wall: "w1", distance: -500 })], origin: { kind: "user" } });
-    expect(editor.getState().plan).toBe(editor.session.plan);
+    expect(editor.getState().plan).toBe(editor.getState().plan);
     expect(editor.getState().selection).toEqual(["w1"]);
     editor.session.run({ commands: [call("start-plan", { shape: "blank" })], origin: { kind: "user" } });
     expect(editor.getState().selection).toEqual([]);

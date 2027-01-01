@@ -4,10 +4,10 @@ import { type Piece, type Plan, Session, call, coveringsIn } from "../../src/cor
 import { press } from "../../src/editor/shortcuts";
 import type { PieceSetting } from "../../src/editor/pieces";
 import { Editor, shownPlan } from "../../src/editor/store";
-import { TOP, pieceOf, rectangle, withOpening, withPiece } from "../core/build";
+import { TOP, pieceOf, rectangle, withOpening, withPiece, OneFloor } from "../core/build";
 
 function open(plan: Plan) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.selectPieceAt(pieceOf(plan, "f1"));
   editor.toggleSettings();
   return editor;

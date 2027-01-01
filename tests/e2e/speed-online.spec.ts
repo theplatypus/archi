@@ -2,13 +2,13 @@
 // 30 openings. With 200 plans at the same time, but without a screen: tests/relay/load.test.ts.
 import { writeFileSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { writeProject } from "../../src/core";
 import { large } from "../core/fifty-walls";
 import { connect, test } from "./online-relay";
+import { writePlan } from "../core/build";
 
 test("a change through the relay is on screen within a second", async ({ page, relay }, info) => {
   const file = info.outputPath("large.archi");
-  writeFileSync(file, writeProject(large));
+  writeFileSync(file, writePlan(large));
   await page.addInitScript(() => Reflect.deleteProperty(window, "showOpenFilePicker"));
   await page.goto(relay.address);
   const chooser = page.waitForEvent("filechooser");

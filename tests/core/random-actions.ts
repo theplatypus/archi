@@ -9,7 +9,6 @@ import {
   type Plan,
   LIMITS,
   PIECE_KINDS,
-  Session,
   add,
   boxOf,
   call,
@@ -27,8 +26,7 @@ import {
   nearestPlaceFor,
   otherEnd,
   reach,
-  readProject,
-  rightOf,
+    rightOf,
   roomAround,
   samePlan,
   scale,
@@ -38,12 +36,11 @@ import {
   wallOf,
   wallUnder,
   wallsAt,
-  writeProject,
-} from "../../src/core";
+  } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
 import { contains, surrounds } from "../../src/core/plan/vector";
 import { problemIn } from "../../src/core/plan/rules";
-import { LEFT, TOP, partitioned, withOpening, withPiece, withWall } from "./build";
+import { LEFT, TOP, partitioned, withOpening, withPiece, withWall, writePlan, readPlan, type OneFloor } from "./build";
 
 export const plans: Plan[] = [
   startingPlan("rectangle"),
@@ -59,7 +56,7 @@ export const plans: Plan[] = [
 ];
 
 const reopened = (plan: Plan) => {
-  const reading = readProject(writeProject(plan));
+  const reading = readPlan(writePlan(plan));
   return "plan" in reading && samePlan(reading.plan, plan);
 };
 
@@ -471,7 +468,7 @@ function expectPiecesFollow(before: Plan, after: Plan, { name, input }: Call, se
 }
 
 /** Does one thing, checks everything that has to stay true, and counts what happened in `seen`. */
-export function act(session: Session, action: Action, seen: ReturnType<typeof nothingSeen>) {
+export function act(session: OneFloor, action: Action, seen: ReturnType<typeof nothingSeen>) {
   seen.asked += 1;
   const { plan, revision } = session;
   if (typeof action === "string") session[action]();
@@ -510,7 +507,7 @@ export function act(session: Session, action: Action, seen: ReturnType<typeof no
   }
 }
 
-export function expectAllUndone(session: Session, start: Plan) {
+export function expectAllUndone(session: OneFloor, start: Plan) {
   const last = session.plan;
   expect(reopened(last)).toBe(true);
   const steps = session.history.done.length;

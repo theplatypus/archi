@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { type Plan, Session, edgesOf, spaceOf } from "../../src/core";
+import { type Plan, edgesOf, spaceOf } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall } from "../core/build";
+import { LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall, OneFloor } from "../core/build";
 
 /** At this scale, the tool reaches 260 mm from a wall, and the middle attracts within 80 mm. */
 function open(plan: Plan = rectangle, kind: "door" | "window" | "plain" = "door") {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   editor.togglePlacing(kind);
   return editor;
@@ -243,7 +243,7 @@ describe("the selection", () => {
   const withTwo = withOpening(withOpening(rectangle, "o", TOP, 3_000), "q", TOP, 6_000, "door");
 
   test("holds one opening or walls, never both", () => {
-    const editor = new Editor(new Session(withTwo));
+    const editor = new Editor(new OneFloor(withTwo));
     editor.select([TOP, LEFT]);
     editor.selectOpening("o");
     expect(editor.getState()).toMatchObject({ selection: [], opening: "o" });
@@ -254,13 +254,13 @@ describe("the selection", () => {
   });
 
   test("can't hold an opening that doesn't exist", () => {
-    const editor = new Editor(new Session(withTwo));
+    const editor = new Editor(new OneFloor(withTwo));
     editor.selectOpening("nothing");
     expect(editor.getState().opening).toBeUndefined();
   });
 
   test.each(["Delete", "Backspace"])("%s deletes the selected opening, and one undo brings it back", (name) => {
-    const editor = new Editor(new Session(withTwo));
+    const editor = new Editor(new OneFloor(withTwo));
     expect(press(editor, key(name))).toBe(false);
     editor.selectOpening("o");
     expect(press(editor, key(name))).toBe(true);
@@ -272,7 +272,7 @@ describe("the selection", () => {
   });
 
   test("keeps an opening through other edits, and drops it with its wall", () => {
-    const editor = new Editor(new Session(withTwo));
+    const editor = new Editor(new OneFloor(withTwo));
     editor.selectOpening("o");
     editor.session.run({ commands: [{ name: "set-locked", input: { walls: [LEFT], locked: true } }], origin: { kind: "user" } });
     expect(editor.getState().opening).toBe("o");
@@ -281,7 +281,7 @@ describe("the selection", () => {
   });
 
   test("the settings of a wall give way to those of the selected opening", () => {
-    const editor = new Editor(new Session(withTwo));
+    const editor = new Editor(new OneFloor(withTwo));
     editor.select([TOP]);
     editor.toggleSettings();
     editor.selectOpening("o");

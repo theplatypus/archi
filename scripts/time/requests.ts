@@ -7,9 +7,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type BrowserContext, type Page, expect, test } from "@playwright/test";
 import { build } from "vite";
-import { type Plan, computed, readProject } from "../../src/core";
+import { type Plan, computed } from "../../src/core";
 import { openChat } from "../../tests/e2e/chat";
 import { type Judge, holds, layout, openings, openingsOf, room, roomsOf } from "./judge";
+import { readPlan } from "../../tests/core/build";
 
 const isPretend = process.env["TIME_PRETEND"] === "1";
 const root = resolve(import.meta.dirname, "../..");
@@ -103,7 +104,7 @@ async function planOf(page: Page): Promise<{ plan: Plan; text: string }> {
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => page.evaluate(() => (window as unknown as { saved?: string }).saved)).toBeTruthy();
   const text = await page.evaluate(() => (window as unknown as { saved: string }).saved);
-  const reading = readProject(text);
+  const reading = readPlan(text);
   if (!("plan" in reading)) throw new Error(reading.problem);
   return { plan: reading.plan, text };
 }

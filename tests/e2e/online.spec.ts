@@ -2,10 +2,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
-import { writeProject } from "../../src/core";
 import { furnished, large } from "../core/fifty-walls";
 import { listenForFileWindows, openRoom } from "./plan-on-screen";
 import { expectNames, outOfReach } from "./whole-screen";
+import { writePlan } from "../core/build";
 
 const ONLINE = "http://localhost:4181/";
 const DOWNLOADED = "http://localhost:4179/archi.html";
@@ -13,9 +13,9 @@ test.use({ baseURL: ONLINE });
 
 const root = resolve(import.meta.dirname, "../..");
 const inSpecs = (name: string) => resolve(root, `specs/${name}.archi`);
-const EXAMPLE = inSpecs("007-window-openings/contracts/example");
-/** From before doors and windows, before furniture, and before the ways windows open. Archi doesn't open them any more. */
-const EARLIER = ["001-draw-and-reshape/contracts/example", "002-doors-and-windows/contracts/example", "005-furniture/contracts/example", "003-mcp-server/fifty-walls"].map(inSpecs);
+const EXAMPLE = inSpecs("008-several-levels/contracts/example");
+/** From before doors and windows, before furniture, before the ways windows open, and before floors. Archi doesn't open them any more. */
+const EARLIER = ["001-draw-and-reshape/contracts/example", "002-doors-and-windows/contracts/example", "005-furniture/contracts/example", "007-window-openings/contracts/example", "003-mcp-server/fifty-walls"].map(inSpecs);
 
 const NARROW = { width: 700, height: 600 };
 const WIDE = { width: 1_280, height: 800 };
@@ -162,7 +162,7 @@ test("a project file gives the same plan online and downloaded, in both directio
     writeFileSync(file, text);
     return file;
   };
-  const projects = [EXAMPLE, written("large", writeProject(large)), written("furnished", writeProject(furnished))];
+  const projects = [EXAMPLE, written("large", writePlan(large)), written("furnished", writePlan(furnished))];
   for (const [index, file] of projects.entries()) {
     await open(page, file);
     await open(other, file);
@@ -186,7 +186,7 @@ test("a project file gives the same plan online and downloaded, in both directio
       reasons.push(await refusal.textContent());
       await refusal.getByRole("button", { name: "OK" }).click();
     }
-    expect(reasons[0]).toMatch(/This project uses format [123]/);
+    expect(reasons[0]).toMatch(/This project uses format [1234]/);
     expect(reasons[1]).toBe(reasons[0]);
     expect(await drawn(page)).toBe(await drawn(other));
   }

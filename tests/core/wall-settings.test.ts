@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { type Call, type Plan, Session, call, computed } from "../../src/core";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall } from "./build";
+import { type Call, type Plan, call, computed } from "../../src/core";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall, OneFloor } from "./build";
 
-const run = (plan: Plan, ...commands: Call[]) => new Session(plan).run({ commands, origin: { kind: "user" } });
+const run = (plan: Plan, ...commands: Call[]) => new OneFloor(plan).run({ commands, origin: { kind: "user" } });
 
 function after(plan: Plan, ...commands: Call[]): Plan {
   const answer = run(plan, ...commands);
@@ -45,7 +45,7 @@ describe("set-thickness", () => {
   });
 
   test("the same thickness again is no step to undo", () => {
-    const session = new Session(rectangle);
+    const session = new OneFloor(rectangle);
     session.run({ commands: [thickness(TOP, 300)], origin: { kind: "user" } });
     expect(session.history.done).toEqual([]);
   });
@@ -100,7 +100,7 @@ describe("set-locked", () => {
 describe("delete-walls", () => {
   test("a partition disappears, the rooms become one, and one undo brings it back", () => {
     const plan = partitioned(4_000);
-    const session = new Session(plan);
+    const session = new OneFloor(plan);
     const answer = session.run({ commands: [remove("p")], origin: { kind: "user" } });
     expect(answer).toMatchObject({ results: [{ created: [], removed: ["p-a", "p-b", "p"] }] });
     expect(areas(session.plan)).toEqual([80]);

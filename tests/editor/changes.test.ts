@@ -1,9 +1,9 @@
 // What is shown after a change by an assistant. See "News" in data-model.md of the MCP server.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { type Plan, Session, call } from "../../src/core";
+import { type Plan, call } from "../../src/core";
 import { changesBetween } from "../../src/editor/changes";
 import { Editor } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withOpening, withPiece } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withOpening, withPiece, OneFloor } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 type Command = { name: string; input: object };
@@ -14,7 +14,7 @@ afterEach(() => void vi.useRealTimers());
 
 function connected(plan: Plan = rectangle) {
   const link = new FakeLink();
-  const editor = new Editor(new Session(plan), undefined, undefined, link);
+  const editor = new Editor(new OneFloor(plan), undefined, undefined, link);
   editor.openAssistant();
   editor.connectApp();
   link.last.on.proved("Claude");
@@ -28,7 +28,7 @@ function connected(plan: Plan = rectangle) {
 
 describe("what a change has altered", () => {
   function altered(plan: Plan, ...commands: Command[]) {
-    const session = new Session(plan);
+    const session = new OneFloor(plan);
     expect(session.run({ commands, origin: { kind: "user" } })).toMatchObject({ status: "accepted" });
     const { walls, openings, pieces } = changesBetween(plan, session.plan);
     return { walls: walls.toSorted(), openings: openings.toSorted(), pieces: pieces.toSorted() };

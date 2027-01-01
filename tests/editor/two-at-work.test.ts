@@ -3,11 +3,12 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Result } from "../../src/bridge/messages";
-import { type Call, type Plan, Session, call, cornerOf, coveringsIn, samePlan } from "../../src/core";
+import { type Call, type Plan, call, cornerOf, coveringsIn, samePlan } from "../../src/core";
 import { problemIn } from "../../src/core/plan/rules";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
 import { anyAction, plans } from "../core/random-actions";
 import { FakeLink } from "./fake-link";
+import { OneFloor } from "../core/build";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -31,7 +32,7 @@ class TwoAtWork {
   #sent = 0;
 
   constructor(plan: Plan) {
-    this.editor = new Editor(new Session(plan), undefined, undefined, this.link);
+    this.editor = new Editor(new OneFloor(plan), undefined, undefined, this.link);
     this.editor.openAssistant();
     this.editor.connectApp();
     this.link.last.on.proved("Claude");
@@ -40,7 +41,7 @@ class TwoAtWork {
   }
 
   get plan(): Plan {
-    return this.editor.session.plan;
+    return this.editor.getState().plan;
   }
 
   read() {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type Floor, type Home, findFloor, floorName, homeArea, liesAt } from "../home/home";
 import { computed } from "../plan/computed";
 import { coveringsIn } from "../plan/coverings";
 import { PIECE_KINDS, pieceKinds } from "../plan/kinds";
@@ -6,7 +7,7 @@ import type { Opening, Piece, Plan } from "../plan/model";
 import { edgesOf, freeSpaces, spaceOf } from "../plan/openings";
 import { roomAround } from "../plan/pieces";
 import { DEFAULT_ROOM_NAME, type Face } from "../plan/rooms";
-import { defineCommand } from "./command";
+import { defineHomeCommand, id, unknownFloor } from "./command";
 
 const round = (value: number, step: number) => Math.round(value / step) * step + 0;
 const squareMetres = (area: number) => Number((area / 1e6).toFixed(2));
@@ -39,10 +40,9 @@ const describedKinds = pieceKinds.map((kind) => {
   return { kind, sizes: [first, ...others].map(([width, depth]) => [width, depth]), height, aboveFloor };
 });
 
-export function describe(plan: Plan) {
-  const { rooms, outside, totalArea } = computed(plan);
+function describeContent(plan: Plan) {
+  const { rooms, outside } = computed(plan);
   return {
-    unit: "mm" as const,
     corners: [...plan.corners.values()].map((corner) => ({ ...corner })),
     walls: [...plan.walls.values()].map((wall) => ({ ...wall })),
     openings: [...plan.openings.values()].map((opening) => describeOpening(plan, opening)),
@@ -51,7 +51,6 @@ export function describe(plan: Plan) {
     ),
     pieces: [...plan.pieces.values()].map((piece) => describePiece(plan, piece)),
     coverings: coveringsIn(plan).map((covering) => ({ ...covering })),
-    pieceKinds: describedKinds,
     rooms: rooms.map((room) => ({
       name: room.name ?? DEFAULT_ROOM_NAME,
       area: squareMetres(room.area),
@@ -59,15 +58,35 @@ export function describe(plan: Plan) {
       sizes: room.faces.map(describeFace),
     })),
     outsideSizes: outside.flat().map(describeFace),
-    totalArea: squareMetres(totalArea),
   };
 }
 
-export const describePlan = defineCommand({
+const describeFloor = (home: Home, { id: floor, ceiling, thickness, plan }: Floor) => ({
+  id: floor,
+  name: floorName(home, floor),
+  isGround: floor === home.ground,
+  liesAt: liesAt(home, floor),
+  ceiling,
+  thickness,
+  totalArea: squareMetres(computed(plan).totalArea),
+});
+
+/** All floors with everything on them, or only one of them so. */
+export const describe = (home: Home, only?: string) => ({
+  unit: "mm" as const,
+  floors: home.floors.map((floor) => ({ ...describeFloor(home, floor), ...(only === undefined || only === floor.id ? describeContent(floor.plan) : {}) })),
+  totalArea: squareMetres(homeArea(home)),
+  pieceKinds: describedKinds,
+});
+
+export const describePlan = defineHomeCommand({
   name: "describe-plan",
   title: "Describe plan",
   description:
-    "Reads the whole plan: corners, walls, doors, windows and plain openings, furniture, rooms with their area in square metres, and the size of every wall face " +
+    "Reads the whole home: its floors, from the lowest to the highest. liesAt tells how high a floor lies above the ground floor, or below it with a minus, ceiling is the height " +
+    "of its ceiling above it, and thickness what is between its ceiling and the floor above. totalArea is the area of a floor, and outside the list that of the home. " +
+    "With floor, only that floor is given in full, which makes the answer much shorter in a large home. x and y are the same on all floors, so the same point is exactly above or below. " +
+    "Ids of corners, walls, openings and pieces are unique on their floor only. Each floor has its corners, walls, doors, windows and plain openings, furniture, rooms with their area in square metres, and the size of every wall face " +
     "seen from each room and from outside. Lengths and positions are in millimetres. x grows to the right and y " +
     "grows downwards. A wall's left and right are those of someone facing from its start to its end. A corner with " +
     "attachedTo sits along that wall. The place of an opening, called at, goes from the start of its wall to the middle of the opening. before and after " +
@@ -83,6 +102,6 @@ export const describePlan = defineCommand({
     "opening at the same height, which is only a warning. pieceKinds lists the kinds that place-piece accepts, with their usual sizes as " +
     "width and depth, the first choice first. The point called inside is always in its room. Changes nothing.",
   capability: "read",
-  input: z.strictObject({}),
-  run: (plan) => ({ plan, data: describe(plan) }),
+  input: z.strictObject({ floor: id.optional().describe("The id of the floor to give in full, and the others in a few words. All of them in full without it.") }),
+  runOnHome: (home, { floor }) => (floor !== undefined && !findFloor(home, floor) ? unknownFloor(floor) : { home, data: describe(home, floor) }),
 });

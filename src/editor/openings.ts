@@ -7,7 +7,7 @@ import {
   type Opening,
   type Plan,
   type Point,
-  type Session,
+  type FloorSession,
   type Side,
   type Transaction,
   USUAL_SIZES,
@@ -52,7 +52,7 @@ const NO_SPACE = {
 export const startPlacing = (openingKind: OpeningKind): Placing => ({ kind: "placing", openingKind, guides: [] });
 
 /** Shows what a click would add. `within` is the reach of the middle, 0 for none, and `touching` that of walls. */
-export function aimOpening(session: Session, { openingKind }: Placing, pointer: Point, { within, touching }: { within: number; touching: number }): Placing {
+export function aimOpening(session: FloorSession, { openingKind }: Placing, pointer: Point, { within, touching }: { within: number; touching: number }): Placing {
   const aiming: Placing = { ...startPlacing(openingKind), pointer };
   const near = wallNear(session.plan, pointer, touching);
   if (!near) return aiming;
@@ -124,7 +124,7 @@ interface Leaving {
 }
 
 /** Moves the opening as close to the pointer as there is space. `within` is the reach of the middle, 0 for none. */
-export function slide(session: Session, mode: Sliding, pointer: Point, reach: Leaving & { readonly within: number }): Sliding {
+export function slide(session: FloorSession, mode: Sliding, pointer: Point, reach: Leaving & { readonly within: number }): Sliding {
   const { plan } = session;
   const opening = plan.openings.get(mode.opening);
   if (!opening) return mode;
@@ -155,7 +155,7 @@ function nextWall(plan: Plan, wall: string, pointer: Point, { leaving, joining }
 const UNDER = 1;
 
 /** Moves one edge to whole centimetres of width, as close to the pointer as there is space. The other edge stays. */
-export function widen(session: Session, mode: Widening, pointer: Point): Widening {
+export function widen(session: FloorSession, mode: Widening, pointer: Point): Widening {
   const { plan } = session;
   const opening = plan.openings.get(mode.opening);
   const space = opening && spaceOf(plan, opening.id);
@@ -203,7 +203,7 @@ export function openOpeningSize(plan: Plan, opening: string, part: OpeningPart, 
   return sizes && { kind: "opening-size", opening, part, at, text: toCentimetres(sizes.lengths[part]), moves: "both", preview: plan };
 }
 
-export function typeOpeningSize(session: Session, mode: OpeningSizing, choices: Partial<OpeningChoices>): OpeningSizing {
+export function typeOpeningSize(session: FloorSession, mode: OpeningSizing, choices: Partial<OpeningChoices>): OpeningSizing {
   const { kind, opening, part, at, text, moves } = { ...mode, ...choices };
   return { kind, opening, part, at, text, moves, ...trySize(session, opening, part, text, moves) };
 }
@@ -211,7 +211,7 @@ export function typeOpeningSize(session: Session, mode: OpeningSizing, choices: 
 /** What a typed value gives, or why it isn't possible. Without a transaction, there is nothing to change. */
 export type Typed = Partial<Refused> & { readonly preview: Plan; readonly transaction?: Transaction };
 
-function tryTyped(session: Session, command: Call): Typed {
+function tryTyped(session: FloorSession, command: Call): Typed {
   const tried = tryOut(session, command);
   return tried.ok ? { preview: tried.preview, transaction: tried.transaction } : { preview: session.plan, ...tried.refused };
 }
@@ -220,7 +220,7 @@ function tryTyped(session: Session, command: Call): Typed {
 export const outside = ({ min, max }: { min: number; max: number }, length: number): string | undefined =>
   length < min || length > max ? `From ${formatLength(min)} to ${formatLength(max)} cm` : undefined;
 
-function trySize(session: Session, id: string, part: OpeningPart, text: string, moves: OpeningChoices["moves"]): Typed {
+function trySize(session: FloorSession, id: string, part: OpeningPart, text: string, moves: OpeningChoices["moves"]): Typed {
   const { plan } = session;
   const same = { preview: plan };
   const sizes = sizesOf(plan, id);
@@ -260,7 +260,7 @@ export interface SettingOpening extends Partial<Refused> {
   readonly transaction?: Transaction;
 }
 
-export const typeSetting = (session: Session, opening: string, setting: OpeningSetting, text: string): SettingOpening => ({
+export const typeSetting = (session: FloorSession, opening: string, setting: OpeningSetting, text: string): SettingOpening => ({
   kind: "opening-setting",
   opening,
   setting,
@@ -269,7 +269,7 @@ export const typeSetting = (session: Session, opening: string, setting: OpeningS
   ...(setting === "width" ? trySize(session, opening, "width", text, "both") : tryHeight(session, opening, setting, text)),
 });
 
-function tryHeight(session: Session, id: string, setting: "height" | "aboveFloor", text: string): Typed {
+function tryHeight(session: FloorSession, id: string, setting: "height" | "aboveFloor", text: string): Typed {
   const same = { preview: session.plan };
   const opening = session.plan.openings.get(id);
   const was = setting === "height" ? opening?.height : opening?.kind === "window" ? opening.aboveFloor : undefined;

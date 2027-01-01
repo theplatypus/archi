@@ -5,7 +5,9 @@ import { type Page, expect, test } from "@playwright/test";
 import { centreOf, openRoom } from "./plan-on-screen";
 import { expectNames, outOfReach, zones } from "./whole-screen";
 
-const example = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../specs/007-window-openings/contracts/example.archi"), "utf8"));
+const { floors, ...project } = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../specs/008-several-levels/contracts/example.archi"), "utf8"));
+
+const example = floors.find(({ id }: { id: string }) => id === project.ground);
 
 /** Of 120 cm at 5 m along the wall at the top. */
 const WINDOW = { id: "o1", wall: "w1", at: 5_000, kind: "window", width: 1_200, height: 1_200, aboveFloor: 700, type: "double", hinges: "start", opensTo: "right", alsoTilts: false };
@@ -27,7 +29,7 @@ async function open(page: Page, openings: readonly object[], pieces: readonly ob
   await page.addInitScript((text) => {
     const file = { kind: "file", name: "House.archi", getFile: () => Promise.resolve(new File([text], "House.archi")) };
     window.showOpenFilePicker = () => Promise.resolve([file as unknown as FileSystemFileHandle]);
-  }, JSON.stringify(plan));
+  }, JSON.stringify({ ...project, floors: [plan] }));
   const room = await openRoom(page);
   await page.keyboard.press("ControlOrMeta+o");
   await expect(page.locator(".project-name")).toContainText("House");

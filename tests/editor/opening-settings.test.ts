@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { type Opening, type Plan, Session } from "../../src/core";
+import { type Opening, type Plan } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
-import { LEFT, TOP, rectangle, withLock, withOpening } from "../core/build";
+import { LEFT, TOP, rectangle, withLock, withOpening, OneFloor } from "../core/build";
 
 function open(plan: Plan) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.selectOpening("o");
   editor.toggleSettings();
   return editor;
@@ -75,7 +75,7 @@ describe("the two buttons of a door", () => {
   });
 
   test("do nothing for a plain opening, or without a selected one", () => {
-    for (const editor of [open(withOpening(rectangle, "o", TOP, 3_000, "plain")), new Editor(new Session(door))]) {
+    for (const editor of [open(withOpening(rectangle, "o", TOP, 3_000, "plain")), new Editor(new OneFloor(door))]) {
       editor.flipHinges();
       editor.flipSide();
       editor.setOpeningType("double");

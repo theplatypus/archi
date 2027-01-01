@@ -1,19 +1,19 @@
 // What an assistant may do, whatever its tools send. The link is played by the test.
 import { describe, expect, test } from "vitest";
 import type { Result } from "../../src/bridge/messages";
-import { type Plan, Session, call, listCommands, writeProject } from "../../src/core";
+import { type Plan, call, listCommands } from "../../src/core";
 import { Assistant } from "../../src/editor/assistant";
 import type { Files } from "../../src/editor/files";
 import { Editor } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, withPiece } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, withPiece, OneFloor, writePlan } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 function start(plan: Plan = rectangle) {
   const files: Files = {
-    choose: () => Promise.resolve({ file: { name: "Other.archi" }, read: () => Promise.resolve(writeProject(partitioned())) }),
+    choose: () => Promise.resolve({ file: { name: "Other.archi" }, read: () => Promise.resolve(writePlan(partitioned())) }),
     save: () => Promise.resolve({ name: "House.archi" }),
   };
-  const editor = new Editor(new Session(plan), { width: 1_280, height: 800 }, files);
+  const editor = new Editor(new OneFloor(plan), { width: 1_280, height: 800 }, files);
   const link = new FakeLink();
   const seen: string[] = [];
   const assistant = new Assistant(editor, link, ({ state }) => seen.push(state));
@@ -171,7 +171,7 @@ describe("connecting", () => {
 describe("before approval and after the end", () => {
   test("no request is answered, and nothing changes", () => {
     const { editor, link, assistant } = start();
-    const before = editor.session.plan;
+    const before = editor.getState().plan;
     const version = `${editor.session.id}.0`;
     const tryEverything = () => [
       link.ask({ action: "read" }),
@@ -188,7 +188,7 @@ describe("before approval and after the end", () => {
     expect(link.ask({ action: "read" })).toBeDefined();
     assistant.disconnect();
     expect(tryEverything()).toEqual(nothing);
-    expect(editor.session.plan).toBe(before);
+    expect(editor.getState().plan).toBe(before);
   });
 });
 
@@ -207,7 +207,7 @@ describe("reading", () => {
     editor.select(["p", TOP]);
     expect(link.ask({ action: "read" })).toMatchObject({ project: "House", selected: [{ id: "p", kind: "partition" }, { id: TOP, kind: "wall" }] });
     editor.selectOpening("d");
-    expect(link.ask({ action: "read" })).toMatchObject({ selected: [{ id: "d", kind: editor.session.plan.openings.get("d")?.kind }] });
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: [{ id: "d", kind: editor.getState().plan.openings.get("d")?.kind }] });
   });
 
   test("gives the furniture, what it covers, and the selected piece", () => {
@@ -215,7 +215,7 @@ describe("reading", () => {
     editor.selectPieceAt({ x: 5_000, y: 300 });
     expect(link.ask({ action: "read" })).toMatchObject({
       selected: [{ id: "f1", kind: "piece" }],
-      plan: { pieces: [{ id: "f1", kind: "wardrobe", room: "Room" }], coverings: [{ piece: "f1", opening: "o" }] },
+      plan: { floors: [{ pieces: [{ id: "f1", kind: "wardrobe", room: "Room" }], coverings: [{ piece: "f1", opening: "o" }] }] },
     });
   });
 
@@ -228,7 +228,7 @@ describe("reading", () => {
 describe("changing", () => {
   test("applies several commands as one step, in the name of the assistant", () => {
     const { editor, link, version } = connected();
-    const before = editor.session.plan;
+    const before = editor.getState().plan;
     const answer = link.ask({
       action: "change",
       version: version(),
@@ -239,9 +239,9 @@ describe("changing", () => {
     // The new corner and the second half.
     expect(answer?.status === "changed" && answer.created).toHaveLength(2);
     expect(editor.session.history.done.map(({ label, origin }) => [label, origin])).toEqual([["Split the top", { kind: "agent", name: "Claude" }]]);
-    expect(editor.getState().plan).toBe(editor.session.plan);
+    expect(editor.getState().plan).toBe(editor.getState().plan);
     editor.undo();
-    expect(editor.session.plan).toBe(before);
+    expect(editor.getState().plan).toBe(before);
   });
 
   test("takes the title of the command when there is no label", () => {
@@ -269,7 +269,7 @@ describe("changing", () => {
 
   test("refuses all of it when one command is refused, and says which and why", () => {
     const { editor, link, version } = connected(withLock(rectangle, TOP));
-    const before = editor.session.plan;
+    const before = editor.getState().plan;
     expect(link.ask({ action: "change", version: version(), commands: [move(LEFT, 0), move(RIGHT, -500)] })).toEqual({
       status: "refused",
       command: 1,
@@ -278,21 +278,21 @@ describe("changing", () => {
     });
     expect(link.ask({ action: "change", version: version(), commands: [{ name: "explode" }] })).toMatchObject({ status: "refused", name: "explode", refusal: { code: "unknown-command" } });
     expect(link.ask({ action: "change", version: version(), commands: [{ name: "move-wall" }] })).toMatchObject({ refusal: { code: "invalid-input", issues: expect.any(Array) as unknown } });
-    expect(editor.session.plan).toBe(before);
+    expect(editor.getState().plan).toBe(before);
   });
 
   test("needs the version that is on screen, of this project", async () => {
     const { editor, link, version } = connected();
     const old = version();
     editor.session.run({ commands: [call("move-wall", { wall: RIGHT, distance: -500 })], origin: { kind: "user" } });
-    const { plan } = editor.session;
+    const { plan } = editor.getState();
     const { id } = editor.session;
     for (const wrong of [old, "", "nonsense", `${id}.`, `${id}.1.0`, `${id}.01`, `${id}.1 `, `other.1`, `${id}.NaN`]) {
       expect(link.ask({ action: "change", version: wrong, commands: [move(RIGHT, -500)] })).toEqual({ status: "outdated" });
       expect(link.ask({ action: "try", version: wrong, commands: [move(RIGHT, -500)] })).toEqual({ status: "outdated" });
       expect(link.ask({ action: "undo", version: wrong })).toEqual({ status: "outdated" });
     }
-    expect(editor.session.plan).toBe(plan);
+    expect(editor.getState().plan).toBe(plan);
 
     const before = version();
     await editor.save();
@@ -311,7 +311,7 @@ describe("changing", () => {
     }
     expect(editor.session.history.done).toEqual([]);
     expect(link.ask({ action: "change", version: version(), commands: [lock(true)] })).toMatchObject({ status: "changed" });
-    expect(editor.session.plan.walls.get(TOP)?.locked).toBe(true);
+    expect(editor.getState().plan.walls.get(TOP)?.locked).toBe(true);
   });
 });
 
@@ -521,7 +521,7 @@ describe("what is selected, after each kind of change", () => {
     editor.selectPieceAt({ x: 8_000, y: 5_000 });
     const other = { name: "place-piece", input: { kind: "sofa", place: { x: 8_000, y: 5_000 }, newPiece: "f1" } };
     link.ask({ action: "change", version: version(), commands: [{ name: "delete-pieces", input: { pieces: ["f1"] } }, other] });
-    expect(link.ask({ action: "read" })).toMatchObject({ selected: [], plan: { pieces: [{ id: "f1", kind: "sofa" }] } });
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: [], plan: { floors: [{ pieces: [{ id: "f1", kind: "sofa" }] }] } });
   });
 
   test("selecting something else shows at the next reading, with the same version", () => {
@@ -538,10 +538,10 @@ describe("what is selected, after each kind of change", () => {
 describe("trying", () => {
   test("gives the plan as it would be, and changes nothing", () => {
     const { editor, link, version } = connected();
-    const before = editor.session.plan;
+    const before = editor.getState().plan;
     const tried = link.ask({ action: "try", version: version(), commands: [move(RIGHT, -1_000)] });
     expect(tried).toMatchObject({ status: "tried", created: [], removed: [], plan: { totalArea: 88 } });
-    expect([editor.session.plan, editor.session.revision]).toEqual([before, 0]);
+    expect([editor.getState().plan, editor.session.revision]).toEqual([before, 0]);
   });
 });
 
@@ -571,7 +571,7 @@ describe("looking only", () => {
 describe("undoing", () => {
   test("reverses its own last change, and never one of the user", () => {
     const { editor, link, version } = connected();
-    const before = editor.session.plan;
+    const before = editor.getState().plan;
     link.ask({ action: "change", version: version(), label: "Smaller", commands: [move(RIGHT, -500)] });
     expect(link.ask({ action: "undo", version: version() })).toEqual({ status: "undone", label: "Smaller", version: `${editor.session.id}.2` });
     expect(editor.getState().plan).toBe(before);

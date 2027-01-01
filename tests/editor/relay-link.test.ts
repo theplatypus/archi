@@ -7,6 +7,7 @@ import { relayLink } from "../../src/editor/relay-link";
 import { Editor } from "../../src/editor/store";
 import type { Line } from "../../src/relay/room";
 import { PretendRelay } from "../relay/pretend-page";
+import { OneFloor } from "../core/build";
 
 /** The hashes don't follow the pretended clock. Each round waits for one of its own, so that a slow computer has done the others by then. */
 async function settle() {
@@ -415,9 +416,9 @@ describe("answers", () => {
   });
 
   test("a home that is too large is explained to the assistant and to the user", async () => {
-    const session = new Session();
+    const session = new OneFloor();
     const { ask, editor, connection } = await connected(session);
-    vi.spyOn(session, "run").mockReturnValue({ status: "accepted", plan: session.plan, results: [{ created: [], removed: [], data: { walls: "x".repeat(1_100_000) } }] } as unknown as ReturnType<Session["run"]>);
+    vi.spyOn(session, "run").mockReturnValue({ status: "accepted", home: session.home, plan: session.plan, results: [{ created: [], removed: [], data: { walls: "x".repeat(1_100_000) } }] } as unknown as ReturnType<OneFloor["run"]>);
     expect(await ask({ action: "read" })).toMatchObject({ status: "refused", refusal: { code: "too-large" } });
     expect(editor.getState().news?.message).toBe("This home is too large to be sent to an assistant");
     expect(connection().state).toBe("on");

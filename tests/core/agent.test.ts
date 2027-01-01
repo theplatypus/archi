@@ -2,12 +2,13 @@
 // It writes plain JSON, and knows only what the registry lists, what describe-plan says and what each answer returns.
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { type Answer, type Call, type Origin, Session, listCommands, readProject, samePlan, writeProject } from "../../src/core";
+import { type Answer, type Call, type Origin, listCommands, samePlan } from "../../src/core";
+import { OneFloor, writePlan, readPlan } from "./build";
 
 const origin: Origin = { kind: "agent", name: "Test agent" };
 
 /** What describe-plan says, as far as this agent needs it. */
-const Description = z.object({
+const FloorDescription = z.object({
   corners: z.array(z.object({ id: z.string(), x: z.number(), y: z.number() })),
   walls: z.array(z.object({ id: z.string(), start: z.string(), end: z.string(), thickness: z.number(), locked: z.boolean() })),
   openings: z.array(z.object({ id: z.string(), wall: z.string(), kind: z.string(), at: z.number(), width: z.number(), before: z.number(), after: z.number(), type: z.string().optional(), hinges: z.string().optional(), opensTo: z.string().optional(), alsoTilts: z.boolean().optional() })),
@@ -16,7 +17,6 @@ const Description = z.object({
     z.object({ id: z.string(), kind: z.string(), x: z.number(), y: z.number(), angle: z.number(), width: z.number(), depth: z.number(), height: z.number(), aboveFloor: z.number(), room: z.string().optional() }),
   ),
   coverings: z.array(z.object({ piece: z.string(), opening: z.string(), message: z.string() })),
-  pieceKinds: z.array(z.object({ kind: z.string(), sizes: z.array(z.tuple([z.number(), z.number()])), height: z.number(), aboveFloor: z.number() })),
   rooms: z.array(
     z.object({
       name: z.string(),
@@ -26,6 +26,10 @@ const Description = z.object({
     }),
   ),
   totalArea: z.number(),
+});
+const Description = z.object({
+  floors: z.array(FloorDescription),
+  pieceKinds: z.array(z.object({ kind: z.string(), sizes: z.array(z.tuple([z.number(), z.number()])), height: z.number(), aboveFloor: z.number() })),
 });
 
 const overWire = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -42,7 +46,7 @@ function ask(name: string, input: object): Call {
   return overWire({ name, input });
 }
 
-function agentOn(session: Session) {
+function agentOn(session: OneFloor) {
   const run = (commands: Call[], more: { dryRun?: boolean; sessionId?: string; baseRevision?: number } = {}) =>
     session.run({ commands, origin, sessionId: session.id, baseRevision: session.revision, ...more });
   const change = (...commands: Call[]) => {
@@ -53,7 +57,10 @@ function agentOn(session: Session) {
   const look = () => {
     const [result] = change(ask("describe-plan", {}));
     expect(overWire(result?.data)).toEqual(result?.data);
-    return Description.parse(result?.data);
+    const { floors, pieceKinds } = Description.parse(result?.data);
+    const [floor] = floors;
+    if (!floor || floors.length > 1) throw new Error("This agent expects one floor.");
+    return { ...floor, pieceKinds };
   };
   /** The upper wall of the starting room, found by where its corners are. */
   const across = (y: "top" | "bottom") => {
@@ -91,7 +98,7 @@ describe("an agent, without a screen", () => {
   });
 
   test("creates two named rooms in one transaction, which one undo removes", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const before = session.plan;
     const agent = agentOn(session);
     const results = agent.change(...twoRooms(agent));
@@ -103,7 +110,7 @@ describe("an agent, without a screen", () => {
   });
 
   test("tries things with a dry run, which changes nothing", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const { plan, revision, history } = session;
     const commands = twoRooms(agent);
@@ -117,7 +124,7 @@ describe("an agent, without a screen", () => {
   });
 
   test("is refused as a whole when the second command is impossible, and learns which one and why", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const { plan } = session;
     const wall = agent.across("top");
@@ -127,19 +134,19 @@ describe("an agent, without a screen", () => {
   });
 
   test("is told when it looked at another revision or project", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const commands = [ask("set-thickness", { wall: agent.across("top"), thickness: 200 })];
     session.run({ commands: [ask("start-plan", { shape: "l-shape" })], origin: { kind: "user" } });
     const { plan } = session;
     expect(agent.run(commands, { baseRevision: 0 })).toEqual({ status: "outdated", sessionId: session.id, revision: 1 });
-    expect(statusOf(agent.run(commands, { sessionId: new Session().id }))).toBe("outdated");
+    expect(statusOf(agent.run(commands, { sessionId: new OneFloor().id }))).toBe("outdated");
     expect(session.plan).toBe(plan);
     expect(statusOf(agent.run(commands))).toBe("accepted");
   });
 
   test("uses every command to make a home, whose steps are all marked as its own", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const { change, look } = agent;
     change(ask("start-plan", { shape: "rectangle" }));
@@ -169,7 +176,7 @@ describe("an agent, without a screen", () => {
     expect(session.history.done.length).toBeGreaterThan(10);
     for (const step of session.history.done) expect(step).toMatchObject({ origin, label: expect.stringMatching(/\S/) as string });
 
-    const reading = readProject(writeProject(session.plan));
+    const reading = readPlan(writePlan(session.plan));
     expect("plan" in reading && samePlan(reading.plan, session.plan)).toBe(true);
   });
 
@@ -181,7 +188,7 @@ describe("an agent, without a screen", () => {
   };
 
   test("places a door where the description says there is space, and is refused where there is none", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const wall = agent.across("top");
     const { from, to } = spaceOn(agent, wall);
@@ -198,7 +205,7 @@ describe("an agent, without a screen", () => {
   });
 
   test("places a door and a window in one transaction, which one undo removes", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const before = session.plan;
     const agent = agentOn(session);
     const results = agent.change(
@@ -213,7 +220,7 @@ describe("an agent, without a screen", () => {
   });
 
   test("moves a wall into a window, which is pushed aside, until there is no space left", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const top = agent.across("top");
     const space = spaceOn(agent, top);
@@ -235,7 +242,7 @@ describe("an agent, without a screen", () => {
   });
 
   test("uses every command on openings, and the saved project reopens identical", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const { change, look } = agent;
     change(...twoRooms(agent));
@@ -251,13 +258,13 @@ describe("an agent, without a screen", () => {
       { id: "view", wall: agent.across("bottom"), kind: "window", at: 7_500, width: 1_200 },
     ]);
     for (const step of session.history.done) expect(step).toMatchObject({ origin, label: expect.stringMatching(/\S/) as string });
-    const reading = readProject(writeProject(session.plan));
+    const reading = readPlan(writePlan(session.plan));
     expect("plan" in reading && samePlan(reading.plan, session.plan)).toBe(true);
     expect("plan" in reading && [...reading.plan.openings.values()]).toEqual([...session.plan.openings.values()]);
   });
 
   test("gives windows every way of opening, in and out of the rooms", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const { change, look } = agent;
     change(...twoRooms(agent));
@@ -299,14 +306,14 @@ describe("an agent, without a screen", () => {
       expect(session.plan).toBe(plan);
     }
 
-    const text = writeProject(plan);
-    const reading = readProject(text);
+    const text = writePlan(plan);
+    const reading = readPlan(text);
     expect("plan" in reading && samePlan(reading.plan, plan)).toBe(true);
-    expect(readProject(text.replace('"type": "single", "hinges": "end", ', '"hinges": "end", '))).toHaveProperty("problem");
+    expect(readPlan(text.replace('"type": "single", "hinges": "end", ', '"hinges": "end", '))).toHaveProperty("problem");
   });
 
   test("places a wardrobe against a wall and a bed by its middle, and is refused inside a wall", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     agent.change(...twoRooms(agent));
     const wardrobe = agent.look().pieceKinds.find(({ kind }) => kind === "wardrobe");
@@ -332,7 +339,7 @@ describe("an agent, without a screen", () => {
   });
 
   test("puts a cabinet of 90 cm under a window at 70 cm, and reads that it covers it", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const wall = agent.across("top");
     agent.change(
@@ -345,7 +352,7 @@ describe("an agent, without a screen", () => {
   });
 
   test("moves a wall into a piece, which moves aside, until there is no space left", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const wall = agent.across("top");
     agent.change(ask("place-piece", { kind: "wardrobe", place: { wall, side: "right", at: 5_000 }, newPiece: "wardrobe" }));
@@ -361,7 +368,7 @@ describe("an agent, without a screen", () => {
   });
 
   test("furnishes in one transaction, which one undo removes, and the saved project reopens identical", () => {
-    const session = new Session();
+    const session = new OneFloor();
     const agent = agentOn(session);
     const before = session.plan;
     const wall = agent.across("bottom");
@@ -373,7 +380,7 @@ describe("an agent, without a screen", () => {
     );
     expect(results.flatMap(({ created }) => created)).toEqual(agent.look().pieces.map(({ id }) => id));
     const after = session.plan;
-    const reading = readProject(writeProject(after));
+    const reading = readPlan(writePlan(after));
     expect("plan" in reading && samePlan(reading.plan, after)).toBe(true);
     expect("plan" in reading && [...reading.plan.pieces.values()]).toEqual([...after.pieces.values()]);
     agent.change(ask("delete-pieces", { pieces: ["f2", "f3"] }));

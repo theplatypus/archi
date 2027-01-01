@@ -1,6 +1,6 @@
 // What the user is typing or aiming at, after an assistant has changed the plan: the same, checked on the new plan.
 // See "Typing while a change arrives" in data-model.md of the MCP server.
-import { type Plan, type Session, computed, distance, surrounds } from "../core";
+import { type Plan, type FloorSession, computed, distance, surrounds } from "../core";
 import { aimWall, startDrawing } from "./drawing";
 import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, typeSize, typeThickness } from "./modes";
 import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
@@ -15,7 +15,7 @@ const UNDER = 1;
 
 interface Change {
   /** Has the new plan. */
-  readonly session: Session;
+  readonly session: FloorSession;
   readonly before: Plan;
   /** Walls, openings and pieces that aren't there any more, even if others have their ids now. */
   readonly gone: readonly string[];

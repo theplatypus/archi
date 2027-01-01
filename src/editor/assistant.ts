@@ -2,7 +2,7 @@
 // allowed or refused here, whatever its tools say. See data-model.md of the MCP server.
 import type { ByeReason, Permission, Request, Result } from "../bridge/messages";
 import { makeCode } from "../bridge/proof";
-import { type Agent, type CommandResult, type Plan, type Step, type Transaction, call, capabilityOf, newCoverings } from "../core";
+import { type Agent, type CommandResult, type Home, type Plan, type Step, type Transaction, call, capabilityOf, coveringsIn, findFloor, newCoverings } from "../core";
 import { changesBetween } from "./changes";
 import type { Line, Link, Trouble } from "./link";
 import { type Editor, isGesture, projectName } from "./store";
@@ -33,8 +33,8 @@ export class Assistant {
   /** Changes that wait for the end of a gesture, first come first served, and what gives up. */
   readonly #waiting = new Map<Request, ReturnType<typeof setTimeout>>();
   #stopWatching: (() => void) | undefined;
-  /** The walls, openings and pieces that each of its steps has removed, and those that it created. */
-  readonly #touched = new WeakMap<Step, readonly string[]>();
+  /** By floor, the walls, openings and pieces that each of its steps has removed, and those that it created. */
+  readonly #touched = new WeakMap<Step, ReadonlyMap<string, readonly string[]>>();
 
   /** `tell` is called after every change of the connection. `hasLeft` when the assistant ended it, and not the user. */
   constructor(editor: Editor, link: Link, tell: (connection: Connection, hasLeft: boolean) => void) {
@@ -203,13 +203,14 @@ export class Assistant {
 
   /** For what is allowed. */
   #answer(request: Request, origin: Agent, permission: Permission): Result {
-    if (request.action === "read") return this.#read(origin, permission);
+    if (request.action === "read") return this.#read(origin, permission, request.floor);
     const { session } = this.#editor;
+    const { floor: shown } = this.#editor.getState();
     const seen = readVersion(request.version);
     if (request.action === "undo") {
       const step = session.history.done.at(-1);
       const undo = () => (seen ? session.undoOwn({ origin, ...seen }) : undefined);
-      const answer = this.#editor.letAssistant(undo, () => (step && this.#touched.get(step)) ?? []);
+      const answer = this.#editor.letAssistant(undo, () => (step && this.#touched.get(step)?.get(shown)) ?? []);
       if (answer?.status === "undone") {
         this.#editor.announce(`${origin.name}: Undo “${answer.label}”`);
         return { status: "undone", version: this.#version, label: answer.label };
@@ -220,9 +221,7 @@ export class Assistant {
     const { commands, action } = request;
     if (!seen) return { status: "outdated" };
 
-    const { plan: before } = session;
-    const isNew = commands.some(({ name }) => capabilityOf(name) === "replace");
-    const goneIn = (removed: readonly string[]) => (isNew ? idsOf(before) : removed);
+    const { home: before } = session;
     const transaction: Transaction = { origin, ...seen, commands };
     const answer =
       action === "try"
@@ -231,11 +230,10 @@ export class Assistant {
             () => session.run(request.label === undefined ? transaction : { ...transaction, label: request.label }),
             (given) => {
               if (given.status !== "accepted") return [];
-              const { created, removed } = together(given.results);
-              const gone = goneIn(removed);
+              const changed = changesIn(before, commands, given.results);
               const step = session.history.done.at(-1);
-              if (step) this.#touched.set(step, [...gone, ...created]);
-              return gone;
+              if (step) this.#touched.set(step, new Map(changed.map(({ floor, gone, created }) => [floor, [...gone, ...created]])));
+              return changed.find(({ floor }) => floor === shown)?.gone ?? [];
             },
           );
     if (answer.status === "outdated") return { status: "outdated" };
@@ -243,19 +241,24 @@ export class Assistant {
       const { command, refusal } = answer;
       return { status: "refused", command, name: commands[command]?.name ?? "", refusal: { ...refusal } };
     }
-    const changed = together(answer.results);
-    const warnings = newCoverings(before, answer.plan, goneIn(changed.removed)).map((covering) => ({ ...covering }));
-    const changes = { ...changed, warnings };
+    const changed = changesIn(before, commands, answer.results);
+    const changes = {
+      created: changed.flatMap(({ created }) => created),
+      removed: changed.flatMap(({ removed }) => removed),
+      warnings: warningsIn(before, answer.home, changed),
+    };
     if (action === "change") {
       const step = session.history.done.at(-1);
-      if (step && session.plan !== before) this.#editor.announce(`${origin.name}: ${step.label}`, changesBetween(before, session.plan));
+      const [was, now] = [findFloor(before, shown), findFloor(session.home, shown)];
+      if (step && session.home !== before) this.#editor.announce(`${origin.name}: ${step.label}`, was && now && changesBetween(was.plan, now.plan));
       return { status: "changed", version: this.#version, ...changes };
     }
     return { status: "tried", ...changes, plan: answer.results.at(-1)?.data as Record<string, unknown> };
   }
 
-  #read(origin: Agent, permission: Permission): Result {
-    const answer = this.#editor.session.run({ commands: [call("describe-plan", {})], origin });
+  #read(origin: Agent, permission: Permission, floor?: string): Result {
+    const answer = this.#editor.session.run({ commands: [call("describe-plan", floor === undefined ? {} : { floor })], origin });
+    if (answer.status === "refused") return { status: "refused", command: 0, name: "describe-plan", refusal: { ...answer.refusal } };
     if (answer.status !== "accepted") throw new Error("The plan can't be described");
     return {
       status: "read",
@@ -303,13 +306,35 @@ function readVersion(text: string): { sessionId: string; baseRevision: number } 
   return sessionId === undefined ? undefined : { sessionId, baseRevision: Number(revision) };
 }
 
-/** What several commands have created and removed in the end. An id that was used again is in both. */
-function together(results: readonly CommandResult[]): { created: string[]; removed: string[] } {
-  const created = new Set<string>();
-  const removed = new Set<string>();
-  for (const result of results) {
+interface FloorChange {
+  readonly floor: string;
+  /** An id that was used again is in both. */
+  readonly created: readonly string[];
+  readonly removed: readonly string[];
+  /** What isn't there any more, even if something else has its id now: what was removed, or everything when the plan was replaced. */
+  readonly gone: readonly string[];
+}
+
+/** What several commands have created and removed in the end, on each floor. */
+function changesIn(before: Home, commands: readonly { readonly name: string }[], results: readonly CommandResult[]): FloorChange[] {
+  const floors = new Map<string, { created: Set<string>; removed: Set<string>; isNew: boolean }>();
+  for (const [index, result] of results.entries()) {
+    if (result.floor === undefined) continue;
+    const { created, removed, isNew } = floors.get(result.floor) ?? { created: new Set(), removed: new Set(), isNew: false };
     for (const id of result.removed) if (!created.delete(id)) removed.add(id);
     for (const id of result.created) created.add(id);
+    floors.set(result.floor, { created, removed, isNew: isNew || capabilityOf(commands[index]?.name ?? "") === "replace" });
   }
-  return { created: [...created], removed: [...removed] };
+  return [...floors].map(([floor, { created, removed, isNew }]) => {
+    const was = findFloor(before, floor);
+    return { floor, created: [...created], removed: [...removed], gone: isNew && was ? idsOf(was.plan) : [...removed] };
+  });
 }
+
+/** What wasn't so before the change. */
+const warningsIn = (before: Home, after: Home, changed: readonly FloorChange[]) =>
+  after.floors.flatMap(({ id, plan }) => {
+    const was = findFloor(before, id);
+    const gone = changed.find(({ floor }) => floor === id)?.gone;
+    return (was ? newCoverings(was.plan, plan, gone) : coveringsIn(plan)).map((covering) => ({ ...covering }));
+  });

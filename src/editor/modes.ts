@@ -9,7 +9,7 @@ import {
   type Plan,
   type Point,
   REASONS,
-  type Session,
+  type FloorSession,
   type Transaction,
   add,
   call,
@@ -64,7 +64,7 @@ export function refusedBy(answer: Answer): Refused | undefined {
 }
 
 /** Asks the session what a command would give, without changing anything. */
-export function tryOut(session: Session, command: Call) {
+export function tryOut(session: FloorSession, command: Call) {
   const transaction: Transaction = { commands: [command], origin: { kind: "user" } };
   const answer = session.run({ ...transaction, dryRun: true });
   if (answer.status === "accepted") return { ok: true, transaction, preview: answer.plan } as const;
@@ -89,7 +89,7 @@ export const grab = (plan: Plan, grip: Grip, at: Point): Dragging => ({
  * Moves what is held as close to the pointer as the plan allows. `within` is the reach of snapping, 0 for none, and
  * `touching` that of the corners and walls that a free end can join.
  */
-export function drag(session: Session, mode: Dragging, pointer: Point, reach: { within: number; touching: number }): Dragging {
+export function drag(session: FloorSession, mode: Dragging, pointer: Point, reach: { within: number; touching: number }): Dragging {
   const wanted = land(session.plan, mode, pointer, reach);
   const attempt = (position: Point) => {
     const tried = tryOut(session, commandFor(mode.grip, position));
@@ -178,7 +178,7 @@ export interface Splitting extends Partial<Refused> {
 }
 
 /** Shows what a click would cut. `wall` is the one under the pointer, if any. */
-export function aimCut(session: Session, wall: string | undefined, pointer: Point, within: number): Splitting {
+export function aimCut(session: FloorSession, wall: string | undefined, pointer: Point, within: number): Splitting {
   const aiming: Splitting = { kind: "splitting", pointer, guides: [] };
   if (wall === undefined || !session.plan.walls.has(wall)) return aiming;
   const { position, guides } = landCut(session.plan, wall, pointer, within);
@@ -256,7 +256,7 @@ export const openSize = (plan: Plan, { wall, side, from, to, length, direction }
   preview: plan,
 });
 
-export function typeSize(session: Session, mode: Sizing, choices: Partial<Choices>): Sizing {
+export function typeSize(session: FloorSession, mode: Sizing, choices: Partial<Choices>): Sizing {
   const { kind, size, length: was, direction, at, text, moves, keepAngles } = { ...mode, ...choices };
   const open = { kind, size, length: was, direction, at, text, moves, keepAngles, preview: session.plan };
   const length = readLength(text);
@@ -278,7 +278,7 @@ export interface Thickening extends Partial<Refused> {
   readonly transaction?: Transaction;
 }
 
-export function typeThickness(session: Session, wall: string, text: string): Thickening {
+export function typeThickness(session: FloorSession, wall: string, text: string): Thickening {
   const open = { kind: "thickness", wall, text, preview: session.plan } as const;
   const { min, max } = LIMITS.thickness;
   const thickness = readLength(text);

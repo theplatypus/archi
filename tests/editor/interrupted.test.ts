@@ -1,8 +1,8 @@
 // What the user is typing or aiming at stays when an assistant changes the plan. See "Typing while a change arrives" in data-model.md.
 import { describe, expect, test } from "vitest";
-import { type Plan, Session, computed } from "../../src/core";
+import { type Plan, computed } from "../../src/core";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withOpening, withPiece } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, OneFloor } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 type Command = { name: string; input: object };
@@ -12,7 +12,7 @@ const again: Command = { name: "start-plan", input: { shape: "rectangle" } };
 
 function connected(plan: Plan = rectangle) {
   const link = new FakeLink();
-  const editor = new Editor(new Session(plan), undefined, undefined, link);
+  const editor = new Editor(new OneFloor(plan), undefined, undefined, link);
   editor.openAssistant();
   editor.connectApp();
   link.last.on.proved("Claude");
@@ -27,7 +27,7 @@ function connected(plan: Plan = rectangle) {
     return () => link.sent.slice(sent).flatMap((message) => (message.type === "answer" ? [message.result] : []))[0];
   };
   const takeBack = () => expect(link.ask({ action: "undo", version: version() })).toMatchObject({ status: "undone" });
-  return { editor, send, ask, takeBack, mode: () => editor.getState().mode, plan: () => editor.session.plan };
+  return { editor, send, ask, takeBack, mode: () => editor.getState().mode, plan: () => editor.getState().plan };
 }
 
 /** The inside of the right wall, 8 metres long. */
@@ -124,8 +124,8 @@ describe("typing the size of an opening", () => {
     expect(mode()).toMatchObject({ kind: "opening-size", opening: "o", part: "width", text: "120", moves: "end" });
     expect(editor.getState().opening).toBe("o");
     editor.applySize();
-    expect(editor.session.plan.openings.get("o")?.width).toBe(1_200);
-    expect(editor.session.plan.corners.get("c3")?.y).toBe(7_500);
+    expect(editor.getState().plan.openings.get("o")?.width).toBe(1_200);
+    expect(editor.getState().plan.corners.get("c3")?.y).toBe(7_500);
   });
 
   test("shows the new size when nothing was typed", () => {
@@ -135,7 +135,7 @@ describe("typing the size of an opening", () => {
     send({ name: "set-opening", input: { opening: "o", width: 1_100 } });
     expect(mode()).toMatchObject({ kind: "opening-size", text: "110" });
     editor.applySize();
-    expect(editor.session.plan.openings.get("o")?.width).toBe(1_100);
+    expect(editor.getState().plan.openings.get("o")?.width).toBe(1_100);
   });
 
   test("closes when the opening is gone, also when another one has its id", () => {
@@ -246,7 +246,7 @@ describe("typing a setting", () => {
 
 describe("typing the name of a room", () => {
   const open = (editor: Editor, index = 0) => {
-    const room = computed(editor.session.plan).rooms[index];
+    const room = computed(editor.getState().plan).rooms[index];
     if (!room) throw new Error("No room");
     editor.openName(room.labelAt);
     return room.labelAt;

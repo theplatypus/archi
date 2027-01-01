@@ -1,11 +1,10 @@
 // The commands of contracts/commands.md of doors-and-windows.
 import { describe, expect, test } from "vitest";
-import { Session, type Opening, type Plan, type Window } from "../../src/core";
-import { describe as describePlan } from "../../src/core/commands/describe-plan";
-import { type CommandName, type InputOf, call, runCommand } from "../../src/core/commands/registry";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall } from "./build";
+import { type Opening, type Plan, type Window } from "../../src/core";
+import { type CommandName, type InputOf, call } from "../../src/core/commands/registry";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall, OneFloor, runOn, describeOn } from "./build";
 
-const run = <Name extends CommandName>(plan: Plan, name: Name, input: InputOf<Name>) => runCommand(plan, call(name, input));
+const run = <Name extends CommandName>(plan: Plan, name: Name, input: InputOf<Name>) => runOn(plan, call(name, input));
 function after<Name extends CommandName>(plan: Plan, name: Name, input: InputOf<Name>): Plan {
   const ran = run(plan, name, input);
   if ("refusal" in ran) throw new Error(ran.refusal.message);
@@ -81,7 +80,7 @@ describe("place-opening", () => {
       { wall: TOP, at: -1, kind: "window" },
       { wall: TOP, at, kind: "window", locked: true },
     ]) {
-      expect(runCommand(rectangle, { name: "place-opening", input })).toMatchObject({ refusal: { code: "invalid-input" } });
+      expect(runOn(rectangle, { name: "place-opening", input })).toMatchObject({ refusal: { code: "invalid-input" } });
     }
   });
 });
@@ -219,7 +218,7 @@ describe("how a window opens", () => {
   });
 
   test("gives no undo step when nothing changes", () => {
-    const session = new Session(after(rectangle, "place-opening", { wall: TOP, at: 3_000, kind: "window" }));
+    const session = new OneFloor(after(rectangle, "place-opening", { wall: TOP, at: 3_000, kind: "window" }));
     session.run({ commands: [call("set-opening", { opening: "o1", type: "double", alsoTilts: false })], origin: { kind: "user" } });
     expect(session.history.done).toHaveLength(0);
   });
@@ -283,7 +282,7 @@ describe("how a window opens", () => {
 describe("delete-openings", () => {
   test("deletes them, leaves the walls alone, and one undo brings them back", () => {
     const plan = withOpening(withOpening(withLock(rectangle, TOP), "d", TOP, 2_000, "door"), "a", TOP, 6_000);
-    const session = new Session(plan);
+    const session = new OneFloor(plan);
     const answer = session.run({ commands: [call("delete-openings", { openings: ["d", "a"] })], origin: { kind: "user" } });
     expect(answer).toMatchObject({ status: "accepted", results: [{ created: [], removed: ["d", "a"] }] });
     expect(session.plan.openings.size).toBe(0);
@@ -328,7 +327,7 @@ describe("walls with openings", () => {
 
 test("describe-plan lists openings with their distances, and where there is space", () => {
   const plan = withOpening(withOpening(partitioned(), "d", TOP, 2_000, "door"), "a", TOP, 6_000);
-  const { openings, freeSpaces } = describePlan(plan);
+  const { openings, freeSpaces } = describeOn(plan);
   expect(openings).toEqual([
     { ...plan.openings.get("d"), before: 1_550, after: 1_515 },
     { ...plan.openings.get("a"), before: 1_365, after: 3_400 },

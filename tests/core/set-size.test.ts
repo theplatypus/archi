@@ -1,8 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { type Face, type Plan, Session, angleAt, call, computed } from "../../src/core";
+import { type Face, type Plan, angleAt, call, computed } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
-import { LEFT, RIGHT, TOP, partitioned, rectangle, withCorner, withLock, withWall } from "./build";
+import { LEFT, RIGHT, TOP, partitioned, rectangle, withCorner, withLock, withWall, OneFloor } from "./build";
 
 const faces = (plan: Plan) => {
   const { rooms, outside } = computed(plan);
@@ -18,7 +18,7 @@ interface Options {
 function set(plan: Plan, face: Face | undefined, length: number, { moves = "to", keepAngles = true }: Options = {}) {
   if (!face) throw new Error("No such face.");
   const { wall, side, from, to } = face;
-  const answer = new Session(plan).run({
+  const answer = new OneFloor(plan).run({
     commands: [call("set-size", { wall, side, from, to, length, moves, keepAngles })],
     origin: { kind: "user" },
   });
@@ -114,7 +114,7 @@ describe("refusals", () => {
 
 test("whenever a length is accepted, the size reads it to within 0.01 mm", async () => {
   const start = withWall(partitioned(), "q", [0, 3_000, LEFT], [4_000, 3_400, "p"], { kind: "partition", thickness: 70 });
-  const slanted = new Session(start);
+  const slanted = new OneFloor(start);
   slanted.run({ commands: [call("move-corner", { corner: "c1", x: -900, y: -700 })], origin: { kind: "user" } });
   const plans = [rectangle, start, slanted.plan, withCorner(rectangle, "c3", 7_000, 9_500)];
   expect(slanted.plan).not.toBe(start);

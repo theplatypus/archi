@@ -1,6 +1,6 @@
 // User story 2 of the MCP server: ask for a change and see it happen.
 import { type Page, expect } from "@playwright/test";
-import { connect, openArchi, test } from "./assistant";
+import { connect, openArchi, test, readOneFloor } from "./assistant";
 
 // One after the other: there are only ten ports, and every page finds the tools of every test.
 test.describe.configure({ mode: "default" });
@@ -13,7 +13,7 @@ async function begin(page: Page, start: Start) {
   const assistant = await start("Claude");
   await connect(archi, assistant);
   await archi.panel.getByRole("button", { name: "Close" }).click();
-  const read = async () => JSON.parse((await assistant.ask("describe-plan")).text) as { version: string; totalArea: number; walls: { id: string; locked: boolean }[]; pieces: { id: string }[]; coverings: object[]; pieceKinds: { kind: string; sizes: number[][] }[] };
+  const read = async () => readOneFloor((await assistant.ask("describe-plan")).text) as { version: string; totalArea: number; walls: { id: string; locked: boolean }[]; pieces: { id: string }[]; coverings: object[]; pieceKinds: { kind: string; sizes: number[][] }[] };
   const change = async (label: string, commands: Command[]) => assistant.ask("change-plan", { version: (await read()).version, label, commands });
   /** Everything that is drawn, without the highlight that fades. */
   const drawn = async () => (await page.locator(".canvas").innerHTML()).replaceAll(/<path class="fresh"[^>]*><\/path>/g, "");
@@ -60,7 +60,7 @@ test("trying gives the full result, and nothing changes", async ({ page, start }
   const { version } = await read();
   const { text, failed } = await assistant.ask("try-change", { version, commands: BATHROOM });
   expect(failed, text).toBe(false);
-  expect(JSON.parse(text)).toMatchObject({ created: expect.arrayContaining(["right", "below", "door"]), plan: { rooms: expect.arrayContaining([expect.objectContaining({ name: "Bathroom" })]) } });
+  expect(JSON.parse(text)).toMatchObject({ created: expect.arrayContaining(["right", "below", "door"]), plan: { floors: [{ rooms: expect.arrayContaining([expect.objectContaining({ name: "Bathroom" })]) }] } });
   expect(await drawn()).toBe(before);
   await expect(undo).toBeDisabled();
   expect((await read()).version).toBe(version);

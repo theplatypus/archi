@@ -2,16 +2,18 @@
 import { z } from "zod";
 import { aboveFloor, alongWall, doorType, hinges, id, openingSize, opensTo, pieceHeight, pieceKind, pieceSize, position, windowType } from "./commands/command";
 import { type Corner, LIMITS, type Opening, type Piece, type Plan, type Wall } from "./plan/model";
+import { FLOOR_LIMITS, type Floor, type Home, findFloor } from "./home/home";
 import { problemIn } from "./plan/rules";
 
-const VERSION = 4;
+const VERSION = 5;
 
 const openingFields = { id, wall: id, at: alongWall, width: openingSize, height: openingSize };
 
-const projectFile = z.strictObject({
-  format: z.literal("archi"),
-  version: z.literal(VERSION),
-  unit: z.literal("mm"),
+const floorInFile = z.strictObject({
+  id,
+  name: z.exactOptional(z.string().min(1).max(FLOOR_LIMITS.name.max).refine((name) => name === name.trim())),
+  ceiling: z.number().min(FLOOR_LIMITS.ceiling.min).max(FLOOR_LIMITS.ceiling.max),
+  thickness: z.number().min(FLOOR_LIMITS.thickness.min).max(FLOOR_LIMITS.thickness.max),
   corners: z.array(z.strictObject({ id, x: position, y: position, attachedTo: z.exactOptional(id) })),
   walls: z.array(
     z.strictObject({
@@ -48,10 +50,23 @@ const projectFile = z.strictObject({
   rooms: z.array(z.strictObject({ name: z.string().min(1).max(LIMITS.roomName.max), x: position, y: position })),
 });
 
+const projectFile = z.strictObject({
+  format: z.literal("archi"),
+  version: z.literal(VERSION),
+  unit: z.literal("mm"),
+  ground: id,
+  floors: z.array(floorInFile).min(FLOOR_LIMITS.count.min).max(FLOOR_LIMITS.count.max),
+});
+
 /** One line for each corner, wall, opening, piece and room, so that two versions of a project are easy to compare. */
-export function writeProject(plan: Plan): string {
+export function writeProject({ floors, ground }: Home): string {
+  const parts = ['  "format": "archi"', `  "version": ${VERSION}`, '  "unit": "mm"', `  "ground": ${JSON.stringify(ground)}`, `  "floors": [\n${floors.map(writeFloor).join(",\n")}\n  ]`];
+  return `{\n${parts.join(",\n")}\n}\n`;
+}
+
+function writeFloor({ id: floor, name: called, ceiling, thickness: between, plan }: Floor): string {
   const list = (name: string, items: readonly object[]) =>
-    items.length === 0 ? `  "${name}": []` : `  "${name}": [\n${items.map((item) => `    ${oneLine(item)}`).join(",\n")}\n  ]`;
+    items.length === 0 ? `      "${name}": []` : `      "${name}": [\n${items.map((item) => `        ${oneLine(item)}`).join(",\n")}\n      ]`;
   const corners = [...plan.corners.values()].map(({ id, x, y, attachedTo }) => ({ id, x, y, attachedTo }));
   const walls = [...plan.walls.values()].map(({ id, start, end, kind, thickness, reference, locked }) => ({
     id,
@@ -76,17 +91,16 @@ export function writeProject(plan: Plan): string {
     height,
     aboveFloor: above,
   }));
+  const own = Object.entries({ id: floor, name: called, ceiling, thickness: between }).filter(([, value]) => value !== undefined);
   const parts = [
-    '  "format": "archi"',
-    `  "version": ${VERSION}`,
-    '  "unit": "mm"',
+    ...own.map(([name, value]) => `      "${name}": ${JSON.stringify(value)}`),
     list("corners", corners),
     list("walls", walls),
     list("openings", openings),
     list("pieces", pieces),
     list("rooms", rooms),
   ];
-  return `{\n${parts.join(",\n")}\n}\n`;
+  return `    {\n${parts.join(",\n")}\n    }`;
 }
 
 function writeOpening(opening: Opening): Opening {
@@ -106,7 +120,7 @@ function writeOpening(opening: Opening): Opening {
 // Line breaks inside a text are written as \n, so the ones removed here only come from the layout.
 const oneLine = (item: object) => JSON.stringify(item, null, 1).replaceAll(/\n\s*/g, " ");
 
-export type Reading = { readonly plan: Plan } | { readonly problem: string };
+export type Reading = { readonly home: Home } | { readonly problem: string };
 
 /** Reads a project, or says why it can't. */
 export function readProject(text: string): Reading {
@@ -118,8 +132,8 @@ export function readProject(text: string): Reading {
     return { problem: `This project uses format ${content.version}. This version of Archi opens format ${VERSION}.` };
   }
   const read = projectFile.safeParse(content);
-  const plan = read.success ? planOf(read.data) : undefined;
-  return plan ? { plan } : { problem: "This project is damaged and can't be opened." };
+  const home = read.success ? homeIn(read.data) : undefined;
+  return home ? { home } : { problem: "This project is damaged and can't be opened." };
 }
 
 function parse(text: string): unknown {
@@ -130,7 +144,17 @@ function parse(text: string): unknown {
   }
 }
 
-function planOf({ corners, walls, openings, pieces, rooms }: z.infer<typeof projectFile>): Plan | undefined {
+function homeIn({ floors: given, ground }: z.infer<typeof projectFile>): Home | undefined {
+  const floors = given.flatMap(({ id: floor, name, ceiling, thickness, ...content }): Floor[] => {
+    const plan = planOf(content);
+    return plan ? [{ id: floor, ...(name === undefined ? {} : { name }), ceiling, thickness, plan }] : [];
+  });
+  const home: Home = { floors, ground };
+  const isWhole = floors.length === given.length && new Set(floors.map((floor) => floor.id)).size === floors.length && findFloor(home, ground) !== undefined;
+  return isWhole ? home : undefined;
+}
+
+function planOf({ corners, walls, openings, pieces, rooms }: Pick<z.infer<typeof floorInFile>, "corners" | "walls" | "openings" | "pieces" | "rooms">): Plan | undefined {
   const plan: Plan = { corners: byId<Corner>(corners), walls: byId<Wall>(walls), openings: byId<Opening>(openings), pieces: byId<Piece>(pieces), rooms };
   const isWhole =
     plan.corners.size === corners.length &&

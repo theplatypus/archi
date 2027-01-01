@@ -3,11 +3,12 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, test } from "vitest";
 import { type Result, largestMessage, version } from "../../src/bridge/messages";
 import { makeCode } from "../../src/bridge/proof";
-import { type CommandInfo, Session, listCommands } from "../../src/core";
+import { type CommandInfo, listCommands } from "../../src/core";
 import { describe as described } from "../../src/core/commands/describe-plan";
 import { type Door, openDoor } from "../../src/mcp/door";
 import { createServer } from "../../src/mcp/tools";
-import { TOP, rectangle, withOpening } from "../core/build";
+import { TOP, rectangle, withOpening, OneFloor } from "../core/build";
+import { homeOf } from "../../src/core";
 import { TestPage, testPorts } from "./test-page";
 
 const closing: (() => unknown)[] = [];
@@ -236,13 +237,14 @@ describe("describe-plan", () => {
     expect(JSON.parse(text)).toEqual({ project: "Home", version: "a-1.0", selected: [{ id: "w1", kind: "wall" }], mayChange: false, unit: "mm", totalArea: 80 });
 
     const ways = { type: "double", hinges: "start", opensTo: "right", alsoTilts: false };
-    const home = described(withOpening(rectangle, "o", TOP, 5_000));
+    const home = described(homeOf(withOpening(rectangle, "o", TOP, 5_000)));
     const again = ask("describe-plan");
     await page.answer({ ...plan, plan: home });
     const read = JSON.parse((await again).text) as typeof home;
-    expect(read.openings).toEqual([expect.objectContaining({ id: "o", kind: "window", ...ways })]);
+    const [floor] = read.floors;
+    expect(floor?.openings).toEqual([expect.objectContaining({ id: "o", kind: "window", ...ways })]);
     // That is how to tell that it opens into the room.
-    expect(read.rooms[0]?.sizes.find(({ wall }) => wall === TOP)?.side).toBe(ways.opensTo);
+    expect(floor?.rooms?.[0]?.sizes.find(({ wall }) => wall === TOP)?.side).toBe(ways.opensTo);
 
     const silent = ask("describe-plan");
     expect(await silent).toEqual({ failed: true, text: expect.stringContaining("didn't answer") as string });
@@ -357,7 +359,7 @@ describe("changing", () => {
     const { through } = await connected();
     const home = withOpening(withOpening(withOpening(rectangle, "window", TOP, 8_000), "door", TOP, 6_000, "door"), "plain", TOP, 4_000, "plain");
     for (const input of [possible, impossible]) {
-      const outcome = new Session(home).run({ commands: [{ name, input }], origin: { kind: "user" } });
+      const outcome = new OneFloor(home).run({ commands: [{ name, input }], origin: { kind: "user" } });
       const isPossible = input === possible;
       expect(outcome.status).toBe(isPossible ? "accepted" : "refused");
       const result = outcome.status === "refused" ? { status: "refused", command: 0, name, refusal: outcome.refusal } : { status: "changed", version: "a-1.5", created: [], removed: [], warnings: [] };

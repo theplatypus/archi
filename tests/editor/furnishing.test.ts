@@ -6,11 +6,11 @@ import { piecesAt } from "../../src/editor/pieces";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, withWall } from "../core/build";
+import { TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, withWall, OneFloor } from "../core/build";
 
 /** At this scale, a piece turns to a wall 140 mm behind its back, and sides attract within 80 mm. */
 function open(plan: Plan = rectangle, kind: PieceKind = "wardrobe", size?: PieceSize) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   editor.toggleFurnishing(kind, size);
   return editor;
@@ -53,7 +53,7 @@ describe("showing a piece before the click", () => {
 
   test("it can be placed outside, and in a plan without walls", () => {
     expect(aimed(open(), 14_000, 4_000)).toEqual({ x: 14_000, y: 4_000, angle: 0 });
-    const blank = new Session().run({ commands: [call("start-plan", { shape: "blank" })], origin: { kind: "user" } });
+    const blank = new OneFloor().run({ commands: [call("start-plan", { shape: "blank" })], origin: { kind: "user" } });
     if (blank.status !== "accepted") throw new Error("Refused.");
     expect(aimed(open(blank.plan), 1_000, 1_000)).toEqual({ x: 1_000, y: 1_000, angle: 0 });
   });
@@ -287,7 +287,7 @@ describe("the selected piece", () => {
   });
 
   test("pressing keeps the selected one if it is there, and the next click goes one below", () => {
-    const editor = new Editor(new Session(stacked));
+    const editor = new Editor(new OneFloor(stacked));
     const selected = () => editor.getState().piece;
     editor.selectPieceAt(at);
     expect(selected()).toBe("high");
@@ -304,7 +304,7 @@ describe("the selected piece", () => {
   });
 
   test("walls, an opening or a piece are selected, never two of them", () => {
-    const editor = new Editor(new Session(withOpening(stacked, "o1", TOP, 7_000)));
+    const editor = new Editor(new OneFloor(withOpening(stacked, "o1", TOP, 7_000)));
     const all = () => {
       const { selection, opening, piece } = editor.getState();
       return { selection, opening, piece };
@@ -325,7 +325,7 @@ describe("the selected piece", () => {
   });
 
   test.each(["Delete", "Backspace"])("%s deletes it, and one undo brings it back", (name) => {
-    const editor = new Editor(new Session(stacked));
+    const editor = new Editor(new OneFloor(stacked));
     expect(press(editor, key(name))).toBe(false);
     editor.selectPieceAt(at);
     expect(press(editor, key(name))).toBe(true);
@@ -358,7 +358,7 @@ describe("while an assistant changes the plan", () => {
   });
 
   test("the selection stays, unless the piece is gone or another one has its id", () => {
-    const editor = new Editor(new Session(withPiece(rectangle, "f1", 5_000, 4_000)));
+    const editor = new Editor(new OneFloor(withPiece(rectangle, "f1", 5_000, 4_000)));
     editor.selectPieceAt({ x: 5_000, y: 4_000 });
     change(editor, [call("place-piece", { kind: "chair", place: { x: 1_000, y: 1_000 } })]);
     expect(editor.getState().piece).toBe("f1");

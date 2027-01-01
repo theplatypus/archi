@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { type Call, type Plan, Session, call, computed } from "../../src/core";
+import { type Call, type Plan, call, computed } from "../../src/core";
 import { problemIn } from "../../src/core/plan/rules";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock } from "./build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, OneFloor } from "./build";
 
-const run = (plan: Plan, ...commands: Call[]) => new Session(plan).run({ commands, origin: { kind: "user" } });
+const run = (plan: Plan, ...commands: Call[]) => new OneFloor(plan).run({ commands, origin: { kind: "user" } });
 
 function after(plan: Plan, ...commands: Call[]): Plan {
   const answer = run(plan, ...commands);
@@ -25,7 +25,7 @@ describe("split-wall", () => {
   test("gives two unlocked walls in line, and says what it created", () => {
     const answer = run(rectangle, split(TOP, 4_000));
     if (answer.status !== "accepted") throw new Error("refused");
-    expect(answer.results).toEqual([{ created: ["c5", "w5"], removed: [] }]);
+    expect(answer.results).toEqual([{ floor: "s1", created: ["c5", "w5"], removed: [] }]);
     expect(answer.plan.walls.get(TOP)).toMatchObject({ start: "c1", end: "c5", locked: false, thickness: 300 });
     expect(answer.plan.walls.get("w5")).toMatchObject({ start: "c5", end: "c2", locked: false, reference: "right" });
     expect(at(answer.plan, "c5")).toEqual([4_000, 0]);

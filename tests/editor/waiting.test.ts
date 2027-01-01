@@ -1,9 +1,9 @@
 // A change by an assistant waits for the end of a gesture. See "Request" in data-model.md of the MCP server.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Result } from "../../src/bridge/messages";
-import { type Plan, Session, call } from "../../src/core";
+import { type Plan, call } from "../../src/core";
 import { Editor } from "../../src/editor/store";
-import { BOTTOM, RIGHT, TOP, rectangle, withOpening } from "../core/build";
+import { BOTTOM, RIGHT, TOP, rectangle, withOpening, OneFloor } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -14,7 +14,7 @@ const smaller = { name: "move-wall", input: { wall: BOTTOM, distance: -500 } };
 
 function connected(plan: Plan = withOpening(rectangle, "o", TOP, 5_000, "door")) {
   const link = new FakeLink();
-  const editor = new Editor(new Session(plan), undefined, undefined, link);
+  const editor = new Editor(new OneFloor(plan), undefined, undefined, link);
   editor.openAssistant();
   editor.connectApp();
   link.last.on.proved("Claude");

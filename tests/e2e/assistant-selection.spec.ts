@@ -1,6 +1,6 @@
 // User story 5 of the MCP server: point at something, and say "this one".
 import { type Page, expect } from "@playwright/test";
-import { connect, openArchi, test } from "./assistant";
+import { connect, openArchi, test, readOneFloor } from "./assistant";
 
 // One after the other: there are only ten ports, and every page finds the tools of every test.
 test.describe.configure({ mode: "default" });
@@ -17,7 +17,7 @@ async function begin(page: Page, start: Parameters<Parameters<typeof test>[2]>[0
   const archi = await openArchi(page);
   const assistant = await start("Claude");
   await connect(archi, assistant);
-  const read = async () => JSON.parse((await assistant.ask("describe-plan")).text) as Read;
+  const read = async () => readOneFloor((await assistant.ask("describe-plan")).text) as Read;
   const change = async (...commands: Command[]) => {
     const { failed, text } = await assistant.ask("change-plan", { version: (await read()).version, label: "By Claude", commands });
     expect(failed, text).toBe(false);

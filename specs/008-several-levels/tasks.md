@@ -47,24 +47,24 @@ goes online by itself.
 
 ### Tests
 
-- [ ] T006 [P] Write tests in `tests/core/home.test.ts` for "Computed" in `data-model.md`: place in the order, usual and given names, heights above and below the ground (SC-002), area of the home, comparison of two homes, and the floors that a step is about when one is new, gone or different
-- [ ] T007 [P] Extend `tests/core/session.test.ts` for `contracts/session.md`: a new session without a home, steps with homes, `on(floor)` with its plan and answers, a dry run that leaves every other floor the same object, a refusal in the middle of changes to two floors, and a change that leaves the home identical
-- [ ] T008 [P] Write tests in `tests/core/floor-input.test.ts` for "Changed commands" and "Refusals" in `contracts/commands.md`: `floor` in the schema of every command about a plan, left out with one floor, refused with the list of floors when there are several, a floor that isn't there, and the floor in results and refusals
-- [ ] T009 [P] Extend `tests/core/format.test.ts` for `contracts/project-file.md`: the example and the schema of this feature, identical home after saving and opening, two floors with one id, a `ground` that isn't there, no floor, 21 floors, heights out of range and an impossible plan on one floor refused as damaged, and the examples of formats 1 to 4 refused
+- [X] T006 [P] Write tests in `tests/core/home.test.ts` for "Computed" in `data-model.md`: place in the order, usual and given names, heights above and below the ground (SC-002), area of the home, comparison of two homes, and the floors that a step is about when one is new, gone or different
+- [X] T007 [P] Extend `tests/core/session.test.ts` for `contracts/session.md`: a new session without a home, steps with homes, `on(floor)` with its plan and answers, a dry run that leaves every other floor the same object, a refusal in the middle of changes to two floors, and a change that leaves the home identical
+- [X] T008 [P] Write tests in `tests/core/floor-input.test.ts` for "Changed commands" and "Refusals" in `contracts/commands.md`: `floor` in the schema of every command about a plan, left out with one floor, refused with the list of floors when there are several, a floor that isn't there, and the floor in results and refusals
+- [X] T009 [P] Extend `tests/core/format.test.ts` for `contracts/project-file.md`: the example and the schema of this feature, identical home after saving and opening, two floors with one id, a `ground` that isn't there, no floor, 21 floors, heights out of range and an impossible plan on one floor refused as damaged, and the examples of formats 1 to 4 refused
 
 ### Implementation
 
-- [ ] T010 Define the home and its floors in `src/core/home/home.ts`, following `data-model.md` for `Home.floors`, `Home.ground`, `Floor.id`, `Floor.name`, `Floor.ceiling`, `Floor.thickness` and `Floor.plan`, with the starting home, free ids of floors and everything T006 tests (FR-001, FR-008 to FR-010, `research.md` sections 1 and 11). Add a helper that makes a home of plans to `tests/core/build.ts`
-- [ ] T011 Let commands be about the home or about a plan in `src/core/commands/command.ts`. In `src/core/commands/registry.ts`, add `floor` to the schema of those about a plan, take it out of the input, run them on the plan of that floor, and give the floor in results and refusals (FR-037, FR-039, `research.md` section 2)
-- [ ] T012 Keep homes in `src/core/session/history.ts`, and hold the home and give `on(floor)` in `src/core/session/session.ts` (FR-018, `research.md` sections 4 and 5)
-- [ ] T013 Give all floors, where they lie, areas and the kinds once in `src/core/commands/describe-plan.ts`, with the optional `floor`. Leave `tooTall` for T026 (FR-038)
-- [ ] T014 Read and write format 5 in `src/core/format.ts`, checking the limits of `data-model.md` for `Floor.id`, `Floor.name`, `Floor.ceiling`, `Floor.thickness`, `Home.floors` and `Home.ground`, with each element still on a line of its own (FR-041, FR-042). Point `tests/e2e/files.spec.ts`, `tests/e2e/online.spec.ts` and `tests/e2e/covering.spec.ts` to the example of this feature
-- [ ] T015 Export what the editor needs from `src/core/index.ts`
-- [ ] T016 Hold the home, the shown floor and the saved home in `src/editor/store.ts`, with `plan` as that of the shown floor, and save and open homes (FR-007, FR-041)
-- [ ] T017 Take the view of one floor in place of the session in `src/editor/modes.ts`, `src/editor/drawing.ts`, `src/editor/openings.ts`, `src/editor/pieces.ts` and `src/editor/carry-on.ts`. Only the type changes
-- [ ] T018 Use the home in `src/editor/assistant.ts`, with changes and news about the shown floor as before. Results by floor come in phase 7
-- [ ] T019 Start sessions from a home in all tests in `tests/core/`, `tests/editor/`, `tests/mcp/`, `tests/relay/` and `tests/chat/`, and in `tests/e2e/speed-page.tsx`, without changing what they expect
-- [ ] T020 Give Archi version 0.5.0 in `package.json` and `package-lock.json`, and the relay number 3 in `src/bridge/relay.ts`, with the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json`
+- [X] T010 Define the home and its floors in `src/core/home/home.ts`, following `data-model.md` for `Home.floors`, `Home.ground`, `Floor.id`, `Floor.name`, `Floor.ceiling`, `Floor.thickness` and `Floor.plan`, with the starting home, free ids of floors and everything T006 tests (FR-001, FR-008 to FR-010, `research.md` sections 1 and 11). Add a helper that makes a home of plans to `tests/core/build.ts`
+- [X] T011 Let commands be about the home or about a plan in `src/core/commands/command.ts`. In `src/core/commands/registry.ts`, add `floor` to the schema of those about a plan, take it out of the input, run them on the plan of that floor, and give the floor in results and refusals (FR-037, FR-039, `research.md` section 2)
+- [X] T012 Keep homes in `src/core/session/history.ts`, and hold the home and give `on(floor)` in `src/core/session/session.ts` (FR-018, `research.md` sections 4 and 5)
+- [X] T013 Give all floors, where they lie, areas and the kinds once in `src/core/commands/describe-plan.ts`, with the optional `floor`. Leave `tooTall` for T026 (FR-038)
+- [X] T014 Read and write format 5 in `src/core/format.ts`, checking the limits of `data-model.md` for `Floor.id`, `Floor.name`, `Floor.ceiling`, `Floor.thickness`, `Home.floors` and `Home.ground`, with each element still on a line of its own (FR-041, FR-042). Point `tests/e2e/files.spec.ts`, `tests/e2e/online.spec.ts` and `tests/e2e/covering.spec.ts` to the example of this feature
+- [X] T015 Export what the editor needs from `src/core/index.ts`
+- [X] T016 Hold the home, the shown floor and the saved home in `src/editor/store.ts`, with `plan` as that of the shown floor, and save and open homes (FR-007, FR-041)
+- [X] T017 Take the view of one floor in place of the session in `src/editor/modes.ts`, `src/editor/drawing.ts`, `src/editor/openings.ts`, `src/editor/pieces.ts` and `src/editor/carry-on.ts`. Only the type changes
+- [X] T018 Use the home in `src/editor/assistant.ts`, with changes and news about the shown floor as before. Results by floor come in phase 7
+- [X] T019 Start sessions from a home in all tests in `tests/core/`, `tests/editor/`, `tests/mcp/`, `tests/relay/` and `tests/chat/`, and in `tests/e2e/speed-page.tsx`, without changing what they expect
+- [X] T020 Give Archi version 0.5.0 in `package.json` and `package-lock.json`, and the relay number 3 in `src/bridge/relay.ts`, with the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json`
 
 **Checkpoint**: Every test of the earlier features passes. Archi looks and behaves as before, and saves format 5.
 

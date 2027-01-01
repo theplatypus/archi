@@ -1,18 +1,16 @@
 // The four commands for furniture, and what describe-plan says about it. See contracts/commands.md of furniture.
 import { describe, expect, test } from "vitest";
 import { type Call, type InputOf, type Plan, call } from "../../src/core";
-import { describe as describePlan } from "../../src/core/commands/describe-plan";
-import { runCommand } from "../../src/core/commands/registry";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withLock, withOpening, withPiece, withWall } from "./build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withLock, withOpening, withPiece, withWall, runOn, describeOn } from "./build";
 
 function run(plan: Plan, command: Call) {
-  const ran = runCommand(plan, command);
+  const ran = runOn(plan, command);
   if ("refusal" in ran) throw new Error(JSON.stringify(ran.refusal));
   return ran;
 }
 const after = (plan: Plan, command: Call) => run(plan, command).plan;
 function refusal(plan: Plan, command: Call) {
-  const ran = runCommand(plan, command);
+  const ran = runOn(plan, command);
   if (!("refusal" in ran)) throw new Error("It was accepted.");
   return ran.refusal;
 }
@@ -93,7 +91,7 @@ describe("place-piece", () => {
   test("a locked wall and an opening are no reason to refuse", () => {
     const plan = withLock(withOpening(rectangle, "o1", TOP, 5_000, "door"), TOP);
     const next = after(plan, place({ kind: "wardrobe", place: { wall: TOP, side: "right", at: 5_000 } }));
-    expect(describePlan(next).coverings).toEqual([{ piece: "f1", opening: "o1", message: "The wardrobe is in front of the door" }]);
+    expect(describeOn(next).coverings).toEqual([{ piece: "f1", opening: "o1", message: "The wardrobe is in front of the door" }]);
     expect(next.walls).toBe(plan.walls);
     expect(next.openings).toBe(plan.openings);
   });
@@ -210,14 +208,14 @@ describe("describe-plan", () => {
   test("lists pieces with their room, by name or with the default one, or without one outside", () => {
     let plan = after(partitioned(), call("name-room", { x: 1_000, y: 1_000, name: "Kitchen" }));
     plan = withPiece(withPiece(withPiece(plan, "f1", 1_000, 1_000), "f2", 8_000, 1_000, { name: "Old one" }), "f3", 12_000, 1_000);
-    const { pieces, rooms } = describePlan(plan);
+    const { pieces, rooms } = describeOn(plan);
     const other = rooms.find(({ name }) => name !== "Kitchen")?.name;
     expect(pieces).toEqual([{ ...pieceOf(plan, "f1"), room: "Kitchen" }, { ...pieceOf(plan, "f2"), room: other }, pieceOf(plan, "f3")]);
     expect(pieces[2]).not.toHaveProperty("room");
   });
 
   test("lists every kind, with the first choice first", () => {
-    const { pieceKinds } = describePlan(rectangle);
+    const { pieceKinds } = describeOn(rectangle);
     expect(pieceKinds).toHaveLength(39);
     expect(pieceKinds.find(({ kind }) => kind === "coffee-table")).toEqual({ kind: "coffee-table", sizes: [[1_100, 600], [600, 600], [900, 500], [1_200, 700]], height: 400, aboveFloor: 0 });
   });
