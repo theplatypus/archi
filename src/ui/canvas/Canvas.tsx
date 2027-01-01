@@ -1,6 +1,7 @@
 // The plan, seen from above.
 import { useRef } from "react";
 import { computed } from "../../core";
+import { type OtherFloor, othersOf } from "../../editor/floors";
 import { replacedFace } from "../../editor/openings";
 import { lockInTheWay, shownPlan } from "../../editor/store";
 import type { View } from "../../editor/view";
@@ -13,6 +14,7 @@ import { Handles } from "./Handles";
 import { Locks } from "./Locks";
 import { OpeningHandles, OpeningMarks } from "./OpeningMarks";
 import { Openings } from "./Openings";
+import { FloorGaps, FloorTags, OtherFloors } from "./OtherFloors";
 import { PieceHandles, PieceMarks } from "./PieceMarks";
 import { PieceNames, Pieces } from "./Pieces";
 import { RoomLabel } from "./RoomLabel";
@@ -21,6 +23,8 @@ import { SplitPreview } from "./SplitPreview";
 import { useGestures } from "./useGestures";
 import { useView } from "./useView";
 import { Walls, pathOf } from "./Walls";
+
+const NONE: readonly OtherFloor[] = [];
 
 export function Canvas() {
   const canvas = useRef<SVGSVGElement>(null);
@@ -41,6 +45,8 @@ export function Canvas() {
   const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness";
   const hasOpeningHandles = mode.kind === "idle" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "opening-setting";
   const hasPieceHandles = mode.kind === "idle" || mode.kind === "moving-piece" || mode.kind === "stretching" || mode.kind === "piece-setting";
+  const others = useEditorState((state) => (state.others ? othersOf(state.home, state.floor) : NONE));
+  const [wall] = selection.length === 1 ? selection : [];
   const { rooms } = computed(plan);
   const { cursor, handlers } = useGestures();
   useView(canvas);
@@ -58,6 +64,7 @@ export function Canvas() {
         {rooms.map((room, i) => (
           <path key={i} className="floor" d={pathOf(room.outline)} />
         ))}
+        <OtherFloors plan={plan} others={others} />
         <Pieces plan={plan} selected={piece?.id} scale={view.scale} />
         <Walls plan={plan} selection={drawn === undefined ? selection : [drawn]} />
         <Openings plan={plan} selected={opening?.id} />
@@ -75,6 +82,8 @@ export function Canvas() {
         except={cut?.wall ?? drawn}
         replaced={opening && replacedFace(plan, opening)}
       />
+      <FloorTags plan={plan} others={others} view={view} />
+      {wall !== undefined && <FloorGaps plan={plan} others={others} wall={wall} view={view} />}
       <Coverings plan={plan} view={view} selected={piece?.id ?? opening?.id} />
       {opening && <OpeningMarks plan={plan} opening={opening} view={view} canType={mode.kind !== "placing"} />}
       {piece && <PieceMarks plan={plan} piece={piece} view={view} canType={mode.kind !== "furnishing"} />}

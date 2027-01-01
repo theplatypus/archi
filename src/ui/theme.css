@@ -304,6 +304,22 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.floors .others {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.floors .others input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
 .veil {
   position: fixed;
   inset: 0;
@@ -1018,6 +1034,57 @@ input:focus-visible {
   fill: var(--sheet);
 }
 
+/* Flat and pale, so that they aren't taken for those of the shown floor. */
+.other-floor,
+.floor-tag {
+  pointer-events: none;
+}
+
+.faded-wall {
+  fill: #d3dae4;
+}
+
+.faded-edge {
+  fill: none;
+  stroke: #a3aebf;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.faded-opening path {
+  fill: none;
+  stroke: #a3aebf;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.faded-opening .hole {
+  fill: var(--sheet);
+  stroke: none;
+}
+
+.faded-opening .hole-edges {
+  stroke: var(--sheet);
+  stroke-width: 2.6;
+}
+
+.faded-opening .dashed {
+  stroke-dasharray: 4 3;
+}
+
+.floor-tag rect {
+  fill: #fff;
+  stroke: #8b97aa;
+}
+
+.floor-tag text {
+  fill: #55617a;
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
 .piece :is(rect, path) {
   fill: none;
   stroke: var(--muted);
@@ -1353,6 +1420,20 @@ input:focus-visible {
 
 .tool.primary:hover:not(:disabled) {
   background: #3a4a69;
+}
+
+.size.gap path,
+.size.gap rect {
+  stroke: var(--mark);
+  stroke-width: 1.5;
+}
+
+.size.gap rect {
+  fill: #fff;
+}
+
+.size.gap text {
+  fill: var(--mark);
 }
 
 .size.chip path {

@@ -26,7 +26,7 @@ import {
   subtract,
   wallOf,
 } from "../core";
-import { type Guide, STEP, landCorner, landCut, landFreeEnd, landWall } from "./snapping";
+import { type Guide, type Places, STEP, landCorner, landCut, landFreeEnd, landWall } from "./snapping";
 
 export interface Grip {
   readonly kind: "wall" | "corner";
@@ -74,6 +74,12 @@ export function tryOut(session: FloorSession, command: Call) {
 /** The search by halves stops this close to the limit, before settling on a whole centimetre. */
 const PRECISION = STEP / 4;
 
+interface DragReach {
+  readonly within: number;
+  readonly touching: number;
+  readonly elsewhere?: Places | undefined;
+}
+
 export const grab = (plan: Plan, grip: Grip, at: Point): Dragging => ({
   kind: "dragging",
   grip,
@@ -87,9 +93,9 @@ export const grab = (plan: Plan, grip: Grip, at: Point): Dragging => ({
 
 /**
  * Moves what is held as close to the pointer as the plan allows. `within` is the reach of snapping, 0 for none, and
- * `touching` that of the corners and walls that a free end can join.
+ * `touching` that of the corners and walls that a free end can join. `elsewhere` also attracts.
  */
-export function drag(session: FloorSession, mode: Dragging, pointer: Point, reach: { within: number; touching: number }): Dragging {
+export function drag(session: FloorSession, mode: Dragging, pointer: Point, reach: DragReach): Dragging {
   const wanted = land(session.plan, mode, pointer, reach);
   const attempt = (position: Point) => {
     const tried = tryOut(session, commandFor(mode.grip, position));
@@ -135,14 +141,14 @@ function settled(mode: Dragging, { position, transaction, preview }: Pick<Draggi
   return { kind, grip, from, pointer, position, preview, guides: [], ...corner, ...(transaction ? { transaction } : {}) };
 }
 
-function land(plan: Plan, { grip, from }: Dragging, pointer: Point, reach: { within: number; touching: number }): ReturnType<typeof landFreeEnd> {
+function land(plan: Plan, { grip, from }: Dragging, pointer: Point, reach: DragReach): ReturnType<typeof landFreeEnd> {
   const by = subtract(pointer, from);
   if (grip.kind === "corner") {
     const to = add(cornerOf(plan, grip.id), by);
-    return isFree(plan, grip.id) ? landFreeEnd(plan, grip.id, to, reach) : landCorner(plan, grip.id, to, reach.within);
+    return isFree(plan, grip.id) ? landFreeEnd(plan, grip.id, to, reach) : landCorner(plan, grip.id, to, reach.within, reach.elsewhere);
   }
   const sideways = dot(by, rightOf(directionOf(plan, wallOf(plan, grip.id))));
-  const { position, guides } = landWall(plan, grip.id, sideways, reach.within);
+  const { position, guides } = landWall(plan, grip.id, sideways, reach.within, reach.elsewhere);
   return { position: { x: position, y: 0 }, guides };
 }
 

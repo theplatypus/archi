@@ -1,6 +1,6 @@
 // A large home: 50 walls and 30 openings. A second one also has 60 pieces of furniture.
-import { type PieceKind, type Plan, type WindowType, computed, nearestPlaceFor } from "../../src/core";
-import { BOTTOM, LEFT, RIGHT, TOP, pieceOf, rectangle, withOpening, withPiece, withWall } from "./build";
+import { type Home, type PieceKind, type Plan, type WindowType, computed, nearestPlaceFor } from "../../src/core";
+import { BOTTOM, LEFT, RIGHT, TOP, homeWith, pieceOf, rectangle, withOpening, withPiece, withWall } from "./build";
 
 const partition = { kind: "partition", thickness: 70 } as const;
 
@@ -65,3 +65,13 @@ function withSixtyPieces(plan: Plan): Plan {
 }
 
 export const furnished = withSixtyPieces(large);
+
+/** Every wall, opening and piece further to the right, so that no wall of this floor lines up with another one. */
+function aside(plan: Plan, by: number): Plan {
+  const corners = new Map([...plan.corners].map(([id, corner]) => [id, { ...corner, x: corner.x + by }]));
+  const pieces = new Map([...plan.pieces].map(([id, piece]) => [id, { ...piece, x: piece.x + by }]));
+  return { ...plan, corners, pieces };
+}
+
+/** Five of these floors, each 30 cm beside the one below, so that as much as possible is drawn. The second one is the ground floor. */
+export const fiveFloors: Home = homeWith([0, 1, 2, 3, 4].map((i) => aside(furnished, i * 300)), { ground: "s2" });

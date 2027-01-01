@@ -4,6 +4,7 @@ import {
   type Plan,
   type Point,
   REASONS,
+  THICKNESS,
   type FloorSession,
   type Transaction,
   type WallKind,
@@ -18,7 +19,7 @@ import {
   wallOf,
 } from "../core";
 import { type Refused, TOO_LONG, tryOut } from "./modes";
-import { type Guide, type Landing, type Target, endAt, landEnd } from "./snapping";
+import { type Guide, type Landing, type Places, type Target, endAt, landEnd } from "./snapping";
 
 export interface Drawing extends Partial<Refused> {
   readonly kind: "drawing";
@@ -44,9 +45,9 @@ const TYPED = /^\d{0,5}([.,]\d?)?$/;
 /** Ready to place the start of a wall. */
 export const startDrawing = (wallKind: WallKind): Drawing => ({ kind: "drawing", wallKind, typed: "", guides: [] });
 
-/** Shows what a click would do. `within` is the reach of snapping, and `touching` that of corners and walls. */
-export function aimWall(session: FloorSession, mode: Drawing, pointer: Point, reach: { within: number; touching: number }): Drawing {
-  const landing = landEnd(session.plan, pointer, { ...reach, ...(mode.start ? { from: mode.start } : {}) });
+/** Shows what a click would do. `within` is the reach of snapping, and `touching` that of corners and walls. `elsewhere` also attracts. */
+export function aimWall(session: FloorSession, mode: Drawing, pointer: Point, reach: { within: number; touching: number; elsewhere?: Places | undefined }): Drawing {
+  const landing = landEnd(session.plan, pointer, { ...reach, thickness: THICKNESS[mode.wallKind], ...(mode.start ? { from: mode.start } : {}) });
   return lookAhead(session, { ...mode, pointer, landing });
 }
 

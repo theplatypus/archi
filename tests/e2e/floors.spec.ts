@@ -184,3 +184,141 @@ test("a home has 20 floors at most, and the list says so", async ({ page }) => {
   await expect(room.list.getByText("A home can have 20 floors at most.")).toBeVisible();
   await expect(room.list.getByRole("group")).toHaveCount(0);
 });
+
+// Lining up with the floor below.
+
+/** Draws a wall with two clicks, and leaves the tool. */
+async function draw(page: Page, room: Awaited<ReturnType<typeof open>>, tool: RegExp, from: readonly [number, number], to: readonly [number, number]) {
+  if (!(await page.locator(".panel").count())) await room.button("Build").click();
+  await room.button(tool).click();
+  await room.click(...from);
+  await room.click(...to);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
+}
+
+const PARTITION = /^Partition/;
+
+test("lining up 1. the floor below is faded: its walls and openings, without furniture, sizes or names", async ({ page }) => {
+  const room = await open(page);
+  await furnish(page, room);
+  await expect(page.locator(".other-floor")).toHaveCount(0);
+  await room.add("above", "Blank");
+  await expect(page.locator(".faded-wall")).toHaveCount(1);
+  await expect(page.locator(".faded-opening")).toHaveCount(1);
+  await expect(page.locator(".piece, .size, .room, .wall, .opening")).toHaveCount(0);
+  await expect(page.locator(".floor-tag").first()).toHaveText("Ground floor");
+  // From the ground floor, a whole floor is never shown.
+  await room.show("Ground floor");
+  await expect(page.locator(".faded-wall, .faded-opening")).toHaveCount(0);
+  room.expectNoSurprise();
+});
+
+test("lining up 2. with Snap, a partition drawn near one of the floor below lands above it, attached to nothing there", async ({ page }) => {
+  const room = await open(page);
+  await draw(page, room, PARTITION, [4_000, 0], [4_000, 8_000]);
+  const below = (await room.walls()).find((wall) => !/^w[1-4] /.test(wall));
+  await room.add("above", "Same outside walls");
+  await room.button("Build").click();
+  await room.button(PARTITION).click();
+  await room.move(4_060, 0);
+  await expect(room.guides.first()).toBeAttached();
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Escape");
+  await draw(page, room, PARTITION, [4_060, 0], [4_060, 8_000]);
+  const above = (await room.walls()).find((wall) => !/^w[1-4] /.test(wall));
+  const points = (wall: string | undefined) => wall?.replace(/^\S+ /, "");
+  expect(points(above)).toBeDefined();
+  expect(points(above)).toBe(points(below));
+  // Moving the one below leaves it alone.
+  await room.show("Ground floor");
+  await room.drag([4_000, 5_000], [5_000, 5_000]);
+  await room.show("Floor 1");
+  expect((await room.walls()).find((wall) => !/^w[1-4] /.test(wall))).toBe(above);
+});
+
+test("lining up 3. a click or a drag on the faded floor does nothing to it", async ({ page }) => {
+  const room = await open(page);
+  await draw(page, room, PARTITION, [4_000, 0], [4_000, 8_000]);
+  await room.add("above", "Same outside walls");
+  const faded = page.locator(".faded-wall");
+  const before = await faded.getAttribute("d");
+  const label = await room.undo.getAttribute("aria-label");
+  await room.click(4_000, 3_000);
+  await expect(room.selected).toHaveCount(0);
+  await room.drag([4_000, 3_000], [6_000, 3_000]);
+  await expect(room.undo).toHaveAttribute("aria-label", label ?? "");
+  await room.show("Ground floor");
+  await room.show("Floor 1");
+  expect(await faded.getAttribute("d")).toBe(before);
+});
+
+test("lining up 4. hidden floors are neither drawn nor attract, and hiding them is no step", async ({ page }) => {
+  const room = await open(page);
+  await draw(page, room, PARTITION, [4_000, 0], [4_000, 8_000]);
+  await room.add("above", "Same outside walls");
+  const label = await room.undo.getAttribute("aria-label");
+  await room.name.click();
+  await room.list.getByRole("checkbox", { name: "Show Ground floor faded" }).uncheck();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".other-floor")).toHaveCount(0);
+  await expect(room.undo).toHaveAttribute("aria-label", label ?? "");
+  await draw(page, room, PARTITION, [4_060, 0], [4_060, 8_000]);
+  await room.name.click();
+  await room.list.getByRole("checkbox", { name: "Show Ground floor faded" }).check();
+  await page.keyboard.press("Escape");
+  const own = await page.locator(".wall-grip:not([data-id=w1], [data-id=w2], [data-id=w3], [data-id=w4])").getAttribute("d");
+  expect(own).not.toBeNull();
+  expect(await page.locator(".faded-wall").getAttribute("d")).not.toBe(own);
+  // On the ground floor, the same switch is about what differs.
+  await room.show("Ground floor");
+  await room.name.click();
+  await expect(room.list.getByRole("checkbox", { name: "Show where other floors differ" })).toBeChecked();
+});
+
+test("lining up 5. outside walls that line up look like one wall, without a name", async ({ page }) => {
+  const room = await open(page);
+  await room.add("above", "Same outside walls");
+  const none = page.locator(".faded-wall, .floor-tag, .size.gap");
+  await expect(none).toHaveCount(0);
+  await room.click(5_000, -150);
+  await expect(none).toHaveCount(0);
+  await room.show("Ground floor");
+  await expect(none).toHaveCount(0);
+});
+
+test("lining up 6. an outside wall dragged 50 cm outwards shows that of the other floor, with its name and the distance", async ({ page }) => {
+  const room = await open(page);
+  await room.add("above", "Same outside walls");
+  await room.show("Ground floor");
+  const gap = page.locator(".size.gap text");
+  const tag = page.locator(".floor-tag");
+  await room.grab(10_150, 6_500);
+  await room.move(10_650, 6_500);
+  await expect(gap).toHaveText("50 cm");
+  await expect(tag).toHaveText("Floor 1");
+  await expect(page.locator(".faded-wall")).toHaveCount(1);
+  await room.drop();
+  await expect(gap).toHaveText("50 cm");
+  await expect(page.getByRole("toolbar", { name: "Selected wall" })).toHaveAccessibleDescription("Floor 1 is 50 cm further in.");
+  // The names of rooms and the floor don't cover each other.
+  const [name, label] = [await page.locator(".room text").first().boundingBox(), await tag.boundingBox()];
+  expect(name && label && (name.x + name.width < label.x || label.x + label.width < name.x || name.y + name.height < label.y || label.y + label.height < name.y)).toBe(true);
+  await room.show("Floor 1");
+  await expect(room.total).toHaveText("80.0 m²");
+  await expect(tag).toHaveText("Ground floor");
+  await room.show("Ground floor");
+  await room.drag([10_650, 6_500], [10_150, 6_500]);
+  await expect(page.locator(".faded-wall, .floor-tag, .size.gap")).toHaveCount(0);
+  room.expectNoSurprise();
+});
+
+test("a smaller floor lines up over a part of a wall, and only the rest of it is shown", async ({ page }) => {
+  const room = await open(page);
+  await room.add("above", "Same outside walls");
+  await room.drag([10_150, 6_500], [6_150, 6_500]);
+  await expect(room.total).toHaveText("48.0 m²");
+  const faded = await page.locator(".faded-wall").boundingBox();
+  const own = await page.locator(".wall[d]").evaluateAll((walls) => Math.max(...walls.map((wall) => wall.getBoundingClientRect().right)));
+  // From the end of its own walls to the right, and nothing of the ground floor on the left.
+  expect(Math.abs((faded?.x ?? 0) - own)).toBeLessThan(2);
+  await expect(page.locator(".size.gap text")).toHaveText(/^400.cm$/);
+});

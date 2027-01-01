@@ -78,3 +78,25 @@ phase in which the ports are free.
 | Speed | 17 drags and changes. 95% of the movements within 44 ms or less |
 
 Archi Chat was still in use, so the tests of the chat, and those of who may talk to Archi, weren't run in this phase.
+
+## Phase 5: line up floors (2027-01-01)
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Passed |
+| `npm test` | 1,755 tests in 78 files, all passed |
+| `npx playwright test` in Chrome, Edge, WebKit and the page for the web, with assistants in Chrome and Edge | 811 passed, 14 skipped, none failed |
+| Speed | 21 drags and changes, all within their limits |
+
+With 5 floors of 50 walls, 30 openings and 60 pieces, none of which line up (SC-003), in milliseconds:
+
+| What | Half within | 95% within | All within | Limit for 95% |
+| --- | --- | --- | --- | --- |
+| An outer wall that five partitions follow | 16 | 30 | 33 | 50 |
+| A partition that others follow | 17 | 32 | 33 | 50 |
+| A wall held at its limit | 33 | 48 | 49 | 50 |
+| Another floor is shown | 13 | 30 | 36 | 200 |
+
+The wall held at its limit is close to it. That drag was already the slowest before this feature, with 45.
+
+Archi Chat was still in use. The tests of the chat, and those of who may talk to Archi, have to run on this code once its ports are free.

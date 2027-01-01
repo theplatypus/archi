@@ -7,11 +7,12 @@ import type { News } from "./changes";
 import { type Chat, type Conversation, NO_CHAT } from "./chat";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
-import { floorAfter, planToFit } from "./floors";
+import { floorAfter, placesElsewhere, planToFit } from "./floors";
 import { type Link, noLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
 import { type Furnishing, type MovingPiece, type PieceGrip, type PiecePart, type PieceSetting, type PieceSizing, type SettingPiece, type Stretching, aimPiece, copyOf, dragPiece, grabPiece, openPieceSize, piecesAt, quarterTurn, resizePiece, startFurnishing, stretch, typePieceSetting, typePieceSize } from "./pieces";
+import type { Places } from "./snapping";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
@@ -85,6 +86,8 @@ export interface EditorState {
   /** The one that is open in Furnish. Stays while the page is open. */
   readonly roomType: string | undefined;
   readonly snap: boolean;
+  /** Whether the other floors are shown, and attract. */
+  readonly others: boolean;
   /** Whether every size is shown, or only those of the selected wall. */
   readonly allSizes: boolean;
   readonly mode: Mode;
@@ -158,6 +161,7 @@ export class Editor {
       panel: undefined,
       roomType: undefined,
       snap: true,
+      others: true,
       allSizes: true,
       mode: IDLE,
       file: undefined,
@@ -283,6 +287,11 @@ export class Editor {
 
   toggleSnap(): void {
     this.#set({ snap: !this.#state.snap });
+  }
+
+  /** Shows the other floors, or hides them. */
+  toggleOthers(): void {
+    this.#set({ others: !this.#state.others });
   }
 
   toggleSizes(): void {
@@ -821,8 +830,10 @@ export class Editor {
     return snap && !freely ? SNAP_REACH / view.scale : 0;
   }
 
-  #reaches(freely: boolean): { within: number; touching: number } {
-    return { within: this.#reach(freely), touching: JOIN_REACH / this.#state.view.scale };
+  #reaches(freely: boolean): { within: number; touching: number; elsewhere: Places | undefined } {
+    const { home, floor, others, view } = this.#state;
+    const within = this.#reach(freely);
+    return { within, touching: JOIN_REACH / view.scale, elsewhere: others && within > 0 ? placesElsewhere(home, floor) : undefined };
   }
 
   #pieceReach(freely: boolean): { within: number; turning: number } {

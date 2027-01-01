@@ -130,17 +130,17 @@ also tries here, comes with story 3.
 
 ### Tests
 
-- [ ] T042 [P] [US2] Write tests in `tests/editor/other-floors.test.ts`: what is seen from each floor, as in the table of `data-model.md`; walls and ends attracted middle on middle, face on face and to corners; the own floor first at the same distance and when joining; nothing attached and no reference kept; Snap off, Alt and hidden floors; and each wall of the table during a gesture
-- [ ] T043 [P] [US2] Add the six acceptance scenarios to `tests/e2e/floors.spec.ts`, with the distance from outside face to outside face, walls of another thickness, a smaller floor that lines up over a part, and labels that don't cover names of rooms
-- [ ] T044 [P] [US2] Measure in `tests/e2e/speed.spec.ts` a wall dragged and another floor shown, with 5 floors of 50 walls, 30 openings and 60 pieces, made in `tests/core/fifty-walls.ts` and served by `tests/e2e/speed-page.tsx` (SC-003)
+- [X] T042 [P] [US2] Write tests in `tests/editor/other-floors.test.ts`: what is seen from each floor, as in the table of `data-model.md`; walls and ends attracted middle on middle, face on face and to corners; the own floor first at the same distance and when joining; nothing attached and no reference kept; Snap off, Alt and hidden floors; and each wall of the table during a gesture
+- [X] T043 [P] [US2] Add the six acceptance scenarios to `tests/e2e/floors.spec.ts`, with the distance from outside face to outside face, walls of another thickness, a smaller floor that lines up over a part, and labels that don't cover names of rooms
+- [X] T044 [P] [US2] Measure in `tests/e2e/speed.spec.ts` a wall dragged and another floor shown, with 5 floors of 50 walls, 30 openings and 60 pieces, made in `tests/core/fifty-walls.ts` and served by `tests/e2e/speed-page.tsx` (SC-003)
 
 ### Implementation
 
-- [ ] T045 [US2] Give what is seen of other floors, and the places that attract, in `src/editor/floors.ts`, and hide or show them in `src/editor/store.ts` (FR-013, FR-014, FR-046)
-- [ ] T046 [US2] Attract walls, corners and ends to these places in `src/editor/snapping.ts`, and pass them on in `src/editor/modes.ts`, `src/editor/drawing.ts`, `src/editor/carry-on.ts` and `src/editor/store.ts` (FR-016, `research.md` section 8)
-- [ ] T047 [US2] Draw the faded floor, the outside walls that are apart with their labels, and the distances in `src/ui/canvas/OtherFloors.tsx`, each drawn again only when it changes. Add it to `src/ui/canvas/Canvas.tsx` and `src/ui/theme.css`, in the order of `contracts/editor.md`, without reacting to the pointer (FR-015, FR-046)
-- [ ] T048 [US2] Add the switch to `src/ui/top-bar/FloorList.tsx`, and say the distance with the selected wall in `src/ui/canvas/OtherFloors.tsx`
-- [ ] T049 [US2] Bring T044 under 50 ms and 200 ms where it isn't, starting with `src/ui/canvas/OtherFloors.tsx`, and record the times in `specs/008-several-levels/validation.md`
+- [X] T045 [US2] Give what is seen of other floors, and the places that attract, in `src/editor/floors.ts`, and hide or show them in `src/editor/store.ts` (FR-013, FR-014, FR-046)
+- [X] T046 [US2] Attract walls, corners and ends to these places in `src/editor/snapping.ts`, and pass them on in `src/editor/modes.ts`, `src/editor/drawing.ts`, `src/editor/carry-on.ts` and `src/editor/store.ts` (FR-016, `research.md` section 8)
+- [X] T047 [US2] Draw the faded floor, the outside walls that are apart with their labels, and the distances in `src/ui/canvas/OtherFloors.tsx`, each drawn again only when it changes. Add it to `src/ui/canvas/Canvas.tsx` and `src/ui/theme.css`, in the order of `contracts/editor.md`, without reacting to the pointer (FR-015, FR-046)
+- [X] T048 [US2] Add the switch to `src/ui/top-bar/FloorList.tsx`, and say the distance with the selected wall in `src/ui/canvas/OtherFloors.tsx`
+- [X] T049 [US2] Bring T044 under 50 ms and 200 ms where it isn't, starting with `src/ui/canvas/OtherFloors.tsx`, and record the times in `specs/008-several-levels/validation.md`
 - [ ] T050 [US2] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, with the rules for floors in `design/README.md` except settings and deleting. Then draw for a while in a home with one floor. Write what feels different in `specs/008-several-levels/feel-review.md` and fix it before phase 6
 
 **Checkpoint**: 🛑 The feel is approved. Nothing is built on top before that.

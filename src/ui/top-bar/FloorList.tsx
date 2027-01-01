@@ -2,6 +2,7 @@
 import { Popover, Toolbar } from "radix-ui";
 import { useRef, useState } from "react";
 import { FLOOR_LIMITS, type Floor, REASONS, computed, floorName, floorOf, formatArea, homeArea, outsideFaces } from "../../core";
+import { othersOf } from "../../editor/floors";
 import { Icon } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
 
@@ -12,6 +13,8 @@ export function FloorList() {
   const [isOpen, setOpen] = useState(false);
   const current = useRef<HTMLButtonElement>(null);
   const name = floorName(home, shown);
+  const areShown = useEditorState((state) => state.others);
+  const faded = othersOf(home, shown).find(({ isWhole }) => isWhole);
   const isFull = home.floors.length >= FLOOR_LIMITS.count.max;
   const highest = home.floors.at(-1) ?? floorOf(home, shown);
   const lowest = home.floors[0] ?? highest;
@@ -67,10 +70,16 @@ export function FloorList() {
           ))}
           {!isFull && <Adding where="below" beside={lowest} onDone={() => setOpen(false)} />}
           {home.floors.length > 1 && (
-            <p className="sum">
-              <span>Whole home</span>
-              <b>{formatArea(homeArea(home))}</b>
-            </p>
+            <>
+              <p className="sum">
+                <span>Whole home</span>
+                <b>{formatArea(homeArea(home))}</b>
+              </p>
+              <label className="others">
+                <input type="checkbox" checked={areShown} onChange={() => editor.toggleOthers()} />
+                <span>{faded ? `Show ${faded.name} faded` : "Show where other floors differ"}</span>
+              </label>
+            </>
           )}
         </Popover.Content>
       </Popover.Portal>

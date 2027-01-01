@@ -5,7 +5,7 @@ import { aimWall, startDrawing } from "./drawing";
 import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, typeSize, typeThickness } from "./modes";
 import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
 import { type PieceSizing, aimPiece, openPieceSize, startFurnishing, typePieceSetting, typePieceSize } from "./pieces";
-import { wallNear } from "./snapping";
+import { type Places, wallNear } from "./snapping";
 import type { Mode } from "./store";
 
 const IDLE: Mode = { kind: "idle" };
@@ -20,7 +20,7 @@ interface Change {
   /** Walls, openings and pieces that aren't there any more, even if others have their ids now. */
   readonly gone: readonly string[];
   /** In millimetres: of snapping, of corners and walls when drawing, of walls when placing, and of walls behind a piece. */
-  readonly reach: { readonly within: number; readonly touching: number; readonly placing: number; readonly turning: number };
+  readonly reach: { readonly within: number; readonly touching: number; readonly placing: number; readonly turning: number; readonly elsewhere?: Places | undefined };
 }
 
 /** Changes wait for the end of gestures, so these don't come here. If one did, it would end. */
