@@ -5,6 +5,7 @@ import type { Editor } from "../editor/store";
 import { ONLINE } from "../online";
 import { AssistantPanel } from "./panel/AssistantPanel";
 import { BuildPanel } from "./panel/BuildPanel";
+import { FloorPanel } from "./panel/FloorPanel";
 import { FurnishPanel } from "./panel/FurnishPanel";
 import { OpeningPanel } from "./panel/OpeningPanel";
 import { PiecePanel } from "./panel/PiecePanel";
@@ -89,6 +90,7 @@ function Workspace({ editor }: { editor: Editor }) {
         <WallPanel />
         <OpeningPanel />
         <PiecePanel />
+        <FloorPanel />
         <AssistantPanel />
         <ViewBar />
         <Scale />

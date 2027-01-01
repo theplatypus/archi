@@ -219,7 +219,7 @@ test.describe("with file access", () => {
     await expect(floor).toHaveText("Ground floor");
     await expect(page.locator(".opening")).toHaveCount(everyOpening.openings.size);
     await floor.click();
-    await expect(page.locator(".floor-row span")).toHaveText(["Attic", "Ground floor", "Basement"]);
+    await expect(page.locator(".floor-row span")).toHaveText(["Attic", "Ground floor", "Basement", "Settings of Ground floor"]);
     await page.keyboard.press("Escape");
     await show("Basement");
     await expect(page.locator(".piece")).toHaveCount(1);

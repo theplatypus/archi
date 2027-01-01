@@ -51,8 +51,9 @@ test("floors 1. a new project has one floor, called Ground floor, and nothing el
   await expect(room.name).toHaveText("Ground floor");
   await expect(room.total).toHaveText("80.0 m²");
   await room.name.click();
-  await expect(room.list.locator(".floor-row")).toHaveCount(1);
-  await expect(room.list.locator(".floor-row")).toBeFocused();
+  // The floor, and its settings.
+  await expect(room.list.locator(".floor-row")).toHaveText([/^Ground floor/, "Settings of Ground floor"]);
+  await expect(room.list.locator(".floor-row").first()).toBeFocused();
   await expect(room.list.getByText("Whole home")).toHaveCount(0);
   room.expectNoSurprise();
 });
@@ -321,4 +322,132 @@ test("a smaller floor lines up over a part of a wall, and only the rest of it is
   // From the end of its own walls to the right, and nothing of the ground floor on the left.
   expect(Math.abs((faded?.x ?? 0) - own)).toBeLessThan(2);
   await expect(page.locator(".size.gap text")).toHaveText(/^400.cm$/);
+});
+
+/** Opens the settings of the shown floor from the list. */
+async function openSettings(page: Page, room: Awaited<ReturnType<typeof open>>) {
+  await room.name.click();
+  await room.list.getByRole("button", { name: /^Settings of / }).click();
+  const panel = page.getByRole("complementary", { name: "Floor", exact: true });
+  await expect(panel).toBeVisible();
+  const field = (name: string | RegExp) => panel.getByRole("textbox", { name });
+  const type = async (name: string | RegExp, text: string) => {
+    await field(name).fill(text);
+    await page.keyboard.press("Enter");
+  };
+  return { panel, field, type, lies: panel.locator(".lies b"), remove: panel.getByRole("button", { name: "Delete this floor" }) };
+}
+
+test("settings 1. a floor has a name, a ceiling height, a thickness and the height at which it lies", async ({ page }) => {
+  const room = await open(page);
+  await room.add("above", "Same outside walls");
+  const { panel, field, type, lies } = await openSettings(page, room);
+  await expect(field("Name")).toHaveAttribute("placeholder", "Floor 1");
+  await expect(field("Ceiling height in centimetres")).toHaveValue("250");
+  await expect(field("Thickness up to a floor above in centimetres")).toHaveValue("20");
+  await expect(lies).toHaveText("270 cm above the ground floor");
+  await expectNames(page, ".panel");
+  await type("Name", "Attic");
+  await expect(room.name).toHaveText("Attic");
+  await type("Name", "");
+  await expect(room.name).toHaveText("Floor 1");
+  // A value that isn't possible says why, and leaving the field brings the old one back.
+  await field("Ceiling height in centimetres").fill("90");
+  await expect(panel.getByRole("alert")).toHaveText("From 100 to 1\u202f000 cm.");
+  await field("Name").focus();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await expect(field("Ceiling height in centimetres")).toHaveValue("250");
+  // The settings stay, and are about the floor that is shown.
+  await room.show("Ground floor");
+  await expect(lies).toHaveText("0 cm, the ground floor");
+  await expect(field("Thickness up to Floor 1 in centimetres")).toHaveValue("20");
+  await room.add("below", "Blank");
+  await field("Ceiling height in centimetres").fill("190");
+  await expect(lies).toHaveText("210 cm below the ground floor");
+  await page.keyboard.press("Escape");
+  await expect(lies).toHaveText("270 cm below the ground floor");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  room.expectNoSurprise();
+});
+
+test("settings 2. a ceiling that is 10 cm higher lifts the floors above, and changes no plan", async ({ page }) => {
+  const room = await open(page);
+  await room.add("above", "Same outside walls");
+  await room.add("above", "Same outside walls");
+  const walls = await room.walls();
+  const { type, lies } = await openSettings(page, room);
+  await expect(lies).toHaveText("540 cm above the ground floor");
+  await room.show("Ground floor");
+  await type("Ceiling height in centimetres", "260");
+  await room.show("Floor 2");
+  await expect(lies).toHaveText("550 cm above the ground floor");
+  expect(await room.walls()).toEqual(walls);
+  // The step was on another floor, which is shown again.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(room.name).toHaveText("Ground floor");
+  await room.show("Floor 2");
+  await expect(lies).toHaveText("540 cm above the ground floor");
+});
+
+test("settings 3. a floor is deleted without a question, and the message takes it back with everything on it", async ({ page }) => {
+  const room = await open(page);
+  await room.add("above", "Same outside walls");
+  await furnish(page, room);
+  await room.add("above", "Same outside walls");
+  await room.show("Floor 1");
+  const before = [await room.walls(), await room.signs()];
+  const { panel, remove } = await openSettings(page, room);
+  const message = page.locator(".news");
+  await remove.click();
+  await expect(message).toContainText("Floor 1 deleted");
+  await expect(panel).toHaveCount(0);
+  await expect(room.name).toHaveText("Ground floor");
+  await room.name.click();
+  await expect(room.list.locator(".floor-row").filter({ hasText: "m²" })).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await message.getByRole("button", { name: "Undo" }).click();
+  await expect(message).toBeEmpty();
+  await expect(room.name).toHaveText("Floor 1");
+  await expect(room.pieces).toHaveCount(1);
+  expect([await room.walls(), await room.signs()]).toEqual(before);
+  // Another step takes the offer away, because Undo would be about that one.
+  await openSettings(page, room);
+  await remove.click();
+  await expect(message).toContainText("Floor 1 deleted");
+  await room.drag([10_150, 4_000], [11_150, 4_000]);
+  await expect(message).toBeEmpty();
+  room.expectNoSurprise();
+});
+
+test("settings 3. the message lets clicks through to the plan, except on its button", async ({ page }) => {
+  const room = await open(page);
+  await room.add("above", "Same outside walls");
+  const { remove } = await openSettings(page, room);
+  await remove.click();
+  const under = (selector: string) =>
+    page.locator(selector).evaluate((element) => {
+      const { left, top, height } = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(left + 4, top + height / 2));
+    });
+  expect(await under(".news")).toBe(false);
+  expect(await under(".news button")).toBe(true);
+});
+
+test("settings 4. the only floor can't be deleted, and the settings say why", async ({ page }) => {
+  const room = await open(page);
+  const { remove } = await openSettings(page, room);
+  await expect(remove).toBeDisabled();
+  await expect(remove).toHaveAccessibleDescription("A home needs at least one floor.");
+  await expect(room.name).toHaveText("Ground floor");
+});
+
+test("settings 5. everything on a selected wall stays in reach while the settings of the floor are used", async ({ page }) => {
+  const room = await open(page);
+  const { panel, field } = await openSettings(page, room);
+  await room.click(5_000, -150);
+  await expect(panel).toBeVisible();
+  await field("Ceiling height in centimetres").fill("240");
+  await expect(page.getByRole("toolbar", { name: "Selected wall" })).toBeVisible();
+  await expect(room.handles).not.toHaveCount(0);
 });

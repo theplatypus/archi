@@ -17,7 +17,7 @@ export function WallToolbar() {
   const selection = useEditorState((state) => state.selection);
   const panel = useEditorState((state) => state.panel);
   const refused = useEditorState((state) => state.refused);
-  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "thickness");
+  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "thickness" || mode.kind === "floor-setting");
   const [first] = selection;
   if (first === undefined || !isShown) return null;
   const isLocked = selection.every((wall) => plan.walls.get(wall)?.locked);

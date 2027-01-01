@@ -1,6 +1,6 @@
-// Marks both a piece of furniture and the opening that it covers: stripes, a thick line and a sign, never colour alone.
+// Marks both a piece of furniture and the opening that it covers, and what is too tall for the ceiling: stripes, a thick line and a sign, never colour alone.
 // Drawn on screen, so that the stripes keep their width. The sizes of what is selected go between the stripes and the signs.
-import { type Opening, type Plan, type Point, boxOf, coveringsIn, edgesOf } from "../../core";
+import { type Opening, type Plan, type Point, boxOf, coveringsIn, edgesOf, tooTallIn } from "../../core";
 import { placesOn, sizesSide } from "../../editor/openings";
 import { seenFrom } from "../../editor/snapping";
 import { type View, toScreen } from "../../editor/view";
@@ -15,22 +15,23 @@ const BESIDE_WIDTH = 42;
 
 interface CoveringsProps {
   readonly plan: Plan;
+  readonly ceiling: number;
   readonly view: View;
   readonly selected: string | undefined;
 }
 
-/** The pieces and the openings to mark, each one once. */
-function markedIn(plan: Plan) {
-  const coverings = coveringsIn(plan);
+/** The pieces and the openings to mark, each one once, whatever the reasons. */
+function markedIn(plan: Plan, ceiling: number) {
+  const reasons: readonly { piece?: string; opening?: string }[] = [...coveringsIn(plan), ...tooTallIn({ plan, ceiling })];
   return {
-    pieces: [...new Set(coverings.map(({ piece }) => piece))].flatMap((id) => plan.pieces.get(id) ?? []),
-    openings: [...new Set(coverings.map(({ opening }) => opening))].flatMap((id) => plan.openings.get(id) ?? []),
+    pieces: [...new Set(reasons.map(({ piece }) => piece))].flatMap((id) => plan.pieces.get(id ?? "") ?? []),
+    openings: [...new Set(reasons.map(({ opening }) => opening))].flatMap((id) => plan.openings.get(id ?? "") ?? []),
   };
 }
 
-export function Coverings({ plan, view, selected }: CoveringsProps) {
-  const { pieces, openings } = markedIn(plan);
-  if (pieces.length === 0) return null;
+export function Coverings({ plan, ceiling, view, selected }: CoveringsProps) {
+  const { pieces, openings } = markedIn(plan, ceiling);
+  if (pieces.length + openings.length === 0) return null;
   const more = (id: string) => (id === selected ? OUTSIDE / view.scale : 0);
   const outlines = [
     ...pieces.map((piece) => ({ id: piece.id, outline: boxOf({ ...piece, width: piece.width + 2 * more(piece.id), depth: piece.depth + 2 * more(piece.id) }) })),
@@ -57,9 +58,9 @@ export function Coverings({ plan, view, selected }: CoveringsProps) {
 }
 
 /** Over everything but the handles. */
-export function CoveringSigns({ plan, view, selected }: CoveringsProps) {
-  const { pieces, openings } = markedIn(plan);
-  if (pieces.length === 0) return null;
+export function CoveringSigns({ plan, ceiling, view, selected }: CoveringsProps) {
+  const { pieces, openings } = markedIn(plan, ceiling);
+  if (pieces.length + openings.length === 0) return null;
   const chosen = plan.openings.get(selected ?? "");
   const signs = [
     ...pieces.map((piece) => ({ id: piece.id, at: chosen ? pastSizes(plan, chosen, piece, view) : piece })),

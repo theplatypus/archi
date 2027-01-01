@@ -100,3 +100,18 @@ With 5 floors of 50 walls, 30 openings and 60 pieces, none of which line up (SC-
 The wall held at its limit is close to it. That drag was already the slowest before this feature, with 45.
 
 Archi Chat was still in use. The tests of the chat, and those of who may talk to Archi, have to run on this code once its ports are free.
+
+## Phase 6: heights, names and deleting (2027-01-01)
+
+Compared on screen with the mockup: the list, the settings and the message after deleting look the same.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Passed |
+| `npm test` | 1,787 tests in 79 files, all passed |
+| `npx playwright test` in Chrome, Edge, WebKit and the page for the web, with assistants in Chrome and Edge | 832 passed, 14 skipped. One test failed in three browsers, because it lists the rows of the list of floors, which has one more for the settings. Corrected, its whole file passes in all four |
+| Speed | 21 drags and changes, all within their limits. The slowest: 95% of the movements within 49 ms, for a limit of 50 |
+
+Furniture that hangs high can now be marked in plans from before: a cabinet of 70 cm at 190 cm is higher than the usual ceiling of 250 cm.
+
+Archi Chat was still in use. The 166 tests of the chat, and of who may talk to Archi, haven't run since phase 2 or 3, and have to run on this code once its ports are free.

@@ -1,13 +1,13 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Call, type InputOf, type Opening, type FloorSession, type Home, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, findFloor, floorOf, nearestFloor, readProject, sameHome, waysOf, writeProject } from "../core";
+import { type Call, type InputOf, type Opening, type FloorSession, type Home, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Step, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, findFloor, floorName, floorOf, nearestFloor, readProject, sameHome, waysOf, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import type { News } from "./changes";
 import { type Chat, type Conversation, NO_CHAT } from "./chat";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
-import { floorAfter, placesElsewhere, planToFit } from "./floors";
+import { type FloorSetting, type SettingFloor, floorAfter, placesElsewhere, planToFit, typeFloorSetting } from "./floors";
 import { type Link, noLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
@@ -30,12 +30,14 @@ const TURN_REACH = 14;
 const REFUSED_FOR = 1_500;
 /** Milliseconds during which a change by an assistant is pointed out. As long as it takes to fade in theme.css. */
 const NEWS_FOR = 4_000;
+/** The same for a message that offers to undo, which takes longer to read and to reach. */
+const OFFER_FOR = 8_000;
 
-/** The open category of the rail, the settings of what is selected, or the assistant. */
-export type Panel = "build" | "furnish" | "settings" | "assistant";
+/** The open category of the rail, the settings of what is selected or of the shown floor, or the assistant. */
+export type Panel = "build" | "furnish" | "settings" | "floor" | "assistant";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece | Stretching | PieceSizing | SettingPiece;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece | Stretching | PieceSizing | SettingPiece | SettingFloor;
 
 /** What can be dragged. */
 export type Held = Grip | OpeningGrip | PieceGrip;
@@ -53,9 +55,9 @@ function afterEdit(mode: Mode): Mode {
 export const isGesture = (mode: Mode): boolean =>
   mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "moving-piece" || mode.kind === "stretching" || (mode.kind === "drawing" && mode.start !== undefined);
 
-/** Typing in the settings of what is selected. Leaving the field keeps what is possible. */
-const isSetting = (mode: Mode): mode is Thickening | SettingOpening | SettingPiece =>
-  mode.kind === "thickness" || mode.kind === "opening-setting" || mode.kind === "piece-setting";
+/** Typing in the settings of what is selected, or of the floor. Leaving the field keeps what is possible. */
+const isSetting = (mode: Mode): mode is Thickening | SettingOpening | SettingPiece | SettingFloor =>
+  mode.kind === "thickness" || mode.kind === "opening-setting" || mode.kind === "piece-setting" || mode.kind === "floor-setting";
 
 /** A dialog about the project. Never opens during a gesture. */
 export type Notice =
@@ -102,7 +104,7 @@ export interface EditorState {
   readonly assistant: Connection;
   /** Outlives the project too, but not the page. */
   readonly chat: Conversation;
-  /** What an assistant has just done. Goes away by itself. */
+  /** What an assistant has just done, or which floor was deleted. Goes away by itself. */
   readonly news: News | undefined;
 }
 
@@ -112,6 +114,12 @@ export function shownPlan({ mode, plan }: EditorState): Plan {
   if (mode.kind === "placing" || mode.kind === "furnishing") return mode.place?.preview ?? plan;
   return (mode.kind === "drawing" && mode.next?.preview) || plan;
 }
+
+/** The home with what is being typed in the settings of a floor, or the real one. */
+export const shownHome = ({ mode, home }: EditorState): Home => (mode.kind === "floor-setting" ? mode.previewHome : home);
+
+/** The height of the ceiling over the plan to draw. */
+export const shownCeiling = (state: EditorState): number => floorOf(shownHome(state), state.floor).ceiling;
 
 /** The locked wall that prevents what the user is trying to do. */
 export const lockInTheWay = ({ mode, refused }: EditorState): string | undefined => ("lock" in mode ? mode.lock : undefined) ?? refused?.lock;
@@ -227,6 +235,42 @@ export class Editor {
     if (refused) this.#refuse(refused);
   }
 
+  /** Opens the settings of the shown floor. They stay open when another one is shown, and are then about that one. */
+  openFloorSettings(): void {
+    this.finishTyping();
+    this.cancel();
+    this.#set({ panel: "floor" });
+  }
+
+  closeFloorSettings(): void {
+    this.finishTyping();
+    if (this.#state.panel === "floor") this.#set({ panel: undefined });
+  }
+
+  /** Shows the floor with a typed setting. */
+  typeFloorSetting(setting: FloorSetting, text: string): void {
+    this.#set({ mode: typeFloorSetting(this.session, this.#state.floor, setting, text) });
+  }
+
+  /** Deletes the shown floor with everything on it, and offers to undo that. */
+  deleteFloor(): void {
+    this.finishTyping();
+    const { home, floor } = this.#state;
+    const name = floorName(home, floor);
+    const refused = refusedBy(this.session.run({ commands: [call("delete-floor", { floor })], origin: { kind: "user" } }));
+    if (refused) {
+      this.#refuse(refused);
+      return;
+    }
+    this.closeFloorSettings();
+    this.announce(`${name} deleted`, undefined, this.session.history.done.at(-1));
+  }
+
+  /** Undoes what the message on screen is about. */
+  undoNews(): void {
+    if (this.#state.news?.undoes) this.undo();
+  }
+
   /** Selects walls, or nothing. */
   select(selection: readonly string[]): void {
     this.#set({ selection });
@@ -259,7 +303,7 @@ export class Editor {
     this.#set({
       home,
       plan,
-      mode: plan === planBefore ? mode : carryOn(mode, { session: this.#floor, before: planBefore, gone, reach }),
+      mode: plan === planBefore && mode.kind !== "floor-setting" ? mode : carryOn(mode, { session: this.#floor, home: this.session, before: planBefore, gone, reach }),
       selection: selection.filter((wall) => plan.walls.has(wall) && !gone.includes(wall)),
       opening: opening !== undefined && plan.openings.has(opening) && !gone.includes(opening) ? opening : undefined,
       piece: piece !== undefined && plan.pieces.has(piece) && !gone.includes(piece) ? piece : undefined,
@@ -344,11 +388,11 @@ export class Editor {
     if (this.#state.panel === "assistant") this.#set({ panel: undefined });
   }
 
-  /** Points out what an assistant did, for a moment. */
-  announce(message: string, { walls, openings, pieces }: Pick<News, "walls" | "openings" | "pieces"> = { walls: [], openings: [], pieces: [] }): void {
+  /** Points out what an assistant did, or what `undoes` can take back, for a moment. */
+  announce(message: string, { walls, openings, pieces }: Pick<News, "walls" | "openings" | "pieces"> = { walls: [], openings: [], pieces: [] }, undoes?: Step): void {
     clearTimeout(this.#newsTimer);
-    this.#set({ news: { id: ++this.#told, message, walls, openings, pieces } });
-    this.#newsTimer = setTimeout(() => this.#set({ news: undefined }), NEWS_FOR);
+    this.#set({ news: { id: ++this.#told, message, walls, openings, pieces, ...(undoes && { undoes }) } });
+    this.#newsTimer = setTimeout(() => this.#set({ news: undefined }), undoes ? OFFER_FOR : NEWS_FOR);
   }
 
   /** Opens or closes the settings of the selected wall, opening or piece. */
@@ -380,7 +424,7 @@ export class Editor {
     const { mode } = this.#state;
     if (!isSetting(mode) || mode.reason) return;
     this.cancel();
-    if (mode.transaction) this.#floor.run(mode.transaction);
+    if (mode.transaction) (mode.kind === "floor-setting" ? this.session : this.#floor).run(mode.transaction);
   }
 
   /** Locks the selected walls in place, or unlocks them when they all are. */
@@ -877,7 +921,10 @@ export class Editor {
   #set(change: Partial<EditorState>): void {
     const { panel: was } = this.#state;
     // Selecting walls, or nothing, leaves the opening and the piece.
-    const next = { ...this.#state, ...(change.selection ? { opening: undefined, piece: undefined } : {}), ...change };
+    const all = { ...this.#state, ...(change.selection ? { opening: undefined, piece: undefined } : {}), ...change };
+    // Undoing would take back something else than what the message says.
+    const isOutdated = all.news?.undoes !== undefined && all.news.undoes !== this.session.history.done.at(-1);
+    const next = isOutdated ? { ...all, news: undefined } : all;
     // The settings are those of an opening, a piece or a single wall.
     const hasSettings = next.opening !== undefined || next.piece !== undefined || next.selection.length === 1;
     this.#state = next.panel === "settings" && !hasSettings ? { ...next, panel: undefined } : next;

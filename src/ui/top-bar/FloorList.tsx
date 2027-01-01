@@ -69,7 +69,9 @@ export function FloorList() {
             </button>
           ))}
           {!isFull && <Adding where="below" beside={lowest} onDone={() => setOpen(false)} />}
-          {home.floors.length > 1 && (
+          {home.floors.length === 1 ? (
+            <hr />
+          ) : (
             <>
               <p className="sum">
                 <span>Whole home</span>
@@ -81,6 +83,18 @@ export function FloorList() {
               </label>
             </>
           )}
+          <button
+            type="button"
+            className="floor-row"
+            title={`Settings of ${name}`}
+            onClick={() => {
+              editor.openFloorSettings();
+              setOpen(false);
+            }}
+          >
+            <Icon name="settings" />
+            <span>Settings of {name}</span>
+          </button>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

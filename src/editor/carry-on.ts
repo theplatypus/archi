@@ -1,7 +1,8 @@
 // What the user is typing or aiming at, after an assistant has changed the plan: the same, checked on the new plan.
 // See "Typing while a change arrives" in data-model.md of the MCP server.
-import { type Plan, type FloorSession, computed, distance, surrounds } from "../core";
+import { type Plan, type FloorSession, type Session, computed, distance, surrounds } from "../core";
 import { aimWall, startDrawing } from "./drawing";
+import { typeFloorSetting } from "./floors";
 import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, typeSize, typeThickness } from "./modes";
 import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
 import { type PieceSizing, aimPiece, openPieceSize, startFurnishing, typePieceSetting, typePieceSize } from "./pieces";
@@ -16,6 +17,8 @@ const UNDER = 1;
 interface Change {
   /** Has the new plan. */
   readonly session: FloorSession;
+  /** Has all the floors. */
+  readonly home: Session;
   readonly before: Plan;
   /** Walls, openings and pieces that aren't there any more, even if others have their ids now. */
   readonly gone: readonly string[];
@@ -40,6 +43,9 @@ export function carryOn(mode: Mode, change: Change): Mode {
       return gone.includes(mode.piece) ? IDLE : (resizePiece(mode, change) ?? IDLE);
     case "piece-setting":
       return gone.includes(mode.piece) || !plan.pieces.has(mode.piece) ? IDLE : typePieceSetting(session, mode.piece, mode.setting, mode.text);
+    // Its floor is still there: otherwise, another one is shown now, and nothing is being typed any more.
+    case "floor-setting":
+      return typeFloorSetting(change.home, mode.floor, mode.setting, mode.text);
     case "naming":
       return rename(mode, change) ?? IDLE;
     case "drawing": {

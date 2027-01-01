@@ -22,7 +22,7 @@ export function OpeningToolbar() {
   const leftEdge = useLeftEdge();
   const panel = useEditorState((state) => state.panel);
   const opening = useEditorState((state) => state.plan.openings.get(state.opening ?? ""));
-  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "opening-setting");
+  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "opening-setting" || mode.kind === "floor-setting");
   if (!opening || !isShown) return null;
 
   const { x, y } = directionOf(plan, wallOf(plan, opening.wall));

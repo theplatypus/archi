@@ -146,7 +146,9 @@ test("4, by typing. lowering or raising the cabinet in its settings removes and 
   await field("Above the floor").fill("189");
   await room.expectMarked("f1", "o1");
   await field("Above the floor").fill("190");
-  await room.expectMarked();
+  // It leaves the window, but it is now too tall for the ceiling.
+  await room.expectMarked("f1");
+  await expect(room.reasons).toHaveText("The base cabinet goes up to 260 cm, the ceiling is at 250 cm.");
   await field("Above the floor").press("Enter");
   await expect(page.locator(".piece")).toHaveClass(/hung/);
   await room.undo.click();
@@ -319,5 +321,59 @@ test("a French window is marked with what stands against it, on the opening in t
   const sign = await centreOf(page.locator('.covering-sign[data-sign="o1"]'));
   expect(sign.y).toBeGreaterThan(hole[0]);
   expect(sign.y).toBeLessThan(hole[1]);
+  room.expectNoSurprise();
+});
+
+/** Of 200 cm, in the middle of the room. */
+const WARDROBE = { id: "f1", kind: "wardrobe", x: 5_000, y: 4_000, angle: 0, width: 1_000, depth: 600, height: 2_000, aboveFloor: 0 };
+const TALL = "The wardrobe goes up to 200 cm, the ceiling is at 190 cm";
+
+/** Opens the settings of the floor, and gives the field of its ceiling height. */
+async function ceilingOf(page: Page) {
+  await page.locator(".floor-name").click();
+  await page.getByRole("button", { name: /^Settings of / }).click();
+  return page.getByRole("textbox", { name: "Ceiling height in centimetres" });
+}
+
+test("a lower ceiling marks what is too tall for it while it is typed, and refuses nothing", async ({ page }) => {
+  const room = await open(page, [DOOR], [WARDROBE, CABINET].map((piece, i) => ({ ...piece, id: `f${i + 1}`, x: 3_000 + 4_000 * i })));
+  await room.expectMarked();
+  const ceiling = await ceilingOf(page);
+  await ceiling.fill("205");
+  await room.expectMarked("o1");
+  await ceiling.fill("190");
+  await room.expectMarked("f1", "o1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".panel .error")).toHaveCount(0);
+  await room.click(3_000, 4_000);
+  await room.settings("Wardrobe").click();
+  await expect(room.reasons).toHaveText([`${TALL}.`]);
+  await expect(page.getByRole("img", { name: /^Wardrobe/ })).toHaveAccessibleName(`Wardrobe. ${TALL}`);
+  await room.click(5_000, -150);
+  await expect(room.reasons).toHaveText(["The door goes up to 210 cm, the ceiling is at 190 cm."]);
+  await room.expectMarked("f1", "o1");
+  await (await ceilingOf(page)).fill("220");
+  await room.expectMarked();
+});
+
+test("what is too tall moves as freely as anything else, and the label says why meanwhile", async ({ page }) => {
+  const room = await open(page, [WINDOW], [WARDROBE]);
+  await (await ceilingOf(page)).fill("190");
+  await page.keyboard.press("Enter");
+  await room.grab(5_000, 4_000);
+  await room.move(7_000, 5_000);
+  await expect(room.care).toHaveText(TALL);
+  // In front of the window too: the label gives that one, the settings both, and there is still one mark each.
+  await room.move(5_000, 300);
+  await expect(room.care).toHaveText("The wardrobe is 200 cm high, the window starts at 70 cm");
+  await room.drop();
+  await room.expectMarked("f1", "o1");
+  await room.settings("Wardrobe").click();
+  await expect(room.reasons).toHaveText(["The wardrobe is 200 cm high, the window starts at 70 cm.", `${TALL}.`]);
+  // Outside, there is no ceiling.
+  await room.grab(5_000, 300);
+  await room.move(5_000, -1_000);
+  await room.drop();
+  await expect(page.locator('.covering[data-covering="f1"]')).toHaveCount(0);
   room.expectNoSurprise();
 });

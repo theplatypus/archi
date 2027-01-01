@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { computed } from "../../core";
 import { type OtherFloor, othersOf } from "../../editor/floors";
 import { replacedFace } from "../../editor/openings";
-import { lockInTheWay, shownPlan } from "../../editor/store";
+import { lockInTheWay, shownCeiling, shownPlan } from "../../editor/store";
 import type { View } from "../../editor/view";
 import { useEditorState } from "../useEditor";
 import { CoveringSigns, Coverings } from "./Coverings";
@@ -29,6 +29,7 @@ const NONE: readonly OtherFloor[] = [];
 export function Canvas() {
   const canvas = useRef<SVGSVGElement>(null);
   const plan = useEditorState(shownPlan);
+  const ceiling = useEditorState(shownCeiling);
   const view = useEditorState((state) => state.view);
   const selection = useEditorState((state) => state.selection);
   const news = useEditorState((state) => state.news);
@@ -42,9 +43,9 @@ export function Canvas() {
   const selectedPiece = useEditorState((state) => state.piece);
   const piece = plan.pieces.get((mode.kind === "furnishing" ? mode.place?.piece : selectedPiece) ?? "");
   const isAiming = mode.kind === "splitting" || mode.kind === "drawing" || mode.kind === "placing" || mode.kind === "furnishing";
-  const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness";
-  const hasOpeningHandles = mode.kind === "idle" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "opening-setting";
-  const hasPieceHandles = mode.kind === "idle" || mode.kind === "moving-piece" || mode.kind === "stretching" || mode.kind === "piece-setting";
+  const hasHandles = mode.kind === "idle" || mode.kind === "dragging" || mode.kind === "thickness" || mode.kind === "floor-setting";
+  const hasOpeningHandles = mode.kind === "idle" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "opening-setting" || mode.kind === "floor-setting";
+  const hasPieceHandles = mode.kind === "idle" || mode.kind === "moving-piece" || mode.kind === "stretching" || mode.kind === "piece-setting" || mode.kind === "floor-setting";
   const others = useEditorState((state) => (state.others ? othersOf(state.home, state.floor) : NONE));
   const [wall] = selection.length === 1 ? selection : [];
   const { rooms } = computed(plan);
@@ -65,12 +66,12 @@ export function Canvas() {
           <path key={i} className="floor" d={pathOf(room.outline)} />
         ))}
         <OtherFloors plan={plan} others={others} />
-        <Pieces plan={plan} selected={piece?.id} scale={view.scale} />
+        <Pieces plan={plan} ceiling={ceiling} selected={piece?.id} scale={view.scale} />
         <Walls plan={plan} selection={drawn === undefined ? selection : [drawn]} />
         <Openings plan={plan} selected={opening?.id} />
         {news && <Fresh plan={plan} news={news} />}
       </g>
-      <PieceNames plan={plan} view={view} />
+      <PieceNames plan={plan} ceiling={ceiling} view={view} />
       {rooms.map((room, i) => (
         <RoomLabel key={i} plan={plan} room={room} view={view} naming={mode.kind === "naming" ? mode.at : undefined} />
       ))}
@@ -84,10 +85,10 @@ export function Canvas() {
       />
       <FloorTags plan={plan} others={others} view={view} />
       {wall !== undefined && <FloorGaps plan={plan} others={others} wall={wall} view={view} />}
-      <Coverings plan={plan} view={view} selected={piece?.id ?? opening?.id} />
+      <Coverings plan={plan} ceiling={ceiling} view={view} selected={piece?.id ?? opening?.id} />
       {opening && <OpeningMarks plan={plan} opening={opening} view={view} canType={mode.kind !== "placing"} />}
       {piece && <PieceMarks plan={plan} piece={piece} view={view} canType={mode.kind !== "furnishing"} />}
-      <CoveringSigns plan={plan} view={view} selected={opening?.id} />
+      <CoveringSigns plan={plan} ceiling={ceiling} view={view} selected={opening?.id} />
       <Locks plan={plan} view={view} lit={lit} />
       {cut && <SplitPreview cut={cut} view={view} />}
       <GestureMarks view={view} />

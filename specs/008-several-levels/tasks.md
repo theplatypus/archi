@@ -141,7 +141,7 @@ also tries here, comes with story 3.
 - [X] T047 [US2] Draw the faded floor, the outside walls that are apart with their labels, and the distances in `src/ui/canvas/OtherFloors.tsx`, each drawn again only when it changes. Add it to `src/ui/canvas/Canvas.tsx` and `src/ui/theme.css`, in the order of `contracts/editor.md`, without reacting to the pointer (FR-015, FR-046)
 - [X] T048 [US2] Add the switch to `src/ui/top-bar/FloorList.tsx`, and say the distance with the selected wall in `src/ui/canvas/OtherFloors.tsx`
 - [X] T049 [US2] Bring T044 under 50 ms and 200 ms where it isn't, starting with `src/ui/canvas/OtherFloors.tsx`, and record the times in `specs/008-several-levels/validation.md`
-- [ ] T050 [US2] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, with the rules for floors in `design/README.md` except settings and deleting. Then draw for a while in a home with one floor. Write what feels different in `specs/008-several-levels/feel-review.md` and fix it before phase 6
+- [X] T050 [US2] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, with the rules for floors in `design/README.md` except settings and deleting. Then draw for a while in a home with one floor. Write what feels different in `specs/008-several-levels/feel-review.md` and fix it before phase 6
 
 **Checkpoint**: 🛑 The feel is approved. Nothing is built on top before that.
 
@@ -155,16 +155,16 @@ also tries here, comes with story 3.
 
 ### Tests
 
-- [ ] T051 [P] [US3] Write tests in `tests/editor/floor-settings.test.ts`: each setting, an empty name, commas and spaces, out of range, leaving a field, Escape, marks that follow while typing, the settings that go to the next floor, deleting each floor, and the offer to undo that goes after 8 seconds or with the next step
-- [ ] T052 [P] [US3] Add the four acceptance scenarios to `tests/e2e/floors.spec.ts`, and what is too tall for the ceiling to `tests/e2e/covering.spec.ts`: marks, the label during a gesture, both reasons at once, and the same accepted edits as without (FR-045)
+- [X] T051 [P] [US3] Write tests in `tests/editor/floor-settings.test.ts`: each setting, an empty name, commas and spaces, out of range, leaving a field, Escape, marks that follow while typing, the settings that go to the next floor, deleting each floor, and the offer to undo that goes after 8 seconds or with the next step
+- [X] T052 [P] [US3] Add the four acceptance scenarios to `tests/e2e/floors.spec.ts`, and what is too tall for the ceiling to `tests/e2e/covering.spec.ts`: marks, the label during a gesture, both reasons at once, and the same accepted edits as without (FR-045)
 
 ### Implementation
 
-- [ ] T053 [US3] Type a setting of the floor, as a mode with its own preview, and delete a floor in `src/editor/floors.ts`, `src/editor/store.ts` and `src/editor/carry-on.ts` (FR-008, FR-009, FR-011)
-- [ ] T054 [US3] Build the settings in `src/ui/panel/FloorPanel.tsx`, add them to `src/ui/App.tsx`, and open them from `src/ui/top-bar/FloorList.tsx` (FR-010, FR-044)
-- [ ] T055 [US3] Offer to undo in the message after deleting, in `src/editor/changes.ts`, `src/editor/store.ts`, `src/ui/canvas/News.tsx` and `src/ui/theme.css` (FR-012)
-- [ ] T056 [P] [US3] Mark what is too tall in `src/ui/canvas/Coverings.tsx`, one mark for what is both (FR-045)
-- [ ] T057 [P] [US3] Say why during a gesture in `src/editor/covering.ts`, after what covers an opening, and in the settings in `src/ui/panel/Reasons.tsx` (FR-045)
+- [X] T053 [US3] Type a setting of the floor, as a mode with its own preview, and delete a floor in `src/editor/floors.ts`, `src/editor/store.ts` and `src/editor/carry-on.ts` (FR-008, FR-009, FR-011)
+- [X] T054 [US3] Build the settings in `src/ui/panel/FloorPanel.tsx`, add them to `src/ui/App.tsx`, and open them from `src/ui/top-bar/FloorList.tsx` (FR-010, FR-044)
+- [X] T055 [US3] Offer to undo in the message after deleting, in `src/editor/changes.ts`, `src/editor/store.ts`, `src/ui/canvas/News.tsx` and `src/ui/theme.css` (FR-012)
+- [X] T056 [P] [US3] Mark what is too tall in `src/ui/canvas/Coverings.tsx`, one mark for what is both (FR-045)
+- [X] T057 [P] [US3] Say why during a gesture in `src/editor/covering.ts`, after what covers an opening, and in the settings in `src/ui/panel/Reasons.tsx` (FR-045)
 
 **Checkpoint**: Everything in the mockup of floors works.
 

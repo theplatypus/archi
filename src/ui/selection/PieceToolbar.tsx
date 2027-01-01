@@ -14,7 +14,7 @@ export function PieceToolbar() {
   const piece = useEditorState((state) => state.plan.pieces.get(state.piece ?? ""));
   const panel = useEditorState((state) => state.panel);
   const refused = useEditorState((state) => state.refused);
-  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "piece-setting");
+  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "piece-setting" || mode.kind === "floor-setting");
   if (!piece || !isShown) return null;
   const { x, y } = besidePiece(piece, view, size, leftEdge, BUTTONS * BUTTON + EDGES);
   return (

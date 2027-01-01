@@ -1,7 +1,7 @@
 // What a change has altered on the plan, to point it out to the user. See "News" in data-model.md of the MCP server.
-import { type Opening, type Piece, type Plan, type Point, type Wall, add, cornerOf, cross, directionOf, distance, endsOf, scale, subtract, wallOf } from "../core";
+import { type Opening, type Piece, type Plan, type Point, type Step, type Wall, add, cornerOf, cross, directionOf, distance, endsOf, scale, subtract, wallOf } from "../core";
 
-/** What an assistant has just done, shown for a moment. */
+/** What an assistant has just done, or which floor the user has deleted, shown for a moment. */
 export interface News {
   /** Another one for each, so that each one is shown from its beginning. */
   readonly id: number;
@@ -10,6 +10,8 @@ export interface News {
   readonly walls: readonly string[];
   readonly openings: readonly string[];
   readonly pieces: readonly string[];
+  /** The step that it offers to undo. The message goes when another step is the latest one. */
+  readonly undoes?: Step;
 }
 
 /** Millimetres. */

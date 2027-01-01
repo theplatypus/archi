@@ -1,6 +1,7 @@
-// Which floor is shown, and what is seen of the others. It belongs to the view: nothing here is saved or undone. See "Showing another floor"
-// and "What is seen of other floors" in data-model.md of several levels.
+// Which floor is shown, what is seen of the others, and typing the settings of a floor. See "Editor" in data-model.md of several levels.
 import {
+  FLOOR_LIMITS,
+  type Call,
   type Face,
   type Floor,
   type Gap,
@@ -8,8 +9,11 @@ import {
   type Part,
   type Plan,
   type Point,
+  type Session,
   type Step,
+  type Transaction,
   add,
+  call,
   computed,
   cornerOf,
   directionOf,
@@ -27,12 +31,15 @@ import {
   partsApart,
   rankOf,
   reach,
+  readLength,
   rightOf,
   scale,
   subtract,
   wallOf,
   wallsAt,
 } from "../core";
+import { type Refused, NO_LENGTH, refusedBy } from "./modes";
+import { outside } from "./openings";
 import type { Places } from "./snapping";
 
 /**
@@ -211,3 +218,34 @@ export function gapsOf(plan: Plan, wall: string, others: readonly OtherFloor[], 
 
 /** As a screen reader says it: "Floor 1 is 50 cm further out". */
 export const sayGap = ({ name, away }: FloorGap): string => `${name} is ${formatLength(Math.abs(away))} cm further ${away > 0 ? "out" : "in"}`;
+
+/** What can be typed in the settings of a floor. */
+export type FloorSetting = "name" | "ceiling" | "thickness";
+
+/** Typing a setting of the shown floor. */
+export interface SettingFloor extends Partial<Refused> {
+  readonly kind: "floor-setting";
+  readonly floor: string;
+  readonly setting: FloorSetting;
+  readonly text: string;
+  /** With what is typed, as far as it is possible. No plan is different in it. */
+  readonly previewHome: Home;
+  /** Gives the preview when it is sent for real. */
+  readonly transaction?: Transaction;
+}
+
+export function typeFloorSetting(session: Session, floor: string, setting: FloorSetting, text: string): SettingFloor {
+  const open = { kind: "floor-setting", floor, setting, text, previewHome: session.home } as const;
+  const attempt = (command: Call, label: string): SettingFloor => {
+    const transaction: Transaction = { commands: [command], origin: { kind: "user" }, label };
+    const answer = session.run({ ...transaction, dryRun: true });
+    return answer.status === "accepted" ? { ...open, previewHome: answer.home, transaction } : { ...open, ...(refusedBy(answer) ?? { reason: "Not possible" }) };
+  };
+  if (setting === "name") return attempt(call("set-floor", { floor, name: text }), "Rename floor");
+  const length = readLength(text);
+  if (length === undefined) return { ...open, reason: NO_LENGTH };
+  // What the field already said, as for a wall.
+  if (length === Math.round(floorOf(session.home, floor)[setting])) return open;
+  const reason = outside(FLOOR_LIMITS[setting], length);
+  return reason === undefined ? attempt(call("set-floor", { floor, [setting]: length }), "Change floor") : { ...open, reason };
+}

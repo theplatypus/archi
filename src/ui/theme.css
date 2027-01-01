@@ -304,6 +304,12 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.floors hr {
+  margin: 8px 10px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
 .floors .others {
   display: flex;
   gap: 8px;
@@ -765,6 +771,28 @@ input:focus-visible {
   border: 1px solid var(--line);
 }
 
+.panel .lies {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 14px 0;
+}
+
+.panel .lies span {
+  flex: none;
+}
+
+.panel .lies b {
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+}
+
+.panel .why {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
 .panel details {
   margin-top: 14px;
 }
@@ -1121,7 +1149,7 @@ input:focus-visible {
   stroke-width: 2.5;
 }
 
-/* Amber means only that a piece covers an opening. */
+/* Amber means only that heights don't go together: a piece covers an opening, or is too tall for the ceiling. */
 .piece.covers .body {
   fill: var(--warn-soft);
   fill-opacity: 1;
@@ -1562,6 +1590,26 @@ input:focus-visible {
 
 .news p {
   margin: 0;
+}
+
+/* Only the button takes clicks. The rest of the message lets them through to the plan. */
+.news button {
+  margin: -3px -8px -3px 10px;
+  padding: 3px 9px;
+  border: 1px solid #ffffffa0;
+  border-radius: 6px;
+  background: none;
+  color: #fff;
+  font-weight: 600;
+  pointer-events: auto;
+}
+
+.news button:hover {
+  background: #ffffff26;
+}
+
+.news button:focus-visible {
+  outline-color: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {
