@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `/specs/008-several-levels/spec.md`: stories 1 to 3, the part of story 6 about floors, FR-001 to FR-020, FR-046, and what FR-037 to FR-045 say about floors
 
-**Not in this plan**: Part B, levels within a floor, which gets its own plan. Stairs, which are the next feature.
+**Not in this plan**: Part B, levels within a floor, which has [its own plan](part-b/plan.md). Stairs, which are the next feature.
 
 ## Summary
 
@@ -81,7 +81,7 @@ specs/008-several-levels/
 └── tasks.md             # Written by /speckit-tasks
 ```
 
-Part B adds to these files when it is planned.
+Part B has its own files in [part-b](part-b/plan.md).
 
 ### Source Code (repository root)
 
