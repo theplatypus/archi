@@ -162,7 +162,7 @@ the same.
 - [x] T045 [P] Run 10,000 random edits with `tests/core/random-edits.test.ts` and record the result in `specs/007-window-openings/validation.md` (SC-006)
 - [x] T046 [P] Describe windows and format 4 in `README.md`: what they can do, that earlier projects can't be opened, and the links to this specification and its project file
 - [x] T047 Go through `specs/007-window-openings/quickstart.md`, except the parts for people, and record it in `specs/007-window-openings/validation.md`
-- [ ] T048 (project owner) Ask an assistant 10 times to change the windows of one room (SC-008), and note the results in `specs/007-window-openings/validation.md`. If fewer than 9 succeed, name the room that a window opens into in `src/core/commands/describe-plan.ts` and complete `src/mcp/wording.ts`
+- [x] T048 (project owner) Ask an assistant 10 times to change the windows of one room (SC-008), and note the results in `specs/007-window-openings/validation.md`. If fewer than 9 succeed, name the room that a window opens into in `src/core/commands/describe-plan.ts` and complete `src/mcp/wording.ts`
 - [ ] T049 (project owner) Time one window with someone new to Archi, and show a plan with the five kinds to five people (SC-001, SC-003). Note the results in `specs/007-window-openings/validation.md`
 - [ ] T050 (project owner) Compare the signs and the buttons with the mockup (SC-009), and decide on the merge, which puts format 4 online
 
