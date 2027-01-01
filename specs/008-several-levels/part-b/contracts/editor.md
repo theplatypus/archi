@@ -1,17 +1,17 @@
 # Contract: Editor for Levels
 
-This adds to the [editor for floors](../../contracts/editor.md). **The look isn't decided here**: the mockup comes first, and has to be approved before anything is built (FR-044). What the mockup changes is changed here too.
+This adds to the [editor for floors](../../contracts/editor.md). **The look is in the [mockup](../../../../design/README.md#levels-within-a-floor)**, which waits for approval. It has to be approved before anything is built (FR-044).
 
 ## Controls by zone
 
 | Zone | Control | Does |
 | --- | --- | --- |
-| Left panel, Build | Step, after Partition | Takes or leaves the tool |
+| Left panel, Build | Level step, after Partition | Takes or leaves the tool |
 | Left panel, settings of a level | Height, its own ceiling height | `set-level` |
 | Left panel, settings of a level | Area, height up to the ceiling | Can't be typed |
-| Left panel, settings of a level | Same ceiling as the floor | Back to that of the floor. Only with a ceiling of its own |
+| Left panel, settings of a level | Same ceiling as the floor, a tick box | Ticked: follows the floor. Without the tick: a field for its own ceiling, which starts with the height that it has |
 | Canvas | Label with the height of a level | Selects it and opens its settings |
-| Canvas, beside the field for the name of a room | Height | The same, for a room without steps. To be approved, see [research.md](../research.md#9-how-a-level-is-chosen-on-screen) |
+| Canvas, under the field for the name of a room | Height | The same, for a room without steps. To be approved, see [research.md](../research.md#9-how-a-level-is-chosen-on-screen) |
 | Canvas | A line or a point of a step | Selects the step. Dragging moves it |
 | By the selection | Delete | `delete-steps` |
 | By the selection | Size field | The distance from the selected line to the nearest wall, on either side |
@@ -23,7 +23,7 @@ This adds to the [editor for floors](../../contracts/editor.md). **The look isn'
 | Click on or near a wall or a step | It starts there. Elsewhere, it starts a closed step |
 | Click | One more point. Snap, guides, typed lengths and Alt as for walls |
 | Click on a wall, a step or the first point | It ends: one undo step, the smaller side is selected, and its height is ready to be typed |
-| Click on a wall or a step after starting elsewhere | Nothing is added. A label says "Go back to the start" |
+| Click on a wall or a step after starting elsewhere | Nothing is added. A label says "Go back to the start to close it" |
 | Escape, or another tool | What was drawn goes |
 
 The last line is a dry run, so a step that isn't possible says why before the click.
@@ -36,7 +36,7 @@ For FR-026 and FR-027. Under the furniture and the walls, over the faded floor:
 - **Height of a level**: a label such as "+15 cm" or "-30 cm", when it isn't at the main height. In a room with several levels, also "0 cm". It avoids the name of the room. Where it doesn't fit, it appears
   after zooming in, as the name of a small room does, and the marks on the step stay. FR-026 asks for the height of every level, so this needs approval in the mockup.
 - **Door or plain opening between two heights**: a line across it, with marks towards the lower side and the difference.
-- A level may also be tinted. The tint is never the only sign.
+- What is below the main height is also shaded, the lower the darker. The shade is never the only sign.
 
 Names of rooms, areas and sizes of walls stay where they are.
 

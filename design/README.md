@@ -7,6 +7,7 @@ Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows)
 [Archi online](#archi-online) was approved on 2026-12-29.
 [How windows open](#how-windows-open) was approved on 2027-01-01.
 [Floors of the building](#floors-of-the-building) was approved on 2027-01-01.
+[Levels within a floor](#levels-within-a-floor) is **waiting for approval**.
 
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
@@ -199,6 +200,24 @@ settings of a floor use the left panel. The yellow button "open a house with fou
 73. An assistant can change a floor that isn't shown. The user stays where they are, and the message names the floor.
 74. The top bar has one more name in it. When the workspace gets narrow, Snap and Sizes lose their words at 740 pixels, and the assistant button at 640. At 540, the two names lose their arrows.
 
+## Levels within a floor
+
+**Waiting for approval.** For part B of [spec 008](../specs/008-several-levels/spec.md). No zone changes. The tool joins the Build panel, and the settings of a level use the left panel. The yellow button
+"open a home with levels" isn't part of Archi.
+
+75. "Level step", after Partition in the Build panel, draws the edge between two heights. It isn't called "Step" alone, so that nobody takes it for a stair.
+76. It goes from a wall or a step to another one, with as many corners as needed. Started away from them, it goes back to its start and makes a platform. It snaps, and takes typed lengths, as walls do.
+77. Once it is drawn, the smaller side is 15 cm higher, and its height is selected in the left panel, ready for another one. The plan follows while typing.
+78. A step is a thin line with short marks towards its lower side. Without a difference it has no marks. Where it divides nothing, it is dashed. What is below the main height is also shaded, the lower the darker.
+79. Each level has a label with its height, "0 cm" included where a room has several. A click on it opens its settings. It keeps off names, sizes and furniture, and where it doesn't fit, it appears after zooming in.
+80. The settings of a level have its height, its area and the height up to its ceiling. "Same ceiling as the floor" is ticked until the user wants another one.
+81. A whole room gets a height without drawing: a click on its name also shows a "Height" button, under the field for the name. Rooms with several levels have their labels instead.
+82. A selected step shows its lengths, and how far the walls are on both sides. A click on such a distance opens the usual field. Its lines and corners can be dragged. Its toolbar only has Delete: a step has no lock.
+83. An end stays on its wall when that wall moves. A drag that isn't possible stops, with a short reason such as "Steps can't cross".
+84. A door or plain opening between two heights shows marks towards the lower side, and the difference.
+85. Furniture, doors and windows count their height from the level they stand on. The amber marks use the real heights, also while a height is typed.
+86. A home without steps or heights looks exactly as before. Names, areas and sizes of walls never change because of a level.
+
 ## Planned for later
 
 **Networks** (low priority) switches the plan to a technical view, electricity or plumbing, drawn over
@@ -209,5 +228,5 @@ A quantities menu was considered and dropped: it isn't needed any time soon.
 
 ## Not in the mockup
 
-3D, saving, levels within a floor (part B of [spec 008](../specs/008-several-levels/spec.md)), stairs, printing. Two separate walls can still overlap by
+3D, saving, stairs, printing. Two separate walls can still overlap by
 their thickness, because only their reference lines are checked for crossing.

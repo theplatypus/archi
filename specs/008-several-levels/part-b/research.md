@@ -87,7 +87,7 @@ ceiling changes.
 ## 9. How a level is chosen on screen
 
 **Decision, to be approved in the mockup**: a click on the label with its height selects a level and opens its settings. In a room with several levels, the ones at the main height have a label too, "0 cm". A room without a step has no such label, so a
-small button, "Height", is beside the field that opens when its name is clicked.
+small button, "Height", is under the field that opens when its name is clicked.
 
 **Rationale**: FR-022 wants a height for a whole room without drawing, but the specification doesn't say where to start. A click on the empty floor of a room clears the selection today, and homes at a single height must feel as before (SC-011).
 
