@@ -195,7 +195,7 @@ describe("a usual size", () => {
 
 describe("while an assistant changes the plan", () => {
   const ask = (editor: Editor, commands: Parameters<Session["run"]>[0]["commands"], gone: string[] = []) =>
-    editor.letAssistant(() => editor.session.run({ commands, origin: { kind: "user" } }), () => gone);
+    editor.letAssistant(() => editor.session.run({ commands, origin: { kind: "user" } }), () => ({ floors: [], parts: gone }));
 
   test("what is typed stays, and is checked on the new plan", () => {
     const editor = open(free);

@@ -69,6 +69,15 @@ export function otherFloorOf({ before, after }: Step, home: Home, shown: string)
   return known && floorName(known, lowest);
 }
 
+/** What a message about a change says after its name: on which floors, unless only the shown one is different. When that one is gone, which one is shown instead. */
+export function whereChanged(before: Home, after: Home, shown: string, now: string, isGone: boolean): string {
+  if (isGone) return `. ${floorName(before, shown)} is gone, this is ${floorName(after, now)}`;
+  const changed = floorsChanged(before, after);
+  if (changed.every((floor) => floor === shown)) return "";
+  const names = changed.map((floor) => floorName(findFloor(after, floor) ? after : before, floor));
+  return `, on ${names.length > 3 ? `${names.length} floors` : names.join(", ").replace(/, (?=[^,]*$)/, " and ")}`;
+}
+
 /** A floor just above or below the shown one. */
 export interface OtherFloor {
   readonly floor: Floor;

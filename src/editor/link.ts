@@ -37,8 +37,6 @@ export interface LinkEvents {
   readonly interrupted?: (isInterrupted: boolean) => void;
   /** Only through the relay: it is over. */
   readonly failed?: (trouble: Trouble) => void;
-  /** Only through the relay: what the assistant wanted to know was too large to be sent. */
-  readonly tooLarge?: () => void;
 }
 
 export interface Line {

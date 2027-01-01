@@ -343,7 +343,7 @@ describe("while an assistant changes the plan", () => {
         const { id: sessionId, revision: baseRevision } = editor.session;
         expect(editor.session.run({ commands, origin: assistant, sessionId, baseRevision }).status).toBe("accepted");
       },
-      () => gone,
+      () => ({ floors: [], parts: gone }),
     );
 
   test("the tool stays, and its place is checked again", () => {

@@ -1,26 +1,26 @@
 // What an assistant may do, whatever its tools send. The link is played by the test.
 import { describe, expect, test } from "vitest";
-import type { Result } from "../../src/bridge/messages";
-import { type Plan, call, listCommands } from "../../src/core";
+import { type Result, largestMessage } from "../../src/bridge/messages";
+import { type Home, type Plan, Session, call, listCommands } from "../../src/core";
 import { Assistant } from "../../src/editor/assistant";
 import type { Files } from "../../src/editor/files";
 import { Editor } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, withPiece, OneFloor, writePlan } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, homeWith, withPiece, OneFloor, writePlan } from "../core/build";
 import { FakeLink } from "./fake-link";
 
-function start(plan: Plan = rectangle) {
+function start(plan: Plan | Home = rectangle) {
   const files: Files = {
     choose: () => Promise.resolve({ file: { name: "Other.archi" }, read: () => Promise.resolve(writePlan(partitioned())) }),
     save: () => Promise.resolve({ name: "House.archi" }),
   };
-  const editor = new Editor(new OneFloor(plan), { width: 1_280, height: 800 }, files);
+  const editor = new Editor("floors" in plan ? new Session(plan) : new OneFloor(plan), { width: 1_280, height: 800 }, files);
   const link = new FakeLink();
   const seen: string[] = [];
   const assistant = new Assistant(editor, link, ({ state }) => seen.push(state));
   return { editor, link, assistant, seen };
 }
 
-function connected(plan?: Plan, permission: "change" | "look" = "change") {
+function connected(plan?: Plan | Home, permission: "change" | "look" = "change") {
   const all = start(plan);
   all.assistant.open();
   all.link.last.on.proved("Claude");
@@ -235,9 +235,9 @@ describe("changing", () => {
       label: "Split the top",
       commands: [{ name: "split-wall", input: { wall: TOP, distance: 5_000 } }, move(RIGHT, -500)],
     });
-    expect(answer).toMatchObject({ status: "changed", version: `${editor.session.id}.1`, removed: [] });
+    expect(answer).toMatchObject({ status: "changed", version: `${editor.session.id}.1`, floors: [{ floor: "s1", removed: [] }] });
     // The new corner and the second half.
-    expect(answer?.status === "changed" && answer.created).toHaveLength(2);
+    expect(answer?.status === "changed" && answer.floors[0]?.created).toHaveLength(2);
     expect(editor.session.history.done.map(({ label, origin }) => [label, origin])).toEqual([["Split the top", { kind: "agent", name: "Claude" }]]);
     expect(editor.getState().plan).toBe(editor.getState().plan);
     editor.undo();
@@ -254,9 +254,9 @@ describe("changing", () => {
     const { link, version } = connected();
     const wall = { newWall: "new", kind: "partition", from: { wall: TOP, distance: 3_000 }, to: { x: 3_000, y: 4_000 } };
     const added = link.ask({ action: "try", version: version(), commands: [{ name: "add-wall", input: wall }] });
-    expect(added).toMatchObject({ status: "tried", created: expect.arrayContaining(["new"]) as unknown });
+    expect(added).toMatchObject({ status: "tried", floors: [{ floor: "s1", created: expect.arrayContaining(["new"]) as unknown }] });
     const both = [{ name: "add-wall", input: wall }, { name: "delete-walls", input: { walls: ["new"] } }];
-    expect(link.ask({ action: "change", version: version(), commands: both })).toMatchObject({ status: "changed", created: [], removed: [] });
+    expect(link.ask({ action: "change", version: version(), commands: both })).toMatchObject({ status: "changed", floors: [] });
   });
 
   test("lists a wall that takes the id of a deleted one as both", () => {
@@ -264,7 +264,7 @@ describe("changing", () => {
     const wall = { newWall: "p", kind: "partition", from: { wall: TOP, distance: 3_000 }, to: { x: 3_000, y: 4_000 } };
     const commands = [{ name: "delete-walls", input: { walls: ["p"] } }, { name: "add-wall", input: wall }];
     const answer = link.ask({ action: "change", version: version(), commands });
-    expect(answer).toMatchObject({ created: expect.arrayContaining(["p"]) as unknown, removed: expect.arrayContaining(["p"]) as unknown });
+    expect(answer).toMatchObject({ floors: [{ created: expect.arrayContaining(["p"]) as unknown, removed: expect.arrayContaining(["p"]) as unknown }] });
   });
 
   test("refuses all of it when one command is refused, and says which and why", () => {
@@ -335,7 +335,7 @@ describe("warnings", () => {
     ["a piece that a wall moves aside", near, "move-wall", { wall: TOP, distance: 1_200 }, why],
   ])("come from %s, when changing and when trying", (_name, start, name, input, message, piece = "f1") => {
     const { editor, link, version } = connected(start);
-    const warnings = [{ piece, opening: "o", message }];
+    const warnings = [{ floor: "s1", piece, opening: "o", message }];
     const commands = [{ name, input }];
     expect(link.ask({ action: "try", version: version(), commands })).toMatchObject({ status: "tried", warnings });
     expect(editor.session.revision).toBe(0);
@@ -540,7 +540,7 @@ describe("trying", () => {
     const { editor, link, version } = connected();
     const before = editor.getState().plan;
     const tried = link.ask({ action: "try", version: version(), commands: [move(RIGHT, -1_000)] });
-    expect(tried).toMatchObject({ status: "tried", created: [], removed: [], plan: { totalArea: 88 } });
+    expect(tried).toMatchObject({ status: "tried", floors: [{ floor: "s1", created: [], removed: [] }], plan: { totalArea: 88 } });
     expect([editor.getState().plan, editor.session.revision]).toEqual([before, 0]);
   });
 });
@@ -579,5 +579,193 @@ describe("undoing", () => {
     editor.session.run({ commands: [call("move-wall", { wall: RIGHT, distance: -500 })], origin: { kind: "user" } });
     expect(link.ask({ action: "undo", version: version() })).toEqual({ status: "nothing-to-undo" });
     expect(editor.session.history.done).toHaveLength(1);
+  });
+});
+
+describe("several floors", () => {
+  const furnished = withPiece(withOpening(rectangle, "o", TOP, 5_000), "f1", 5_000, 4_000);
+  /** A basement, the ground floor and one above it, with the same ids on each. */
+  const three = homeWith([rectangle, furnished, furnished], { ground: "s2" });
+  const on = (floor: string, { name, input }: { name: string; input: object }) => ({ name, input: { floor, ...input } });
+  const wardrobe = { name: "move-piece", input: { piece: "f1", place: { x: 5_000, y: 300 } } };
+  const WHY = "The wardrobe is 200 cm high, the window starts at 90 cm";
+  const HIGH = "The wardrobe goes up to 200 cm, the ceiling is at 190 cm";
+
+  function open(home: Home = three, shown = "s2", permission: "change" | "look" = "change") {
+    const all = connected(home, permission);
+    const { editor, link, version } = all;
+    editor.showFloor(shown);
+    const state = editor.getState;
+    const change = (...commands: { name: string; input: object }[]) => link.ask({ action: "change", version: version(), label: "By Claude", commands });
+    const undo = () => link.ask({ action: "undo", version: version() });
+    return { ...all, state, change, undo };
+  }
+
+  test("reading gives all of them, the one that is shown and what is selected on it", () => {
+    const { editor, link } = open();
+    editor.select([TOP]);
+    const whole = [{ id: "s1", name: "Basement" }, { id: "s2", name: "Ground floor", isGround: true }, { id: "s3", name: "Floor 1" }];
+    expect(link.ask({ action: "read" })).toMatchObject({ status: "read", shown: "s2", selected: [{ id: TOP }], plan: { floors: whole } });
+    editor.showFloor("s3");
+    expect(link.ask({ action: "read" })).toMatchObject({ shown: "s3", selected: [] });
+  });
+
+  test("reading one gives the others in a few words, and says when there is no such floor", () => {
+    const { link } = open();
+    const answer = link.ask({ action: "read", floor: "s3" });
+    const floors = answer?.status === "read" ? (answer.plan as { floors: object[] }).floors : [];
+    expect(floors.map((floor) => "walls" in floor)).toEqual([false, false, true]);
+    expect(link.ask({ action: "read", floor: "s9" })).toMatchObject({ status: "refused", name: "describe-plan", refusal: { code: "unknown-element", id: "s9" } });
+  });
+
+  test("the same id on another floor is another thing: it alone changes, and the selection stays", () => {
+    const { editor, state, change } = open();
+    editor.selectPieceAt({ x: 5_000, y: 4_000 });
+    const before = state().home;
+    expect(change(on("s3", { name: "delete-pieces", input: { pieces: ["f1"] } }))).toMatchObject({ status: "changed", floors: [{ floor: "s3", created: [], removed: ["f1"] }] });
+    expect(state()).toMatchObject({ floor: "s2", piece: "f1" });
+    expect(state().home.floors[1]).toBe(before.floors[1]);
+    expect(state().home.floors[2]?.plan.pieces.size).toBe(0);
+  });
+
+  test("a change without its floor is refused, and says which there are", () => {
+    const { change, state } = open();
+    expect(change(move(RIGHT, -500))).toMatchObject({ status: "refused", refusal: { code: "invalid-input", message: expect.stringContaining("s1 is Basement, s2 is Ground floor, s3 is Floor 1") as string } });
+    expect(state().home).toBe(three);
+  });
+
+  test("a refusal says on which floor it is", () => {
+    const { change } = open({ ...three, floors: three.floors.map((floor) => (floor.id === "s3" ? { ...floor, plan: withLock(rectangle, RIGHT) } : floor)) });
+    expect(change(on("s2", move(RIGHT, -500)), on("s3", move(RIGHT, -500)))).toMatchObject({ status: "refused", command: 1, refusal: { reason: "locked", wall: RIGHT, floor: "s3" } });
+  });
+
+  test("one change to several floors answers for each, from the lowest, and is one step", () => {
+    const { editor, state, change } = open();
+    const split = { name: "split-wall", input: { wall: TOP, distance: 2_000, newWall: "half", newCorner: "cut" } };
+    // On the ground floor, nothing is different in the end.
+    const back = [on("s2", move(RIGHT, -500)), on("s2", move(RIGHT, 500))];
+    const both = change(on("s3", split), on("s1", split), on("s3", { name: "delete-pieces", input: { pieces: ["f1"] } }), ...back);
+    const created = expect.arrayContaining(["half"]) as unknown;
+    expect(both).toMatchObject({ status: "changed", floors: [{ floor: "s1", created, removed: [] }, { floor: "s3", created, removed: ["f1"] }] });
+    expect(editor.session.history.done).toHaveLength(1);
+    editor.undo();
+    expect(state().home).toEqual(three);
+  });
+
+  test("a floor that is added, with what is on it, is new, and one that is deleted is gone", () => {
+    const { state, change, undo } = open();
+    const added = change({ name: "add-floor", input: { where: "above", walls: "same", newFloor: "top" } }, on("top", { name: "name-room", input: { x: 5_000, y: 4_000, name: "Attic" } }));
+    expect(added).toMatchObject({ floors: [{ floor: "top", created: expect.arrayContaining([TOP, RIGHT]) as unknown, removed: [], isNew: true }] });
+    expect(state()).toMatchObject({ floor: "s2", home: { floors: [{}, {}, {}, { id: "top" }] } });
+    expect(undo()).toMatchObject({ status: "undone" });
+    expect(state().home).toEqual(three);
+
+    const deleted = change({ name: "delete-floor", input: { floor: "s3" } });
+    expect(deleted).toMatchObject({ floors: [{ floor: "s3", created: [], removed: expect.arrayContaining([TOP, "f1", "o"]) as unknown, isGone: true }] });
+    expect(deleted?.status === "changed" && deleted.floors[0]).not.toHaveProperty("isNew");
+  });
+
+  test("one that is added and deleted again isn't mentioned, and another one with the id of a deleted one is both", () => {
+    const { link, version, change } = open();
+    const add = { name: "add-floor", input: { where: "above", walls: "none", newFloor: "s3" } };
+    const remove = { name: "delete-floor", input: { floor: "s3" } };
+    const other = { name: "add-floor", input: { where: "above", walls: "none", newFloor: "s4" } };
+    expect(link.ask({ action: "try", version: version(), commands: [other, { name: "delete-floor", input: { floor: "s4" } }] })).toMatchObject({ status: "tried", floors: [] });
+    expect(change(remove, add)).toMatchObject({ floors: [{ floor: "s3", created: [], removed: expect.arrayContaining(["f1"]) as unknown, isNew: true, isGone: true }] });
+  });
+
+  test("the only floor can't be deleted, and nothing changes", () => {
+    const { state, change, editor } = open(homeWith([rectangle]), "s1");
+    expect(change({ name: "delete-floor", input: { floor: "s1" } })).toMatchObject({ status: "refused", refusal: { reason: "last-floor" } });
+    expect(editor.session.history.done).toEqual([]);
+    expect(state().floor).toBe("s1");
+  });
+
+  test("warnings say on which floor they are, also for something too tall", () => {
+    const { link, version, change } = open();
+    const covering = (floor: string) => ({ floor, piece: "f1", opening: "o", message: WHY });
+    const commands = [on("s3", wardrobe), on("s2", wardrobe)];
+    expect(link.ask({ action: "try", version: version(), commands })).toMatchObject({ warnings: [covering("s2"), covering("s3")] });
+    expect(change(on("s3", wardrobe))).toMatchObject({ warnings: [covering("s3")] });
+    // Only what is new, on any floor.
+    expect(change(on("s2", wardrobe))).toMatchObject({ warnings: [covering("s2")] });
+    const low = (floor: string, ceiling: number) => ({ name: "set-floor", input: { floor, ceiling } });
+    const lower = change(low("s3", 1_900));
+    expect(lower).toMatchObject({ floors: [{ floor: "s3", created: [], removed: [] }], warnings: [{ floor: "s3", piece: "f1", message: HIGH }, { floor: "s3", opening: "o" }] });
+    expect(lower?.status === "changed" && lower.warnings[0]).not.toHaveProperty("opening");
+    expect(change(low("s3", 1_800))).toMatchObject({ status: "changed", warnings: [] });
+    expect(change(on("s2", { name: "set-piece", input: { piece: "f1", height: 2_600 } }))).toMatchObject({ warnings: [{ floor: "s2", piece: "f1" }] });
+  });
+
+  test("warnings are given for all of a new floor with the id of a deleted one", () => {
+    const low = homeWith([rectangle, withPiece(rectangle, "f1", 5_000, 4_000, { height: 2_600 })]);
+    const { change } = open(low, "s1");
+    const place = { name: "place-piece", input: { floor: "s2", kind: "wardrobe", place: { x: 5_000, y: 4_000 }, newPiece: "f1" } };
+    const commands = [{ name: "delete-floor", input: { floor: "s2" } }, { name: "add-floor", input: { where: "above", walls: "same", newFloor: "s2" } }, place, on("s2", { name: "set-piece", input: { piece: "f1", height: 2_700 } })];
+    expect(change(...commands)).toMatchObject({ warnings: [{ floor: "s2", piece: "f1" }] });
+  });
+
+  test("with “Look only”, no floor can be added, set or deleted, but it can be tried", () => {
+    const { link, version, state } = open(three, "s2", "look");
+    for (const command of [{ name: "add-floor", input: { where: "above", walls: "same" } }, { name: "set-floor", input: { floor: "s3", name: "Attic" } }, { name: "delete-floor", input: { floor: "s3" } }]) {
+      expect(link.ask({ action: "change", version: version(), commands: [command] })).toEqual({ status: "look-only" });
+      expect(link.ask({ action: "try", version: version(), commands: [command] })).toMatchObject({ status: "tried", floors: [{}] });
+    }
+    expect(state().home).toBe(three);
+  });
+
+  test("undoing a change on another floor leaves the user where they are, with what is selected", () => {
+    const { editor, state, change, undo } = open();
+    editor.select([RIGHT]);
+    change(on("s3", { name: "delete-walls", input: { walls: [RIGHT] } }));
+    expect(undo()).toMatchObject({ status: "undone", label: "By Claude" });
+    expect(state().home).toEqual(three);
+    expect(state()).toMatchObject({ floor: "s2", selection: [RIGHT] });
+  });
+
+  test("when the shown floor is deleted, the nearest one is shown, also when another one has its id", () => {
+    const remove = { name: "delete-floor", input: { floor: "s3" } };
+    for (const commands of [[remove], [remove, { name: "add-floor", input: { where: "above", walls: "same", newFloor: "s3" } }]]) {
+      const { editor, state, change } = open(three, "s3");
+      editor.select([TOP]);
+      change(...commands);
+      expect(state()).toMatchObject({ floor: "s2", selection: [] });
+      expect(state().plan).toBe(state().home.floors[1]?.plan);
+    }
+  });
+
+  test("when undoing takes the shown floor away, the nearest one is shown", () => {
+    const again = [{ name: "delete-floor", input: { floor: "s3" } }, { name: "add-floor", input: { where: "above", walls: "none", newFloor: "s3" } }];
+    for (const commands of [[{ name: "add-floor", input: { where: "above", walls: "none", newFloor: "s4" } }], again]) {
+      const { editor, state, change, undo } = open();
+      change(...commands);
+      editor.showFloor(commands === again ? "s3" : "s4");
+      undo();
+      expect(state().home).toEqual(three);
+      expect(state().floor).toBe(commands === again ? "s2" : "s3");
+    }
+  });
+
+  describe("a home that is too large", () => {
+    const long = "x".repeat(60);
+    let crowded = rectangle;
+    for (let i = 0; i < 1_300; i++) crowded = withPiece(crowded, `f${i}`, 1_000 + i, 4_000, { name: long });
+    const large = homeWith([crowded, crowded, rectangle, crowded, crowded]);
+
+    test("is read one floor at a time, which the assistant is told and the user isn't", () => {
+      const { link, state } = open(large, "s3");
+      expect(JSON.stringify(large.floors.map(({ plan }) => [...plan.pieces.values()])).length).toBeGreaterThan(largestMessage / 2);
+      expect(link.ask({ action: "read" })).toMatchObject({ status: "refused", refusal: { code: "too-large", message: expect.stringContaining("one floor at a time: s1 is Ground floor, s2 is Floor 1") as string } });
+      expect(state().news).toBeUndefined();
+      expect(link.ask({ action: "read", floor: "s2" })).toMatchObject({ status: "read", shown: "s3" });
+    });
+
+    test("can be changed, but not tried, which both are told", () => {
+      const { link, editor, state } = open(large, "s3");
+      const version = `${editor.session.id}.0`;
+      expect(link.ask({ action: "change", version, commands: [on("s3", move(RIGHT, -500))] })).toMatchObject({ status: "changed" });
+      expect(link.ask({ action: "try", version: `${editor.session.id}.1`, commands: [on("s3", move(RIGHT, -500))] })).toMatchObject({ status: "refused", refusal: { code: "too-large" } });
+      expect(state().news?.message).toBe("This home is too large to be sent to an assistant");
+    });
   });
 });

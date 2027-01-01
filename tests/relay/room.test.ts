@@ -6,7 +6,7 @@ import { PretendPage, PretendRelay, patience } from "./pretend-page";
 
 afterEach(() => vi.useRealTimers());
 
-const changed: Result = { status: "changed", version: "a-1.1", created: [], removed: [], warnings: [] };
+const changed: Result = { status: "changed", version: "a-1.1", floors: [], warnings: [] };
 const wrongKey = "A".repeat(42);
 /** Hashes are made outside of the test's clock, and take as long as they take. */
 const until = async (isSo: () => boolean) => {
@@ -380,7 +380,7 @@ describe("the relay loses its memory", () => {
 test("nothing of a request, a plan, the pass or the key is ever written", async () => {
   const { relay, page, key } = await on();
   const { reply } = await begin(relay, page, key, { action: "change", version: "MARK-version", label: "MARK-label", commands: [{ name: "name-room", input: { name: "MARK-room" } }] });
-  await page.send({ type: "answer", id: page.asked, result: { status: "read", version: "a", project: "MARK-project", selected: [], mayChange: true, plan: { mark: "MARK-plan" } } });
+  await page.send({ type: "answer", id: page.asked, result: { status: "read", version: "a", project: "MARK-project", shown: "s1", selected: [], mayChange: true, plan: { mark: "MARK-plan" } } });
   await reply;
   await page.lose();
   await page.comeBack();

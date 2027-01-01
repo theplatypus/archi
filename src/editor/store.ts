@@ -130,6 +130,13 @@ export const hasUnsavedChanges = ({ home, saved }: EditorState): boolean => !sam
 export const projectName = ({ file }: EditorState): string => file?.name.replace(/\.archi$/i, "") ?? "Untitled";
 
 /** `tell` hears of every change of the conversation. */
+/** What isn't there any more after a change by an assistant, even if something else has its id now. */
+export interface Gone {
+  readonly floors: readonly string[];
+  /** Walls, openings and pieces of the floor that was shown. */
+  readonly parts: readonly string[];
+}
+
 export type MakeChat = (assistant: Assistant, tell: (conversation: Conversation) => void) => Chat;
 
 type OpeningChange = Omit<InputOf<"set-opening">, "opening">;
@@ -278,9 +285,9 @@ export class Editor {
 
   /**
    * Lets an assistant change the home, and keeps what the user is typing or aiming at. The user stays on their floor. `goneIn`
-   * gives the walls, openings and pieces that aren't on it any more, even if others have their ids now.
+   * is asked when something has changed.
    */
-  letAssistant<Answer>(change: () => Answer, goneIn: (answer: Answer) => readonly string[]): Answer {
+  letAssistant<Answer>(change: () => Answer, goneIn: (answer: Answer) => Gone): Answer {
     const { home: before, plan: planBefore, floor: shown } = this.#state;
     this.#stopFollowing();
     let answer: Answer;
@@ -291,13 +298,15 @@ export class Editor {
     }
     const { home } = this.session;
     if (home === before) return answer;
-    const floor = nearestFloor(before, home, shown);
-    if (floor !== shown) {
-      this.#showHome(floor);
+    const { floors, parts: gone } = goneIn(answer);
+    const isGone = floors.includes(shown) || !findFloor(home, shown);
+    if (isGone) {
+      this.#showHome(nearestFloor(before, { ...home, floors: home.floors.filter(({ id }) => !floors.includes(id)) }, shown));
+      // Even if the same ids are there.
+      this.select([]);
       return answer;
     }
     const { plan } = this.#floor;
-    const gone = goneIn(answer);
     const { mode, selection, opening, piece, view } = this.#state;
     const reach = { ...this.#reaches(false), placing: PLACE_REACH / view.scale, turning: this.#pieceReach(false).turning };
     this.#set({

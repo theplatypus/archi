@@ -95,7 +95,7 @@ above the ceiling. It gives the sentence too. The marks, the label during a gest
 full, and the others with their name, heights and area only.
 
 **Measured**: a floor of 50 walls, 30 openings and 60 pieces takes 51,000 characters, 4,000 of which are the kinds of furniture. Five of these take about 240,000, a quarter of the largest message. Twenty would take about 940,000,
-just under it. A home that is larger still gives the existing message, that it is too large to be sent.
+just under it. A home that is larger still can be read one floor at a time, which the answer says. Trying a change in it gives the existing message, that it is too large to be sent.
 
 **Rationale**: FR-038 asks for everything, and one reading keeps the version check simple. But some assistants cut long answers, and most changes are about one floor, so they can ask for less.
 

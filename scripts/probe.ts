@@ -163,7 +163,7 @@ async function answer(page: TestPage, text: () => string): Promise<void> {
     if (request === "closed") return;
     if (request.type !== "request") continue;
     const plan = { unit: "mm", totalArea: 80, rooms: [{ id: "r1", name: text(), area: 80 }], walls: [], openings: [] };
-    const result: Result = request.action === "read" ? { status: "read", version: "a-1.0", project: "Home", selected: [], mayChange: true, plan } : { status: "look-only" };
+    const result: Result = request.action === "read" ? { status: "read", version: "a-1.0", project: "Home", shown: "s1", selected: [], mayChange: true, plan } : { status: "look-only" };
     page.send({ type: "answer", id: request.id, result });
   }
 }

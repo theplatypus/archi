@@ -139,7 +139,7 @@ describe("an assistant at work", () => {
   const change = (editor: Editor, ...commands: ReturnType<typeof call>[]) =>
     editor.letAssistant(
       () => editor.session.run({ commands, origin: agent, sessionId: editor.session.id, baseRevision: editor.session.revision }),
-      () => [],
+      () => ({ floors: [], parts: [] }),
     );
 
   test("keeps what is typed, on top of its own change", () => {
@@ -270,7 +270,7 @@ describe("deleting the shown floor", () => {
       (editor: Editor) =>
         void editor.letAssistant(
           () => editor.session.run({ commands: [call("set-floor", { floor: "s1", name: "Cellar" })], origin: agent, sessionId: editor.session.id, baseRevision: editor.session.revision }),
-          () => [],
+          () => ({ floors: [], parts: [] }),
         ),
       (editor: Editor) => editor.undo(),
     ]) {

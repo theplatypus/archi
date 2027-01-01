@@ -64,6 +64,8 @@ because it can't be used, but the distance is part of what is said about the sel
 | A floor was deleted | Attic deleted, with Undo |
 | An assistant changed floors that aren't all shown | Claude: Add two bedrooms, on Floor 1 |
 | An assistant deleted the shown floor | Claude: Delete floor. Floor 1 is gone, this is Ground floor |
+| An assistant changed more than three floors | Claude: Smaller rooms, on 4 floors |
+| An assistant took such a change back | Claude: Undo “Add two bedrooms”, on Floor 1 |
 | No walls to copy | Ground floor has no closed room, so there are no outside walls to copy |
 | 20 floors | A home can have 20 floors at most |
 | Ceiling height or thickness out of range | From 100 to 1 000 cm, or from 0 to 100 cm |

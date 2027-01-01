@@ -178,18 +178,18 @@ also tries here, comes with story 3.
 
 ### Tests
 
-- [ ] T058 [P] [US6] Extend `tests/bridge/messages.test.ts` for `contracts/tools.md`: results and warnings by floor, the shown floor, and a request to read one floor
-- [ ] T059 [P] [US6] Extend `tests/mcp/tools.test.ts` and `tests/relay/tools.test.ts`: one accepted and one refused call for each new tool, a changed tool with and without `floor`, the declarations, and a refusal that names the floor
-- [ ] T060 [P] [US6] Extend `tests/editor/assistant.test.ts` and `tests/editor/changes.test.ts`: the same id on two floors, changes to several floors at once, warnings of each floor, "Look only", undo of a change on another floor, news that names floors that aren't shown, and a home that is too large to be sent
-- [ ] T061 [P] [US6] Extend `tests/editor/interrupted.test.ts` and `tests/editor/two-at-work.test.ts`: typing and aiming while an assistant changes another floor, changes this one, or deletes the one that is shown
-- [ ] T062 [P] [US6] Add the four acceptance scenarios, without levels, to `tests/e2e/assistant-changes.spec.ts` and `tests/e2e/online-assistant.spec.ts`, and floors drawn in the online page to `tests/e2e/online.spec.ts` (FR-043)
+- [X] T058 [P] [US6] Extend `tests/bridge/messages.test.ts` for `contracts/tools.md`: results and warnings by floor, the shown floor, and a request to read one floor
+- [X] T059 [P] [US6] Extend `tests/mcp/tools.test.ts` and `tests/relay/tools.test.ts`: one accepted and one refused call for each new tool, a changed tool with and without `floor`, the declarations, and a refusal that names the floor
+- [X] T060 [P] [US6] Extend `tests/editor/assistant.test.ts` and `tests/editor/changes.test.ts`: the same id on two floors, changes to several floors at once, warnings of each floor, "Look only", undo of a change on another floor, news that names floors that aren't shown, and a home that is too large to be sent
+- [X] T061 [P] [US6] Extend `tests/editor/interrupted.test.ts` and `tests/editor/two-at-work.test.ts`: typing and aiming while an assistant changes another floor, changes this one, or deletes the one that is shown
+- [X] T062 [P] [US6] Add the four acceptance scenarios, without levels, to `tests/e2e/assistant-changes.spec.ts` and `tests/e2e/online-assistant.spec.ts`, and floors drawn in the online page to `tests/e2e/online.spec.ts` (FR-043)
 
 ### Implementation
 
-- [ ] T063 [US6] Change results, warnings, the shown floor and the request to read in `src/bridge/messages.ts`, with the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json`
-- [ ] T064 [US6] Answer by floor, keep what was created and removed by floor, and leave the user on their floor in `src/editor/assistant.ts` and `src/editor/store.ts` (FR-038, FR-039, FR-040)
-- [ ] T065 [US6] Name the floors in messages and highlight only what is on the shown one in `src/editor/changes.ts` and `src/editor/assistant.ts` (FR-039)
-- [ ] T066 [US6] Pass the floor on when reading in `src/mcp/tools.ts`, and write the instructions, results and causes of refusals in `src/mcp/wording.ts`, as in `contracts/tools.md`
+- [X] T063 [US6] Change results, warnings, the shown floor and the request to read in `src/bridge/messages.ts`, with the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json`
+- [X] T064 [US6] Answer by floor, keep what was created and removed by floor, and leave the user on their floor in `src/editor/assistant.ts` and `src/editor/store.ts` (FR-038, FR-039, FR-040)
+- [X] T065 [US6] Name the floors in messages and highlight only what is on the shown one in `src/editor/changes.ts` and `src/editor/assistant.ts` (FR-039)
+- [X] T066 [US6] Pass the floor on when reading in `src/mcp/tools.ts`, and write the instructions, results and causes of refusals in `src/mcp/wording.ts`, as in `contracts/tools.md`
 
 **Checkpoint**: All stories of Part A work, downloaded and online.
 

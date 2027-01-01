@@ -115,3 +115,20 @@ Compared on screen with the mockup: the list, the settings and the message after
 Furniture that hangs high can now be marked in plans from before: a cabinet of 70 cm at 190 cm is higher than the usual ceiling of 250 cm.
 
 Archi Chat was still in use. The 166 tests of the chat, and of who may talk to Archi, haven't run since phase 2 or 3, and have to run on this code once its ports are free.
+
+## Phase 7: assistants on any floor (2027-01-01)
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Passed |
+| `npm test` | 1,862 tests in 79 files, all passed |
+| `npx playwright test` in Chrome, Edge, WebKit and the page for the web, with assistants in Chrome and Edge | 847 passed, 14 skipped. One test of the settings of a floor failed in Chrome and in Edge |
+| Speed | 21 drags and changes, all within their limits |
+
+The failing test had found a fault of phase 6: when the list of floors closed, it took the focus back a moment later, so a height that was being typed by then was applied. It failed in 7 of 40 runs. Corrected, it passed in 80 of 80, and all
+177 tests of floors, of the screen and of the page for the web passed again.
+
+The four scenarios of story 6, without levels, run with the local tools and through the relay. In 300 random series of changes by a user and an assistant on two to four floors, every answer named exactly the floors that changed, and the user
+stayed on theirs as long as it was there.
+
+Archi Chat was still in use. The 166 tests of the chat, and of who may talk to Archi, have to run on this code once its ports are free.

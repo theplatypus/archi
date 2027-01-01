@@ -5,7 +5,8 @@ import { type Page, expect, test } from "@playwright/test";
 import { furnished, large } from "../core/fifty-walls";
 import { listenForFileWindows, openRoom } from "./plan-on-screen";
 import { expectNames, outOfReach } from "./whole-screen";
-import { writePlan } from "../core/build";
+import { writeProject } from "../../src/core";
+import { homeWith, writePlan } from "../core/build";
 
 const ONLINE = "http://localhost:4181/";
 const DOWNLOADED = "http://localhost:4179/archi.html";
@@ -162,7 +163,7 @@ test("a project file gives the same plan online and downloaded, in both directio
     writeFileSync(file, text);
     return file;
   };
-  const projects = [EXAMPLE, written("large", writePlan(large)), written("furnished", writePlan(furnished))];
+  const projects = [EXAMPLE, written("large", writePlan(large)), written("furnished", writePlan(furnished)), written("floors", writeProject({ ...homeWith([large, furnished, large]), ground: "s2" }))];
   for (const [index, file] of projects.entries()) {
     await open(page, file);
     await open(other, file);
@@ -190,6 +191,44 @@ test("a project file gives the same plan online and downloaded, in both directio
     expect(reasons[1]).toBe(reasons[0]);
     expect(await drawn(page)).toBe(await drawn(other));
   }
+});
+
+test("floors are added, drawn and saved online as in the downloaded page, and send nothing", async ({ page, context }) => {
+  const other = await context.newPage();
+  const files: string[] = [];
+  const drawings: string[] = [];
+  const sent: string[] = [];
+  const errors = [page, other].map(troubles);
+  page.on("request", (request) => {
+    if (!/^(data|blob):/.test(request.url())) sent.push(request.url());
+  });
+  for (const [one, address] of [[page, ONLINE], [other, DOWNLOADED]] as const) {
+    await one.bringToFront();
+    await withoutFileWindows(one);
+    await one.goto(address);
+    const name = one.locator(".floor-name");
+    const list = one.getByRole("dialog", { name: "Floors of this home" });
+    await name.click();
+    await list.getByRole("group", { name: "Add above" }).getByRole("button", { name: "Same outside walls" }).click();
+    await expect(name).toHaveText("Floor 1");
+    await name.click();
+    await list.getByRole("group", { name: "Add below" }).getByRole("button", { name: "Blank" }).click();
+    await expect(name).toHaveText("Basement");
+    // The ground floor is seen faded, as there is nothing here.
+    await expect(one.locator(".floor-tag").first()).toHaveText("Ground floor");
+    await expect(one.locator(".wall-grip")).toHaveCount(0);
+    drawings.push(await one.locator(".canvas").innerHTML());
+    await name.click();
+    await list.locator(".floor-row").filter({ hasText: "Floor 1" }).click();
+    await expect(one.locator(".wall-grip")).toHaveCount(4);
+    drawings.push(await one.locator(".canvas").innerHTML());
+    files.push(await save(one));
+  }
+  expect(drawings.slice(0, 2)).toEqual(drawings.slice(2));
+  expect(files[0]).toBe(files[1]);
+  expect((JSON.parse(files[0] ?? "") as { floors: object[] }).floors).toHaveLength(3);
+  expect(sent).toEqual([ONLINE]);
+  expect(errors.flat()).toEqual([]);
 });
 
 test("the browser asks before a plan with unsaved changes is left", async ({ page }) => {

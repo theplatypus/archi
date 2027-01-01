@@ -193,8 +193,8 @@ function withVersion(schema: object, needsKey: boolean) {
 function answerFor(reply: KeyedReply, explain: typeof whyNotOnline, sent?: Sent): CallToolResult {
   switch (reply.status) {
     case "read": {
-      const { project, version: seen, selected, mayChange, plan } = reply;
-      return success(JSON.stringify({ project, version: seen, selected, mayChange, ...plan }));
+      const { project, version: seen, shown, selected, mayChange, plan } = reply;
+      return success(JSON.stringify({ project, version: seen, shown, selected, mayChange, ...plan }));
     }
     case "changed":
     case "tried":

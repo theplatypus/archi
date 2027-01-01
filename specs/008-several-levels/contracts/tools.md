@@ -21,9 +21,10 @@ They come from the [commands](commands.md), can be used in `change-plan` and `tr
 | Result | Change |
 | --- | --- |
 | Plan read | `shown`, the id of the floor that the user sees. What is `selected` is on that floor. The plan is the [home](commands.md#what-describe-plan-gives) |
-| Changed, Tried | `floors` replaces `created` and `removed`: one entry for each floor that changed, with `floor`, `created`, `removed`, and `isNew` or `isGone` when the floor itself is new or gone |
+| Changed, Tried | `floors` replaces `created` and `removed`: one entry for each floor that changed, with `floor`, `created`, `removed`, and `isNew` or `isGone` when the floor itself is new or gone. Both when another one has its id now |
 | Warnings | Each has its `floor`, a `piece` or an `opening` or both, and the `message` |
-| Refused | The cause can be a floor |
+| Refused | The cause can be a floor, and a wall, an opening or a piece that causes it is said to be on its floor |
+| Too large to be sent | With several floors, reading all of them answers which ones there are, to read one at a time. The user is only told when that can't help |
 
 A piece or an opening that is too tall for the ceiling is a warning, like one that covers an opening. Only those that weren't there before the change are given, also when the ceiling became lower.
 
