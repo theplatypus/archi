@@ -126,9 +126,9 @@ the same.
 
 **Independent Test**: Turn a new window into one of 140 × 215 cm on the floor, with two leaves that open into the room.
 
-- [ ] T035 [P] [US3] Add the first acceptance scenario to `tests/e2e/openings.spec.ts`, typed in the settings, and compare its sign with that of a double door of the same width (FR-008, FR-013)
-- [ ] T036 [P] [US3] Add the second one to `tests/e2e/covering.spec.ts`, and check in `tests/core/coverings.test.ts` that the way a window opens changes no mark (FR-011)
-- [ ] T037 [US3] Correct what these tests find in `src/ui/canvas/Openings.tsx` and `src/ui/canvas/Coverings.tsx`. If they find nothing, say so in `specs/007-window-openings/validation.md`
+- [X] T035 [P] [US3] Add the first acceptance scenario to `tests/e2e/openings.spec.ts`, typed in the settings, and compare its sign with that of a double door of the same width (FR-008, FR-013)
+- [X] T036 [P] [US3] Add the second one to `tests/e2e/covering.spec.ts`, and check in `tests/core/coverings.test.ts` that the way a window opens changes no mark (FR-011)
+- [X] T037 [US3] Correct what these tests find in `src/ui/canvas/Openings.tsx` and `src/ui/canvas/Coverings.tsx`. If they find nothing, say so in `specs/007-window-openings/validation.md`
 
 **Checkpoint**: French windows can be drawn and told from doors.
 

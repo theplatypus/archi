@@ -67,6 +67,8 @@ function whyCovers(piece: Piece, opening: Opening): string {
   const name = piece.name === undefined ? called.replace(/^t/, "T") : called;
   if (opening.kind !== "window") return `${name} is in front of the ${opening.kind === "door" ? "door" : "opening"}`;
   const { aboveFloor, height } = opening;
+  // A French window, where heights explain nothing.
+  if (aboveFloor === 0 && piece.aboveFloor === 0) return `${name} is in front of the window`;
   if (piece.aboveFloor >= aboveFloor) return `${name} is ${formatLength(piece.aboveFloor)} cm above the floor, the window goes up to ${formatLength(aboveFloor + height)} cm`;
   const top = `${formatLength(piece.aboveFloor + piece.height)} cm high${piece.aboveFloor > 0 ? " at its top" : ""}`;
   return `${name} is ${top}, the window starts at ${formatLength(aboveFloor)} cm`;

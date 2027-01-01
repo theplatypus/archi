@@ -848,3 +848,37 @@ test.describe("windows, choosing how they open", () => {
     room.expectNoSurprise();
   });
 });
+
+test("a French window is typed in the settings, and doesn't look like a double door", async ({ page }) => {
+  const room = await withSettings(page);
+  await room.place("Window", 3_000, IN_TOP);
+  await room.button("Window settings").click();
+  for (const [name, text] of [["Width", "140"], ["Height above the floor", "0"], ["Height", "215"]] as const) {
+    await room.field(name).fill(text);
+    await page.keyboard.press("Enter");
+    await expect(room.error).toHaveCount(0);
+    await expect(room.field(name)).toHaveValue(text);
+  }
+  await expect(room.type("Two leaves")).toBeChecked();
+  await room.button("Close").click();
+  await room.place("Door", 7_000, INSIDE_TOP);
+  await room.button("Door settings").click();
+  await room.type("Double").click();
+  await expect(room.field("Width")).toHaveValue("140");
+  await room.button("Close").click();
+  await page.keyboard.press("Escape");
+  await expect(room.chosen).toHaveCount(0);
+
+  const look = (kind: "window" | "door") =>
+    page.locator(`.opening.${kind}`).evaluate((sign) => {
+      const box = (name: string) => [...sign.querySelectorAll<SVGGraphicsElement>(name)].map((part) => part.getBBox());
+      const line = Number.parseFloat(getComputedStyle(sign.querySelector(".leaf") ?? sign).strokeWidth);
+      return { glass: box(".glass").length, leaves: box(".leaf").map(({ width, height }) => [Math.round(width), Math.round(height)]), line };
+    });
+  const [window, door] = [await look("window"), await look("door")];
+  // Both open 70 cm into the room.
+  expect(window).toMatchObject({ glass: 1, leaves: [[40, 700], [40, 700]] });
+  expect(door).toMatchObject({ glass: 0, leaves: [[0, 700], [0, 700]] });
+  expect(door.line).toBeGreaterThan(2 * window.line);
+  room.expectNoSurprise();
+});

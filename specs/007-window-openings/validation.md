@@ -62,3 +62,10 @@ slow drag of phase 3, a wall held at its limit in a furnished home, show within 
 
 A first run found that the height above the floor had to be scrolled to in the smallest window of the browser. Up to 700 pixels high, the settings of a window are now
 a little closer to each other than in the mockup, and all show at once, with an error too.
+
+## Phase 5, a French window (2027-01-01)
+
+`npm run check` and the 1,611 unit tests pass. In the browsers, 920 tests pass, 13 are skipped and none fails. 95% of the movements of every drag show within 38 ms.
+
+The tests found nothing to correct in how French windows and their marks are drawn. They found a sentence that explained nothing: "The base cabinet is 0 cm above the
+floor, the window goes up to 215 cm". When the piece and the window both start at the floor, it is now "The base cabinet is in front of the window".

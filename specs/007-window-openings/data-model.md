@@ -36,6 +36,7 @@ One function gives this table. The toolbar, the settings and the signs ask it, s
 | Only doors and windows have a type, hinges and a side | Invalid input, or damaged project |
 
 No rule about the possible plan is added: how a window opens never stops anything (FR-011). It doesn't count for coverings either.
+Only the sentence changes for a French window: when it and the piece both start at the floor, it is "The base cabinet is in front of the window", as for a door.
 
 ## Side
 
