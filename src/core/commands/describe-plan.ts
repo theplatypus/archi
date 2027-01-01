@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type Floor, type Home, findFloor, floorName, homeArea, liesAt } from "../home/home";
+import { tooTallIn } from "../home/too-tall";
 import { computed } from "../plan/computed";
 import { coveringsIn } from "../plan/coverings";
 import { PIECE_KINDS, pieceKinds } from "../plan/kinds";
@@ -40,7 +41,7 @@ const describedKinds = pieceKinds.map((kind) => {
   return { kind, sizes: [first, ...others].map(([width, depth]) => [width, depth]), height, aboveFloor };
 });
 
-function describeContent(plan: Plan) {
+function describeContent({ plan, ceiling }: Floor) {
   const { rooms, outside } = computed(plan);
   return {
     corners: [...plan.corners.values()].map((corner) => ({ ...corner })),
@@ -51,6 +52,7 @@ function describeContent(plan: Plan) {
     ),
     pieces: [...plan.pieces.values()].map((piece) => describePiece(plan, piece)),
     coverings: coveringsIn(plan).map((covering) => ({ ...covering })),
+    tooTall: tooTallIn({ plan, ceiling }).map((found) => ({ ...found })),
     rooms: rooms.map((room) => ({
       name: room.name ?? DEFAULT_ROOM_NAME,
       area: squareMetres(room.area),
@@ -74,7 +76,7 @@ const describeFloor = (home: Home, { id: floor, ceiling, thickness, plan }: Floo
 /** All floors with everything on them, or only one of them so. */
 export const describe = (home: Home, only?: string) => ({
   unit: "mm" as const,
-  floors: home.floors.map((floor) => ({ ...describeFloor(home, floor), ...(only === undefined || only === floor.id ? describeContent(floor.plan) : {}) })),
+  floors: home.floors.map((floor) => ({ ...describeFloor(home, floor), ...(only === undefined || only === floor.id ? describeContent(floor) : {}) })),
   totalArea: squareMetres(homeArea(home)),
   pieceKinds: describedKinds,
 });
@@ -99,7 +101,7 @@ export const describePlan = defineHomeCommand({
     "freeSpaces lists where openings can still go on each wall. " +
     "pieces lists the furniture: x and y are the middle of a piece, and at an angle of 0 its back is towards the top of the plan. The angle " +
     "is in degrees and grows when the piece turns to the right. room is the name of the room it is in. coverings lists the pieces in front of an " +
-    "opening at the same height, which is only a warning. pieceKinds lists the kinds that place-piece accepts, with their usual sizes as " +
+    "opening at the same height, which is only a warning, and tooTall what goes higher than the ceiling of its room, which is only a warning too. pieceKinds lists the kinds that place-piece accepts, with their usual sizes as " +
     "width and depth, the first choice first. The point called inside is always in its room. Changes nothing.",
   capability: "read",
   input: z.strictObject({ floor: id.optional().describe("The id of the floor to give in full, and the others in a few words. All of them in full without it.") }),

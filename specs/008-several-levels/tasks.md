@@ -76,22 +76,22 @@ goes online by itself.
 
 ### Tests
 
-- [ ] T021 [P] Write tests in `tests/core/floor-commands.test.ts` for "New commands" and "Refusals" in `contracts/commands.md`: both ends of the list, both kinds of walls, `newFloor` used later in the same transaction, limits, an empty name, each floor deleted in turn with the ground floor that follows, locks back after undo, the only floor, a 21st one, and no walls to copy
-- [ ] T022 [P] Write tests in `tests/core/outside.test.ts` for `data-model.md`: walls copied with place, thickness and kind, unlocked, without partitions, openings, names and furniture; two separate outlines; a closed room that stands inside another one; an attached corner that becomes free; faces that line up, over a part, with another thickness, within 0.5 mm and beyond, in the opposite direction; and distances, slanted walls included
-- [ ] T023 [P] Write tests in `tests/core/too-tall.test.ts`: a top below, at and above the ceiling for a piece and each kind of opening, on the floor and higher, a piece outside every room, an opening in a wall without a room, each sentence, and warnings that are new after any change, a lower ceiling included (SC-005 for a flat ceiling)
-- [ ] T024 [P] Write a test in `tests/core/layers.test.ts` that no file in `src/core/plan/` imports `src/core/home/`, and that no rule and no command that changes something imports lining up, `too-tall.ts` or `coverings.ts`
+- [X] T021 [P] Write tests in `tests/core/floor-commands.test.ts` for "New commands" and "Refusals" in `contracts/commands.md`: both ends of the list, both kinds of walls, `newFloor` used later in the same transaction, limits, an empty name, each floor deleted in turn with the ground floor that follows, locks back after undo, the only floor, a 21st one, and no walls to copy
+- [X] T022 [P] Write tests in `tests/core/outside.test.ts` for `data-model.md`: walls copied with place, thickness and kind, unlocked, without partitions, openings, names and furniture; two separate outlines; a closed room that stands inside another one; an attached corner that becomes free; faces that line up, over a part, with another thickness, within 0.5 mm and beyond, in the opposite direction; and distances, slanted walls included
+- [X] T023 [P] Write tests in `tests/core/too-tall.test.ts`: a top below, at and above the ceiling for a piece and each kind of opening, on the floor and higher, a piece outside every room, an opening in a wall without a room, each sentence, and warnings that are new after any change, a lower ceiling included (SC-005 for a flat ceiling)
+- [X] T024 [P] Write a test in `tests/core/layers.test.ts` that no file in `src/core/plan/` imports `src/core/home/`, and that no rule and no command that changes something imports lining up, `too-tall.ts` or `coverings.ts`
 
 ### Implementation
 
-- [ ] T025 [P] Work out outside faces, copied walls, where faces line up and how far apart they are in `src/core/home/outside.ts` (FR-004, FR-046, `research.md` sections 6 and 7)
-- [ ] T026 [P] Work out what is too tall, its sentences and the new warnings of a change in `src/core/home/too-tall.ts`, and give `tooTall` in `src/core/commands/describe-plan.ts` (FR-045, `research.md` section 9)
-- [ ] T027 Add the reasons about floors to `src/core/commands/command.ts`, or to `src/core/plan/rules.ts` if they can stay with the others
-- [ ] T028 [P] Add `add-floor` in `src/core/commands/add-floor.ts`, following `data-model.md` for `Floor.id`, `Floor.name`, `Floor.ceiling`, `Floor.thickness` and the limit of `Home.floors` (FR-002 to FR-004, FR-009)
-- [ ] T029 [P] Add `set-floor` in `src/core/commands/set-floor.ts`, following `data-model.md` for `Floor.name`, `Floor.ceiling` and `Floor.thickness` (FR-008, FR-009)
-- [ ] T030 [P] Add `delete-floor` in `src/core/commands/delete-floor.ts`, following "Changes to floors" in `data-model.md` for `Home.floors` and `Home.ground` (FR-011)
-- [ ] T031 Put the three commands in the list in `src/core/commands/registry.ts`, describe one floor in `src/core/commands/start-plan.ts` (FR-019), export the rest from `src/core/index.ts`, and correct the list of tools in `tests/mcp/tools.test.ts` and the fingerprint in `tests/bridge/agreed-online.json`
-- [ ] T032 Use several floors in `tests/core/random-actions.ts`: add, change and delete them, edit any of them, and check after each edit that every plan follows the rules, no other floor has changed, no lock appeared and undo restores the home. Count accepted changes of each kind, so that the test can't pass on refusals alone (SC-007, SC-008)
-- [ ] T033 Extend `tests/core/agent.test.ts` for "Check the shared layer" in `quickstart.md`
+- [X] T025 [P] Work out outside faces, copied walls, where faces line up and how far apart they are in `src/core/home/outside.ts` (FR-004, FR-046, `research.md` sections 6 and 7)
+- [X] T026 [P] Work out what is too tall, its sentences and the new warnings of a change in `src/core/home/too-tall.ts`, and give `tooTall` in `src/core/commands/describe-plan.ts` (FR-045, `research.md` section 9)
+- [X] T027 Add the reasons about floors to `src/core/commands/command.ts`, or to `src/core/plan/rules.ts` if they can stay with the others
+- [X] T028 [P] Add `add-floor` in `src/core/commands/add-floor.ts`, following `data-model.md` for `Floor.id`, `Floor.name`, `Floor.ceiling`, `Floor.thickness` and the limit of `Home.floors` (FR-002 to FR-004, FR-009)
+- [X] T029 [P] Add `set-floor` in `src/core/commands/set-floor.ts`, following `data-model.md` for `Floor.name`, `Floor.ceiling` and `Floor.thickness` (FR-008, FR-009)
+- [X] T030 [P] Add `delete-floor` in `src/core/commands/delete-floor.ts`, following "Changes to floors" in `data-model.md` for `Home.floors` and `Home.ground` (FR-011)
+- [X] T031 Put the three commands in the list in `src/core/commands/registry.ts`, describe one floor in `src/core/commands/start-plan.ts` (FR-019), export the rest from `src/core/index.ts`, and correct the list of tools in `tests/mcp/tools.test.ts` and the fingerprint in `tests/bridge/agreed-online.json`
+- [X] T032 Use several floors in `tests/core/random-actions.ts`: add, change and delete them, edit any of them, and check after each edit that every plan follows the rules, no other floor has changed, no lock appeared and undo restores the home. Count accepted changes of each kind, so that the test can't pass on refusals alone (SC-007, SC-008)
+- [X] T033 Extend `tests/core/agent.test.ts` for "Check the shared layer" in `quickstart.md`
 
 **Checkpoint**: A house with several floors can be made through the registry. On screen, there is still one.
 

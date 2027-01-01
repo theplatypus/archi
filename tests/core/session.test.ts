@@ -201,6 +201,9 @@ describe("commands", () => {
       ["set-piece", "edit"],
       ["delete-pieces", "delete"],
       ["name-room", "edit"],
+      ["add-floor", "edit"],
+      ["set-floor", "edit"],
+      ["delete-floor", "delete"],
     ]);
     for (const { title, description, inputSchema } of list) {
       expect(title && description).toBeTruthy();

@@ -2,7 +2,7 @@
 // the plan may ask for it. See "Coverings" in data-model.md of furniture.
 import { formatLength } from "../units";
 import { type Opening, type Piece, type Plan, cornerOf, directionOf, reach, wallOf } from "./model";
-import { boxOf, calledPiece, overlap } from "./pieces";
+import { boxOf, overlap, startsSentence } from "./pieces";
 import { type Point, add, rightOf, scale } from "./vector";
 
 /** Closer than this to the face of a wall, a piece stands against it. */
@@ -63,8 +63,7 @@ export function newCoverings(before: Plan, after: Plan, gone: readonly string[] 
 }
 
 function whyCovers(piece: Piece, opening: Opening): string {
-  const called = calledPiece(piece);
-  const name = piece.name === undefined ? called.replace(/^t/, "T") : called;
+  const name = startsSentence(piece);
   if (opening.kind !== "window") return `${name} is in front of the ${opening.kind === "door" ? "door" : "opening"}`;
   const { aboveFloor, height } = opening;
   // A French window, where heights explain nothing.

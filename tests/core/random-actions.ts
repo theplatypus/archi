@@ -3,6 +3,7 @@ import * as fc from "fast-check";
 import { expect } from "vitest";
 import {
   type Call,
+  type Home,
   type Opening,
   type Piece,
   type PieceKind,
@@ -248,6 +249,28 @@ const setPieceAny = fc
 const deletePieceAny = fc.nat().map((pick) => (plan: Plan) => call("delete-pieces", { pieces: [inOrder(plan, pick)?.id ?? "none"] }));
 
 const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 5, arbitrary: attachAny }, { weight: 3, arbitrary: thicknessAny }, { weight: 1, arbitrary: lockAny }, { weight: 2, arbitrary: deleteAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny }, { weight: 9, arbitrary: placeAny }, { weight: 4, arbitrary: slideAny }, { weight: 3, arbitrary: setAny }, { weight: 1, arbitrary: deleteOpeningAny }, { weight: 6, arbitrary: furnishAny }, { weight: 4, arbitrary: movePieceAny }, { weight: 3, arbitrary: setPieceAny }, { weight: 1, arbitrary: deletePieceAny });
+const floorIn = ({ floors }: Home, pick: number): string => floors[pick % floors.length]?.id ?? "none";
+const addFloorAny = fc
+  .record({ where: fc.constantFrom("above" as const, "below" as const), walls: fc.constantFrom("same" as const, "same" as const, "none" as const) })
+  .map((input) => () => call("add-floor", input));
+const setFloorAny = fc
+  .record({
+    pick: fc.nat(),
+    name: fc.option(fc.constantFrom("Attic", ""), { nil: undefined }),
+    ceiling: fc.option(fc.integer({ min: 900, max: 4_000 }), { nil: undefined }),
+    thickness: fc.option(fc.integer({ min: 0, max: 500 }), { nil: undefined }),
+  })
+  .map(({ pick, ...rest }) => (home: Home) => call("set-floor", { floor: floorIn(home, pick), ...rest }));
+const deleteFloorAny = fc.nat().map((pick) => (home: Home) => call("delete-floor", { floor: floorIn(home, pick) }));
+/** About the floors themselves, or about the plan of one of them. */
+export const anyHomeAction = fc.oneof(
+  { weight: 12, arbitrary: fc.record({ on: fc.nat(), edit: anyCall }) },
+  { weight: 2, arbitrary: addFloorAny.map((floors) => ({ floors })) },
+  { weight: 2, arbitrary: setFloorAny.map((floors) => ({ floors })) },
+  { weight: 1, arbitrary: deleteFloorAny.map((floors) => ({ floors })) },
+  { weight: 2, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
+);
+
 export const anyAction: fc.Arbitrary<Action> = fc.oneof(
   { weight: 8, arbitrary: anyCall },
   { weight: 1, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
@@ -467,8 +490,11 @@ function expectPiecesFollow(before: Plan, after: Plan, { name, input }: Call, se
   }
 }
 
+/** A session about one plan, or a view of one floor among others. */
+type Edited = Pick<OneFloor, "plan" | "revision" | "run" | "undo" | "redo">;
+
 /** Does one thing, checks everything that has to stay true, and counts what happened in `seen`. */
-export function act(session: OneFloor, action: Action, seen: ReturnType<typeof nothingSeen>) {
+export function act(session: Edited, action: Action, seen: ReturnType<typeof nothingSeen>) {
   seen.asked += 1;
   const { plan, revision } = session;
   if (typeof action === "string") session[action]();

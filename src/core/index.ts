@@ -11,6 +11,8 @@ export {
   listCommands,
 } from "./commands/registry";
 export { FLOOR_LIMITS, type Floor, type Home, findFloor, floorName, floorOf, floorsChanged, homeArea, homeOf, liesAt, nearestFloor, rankOf, sameHome, usualNameOf } from "./home/home";
+export { type Gap, type Part, copyOutside, gapTo, outsideFaces, partsApart } from "./home/outside";
+export { type TooTall, newTooTall, tooTallIn } from "./home/too-tall";
 export { type Reading, readProject, writeProject } from "./format";
 export { formatArea, formatLength, readAngle, readLength } from "./units";
 export { type Computed, computed } from "./plan/computed";

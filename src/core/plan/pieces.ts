@@ -49,6 +49,9 @@ export function calledPiece({ kind, name }: Pick<Piece, "kind" | "name">): strin
   return `the ${/^[A-Z]{2}/.test(usual) ? usual : usual.toLowerCase()}`;
 }
 
+/** The same, at the start of a sentence. A name stays as it was written. */
+export const startsSentence = (piece: Pick<Piece, "kind" | "name">): string => (piece.name === undefined ? calledPiece(piece).replace(/^t/, "T") : calledPiece(piece));
+
 interface Bounds {
   readonly left: number;
   readonly right: number;

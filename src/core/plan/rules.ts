@@ -18,11 +18,14 @@ export const REASONS = {
   "no-space-plain": "No space for the opening",
   "in-the-way": "There is an opening here",
   "no-space-piece": "No space for the piece",
+  "last-floor": "A home needs at least one floor",
+  "no-outside-walls": "There are no outside walls to copy",
+  "too-many-floors": "A home can have 20 floors at most",
 } as const;
 
 export interface Problem {
   readonly reason: keyof typeof REASONS;
-  /** Always there, except when a wall leaves no space for a piece. */
+  /** Always there, except when a wall leaves no space for a piece, or when it is about the floors. */
   readonly wall?: string;
   /** The opening that is the cause, if one is. */
   readonly opening?: string;

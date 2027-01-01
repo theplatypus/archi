@@ -7,8 +7,10 @@ import { followWalls } from "../plan/openings";
 import { followPieces } from "../plan/pieces";
 import { lockBroken, turnedOver, wallProblem } from "../plan/rules";
 import { type Capability, type Command, type HomeCommand, type Refusal, id as idInput, refusedFor, unknownFloor } from "./command";
+import { addFloor } from "./add-floor";
 import { addWall } from "./add-wall";
 import { attachEnd } from "./attach-end";
+import { deleteFloor } from "./delete-floor";
 import { deleteOpenings } from "./delete-openings";
 import { deletePieces } from "./delete-pieces";
 import { deleteWalls } from "./delete-walls";
@@ -20,6 +22,7 @@ import { moveWall } from "./move-wall";
 import { nameRoom } from "./name-room";
 import { placeOpening } from "./place-opening";
 import { placePiece } from "./place-piece";
+import { setFloor } from "./set-floor";
 import { setLocked } from "./set-locked";
 import { setOpening } from "./set-opening";
 import { setPiece } from "./set-piece";
@@ -50,6 +53,9 @@ const COMMANDS = [
   setPiece,
   deletePieces,
   nameRoom,
+  addFloor,
+  setFloor,
+  deleteFloor,
 ] as const;
 
 type Known = (typeof COMMANDS)[number];

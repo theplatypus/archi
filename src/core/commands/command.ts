@@ -1,6 +1,6 @@
 // What a command is. See contracts/commands.md.
 import { z } from "zod";
-import type { Home } from "../home/home";
+import { FLOOR_LIMITS, type Home } from "../home/home";
 import { type PieceKind, pieceKinds } from "../plan/kinds";
 import { type DoorType, ID_PATTERN, LIMITS, type Opening, type Plan, type WindowType, cornerOf, directionOf, reach } from "../plan/model";
 import { angleFacing, calledPiece, normalAngle, roundPlace } from "../plan/pieces";
@@ -77,6 +77,9 @@ export const pieceKind = z.enum(pieceKinds as [PieceKind, ...PieceKind[]]);
 export const pieceSize = z.number().min(LIMITS.piece.min).max(LIMITS.piece.max);
 export const pieceHeight = z.number().min(LIMITS.pieceHeight.min).max(LIMITS.pieceHeight.max);
 export const pieceName = z.string().trim().max(LIMITS.pieceName.max);
+export const floorName = z.string().trim().max(FLOOR_LIMITS.name.max);
+export const ceiling = z.number().min(FLOOR_LIMITS.ceiling.min).max(FLOOR_LIMITS.ceiling.max);
+export const thickness = z.number().min(FLOOR_LIMITS.thickness.min).max(FLOOR_LIMITS.thickness.max);
 /** Where a piece goes: its middle, or its back against a side of a wall. */
 export const piecePlace = z.union([
   z.strictObject({ x: position, y: position, angle: z.number().optional() }),
@@ -108,6 +111,12 @@ export const idInUse = (name: string): { readonly refusal: Refusal } => ({
 
 export const impossible = (reason: Problem["reason"], wall: string, opening?: string): { readonly refusal: Refusal } =>
   refused({ reason, wall, ...(opening === undefined ? {} : { opening }) });
+
+/** About the floors of the home. Without outside walls, says on which floor. */
+export function impossibleFor(reason: "last-floor" | "no-outside-walls" | "too-many-floors", floor?: string, called?: string): { readonly refusal: Refusal } {
+  const message = called === undefined ? REASONS[reason] : `${called} has no closed room, so there are no outside walls to copy`;
+  return { refusal: { code: "impossible", message: `${message}.`, reason, ...(floor === undefined ? {} : { floor }) } };
+}
 
 const refused = (problem: Problem, message: string = REASONS[problem.reason]): { readonly refusal: Refusal } => ({
   refusal: { code: "impossible", message: `${message}.`, ...problem },

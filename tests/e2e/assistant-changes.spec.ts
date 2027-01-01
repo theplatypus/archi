@@ -280,7 +280,7 @@ test("every tool that changes the plan works on screen, can be undone, and refus
   const { tools } = await assistant.client.listTools();
   const together = ["change-plan", "undo-change"];
   const writing = tools.filter(({ name, annotations }) => !annotations?.readOnlyHint && !together.includes(name)).map(({ name }) => name);
-  expect(writing.toSorted()).toEqual(Object.keys(CALLS).toSorted());
+  expect(writing.toSorted()).toEqual([...Object.keys(CALLS), ...Object.keys(FLOOR_CALLS)].toSorted());
 
   const { failed, text } = await change("Prepare", [
     { name: "add-wall", input: { from: { wall: "w1", distance: 4_000 }, to: { x: 4_000, y: 5_000, newCorner: "end" }, kind: "partition", newWall: "p" } },
@@ -300,5 +300,34 @@ test("every tool that changes the plan works on screen, can be undone, and refus
     await expect.poll(drawn, `${name}, accepted`).not.toBe(before);
     await undo.click();
     await expect.poll(drawn, `${name}, undone`).toBe(before);
+  }
+});
+
+/** The same for the floors of a home that has two. The user stays on theirs, so the plan on screen doesn't tell. */
+const FLOOR_CALLS: Record<string, [possible: object, impossible: object]> = {
+  "add-floor": [{ where: "above", walls: "same" }, { where: "above", walls: "none", ceiling: 50 }],
+  "set-floor": [{ floor: "s2", name: "Attic", ceiling: 2_200 }, { floor: "s2", thickness: 5_000 }],
+  "delete-floor": [{ floor: "s2" }, { floor: "s9" }],
+};
+
+test("every tool that changes the floors works, can be undone, and refuses what isn't possible", async ({ page, start }) => {
+  const { assistant, change, undo } = await begin(page, start);
+  const look = async () => {
+    const { version, ...home } = JSON.parse((await assistant.ask("describe-plan")).text) as { version: string };
+    return { version, home };
+  };
+  const { failed, text } = await change("Prepare", [{ name: "add-floor", input: { where: "above", walls: "same", newFloor: "s2" } }]);
+  expect(failed, text).toBe(false);
+  const { home: before } = await look();
+  for (const [name, [possible, impossible]] of Object.entries(FLOOR_CALLS)) {
+    const refused = await assistant.ask(name, { ...impossible, version: (await look()).version });
+    expect(refused, name).toMatchObject({ failed: true, text: expect.stringContaining(`${name} was refused, and nothing has changed: `) });
+    expect((await look()).home, `${name}, refused`).toEqual(before);
+
+    const accepted = await assistant.ask(name, { ...possible, version: (await look()).version });
+    expect(accepted.failed, `${name}: ${accepted.text}`).toBe(false);
+    expect((await look()).home, `${name}, accepted`).not.toEqual(before);
+    await undo.click();
+    expect((await look()).home, `${name}, undone`).toEqual(before);
   }
 });

@@ -3,7 +3,7 @@ import type { Answer, Call, CommandResult, Home, Refusal, Transaction } from "..
 import { describe } from "../../src/core/commands/describe-plan";
 import { runCommand } from "../../src/core/commands/registry";
 import { readProject, writeProject } from "../../src/core/format";
-import { homeOf } from "../../src/core/home/home";
+import { USUAL_FLOOR, homeOf } from "../../src/core/home/home";
 import { PIECE_KINDS } from "../../src/core/plan/kinds";
 import { Session } from "../../src/core/session/session";
 import { type Corner, type Opening, type Piece, type Plan, type Wall, startingPlan } from "../../src/core/plan/model";
@@ -147,3 +147,10 @@ export function readPlan(text: string): { readonly plan: Plan } | { readonly pro
   const reading = readProject(text);
   return "home" in reading ? { plan: onlyPlan(reading.home) } : reading;
 }
+
+/** A home of these plans, from the lowest to the highest, as s1, s2 and so on. The ground floor is the first one. */
+export const homeWith = (plans: readonly Plan[], given: Partial<Home> = {}): Home => ({
+  floors: plans.map((plan, i) => ({ id: `s${i + 1}`, ...USUAL_FLOOR, plan })),
+  ground: "s1",
+  ...given,
+});

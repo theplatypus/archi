@@ -2,13 +2,18 @@
 // It writes plain JSON, and knows only what the registry lists, what describe-plan says and what each answer returns.
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { type Answer, type Call, type Origin, listCommands, samePlan } from "../../src/core";
+import { type Answer, type Call, type Origin, Session, listCommands, readProject, sameHome, samePlan, writeProject } from "../../src/core";
 import { OneFloor, writePlan, readPlan } from "./build";
 
 const origin: Origin = { kind: "agent", name: "Test agent" };
 
 /** What describe-plan says, as far as this agent needs it. */
 const FloorDescription = z.object({
+  id: z.string(),
+  name: z.string(),
+  isGround: z.boolean(),
+  liesAt: z.number(),
+  tooTall: z.array(z.object({ piece: z.string().optional(), opening: z.string().optional(), message: z.string() })),
   corners: z.array(z.object({ id: z.string(), x: z.number(), y: z.number() })),
   walls: z.array(z.object({ id: z.string(), start: z.string(), end: z.string(), thickness: z.number(), locked: z.boolean() })),
   openings: z.array(z.object({ id: z.string(), wall: z.string(), kind: z.string(), at: z.number(), width: z.number(), before: z.number(), after: z.number(), type: z.string().optional(), hinges: z.string().optional(), opensTo: z.string().optional(), alsoTilts: z.boolean().optional() })),
@@ -86,8 +91,8 @@ const statusOf = ({ status }: Answer) => status;
 describe("an agent, without a screen", () => {
   test("finds every command, with a description and a JSON Schema", () => {
     const list = overWire(listCommands());
-    expect(list).toHaveLength(20);
-    expect(list.map(({ name }) => name)).toEqual(expect.arrayContaining(["place-opening", "move-opening", "set-opening", "delete-openings", "place-piece", "move-piece", "set-piece", "delete-pieces"]));
+    expect(list).toHaveLength(23);
+    expect(list.map(({ name }) => name)).toEqual(expect.arrayContaining(["place-opening", "move-opening", "set-opening", "delete-openings", "place-piece", "move-piece", "set-piece", "delete-pieces", "add-floor", "set-floor", "delete-floor"]));
     for (const { name, title, description, capability, inputSchema } of list) {
       expect(name).toMatch(/^[a-z]+(-[a-z]+)*$/);
       expect(title).not.toBe("");
@@ -388,5 +393,82 @@ describe("an agent, without a screen", () => {
     session.undo();
     session.undo();
     expect(session.plan).toBe(before);
+  });
+});
+
+describe("an agent in a home with several floors", () => {
+  function agentAt(session: Session) {
+    const run = (...commands: Call[]) => session.run({ commands, origin, sessionId: session.id, baseRevision: session.revision });
+    const change = (...commands: Call[]) => {
+      const answer = run(...commands);
+      if (answer.status !== "accepted") throw new Error(JSON.stringify(answer));
+      return answer.results;
+    };
+    const look = () => Description.parse(overWire(change(ask("describe-plan", {}))[0]?.data)).floors;
+    return { run, change, look };
+  }
+  const upstairs = [
+    ask("add-floor", { where: "above", walls: "same", newFloor: "up" }),
+    ask("add-wall", { floor: "up", from: { wall: "w1", distance: 5_000 }, to: { wall: "w3", distance: 5_000 }, kind: "partition", newWall: "between" }),
+    ask("name-room", { floor: "up", x: 1_000, y: 1_000, name: "Bedroom" }),
+    ask("name-room", { floor: "up", x: 9_000, y: 1_000, name: "Second bedroom" }),
+  ];
+
+  test("adds one with two bedrooms in one transaction, which one undo removes", () => {
+    const session = new Session();
+    const { home } = session;
+    const { change, look } = agentAt(session);
+    expect(change(...upstairs)[0]).toMatchObject({ floor: "up", floorCreated: true });
+    const [ground, up] = look();
+    expect([ground?.name, up?.name]).toEqual(["Ground floor", "Floor 1"]);
+    expect(up?.rooms.map(({ name }) => name).toSorted()).toEqual(["Bedroom", "Second bedroom"]);
+    expect(up?.walls.some(({ locked }) => locked)).toBe(false);
+    expect(session.home.floors[0]).toBe(home.floors[0]);
+    session.undo();
+    expect(session.home).toBe(home);
+  });
+
+  test("has to say which floor, and the others stay the same object", () => {
+    const session = new Session();
+    const { run, change, look } = agentAt(session);
+    change(...upstairs);
+    const { home } = session;
+    const wall = look()[1]?.walls[0]?.id ?? "none";
+    expect(run(ask("move-wall", { wall, distance: 500 }))).toMatchObject({ refusal: { message: "This home has several floors. Say which one: s1 is Ground floor, up is Floor 1." } });
+    expect(run(ask("move-wall", { floor: "attic", wall, distance: 500 }))).toMatchObject({ refusal: { code: "unknown-element", id: "attic" } });
+    expect(session.home).toBe(home);
+    change(ask("move-wall", { floor: "up", wall, distance: 500 }));
+    expect(session.home.floors[0]).toBe(home.floors[0]);
+    expect(session.home.floors[1]).not.toBe(home.floors[1]);
+  });
+
+  test("sets heights, and the floors above follow", () => {
+    const { change, look } = agentAt(new Session());
+    change(...upstairs, ask("add-floor", { where: "above", walls: "none", ceiling: 2_800 }));
+    const heights = () => look().map(({ liesAt }) => liesAt);
+    expect(heights()).toEqual([0, 2_700, 5_400]);
+    change(ask("set-floor", { floor: "s1", ceiling: 2_600 }));
+    expect(heights()).toEqual([0, 2_800, 5_500]);
+    change(ask("set-floor", { floor: "up", thickness: 300 }));
+    expect(heights()).toEqual([0, 2_800, 5_600]);
+  });
+
+  test("lowers a ceiling over a wardrobe, which is only a warning", () => {
+    const { change, look } = agentAt(new Session());
+    change(ask("place-piece", { kind: "wardrobe", place: { x: 5_000, y: 4_000 }, newPiece: "wardrobe" }), ask("set-piece", { piece: "wardrobe", height: 2_000 }));
+    expect(look()[0]?.tooTall).toEqual([]);
+    change(ask("set-floor", { floor: "s1", ceiling: 1_900 }));
+    expect(look()[0]?.tooTall).toEqual([{ piece: "wardrobe", message: "The wardrobe goes up to 200 cm, the ceiling is at 190 cm" }]);
+  });
+
+  test("deletes the ground floor, but not the last one, and the saved home reopens identical", () => {
+    const session = new Session();
+    const { run, change, look } = agentAt(session);
+    expect(run(ask("delete-floor", { floor: "s1" }))).toMatchObject({ refusal: { reason: "last-floor" } });
+    change(...upstairs, ask("set-floor", { floor: "up", name: "Bedrooms" }));
+    const reading = readProject(writeProject(session.home));
+    expect("home" in reading && sameHome(reading.home, session.home)).toBe(true);
+    expect(change(ask("delete-floor", { floor: "s1" }))[0]).toMatchObject({ floor: "s1", floorRemoved: true });
+    expect(look().map(({ id, isGround, liesAt }) => [id, isGround, liesAt])).toEqual([["up", true, 0]]);
   });
 });

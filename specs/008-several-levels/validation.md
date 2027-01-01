@@ -53,3 +53,17 @@ Archi looks and behaves as before, and saves format 5.
 
 An installed Archi Chat of an earlier version was in use on this computer from the middle of the run in Edge. It had the ports of the helper, so these 14 tests of the chat met it instead of theirs, and the page said that the
 versions don't match, as it should. The same 12 passed in Chrome before that.
+
+## Phase 3: several floors in the core (2027-01-01)
+
+Assistants can add, change and delete floors. On screen, there is still one floor at a time and no way to choose it.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Passed |
+| `npm test` | 1,723 tests in 76 files, all passed |
+| `npx playwright test` in Chrome, Edge, WebKit and the page for the web, with assistants in Chrome and Edge | The test that tries every tool didn't know the three new ones. With them added, it passes in both browsers. The rest passed but those below |
+| Speed | 17 drags and changes. 95% of the movements within 37 ms or less |
+
+The same installed Archi Chat was still in use. Three tests about who may talk to Archi heard its greeting, "version 0.4.0", in both browsers, and one more in Edge. The tests of the chat weren't run. All of these run again in the next
+phase in which the ports are free.
