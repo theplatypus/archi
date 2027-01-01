@@ -106,17 +106,17 @@ also tries here, comes with story 3.
 
 ### Tests
 
-- [ ] T034 [P] [US1] Write tests in `tests/editor/floors.test.ts` for "Showing another floor" in `data-model.md`: same zoom and place, no step, selection cleared, typing kept or dropped, a chain of walls that ends, undo and redo on another floor and of a floor that is added, opening a project, unsaved changes on a floor that isn't shown, and starting again on one floor
-- [ ] T035 [P] [US1] Write `tests/e2e/floors.spec.ts` with real pointer gestures for the six acceptance scenarios, two clicks at most to show a floor (FR-005), a home with one floor that takes no more actions than before (FR-020), a long name, the keyboard in the list, and no dialog
-- [ ] T036 [P] [US1] Add a home of three floors with locks, furniture and every kind of opening to `tests/e2e/files.spec.ts`, offline, saved and opened identical (SC-009)
+- [X] T034 [P] [US1] Write tests in `tests/editor/floors.test.ts` for "Showing another floor" in `data-model.md`: same zoom and place, no step, selection cleared, typing kept or dropped, a chain of walls that ends, undo and redo on another floor and of a floor that is added, opening a project, unsaved changes on a floor that isn't shown, and starting again on one floor
+- [X] T035 [P] [US1] Write `tests/e2e/floors.spec.ts` with real pointer gestures for the six acceptance scenarios, two clicks at most to show a floor (FR-005), a home with one floor that takes no more actions than before (FR-020), a long name, the keyboard in the list, and no dialog
+- [X] T036 [P] [US1] Add a home of three floors with locks, furniture and every kind of opening to `tests/e2e/files.spec.ts`, offline, saved and opened identical (SC-009)
 
 ### Implementation
 
-- [ ] T037 [US1] Show a floor, add one and choose the one to show when another is gone or a step is about another in `src/editor/floors.ts` and `src/editor/store.ts` (FR-002, FR-003, FR-005, FR-006, FR-018)
-- [ ] T038 [US1] Fit a blank floor to the one next to it in `src/editor/view.ts` and `src/editor/store.ts`
-- [ ] T039 [US1] Build the button and the list in `src/ui/top-bar/FloorList.tsx`, with areas, adding, the reason when there are no walls to copy, and Settings left out until T054 (FR-003, FR-005, FR-017, `research.md` section 13)
-- [ ] T040 [US1] Put the list after the menu of the project, and the floor in the names of undo and redo, in `src/ui/top-bar/TopBar.tsx`. Style both and shrink the bar at 740 and 640 pixels in `src/ui/theme.css`, as in `contracts/editor.md`
-- [ ] T041 [US1] Announce the floor that is shown, as in "Keyboard and screen readers" in `contracts/editor.md`, in `src/ui/top-bar/FloorList.tsx`
+- [X] T037 [US1] Show a floor, add one and choose the one to show when another is gone or a step is about another in `src/editor/floors.ts` and `src/editor/store.ts` (FR-002, FR-003, FR-005, FR-006, FR-018)
+- [X] T038 [US1] Fit a blank floor to the one next to it in `src/editor/view.ts` and `src/editor/store.ts`
+- [X] T039 [US1] Build the button and the list in `src/ui/top-bar/FloorList.tsx`, with areas, adding, the reason when there are no walls to copy, and Settings left out until T054 (FR-003, FR-005, FR-017, `research.md` section 13)
+- [X] T040 [US1] Put the list after the menu of the project, and the floor in the names of undo and redo, in `src/ui/top-bar/TopBar.tsx`. Style both and shrink the bar at 740 and 640 pixels in `src/ui/theme.css`, as in `contracts/editor.md`
+- [X] T041 [US1] Announce the floor that is shown, as in "Keyboard and screen readers" in `contracts/editor.md`, in `src/ui/top-bar/FloorList.tsx`
 
 **Checkpoint**: A house with several floors can be drawn and saved. This is the smallest version worth trying.
 

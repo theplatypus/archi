@@ -4,7 +4,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 import { FURNITURE_BY_ROOM, PIECE_KINDS } from "../../src/core/plan/kinds";
+import { writeProject } from "../../src/core";
+import { startingPlan } from "../../src/core/plan/model";
+import { homeWith, partitioned, rectangle, withLock, withOpening, withPiece } from "../core/build";
 import { centreOf, listenForFileWindows, openRoom } from "./plan-on-screen";
+
+/** Every kind of opening, along three walls. */
+const everyOpening = withOpening(withOpening(withOpening(rectangle, "o1", "w1", 3_000), "o2", "w3", 3_000, "door"), "o3", "w4", 4_000, "plain");
 
 const EXAMPLE = resolve(import.meta.dirname, "../../specs/008-several-levels/contracts/example.archi");
 const example = readFileSync(EXAMPLE, "utf8");
@@ -193,6 +199,35 @@ test.describe("with file access", () => {
     await room.grab(5_000, 4_000);
     await room.drop();
     await expect(room.unsaved).toHaveCount(0);
+  });
+
+  test("floors 6. a home with three floors reopens as it was, offline", async ({ page, context }) => {
+    const room = await open(page);
+    await context.setOffline(true);
+    const home = homeWith([withPiece(withOpening(withLock(partitioned(), "w2"), "o1", "w1", 2_000), "f1", 7_000, 4_000), everyOpening, startingPlan("blank")], { ground: "s2" });
+    const [first, second, third] = home.floors;
+    if (!first || !second || !third) throw new Error("There are three floors.");
+    const text = writeProject({ ...home, floors: [{ ...first, ceiling: 2_200 }, second, { ...third, name: "Attic", thickness: 0 }] });
+    await room.put("House.archi", text);
+    await room.pick("House.archi");
+    await page.keyboard.press("ControlOrMeta+o");
+    const floor = page.locator(".floor-name");
+    const show = async (name: string) => {
+      await floor.click();
+      await page.locator(".floor-row").filter({ hasText: name }).click();
+    };
+    await expect(floor).toHaveText("Ground floor");
+    await expect(page.locator(".opening")).toHaveCount(everyOpening.openings.size);
+    await floor.click();
+    await expect(page.locator(".floor-row span")).toHaveText(["Attic", "Ground floor", "Basement"]);
+    await page.keyboard.press("Escape");
+    await show("Basement");
+    await expect(page.locator(".piece")).toHaveCount(1);
+    await room.pick("Copy.archi");
+    await page.keyboard.press("ControlOrMeta+Shift+s");
+    await expect(room.name).toHaveText("Copy");
+    expect(await room.read("Copy.archi")).toBe(text);
+    room.expectNoSurprise();
   });
 
   test("3. opening or creating another project warns about unsaved changes first", async ({ page }) => {

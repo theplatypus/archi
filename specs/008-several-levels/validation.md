@@ -67,3 +67,14 @@ Assistants can add, change and delete floors. On screen, there is still one floo
 
 The same installed Archi Chat was still in use. Three tests about who may talk to Archi heard its greeting, "version 0.4.0", in both browsers, and one more in Edge. The tests of the chat weren't run. All of these run again in the next
 phase in which the ports are free.
+
+## Phase 4: add floors and go from one to the other (2027-01-01)
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Passed |
+| `npm test` | 1,740 tests in 77 files, all passed |
+| `npx playwright test` in Chrome, Edge, WebKit and the page for the web, with assistants in Chrome and Edge | 790 passed, 14 skipped, none failed |
+| Speed | 17 drags and changes. 95% of the movements within 44 ms or less |
+
+Archi Chat was still in use, so the tests of the chat, and those of who may talk to Archi, weren't run in this phase.

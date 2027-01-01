@@ -417,6 +417,7 @@ test.describe("with the keyboard", () => {
 
     // In a bar, arrows go from one control to the next.
     await tabTo(page, "Untitled");
+    await arrowTo(page, "Floor: Ground floor");
     await arrowTo(page, /^Undo: /);
     await page.keyboard.press("Enter");
     await expect(room.total).toHaveText("80.0 m²");

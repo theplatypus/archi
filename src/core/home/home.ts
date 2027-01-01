@@ -99,6 +99,7 @@ export function floorsChanged(before: Home, after: Home): string[] {
 
 /** The floor itself, or when it is gone, the nearest one that was below it, or else above it. */
 export function nearestFloor(before: Home, after: Home, id: string): string {
+  if (findFloor(after, id)) return id;
   const at = before.floors.findIndex((floor) => floor.id === id);
   const around = at < 0 ? [] : [...before.floors.slice(0, at + 1).toReversed(), ...before.floors.slice(at + 1)];
   return around.find((floor) => findFloor(after, floor.id))?.id ?? after.ground;

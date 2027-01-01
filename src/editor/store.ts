@@ -1,13 +1,13 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Call, type InputOf, type Opening, type FloorSession, type Home, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, floorOf, nearestFloor, readProject, sameHome, waysOf, writeProject } from "../core";
+import { type Call, type InputOf, type Opening, type FloorSession, type Home, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, findFloor, floorOf, nearestFloor, readProject, sameHome, waysOf, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import type { News } from "./changes";
 import { type Chat, type Conversation, NO_CHAT } from "./chat";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
-import { floorAfter } from "./floors";
+import { floorAfter, planToFit } from "./floors";
 import { type Link, noLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
@@ -150,7 +150,7 @@ export class Editor {
       floor: home.ground,
       plan,
       size,
-      view: fit(plan, size),
+      view: fit(planToFit(home, home.ground), size),
       fitted: true,
       selection: [],
       opening: undefined,
@@ -196,9 +196,9 @@ export class Editor {
   };
 
   resize(size: Size): void {
-    const { plan, fitted, size: was } = this.#state;
+    const { home, floor, fitted, size: was } = this.#state;
     if (size.width === was.width && size.height === was.height) return;
-    this.#set({ size, ...(fitted ? { view: fit(plan, size) } : {}) });
+    this.#set({ size, ...(fitted ? { view: fit(planToFit(home, floor), size) } : {}) });
   }
 
   look(change: (view: View) => View): void {
@@ -206,7 +206,21 @@ export class Editor {
   }
 
   fit(): void {
-    this.#set({ view: fit(this.#state.plan, this.#state.size), fitted: true });
+    const { home, floor, size } = this.#state;
+    this.#set({ view: fit(planToFit(home, floor), size), fitted: true });
+  }
+
+  /** Shows another floor, at the same zoom and place. What is being typed is kept if it is possible. */
+  showFloor(floor: string): void {
+    this.finishTyping();
+    if (floor !== this.#state.floor && findFloor(this.session.home, floor)) this.#showHome(floor);
+  }
+
+  /** Adds a floor above the highest one or below the lowest one, and shows it. */
+  addFloor(where: InputOf<"add-floor">["where"], walls: InputOf<"add-floor">["walls"]): void {
+    this.finishTyping();
+    const refused = refusedBy(this.session.run({ commands: [call("add-floor", { where, walls })], origin: { kind: "user" } }));
+    if (refused) this.#refuse(refused);
   }
 
   /** Selects walls, or nothing. */
@@ -784,7 +798,7 @@ export class Editor {
     this.#stopFollowing = session.subscribe(() => this.#followSession());
     const { home } = session;
     const { plan } = floorOf(home, home.ground);
-    const view = fit(plan, this.#state.size);
+    const view = fit(planToFit(home, home.ground), this.#state.size);
     const panel = this.#state.panel === "assistant" ? "assistant" : undefined;
     this.#set({ mode: IDLE, home, floor: home.ground, plan, saved: home, file, selection: [], panel, notice: undefined, news: undefined, view, fitted: true });
   }
