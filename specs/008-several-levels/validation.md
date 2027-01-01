@@ -142,7 +142,9 @@ Archi Chat was still in use. The 166 tests of the chat, and of who may talk to A
 | `npx playwright test` in Chrome, Edge, WebKit and the page for the web, with assistants in Chrome and Edge | 857 passed, 14 skipped. One new test didn't apply to the page for the web, which asks for a larger window there. It is now left out, and the tests of the screen passed again |
 | Speed | 21 drags and changes, all within their limits |
 
-Not checked: the 166 tests of the chat, and of who may talk to Archi. Archi Chat was in use during phases 4 to 8, and it has the ports that they need.
+The 166 tests of the chat, and of who may talk to Archi, couldn't run during phases 4 to 8, because Archi Chat was in use and has the ports that they need. They ran at the end, on the finished code: 164 passed. One test failed in Chrome and
+in Edge, because it still expected the words of the top bar to go at the widths from before floors. It now has those of [contracts/editor.md](contracts/editor.md), and another test opens the chat in the smallest window with a long name of the
+floor. All 26 tests of that file then passed. Archi itself didn't have to change.
 
 ### Compared with the mockup (T067)
 
@@ -166,7 +168,7 @@ home back.
 
 ### Quickstart (T070)
 
-A script went through the 20 steps in Chrome, with the built `dist/archi.html` and no internet connection. All are as described, and no dialog opened. Step 20 was checked with a workspace as wide as beside the chat, without the chat itself.
+A script went through the 20 steps in Chrome, with the built `dist/archi.html` and no internet connection. All are as described, and no dialog opened. Step 20 is checked by the tests of the chat.
 The example opens on the ground floor with its four floors, and is saved the same. The example of furniture, in format 3, is refused with the reason.
 
 The requests to an assistant were only checked with the tests, which send what an assistant would send. No real assistant was asked: that is T071.
