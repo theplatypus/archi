@@ -24,6 +24,9 @@ export interface Wall {
 }
 
 export type DoorType = "single" | "double" | "sliding";
+export type WindowType = DoorType | "tilting" | "fixed";
+/** A side of a wall, seen when facing its end. */
+export type Side = "left" | "right";
 
 interface OpeningBase {
   readonly id: string;
@@ -39,13 +42,19 @@ export interface Door extends OpeningBase {
   readonly type: DoorType;
   /** An end of the wall. A sliding door slides towards it, and a double door only keeps it for later. */
   readonly hinges: "start" | "end";
-  /** A side of the wall, seen when facing its end. */
-  readonly opensTo: "left" | "right";
+  readonly opensTo: Side;
 }
 
 export interface Window extends OpeningBase {
   readonly kind: "window";
   readonly aboveFloor: number;
+  /** What its type doesn't use among the fields below is kept for later. See `waysOf`. */
+  readonly type: WindowType;
+  /** An end of the wall. A sliding window slides towards it. */
+  readonly hinges: "start" | "end";
+  readonly opensTo: Side;
+  /** Whether its leaves tilt too. */
+  readonly alsoTilts: boolean;
 }
 
 export interface PlainOpening extends OpeningBase {
@@ -53,6 +62,22 @@ export interface PlainOpening extends OpeningBase {
 }
 
 export type Opening = Door | Window | PlainOpening;
+
+/** What can be chosen about the way an opening opens, besides its type. */
+export interface Ways {
+  readonly hinges: boolean;
+  readonly opensTo: boolean;
+  readonly alsoTilts: boolean;
+}
+
+export function waysOf(opening: Opening): Ways {
+  const type = opening.kind === "plain" ? "fixed" : opening.type;
+  return {
+    hinges: type === "single" || type === "sliding",
+    opensTo: type !== "fixed",
+    alsoTilts: opening.kind === "window" && (type === "single" || type === "double"),
+  };
+}
 
 /** A piece of furniture. It belongs to no wall and to no room. Its x and y are those of its middle. */
 export interface Piece extends Point {

@@ -1,7 +1,7 @@
 // What a command is. See contracts/commands.md.
 import { z } from "zod";
 import { type PieceKind, pieceKinds } from "../plan/kinds";
-import { type DoorType, ID_PATTERN, LIMITS, type Opening, type Plan, cornerOf, directionOf, reach } from "../plan/model";
+import { type DoorType, ID_PATTERN, LIMITS, type Opening, type Plan, type WindowType, cornerOf, directionOf, reach } from "../plan/model";
 import { angleFacing, calledPiece, normalAngle, roundPlace } from "../plan/pieces";
 import { type Problem, REASONS } from "../plan/rules";
 import { type Point, add, rightOf, scale } from "../plan/vector";
@@ -53,6 +53,8 @@ export const openingKind = z.enum(["door", "window", "plain"] satisfies Opening[
 export const openingSize = z.number().min(LIMITS.opening.min).max(LIMITS.opening.max);
 export const aboveFloor = z.number().min(LIMITS.aboveFloor.min).max(LIMITS.aboveFloor.max);
 export const doorType = z.enum(["single", "double", "sliding"] satisfies DoorType[]);
+/** Doors have some of them only. */
+export const windowType = z.enum([...doorType.options, "tilting", "fixed"] satisfies WindowType[]);
 export const hinges = z.enum(["start", "end"]);
 export const opensTo = z.enum(["left", "right"]);
 

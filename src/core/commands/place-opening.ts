@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { withOpenings } from "../plan/computed";
-import { type Opening, type Plan, USUAL_SIZES, freeId, usualWidth } from "../plan/model";
-import { edgesOf, freeSpaces } from "../plan/openings";
-import { type Refusal, MAY_BE_COVERED, aboveFloor, alongWall, defineCommand, doorType, hinges, id, idInUse, openingKind, openingSize, opensTo, unknownElement } from "./command";
+import { type Door, type Opening, type Plan, USUAL_SIZES, type WindowType, freeId, usualWidth } from "../plan/model";
+import { edgesOf, freeSpaces, insideAt } from "../plan/openings";
+import { type Refusal, MAY_BE_COVERED, aboveFloor, alongWall, defineCommand, doorType, hinges, id, idInUse, openingKind, openingSize, opensTo, unknownElement, windowType } from "./command";
 
 export const placeOpening = defineCommand({
   name: "place-opening",
@@ -11,9 +11,13 @@ export const placeOpening = defineCommand({
     "Adds a door, a window or a plain opening to a wall. at is the distance in millimetres from the start of the wall to " +
     "the middle of the opening. It has to fit exactly there: describe-plan lists the free space on each wall, and nothing " +
     "is pushed aside. By default a door is single, 900 wide and 2100 high (1400 wide when double), a window is 1200 by 1200, " +
-    "900 above the floor, and a plain opening is 900 by 2100. type, hinges and opensTo are for doors only. hinges names an " +
-    "end of the wall, by default the nearest neighbour's. opensTo is a side of the wall, facing its end, by default right. " +
-    "aboveFloor is for windows only. A locked wall accepts openings. newOpening chooses the new id." +
+    "900 above the floor, and a plain opening is 900 by 2100. A French window is a window with aboveFloor 0. type, hinges " +
+    "and opensTo are for doors and windows. A door is single, double or sliding. A window is one of these too, by default " +
+    "double, or it is tilting or fixed. hinges names an end of the wall, by default the nearest neighbour's, and a sliding " +
+    "door or window slides towards it. opensTo is a side of the wall, facing its end. By default it is right for a door, " +
+    "and a window opens into the room, or to the right when there is a room on both sides or on neither. aboveFloor is for " +
+    "windows only, and so is alsoTilts, for a single or double one that also tilts. A locked wall accepts openings. " +
+    "newOpening chooses the new id." +
     MAY_BE_COVERED,
   capability: "edit",
   input: z.strictObject({
@@ -23,9 +27,10 @@ export const placeOpening = defineCommand({
     width: openingSize.optional(),
     height: openingSize.optional(),
     aboveFloor: aboveFloor.optional(),
-    type: doorType.optional(),
+    type: windowType.optional(),
     hinges: hinges.optional(),
     opensTo: opensTo.optional(),
+    alsoTilts: z.boolean().optional(),
     newOpening: id.optional(),
   }),
   run(plan, { wall, at, kind, newOpening = freeId(plan, "o"), ...given }) {
@@ -33,14 +38,22 @@ export const placeOpening = defineCommand({
     if (plan.openings.has(newOpening)) return idInUse(newOpening);
     const wrong = wrongFor(kind, given);
     if (wrong) return wrong;
-    const type = given.type ?? "single";
-    const width = given.width ?? (kind === "door" ? usualWidth(type) : USUAL_SIZES[kind].width);
+    const doorsType = isDoorType(given.type) ? given.type : "single";
+    const width = given.width ?? (kind === "door" ? usualWidth(doorsType) : USUAL_SIZES[kind].width);
     const base = { id: newOpening, wall, at, width, height: given.height ?? USUAL_SIZES[kind].height };
     let opening: Opening;
     if (kind === "door") {
-      opening = { ...base, kind, type, hinges: given.hinges ?? nearestNeighbour(plan, base), opensTo: given.opensTo ?? "right" };
+      opening = { ...base, kind, type: doorsType, hinges: given.hinges ?? nearestNeighbour(plan, base), opensTo: given.opensTo ?? "right" };
     } else if (kind === "window") {
-      opening = { ...base, kind, aboveFloor: given.aboveFloor ?? USUAL_SIZES.window.aboveFloor };
+      opening = {
+        ...base,
+        kind,
+        aboveFloor: given.aboveFloor ?? USUAL_SIZES.window.aboveFloor,
+        type: given.type ?? "double",
+        hinges: given.hinges ?? nearestNeighbour(plan, base),
+        opensTo: given.opensTo ?? insideAt(plan, base) ?? "right",
+        alsoTilts: given.alsoTilts ?? false,
+      };
     } else {
       opening = { ...base, kind };
     }
@@ -54,13 +67,25 @@ function nearestNeighbour(plan: Plan, opening: Pick<Opening, "wall" | "at" | "wi
   return space && space.to - to < from - space.from ? "end" : "start";
 }
 
-type OwnFields = Partial<Record<"aboveFloor" | "type" | "hinges" | "opensTo", unknown>>;
+export const isDoorType = (type: WindowType | undefined): type is Door["type"] => doorType.safeParse(type).success;
+
+/** What only some kinds of openings have. */
+const OWNERS = {
+  aboveFloor: ["window"],
+  type: ["door", "window"],
+  hinges: ["door", "window"],
+  opensTo: ["door", "window"],
+  alsoTilts: ["window"],
+} as const satisfies Record<string, readonly Opening["kind"][]>;
+
+type OwnFields = Partial<Record<Exclude<keyof typeof OWNERS, "type">, unknown>> & { readonly type?: WindowType | undefined };
 
 /** Refuses what only another kind of opening has. */
 export function wrongFor(kind: Opening["kind"], given: OwnFields): { readonly refusal: Refusal } | undefined {
-  const issues = (["aboveFloor", "type", "hinges", "opensTo"] as const)
-    .filter((field) => given[field] !== undefined && kind !== (field === "aboveFloor" ? "window" : "door"))
-    .map((field) => `${field}: only for a ${field === "aboveFloor" ? "window" : "door"}`);
+  const issues = (Object.keys(OWNERS) as (keyof typeof OWNERS)[])
+    .filter((field) => given[field] !== undefined && !OWNERS[field].some((owner) => owner === kind))
+    .map((field) => `${field}: only for a ${OWNERS[field].join(" or a ")}`);
+  if (kind === "door" && given.type !== undefined && !isDoorType(given.type)) issues.push(`type: ${given.type} is only for a window`);
   if (issues.length === 0) return undefined;
   return { refusal: { code: "invalid-input", message: `A ${kind === "plain" ? "plain opening" : kind} has no such setting.`, issues } };
 }

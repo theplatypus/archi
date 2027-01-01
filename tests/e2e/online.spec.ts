@@ -13,9 +13,9 @@ test.use({ baseURL: ONLINE });
 
 const root = resolve(import.meta.dirname, "../..");
 const inSpecs = (name: string) => resolve(root, `specs/${name}.archi`);
-const EXAMPLE = inSpecs("005-furniture/contracts/example");
-/** From before doors and windows, and before furniture. Archi doesn't open them any more. */
-const EARLIER = ["001-draw-and-reshape/contracts/example", "002-doors-and-windows/contracts/example", "003-mcp-server/fifty-walls"].map(inSpecs);
+const EXAMPLE = inSpecs("007-window-openings/contracts/example");
+/** From before doors and windows, before furniture, and before the ways windows open. Archi doesn't open them any more. */
+const EARLIER = ["001-draw-and-reshape/contracts/example", "002-doors-and-windows/contracts/example", "005-furniture/contracts/example", "003-mcp-server/fifty-walls"].map(inSpecs);
 
 const NARROW = { width: 700, height: 600 };
 const WIDE = { width: 1_280, height: 800 };
@@ -186,7 +186,7 @@ test("a project file gives the same plan online and downloaded, in both directio
       reasons.push(await refusal.textContent());
       await refusal.getByRole("button", { name: "OK" }).click();
     }
-    expect(reasons[0]).toMatch(/This project uses format [12]/);
+    expect(reasons[0]).toMatch(/This project uses format [123]/);
     expect(reasons[1]).toBe(reasons[0]);
     expect(await drawn(page)).toBe(await drawn(other));
   }

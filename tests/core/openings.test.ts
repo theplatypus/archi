@@ -1,10 +1,10 @@
 // Where there is space on a wall, and which openings are possible. See data-model.md of doors-and-windows.
 import { describe, expect, test } from "vitest";
 import { readProject, writeProject } from "../../src/core/format";
-import { type Plan, startingPlan } from "../../src/core/plan/model";
-import { freeSpaces, nearestPlace, spaceOf } from "../../src/core/plan/openings";
+import { type Plan, startingPlan, waysOf } from "../../src/core/plan/model";
+import { freeSpaces, insideAt, nearestPlace, spaceOf } from "../../src/core/plan/openings";
 import { problemIn } from "../../src/core/plan/rules";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withCorner, withOpening, withWall } from "./build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withCorner, withOpening, withWall } from "./build";
 
 const thin = { kind: "partition", thickness: 70 } as const;
 const spaces = (plan: Plan, wall: string) => freeSpaces(plan, wall).map(({ from, to }) => [Number(from.toFixed(2)), Number(to.toFixed(2))]);
@@ -120,4 +120,53 @@ describe("an impossible opening", () => {
   ])("but not %s", (_name, plan) => {
     expect(problemIn(plan)).toBeUndefined();
   });
+});
+
+describe("the inside of a wall", () => {
+  const inside = (plan: Plan, wall: string, at = 2_000) => insideAt(plan, { wall, at });
+
+  test.each([TOP, RIGHT, BOTTOM, LEFT])("is where the room is, whichever way %s was drawn", (wall) => {
+    expect(inside(rectangle, wall)).toBe("right");
+    expect(inside(turnedRound(rectangle), wall)).toBe("left");
+  });
+
+  test("is nowhere between two rooms, or without a room", () => {
+    expect(inside(partitioned(), "p")).toBeUndefined();
+    expect(inside(partitioned(), TOP)).toBe("right");
+    expect(inside(withWall(startingPlan("blank"), "q", [0, 0], [5_000, 0]), "q")).toBeUndefined();
+    // Standing free inside a room, then attached to one of its walls.
+    expect(inside(withWall(rectangle, "q", [2_000, 3_000], [7_000, 3_000]), "q")).toBeUndefined();
+    expect(inside(withWall(rectangle, "q", [0, 3_000, LEFT], [5_000, 3_000]), "q")).toBeUndefined();
+  });
+
+  test("depends on the place, when a room is beside one part only", () => {
+    const line = withWall(startingPlan("blank"), "q", [0, 0], [10_000, 0]);
+    const plan = withWall(withWall(withWall(line, "r", [3_000, 0, "q"], [3_000, 4_000]), "s", "r-b", [7_000, 4_000]), "t", "s-b", [7_000, 0, "q"]);
+    expect([1_000, 5_000, 9_000].map((at) => inside(plan, "q", at))).toEqual([undefined, "right", undefined]);
+  });
+
+  test("is found on slanted walls", () => {
+    const plan = withWall(withWall(withWall(startingPlan("blank"), "q", [0, 0], [6_000, 1_000]), "r", "q-b", [2_000, 7_000]), "s", "r-b", "q-a");
+    for (const wall of ["q", "r", "s"]) {
+      expect(inside(plan, wall)).toBe("right");
+      expect(inside(turnedRound(plan), wall)).toBe("left");
+    }
+  });
+});
+
+test("each type says what can be chosen", () => {
+  const ways = (kind: "door" | "window" | "plain", type = "single") => {
+    const opening = withOpening(rectangle, "o", TOP, 3_000, kind).openings.get("o");
+    const { hinges, opensTo, alsoTilts } = waysOf({ ...opening, type } as Parameters<typeof waysOf>[0]);
+    return [hinges, opensTo, alsoTilts];
+  };
+  expect(ways("window", "single")).toEqual([true, true, true]);
+  expect(ways("window", "double")).toEqual([false, true, true]);
+  expect(ways("window", "sliding")).toEqual([true, true, false]);
+  expect(ways("window", "tilting")).toEqual([false, true, false]);
+  expect(ways("window", "fixed")).toEqual([false, false, false]);
+  expect(ways("door", "single")).toEqual([true, true, false]);
+  expect(ways("door", "double")).toEqual([false, true, false]);
+  expect(ways("door", "sliding")).toEqual([true, true, false]);
+  expect(ways("plain")).toEqual([false, false, false]);
 });

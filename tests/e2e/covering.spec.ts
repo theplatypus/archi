@@ -5,10 +5,10 @@ import { type Page, expect, test } from "@playwright/test";
 import { centreOf, openRoom } from "./plan-on-screen";
 import { expectNames, outOfReach, zones } from "./whole-screen";
 
-const example = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi"), "utf8"));
+const example = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../specs/007-window-openings/contracts/example.archi"), "utf8"));
 
 /** Of 120 cm at 5 m along the wall at the top. */
-const WINDOW = { id: "o1", wall: "w1", at: 5_000, kind: "window", width: 1_200, height: 1_200, aboveFloor: 700 };
+const WINDOW = { id: "o1", wall: "w1", at: 5_000, kind: "window", width: 1_200, height: 1_200, aboveFloor: 700, type: "double", hinges: "start", opensTo: "right", alsoTilts: false };
 const DOOR = { id: "o1", wall: "w1", at: 5_000, kind: "door", width: 900, height: 2_100, type: "single", hinges: "start", opensTo: "left" };
 /** In the middle of the room. */
 const CABINET = { id: "f1", kind: "base-cabinet", x: 5_000, y: 4_000, angle: 0, width: 600, depth: 600, height: 900, aboveFloor: 0 };

@@ -6,8 +6,10 @@ import { type Page, expect, test } from "@playwright/test";
 import { FURNITURE_BY_ROOM, PIECE_KINDS } from "../../src/core/plan/kinds";
 import { centreOf, listenForFileWindows, openRoom } from "./plan-on-screen";
 
-const EXAMPLE = resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi");
+const EXAMPLE = resolve(import.meta.dirname, "../../specs/007-window-openings/contracts/example.archi");
 const example = readFileSync(EXAMPLE, "utf8");
+/** Saved before the ways windows open. */
+const furnished = readFileSync(resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi"), "utf8");
 /** Saved before furniture. */
 const openingsOnly = readFileSync(resolve(import.meta.dirname, "../../specs/002-doors-and-windows/contracts/example.archi"), "utf8");
 /** Saved before doors and windows. */
@@ -134,7 +136,7 @@ test.describe("with file access", () => {
     await expect(room.unsaved).toHaveCount(0);
     await expect(room.name).toHaveText("House");
     const first = await room.read("House.archi");
-    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 3, unit: "mm" });
+    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 4, unit: "mm" });
 
     await room.pull(1, 2);
     await expect(room.unsaved).toHaveCount(1);
@@ -230,7 +232,7 @@ test.describe("with file access", () => {
     const before = await room.walls();
     for (const [text, reason] of [
       ["Dear diary", "This file isn't an Archi project."],
-      [example.replace('"version": 3', '"version": 99'), "This project uses format 99. This version of Archi opens format 3."],
+      [example.replace('"version": 4', '"version": 99'), "This project uses format 99. This version of Archi opens format 4."],
       [example.replace('"end": "c2"', '"end": "c9"'), "This project is damaged and can't be opened."],
     ] as const) {
       await room.put("Bad.archi", text);
@@ -300,7 +302,7 @@ test.describe("with file access", () => {
     await room.put("House.archi", text);
     await room.pick("House.archi");
     await page.keyboard.press("ControlOrMeta+o");
-    await expect(page.locator(".opening")).toHaveCount(6);
+    await expect(page.locator(".opening")).toHaveCount(10);
     await room.pick("Copy.archi");
     await page.keyboard.press("ControlOrMeta+Shift+s");
     await expect(room.name).toHaveText("Copy");
@@ -315,8 +317,9 @@ test.describe("with file access", () => {
     for (const [text, reason] of [
       [example.replace('"wall": "w1", "at": 2000', '"wall": "w1", "at": 9500'), damaged],
       [example.replace('"wall": "w5", "at": 2000', '"wall": "w5", "at": 5500'), damaged],
-      [earlier, "This project uses format 1. This version of Archi opens format 3."],
-      [openingsOnly, "This project uses format 2. This version of Archi opens format 3."],
+      [earlier, "This project uses format 1. This version of Archi opens format 4."],
+      [openingsOnly, "This project uses format 2. This version of Archi opens format 4."],
+      [furnished, "This project uses format 3. This version of Archi opens format 4."],
       // A cabinet inside the top wall.
       [example.replace('"x": 1700, "y": 300', '"x": 1700, "y": 200'), damaged],
     ] as const) {
@@ -412,8 +415,9 @@ test.describe("with file access", () => {
       [example.replace('"x": 1700, "y": 300', '"x": 1700, "y": 200'), damaged],
       [example.replace('"kind": "wardrobe"', '"kind": "throne"'), damaged],
       [example.replace('"height": 2000', '"height": 200000'), damaged],
-      [earlier, "This project uses format 1. This version of Archi opens format 3."],
-      [openingsOnly, "This project uses format 2. This version of Archi opens format 3."],
+      [earlier, "This project uses format 1. This version of Archi opens format 4."],
+      [openingsOnly, "This project uses format 2. This version of Archi opens format 4."],
+      [furnished, "This project uses format 3. This version of Archi opens format 4."],
     ] as const) {
       expect(text).not.toBe(example);
       await room.put("Bad.archi", text);

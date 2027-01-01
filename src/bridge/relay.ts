@@ -5,7 +5,7 @@ import { id, largestMessage, nonce, permission, plain, request, result } from ".
 import { ALPHABET, randomLetters } from "./proof";
 
 /** Goes up with any change in these messages, or in the name, the inputs or the meaning of a command. */
-export const number = 1;
+export const number = 2;
 
 /** The page sends the first one every 30 seconds. The relay's host answers with the second without waking the relay. */
 export const signOfLife = { ask: "ping", answer: "pong" } as const;

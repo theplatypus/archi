@@ -49,23 +49,23 @@ light tag `007-phase-N`. Tags aren't pushed. The branch is only merged after pha
 
 ### Tests
 
-- [ ] T007 [P] Extend `tests/core/openings.test.ts` for the inside of a wall in "Side" of `data-model.md`: each wall of the starting room and of the same room with its walls drawn the other way, a wall between two rooms, a wall without a room, a wall with a room beside one part only, and slanted walls (SC-004)
-- [ ] T008 [P] Extend `tests/core/opening-commands.test.ts` for `contracts/commands.md`: the defaults of a new window and its hinges by the nearest neighbour, each type, sizes and place kept when the type changes, fields kept for later, each row of the table "Side" of `data-model.md` with and without a given side, and each refusal with its message. Doors behave as before
-- [ ] T009 [P] Extend `tests/core/format.test.ts` for `contracts/project-file.md`: the example and the schema of this feature, identical plan after saving and opening, a window without one of its fields or with another value and a door that tilts refused as damaged, and the examples of the three earlier formats refused with their number
+- [X] T007 [P] Extend `tests/core/openings.test.ts` for the inside of a wall in "Side" of `data-model.md`: each wall of the starting room and of the same room with its walls drawn the other way, a wall between two rooms, a wall without a room, a wall with a room beside one part only, and slanted walls (SC-004)
+- [X] T008 [P] Extend `tests/core/opening-commands.test.ts` for `contracts/commands.md`: the defaults of a new window and its hinges by the nearest neighbour, each type, sizes and place kept when the type changes, fields kept for later, each row of the table "Side" of `data-model.md` with and without a given side, and each refusal with its message. Doors behave as before
+- [X] T009 [P] Extend `tests/core/format.test.ts` for `contracts/project-file.md`: the example and the schema of this feature, identical plan after saving and opening, a window without one of its fields or with another value and a door that tilts refused as damaged, and the examples of the three earlier formats refused with their number
 
 ### Implementation
 
-- [ ] T010 Add to `Window` in `src/core/plan/model.ts` the fields of `data-model.md`: `Window.type`, `Window.hinges`, `Window.opensTo` and `Window.alsoTilts`, with the function that says which type uses which field. Give windows of `tests/core/build.ts` the values of a new window
-- [ ] T011 Move the search for the side of a room from `src/editor/openings.ts` to `src/core/plan/openings.ts`, as the inside of a wall at a place, and use it from there in the editor without changing what it does (`research.md` section 2)
-- [ ] T012 Add the types of a window and `alsoTilts` to `src/core/commands/command.ts`, and their defaults, the side and the refusals to `src/core/commands/place-opening.ts`, following `data-model.md` for `Window.type`, `Window.hinges`, `Window.opensTo` and `Window.alsoTilts` (FR-001 to FR-004, FR-019)
-- [ ] T013 [P] Change them in `src/core/commands/set-opening.ts`, following `data-model.md` for `Window.type`, `Window.hinges`, `Window.opensTo` and `Window.alsoTilts`. The usual width of a type stays for doors only (FR-007, FR-008)
-- [ ] T014 [P] Keep a window opening to the inside or to the outside on another wall in `src/core/commands/move-opening.ts`, following "Side" and `Window.opensTo` in `data-model.md` (FR-009)
-- [ ] T015 Read and write format 4 in `src/core/format.ts`, checking `Window.type`, `Window.hinges`, `Window.opensTo` and `Window.alsoTilts` as in `data-model.md`. Export what the editor needs from `src/core/index.ts` (FR-020, FR-021)
-- [ ] T016 Use the example of this feature instead of that of furniture in `tests/e2e/files.spec.ts`, `tests/e2e/covering.spec.ts` and `tests/e2e/online.spec.ts`, and add the example of furniture to the files that are refused. Correct the messages that name format 3
-- [ ] T017 Give Archi version 0.4.0 in `package.json`, `package-lock.json` and `design/mockup/index.html`, raise the number to 2 in `src/bridge/relay.ts`, and write the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json` (`research.md` section 9)
-- [ ] T018 Correct the windows that other tests expect or write, found with `npm run check` and `npm test`, among them those in `tests/chat/pretend-agent.ts`, `tests/editor/placing.test.ts` and `tests/editor/sliding.test.ts`. Change only the new fields, so that a real regression still shows
-- [ ] T019 Place, change and move windows of every type in `tests/core/random-actions.ts`. In `tests/core/random-edits.test.ts`, check after each edit that no window opens differently unless the edit asked for it or moved it to another wall (FR-010, FR-011, SC-006)
-- [ ] T020 Extend `tests/core/agent.test.ts` for "Check the shared layer" in `quickstart.md`
+- [X] T010 Add to `Window` in `src/core/plan/model.ts` the fields of `data-model.md`: `Window.type`, `Window.hinges`, `Window.opensTo` and `Window.alsoTilts`, with the function that says which type uses which field. Give windows of `tests/core/build.ts` the values of a new window
+- [X] T011 Move the search for the side of a room from `src/editor/openings.ts` to `src/core/plan/openings.ts`, as the inside of a wall at a place, and use it from there in the editor without changing what it does (`research.md` section 2)
+- [X] T012 Add the types of a window and `alsoTilts` to `src/core/commands/command.ts`, and their defaults, the side and the refusals to `src/core/commands/place-opening.ts`, following `data-model.md` for `Window.type`, `Window.hinges`, `Window.opensTo` and `Window.alsoTilts` (FR-001 to FR-004, FR-019)
+- [X] T013 [P] Change them in `src/core/commands/set-opening.ts`, following `data-model.md` for `Window.type`, `Window.hinges`, `Window.opensTo` and `Window.alsoTilts`. The usual width of a type stays for doors only (FR-007, FR-008)
+- [X] T014 [P] Keep a window opening to the inside or to the outside on another wall in `src/core/commands/move-opening.ts`, following "Side" and `Window.opensTo` in `data-model.md` (FR-009)
+- [X] T015 Read and write format 4 in `src/core/format.ts`, checking `Window.type`, `Window.hinges`, `Window.opensTo` and `Window.alsoTilts` as in `data-model.md`. Export what the editor needs from `src/core/index.ts` (FR-020, FR-021)
+- [X] T016 Use the example of this feature instead of that of furniture in `tests/e2e/files.spec.ts`, `tests/e2e/covering.spec.ts` and `tests/e2e/online.spec.ts`, and add the example of furniture to the files that are refused. Correct the messages that name format 3
+- [X] T017 Give Archi version 0.4.0 in `package.json`, `package-lock.json` and `design/mockup/index.html`, raise the number to 2 in `src/bridge/relay.ts`, and write the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json` (`research.md` section 9)
+- [X] T018 Correct the windows that other tests expect or write, found with `npm run check` and `npm test`, among them those in `tests/chat/pretend-agent.ts`, `tests/editor/placing.test.ts` and `tests/editor/sliding.test.ts`. Change only the new fields, so that a real regression still shows
+- [X] T019 Place, change and move windows of every type in `tests/core/random-actions.ts`. In `tests/core/random-edits.test.ts`, check after each edit that no window opens differently unless the edit asked for it or moved it to another wall (FR-010, FR-011, SC-006)
+- [X] T020 Extend `tests/core/agent.test.ts` for "Check the shared layer" in `quickstart.md`
 
 **Checkpoint**: Windows can be configured through the registry, and are saved. On screen, they still look as before.
 
@@ -148,7 +148,7 @@ the same.
 
 ### Implementation
 
-- [ ] T041 [US4] Describe windows for assistants in `src/core/commands/describe-plan.ts`, `src/core/commands/place-opening.ts`, `src/core/commands/set-opening.ts` and `src/core/commands/move-opening.ts`, as in `contracts/tools.md` (FR-018)
+- [ ] T041 [US4] Describe windows for assistants in `src/core/commands/describe-plan.ts`, as in `contracts/tools.md` (FR-018). The descriptions of the three commands were written with them in phase 2: check them against the same contract
 - [ ] T042 [US4] Write the fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json` again, because they include the descriptions. The number stays 2, which hasn't been online yet
 
 **Checkpoint**: All stories work.

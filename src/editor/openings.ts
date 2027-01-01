@@ -9,6 +9,7 @@ import {
   type Plan,
   type Point,
   type Session,
+  type Side,
   type Transaction,
   USUAL_SIZES,
   add,
@@ -16,9 +17,10 @@ import {
   computed,
   cornerOf,
   directionOf,
-  distanceAlong,
   edgesOf,
+  faceAt,
   formatLength,
+  insideAt,
   reach,
   readLength,
   rightOf,
@@ -274,8 +276,6 @@ function tryHeight(session: Session, id: string, setting: "height" | "aboveFloor
   return reason ? { ...same, reason } : tryTyped(session, call("set-opening", { opening: id, [setting]: length }));
 }
 
-export type Side = "left" | "right";
-
 /** Points of a wall by their distance from its start and to the right of its line, and where its two faces are. */
 export function placesOn(plan: Plan, id: string) {
   const wall = wallOf(plan, id);
@@ -299,21 +299,11 @@ export function doorReach({ type, width }: Door): number {
 /** The side of the wall for the sizes of an opening: where a door doesn't open to, or inside the room for the others. */
 export function sizesSide(plan: Plan, opening: Opening): Side {
   if (opening.kind === "door") return opening.opensTo === "right" ? "left" : "right";
-  const hasRoom = (side: Side) => computed(plan).rooms.some(({ faces }) => faceAt(plan, faces, opening, side));
-  return hasRoom("left") && !hasRoom("right") ? "left" : "right";
+  return insideAt(plan, opening) ?? "right";
 }
 
 /** The size of the wall that those of an opening replace. */
 export function replacedFace(plan: Plan, opening: Opening): Face | undefined {
   const { rooms, outside } = computed(plan);
   return faceAt(plan, [...rooms.map((room) => room.faces), ...outside].flat(), opening, sizesSide(plan, opening));
-}
-
-function faceAt(plan: Plan, faces: readonly Face[], { wall: id, at }: Opening, side: Side): Face | undefined {
-  const wall = wallOf(plan, id);
-  return faces.find((face) => {
-    if (face.wall !== id || face.side !== side) return false;
-    const [a, b] = [distanceAlong(plan, wall, face.start), distanceAlong(plan, wall, face.end)];
-    return at > Math.min(a, b) && at < Math.max(a, b);
-  });
 }

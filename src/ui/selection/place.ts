@@ -1,6 +1,6 @@
 // Where what follows the selection goes on screen.
-import { type Opening, type Piece, type Plan, type Point, add, boxOf, scale } from "../../core";
-import { type Side, doorReach, placesOn, sizesSide } from "../../editor/openings";
+import { type Opening, type Piece, type Plan, type Point, type Side, add, boxOf, scale } from "../../core";
+import { doorReach, placesOn, sizesSide } from "../../editor/openings";
 import { type Size, type View, toScreen } from "../../editor/view";
 import { marksEnd } from "../canvas/OpeningMarks";
 

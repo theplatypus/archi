@@ -34,6 +34,13 @@ export function withWall(plan: Plan, id: string, from: End, to: End, options: Pa
 export const partitioned = (x = 4_000): Plan =>
   withWall(rectangle, "p", [x, 0, TOP], [x, 8_000, BOTTOM], { kind: "partition", thickness: 70 });
 
+/** The same plan, with every wall drawn from its other end. Openings aren't turned, so the plan may not have any. */
+export function turnedRound(plan: Plan): Plan {
+  const other = { left: "right", right: "left", middle: "middle" } as const;
+  const walls = [...plan.walls.values()].map((wall) => ({ ...wall, start: wall.end, end: wall.start, reference: other[wall.reference] }));
+  return { ...plan, walls: new Map(walls.map((wall) => [wall.id, wall])) };
+}
+
 export function without(plan: Plan, wall: string): Plan {
   const walls = new Map(plan.walls);
   walls.delete(wall);
@@ -52,14 +59,14 @@ export function withLock(plan: Plan, id: string): Plan {
   return { ...plan, walls: new Map(plan.walls).set(id, { ...wall, locked: true }) };
 }
 
-/** With a window of 120 cm, a door of 90 cm that opens inside, or a plain opening of 90 cm. */
+/** With a window of 120 cm with two leaves, a door of 90 cm that opens inside, or a plain opening of 90 cm. */
 export function withOpening(plan: Plan, id: string, wall: string, at: number, kind: Opening["kind"] = "window", width = kind === "window" ? 1_200 : 900): Plan {
   const base = { id, wall, at, width };
   const opening: Opening =
     kind === "door"
       ? { ...base, kind, height: 2_100, type: "single", hinges: "start", opensTo: "right" }
       : kind === "window"
-        ? { ...base, kind, height: 1_200, aboveFloor: 900 }
+        ? { ...base, kind, height: 1_200, aboveFloor: 900, type: "double", hinges: "start", opensTo: "right", alsoTilts: false }
         : { ...base, kind, height: 2_100 };
   return { ...plan, openings: new Map(plan.openings).set(id, opening) };
 }

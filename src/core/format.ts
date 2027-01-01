@@ -1,10 +1,10 @@
 // The content of a project file. See contracts/project-file.md.
 import { z } from "zod";
-import { aboveFloor, alongWall, doorType, hinges, id, openingSize, opensTo, pieceHeight, pieceKind, pieceSize, position } from "./commands/command";
+import { aboveFloor, alongWall, doorType, hinges, id, openingSize, opensTo, pieceHeight, pieceKind, pieceSize, position, windowType } from "./commands/command";
 import { type Corner, LIMITS, type Opening, type Piece, type Plan, type Wall } from "./plan/model";
 import { problemIn } from "./plan/rules";
 
-const VERSION = 3;
+const VERSION = 4;
 
 const openingFields = { id, wall: id, at: alongWall, width: openingSize, height: openingSize };
 
@@ -27,7 +27,7 @@ const projectFile = z.strictObject({
   openings: z.array(
     z.discriminatedUnion("kind", [
       z.strictObject({ ...openingFields, kind: z.literal("door"), type: doorType, hinges, opensTo }),
-      z.strictObject({ ...openingFields, kind: z.literal("window"), aboveFloor }),
+      z.strictObject({ ...openingFields, kind: z.literal("window"), aboveFloor, type: windowType, hinges, opensTo, alsoTilts: z.boolean() }),
       z.strictObject({ ...openingFields, kind: z.literal("plain") }),
     ]),
   ),
@@ -94,8 +94,10 @@ function writeOpening(opening: Opening): Opening {
   switch (opening.kind) {
     case "door":
       return { id, wall, at, kind: opening.kind, width, height, type: opening.type, hinges: opening.hinges, opensTo: opening.opensTo };
-    case "window":
-      return { id, wall, at, kind: opening.kind, width, height, aboveFloor: opening.aboveFloor };
+    case "window": {
+      const { kind, aboveFloor: above, type, hinges: hingesAt, opensTo: side, alsoTilts } = opening;
+      return { id, wall, at, kind, width, height, aboveFloor: above, type, hinges: hingesAt, opensTo: side, alsoTilts };
+    }
     case "plain":
       return { id, wall, at, kind: opening.kind, width, height };
   }

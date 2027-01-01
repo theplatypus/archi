@@ -166,6 +166,16 @@ const startAny = fc
 
 const openingOf = (plan: Plan, pick: number): Opening | undefined => [...plan.openings.values()][pick % (plan.openings.size || 1)];
 const kinds = ["door", "window", "plain"] as const;
+/** What a window can be given about how it opens. Each part may be left out. */
+const anyWays = fc.record(
+  {
+    type: fc.constantFrom("single" as const, "double" as const, "sliding" as const, "tilting" as const, "fixed" as const),
+    hinges: fc.constantFrom("start" as const, "end" as const),
+    opensTo: fc.constantFrom("left" as const, "right" as const),
+    alsoTilts: fc.boolean(),
+  },
+  { requiredKeys: [] },
+);
 const anyWidth = fc.oneof(fc.integer({ min: 300, max: 2_500 }), fc.double({ min: 290, max: 10_010, noNaN: true }));
 /** Somewhere along a wall. Mostly brought to the nearest possible place, as the editor does. */
 const anyPlace = fc.record({ onto: fc.noBias(fc.nat()), part: fc.noBias(fc.double({ min: 0, max: 1, noNaN: true })), isNearest: fc.nat({ max: 4 }).map((n) => n > 0) });
@@ -176,8 +186,8 @@ function placeFor(plan: Plan, { onto, part, isNearest }: { onto: number; part: n
   return { wall: wall.id, at: (isNearest ? nearestPlace(plan, wall.id, width, wanted, ignored)?.at : undefined) ?? wanted };
 }
 const placeAny = fc
-  .record({ place: anyPlace, kind: fc.constantFrom(...kinds), width: anyWidth })
-  .map(({ place, kind, width }) => (plan: Plan) => call("place-opening", { ...placeFor(plan, place, width), kind, width }));
+  .record({ place: anyPlace, kind: fc.constantFrom(...kinds), width: anyWidth, ways: anyWays })
+  .map(({ place, kind, width, ways }) => (plan: Plan) => call("place-opening", { ...placeFor(plan, place, width), kind, width, ...(kind === "window" ? ways : {}) }));
 const slideAny = fc.record({ pick: fc.nat(), place: anyPlace }).map(({ pick, place }) => (plan: Plan) => {
   const opening = openingOf(plan, pick);
   return call("move-opening", { opening: opening?.id ?? "none", ...placeFor(plan, place, opening?.width ?? 900, opening?.id) });
@@ -188,11 +198,12 @@ const setAny = fc
     width: fc.option(anyWidth, { nil: undefined }),
     height: fc.option(fc.integer({ min: 300, max: 3_000 }), { nil: undefined }),
     type: fc.constantFrom("single" as const, "double" as const, "sliding" as const),
+    ways: anyWays,
     keeps: fc.constantFrom("middle" as const, "start" as const, "end" as const),
   })
-  .map(({ pick, type, ...rest }) => (plan: Plan) => {
+  .map(({ pick, type, ways, ...rest }) => (plan: Plan) => {
     const opening = openingOf(plan, pick);
-    const own = opening?.kind === "door" ? { type } : opening?.kind === "window" ? { aboveFloor: 1_000 } : {};
+    const own = opening?.kind === "door" ? { type } : opening?.kind === "window" ? { aboveFloor: 1_000, ...ways } : {};
     return call("set-opening", { opening: opening?.id ?? "none", ...rest, ...own });
   });
 const deleteOpeningAny = fc.nat().map((pick) => (plan: Plan) => call("delete-openings", { openings: [openingOf(plan, pick)?.id ?? "none"] }));
@@ -245,7 +256,7 @@ export const anyAction: fc.Arbitrary<Action> = fc.oneof(
   { weight: 1, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
 );
 
-export const nothingSeen = () => ({ asked: 0, changed: 0, refused: 0, joined: 0, deleted: 0, stuck: 0, placed: 0, slid: 0, resized: 0, kept: 0, pushed: 0, furnished: 0, carried: 0, changedPieces: 0, stayed: 0, aside: 0, covering: 0 });
+export const nothingSeen = () => ({ asked: 0, changed: 0, refused: 0, joined: 0, deleted: 0, stuck: 0, placed: 0, slid: 0, resized: 0, kept: 0, pushed: 0, furnished: 0, carried: 0, changedPieces: 0, stayed: 0, aside: 0, covering: 0, turned: 0, moved: 0 });
 
 const OPENING_COMMANDS = ["place-opening", "move-opening", "set-opening", "delete-openings"];
 /**
@@ -298,6 +309,38 @@ function expectRoomFor(plan: Plan, opening: Opening) {
   }
 }
 
+const WAYS = ["type", "hinges", "opensTo", "alsoTilts"] as const;
+
+/** The side of a wall that has a room, from a point on each side of it instead of the faces that the core compares. */
+function insideFrom(plan: Plan, { wall: id, at }: Opening): "left" | "right" | undefined {
+  const wall = wallOf(plan, id);
+  const direction = directionOf(plan, wall);
+  const { left, right } = reach(wall);
+  const isRoom = (away: number) => roomAround(plan, add(cornerOf(plan, wall.start), add(scale(direction, at), scale(rightOf(direction), away)))) !== undefined;
+  const [isLeft, isRight] = [isRoom(-left - 1), isRoom(right + 1)];
+  if (isLeft === isRight) return undefined;
+  return isLeft ? "left" : "right";
+}
+
+/** A window only opens in another way when asked, or when it goes to another wall, where it stays in or out. */
+function expectSameWays(plan: Plan, was: Opening, now: Opening, input: Call["input"], seen: ReturnType<typeof nothingSeen>) {
+  if (was.kind !== "window" || now.kind !== "window") return;
+  const asked = input as Partial<Record<(typeof WAYS)[number], unknown>>;
+  for (const field of WAYS) {
+    if (asked[field] !== undefined) {
+      must(now[field] === asked[field], "What was asked is done", field, input, now);
+      if (now[field] !== was[field]) seen.turned += 1;
+    } else if (field !== "opensTo" || now.wall === was.wall) {
+      must(now[field] === was[field], "The rest stays", field, input, was, now);
+    } else {
+      seen.moved += 1;
+      const [before, after] = [insideFrom(plan, was), insideFrom(plan, now)];
+      const isOut = before !== undefined && was.opensTo !== before;
+      must(after === undefined ? now.opensTo === "right" : (now.opensTo !== after) === isOut, "It still opens in or out", input, was, now);
+    }
+  }
+}
+
 /** Openings only disappear when asked, and only move when their wall does or something pushes them. */
 function expectOpeningsFollow(before: Plan, after: Plan, { name, input }: Call, seen: ReturnType<typeof nothingSeen>) {
   if (name === "start-plan") return;
@@ -315,6 +358,7 @@ function expectOpeningsFollow(before: Plan, after: Plan, { name, input }: Call, 
     }
     if (isAboutOpenings) {
       must(now === opening || named.opening === opening.id, "Other openings stay", name, input, opening);
+      if (now !== opening) expectSameWays(after, opening, now, input, seen);
       continue;
     }
     must(JSON.stringify({ ...now, at: 0, wall: "" }) === JSON.stringify({ ...opening, at: 0, wall: "" }), "Only the place changes", name, opening, now);
