@@ -4,6 +4,7 @@ It replaces [version 5](../../contracts/project-file.md). The schema and the exa
 
 - `version` is `6`.
 - Each floor also has `steps`, after `openings`, and `levels`, after `rooms`. Both are required, and may be empty. Their fields are in [data-model.md](../data-model.md#stored).
+- Every opening has `bottom`, after `height`. `aboveFloor` of windows is gone: see [data-model.md](../data-model.md#opening).
 - A step and a level each have a line of their own, as everything else.
 
 ```json

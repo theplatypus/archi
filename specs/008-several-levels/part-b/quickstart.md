@@ -15,6 +15,8 @@ With no screen, expect:
 - a step deleted between -30 cm on 20 m² and 0 on 30 m²: one level at 0
 - a partition dragged far into the next room, between two heights: both rooms keep theirs
 - a level at +240 cm under a ceiling of 250 cm, then the ceiling lowered to 230 cm: refused, and the level is named
+- a window at 90 cm above the floor beside a level that goes up 20 cm: its place is the same, and it is at 70 cm. Back again: 90 cm
+- a door, and both rooms beside it 30 cm lower: it is 30 cm above the floor. Set to 0, it stands there
 - all combinations of level, sill and furniture heights: marked exactly when the real heights meet (SC-005)
 - the saved home reopening identical, and a file in format 5 refused
 
@@ -37,11 +39,13 @@ Use the built `dist/archi.html`, with the approved mockup beside it.
 | 11 | Back to 30 cm | The mark goes while typing |
 | 12 | Give a level at +135 cm a ceiling of 250 cm | It has 250 cm up to the ceiling. Nothing else moves |
 | 13 | Put a chest of drawers that fits under a window, then drag it onto a platform | It is marked when it gets too high |
-| 14 | Draw a partition across a step, then delete it | The step is as before |
-| 15 | Delete the partition on which a step ends | The step is dashed. Drag its end to a wall: it divides the room again |
-| 16 | Start a step, press Escape | Nothing was added |
-| 17 | Add a floor above with the same outside walls | It has no steps, and shows none of those below |
-| 18 | Draw in a home without steps for a while | As before this feature (SC-011) |
+| 14 | Raise a platform beside a window from 20 to 60 cm | The window isn't marked. Its settings say 40 cm less above the floor |
+| 15 | Lower the rooms on both sides of a door, open its settings and type 0 | It was above the floor, and stands on it again |
+| 16 | Draw a partition across a step, then delete it | The step is as before |
+| 17 | Delete the partition on which a step ends | The step is dashed. Drag its end to a wall: it divides the room again |
+| 18 | Start a step, press Escape | Nothing was added |
+| 19 | Add a floor above with the same outside walls | It has no steps, and shows none of those below |
+| 20 | Draw in a home without steps for a while | As before this feature (SC-011) |
 
 ## Check with an assistant
 

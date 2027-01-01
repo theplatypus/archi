@@ -65,11 +65,19 @@ with the reason "There is a step here". Splitting a wall gives the end to the ha
 ## 6. What something stands on
 
 **Decision**: One function gives the height under a piece, and one that beside an opening: the highest level that touches it. A piece touches a level when its middle is in it, or when an edge of the level goes through the piece. An
-opening touches the levels along its width on both faces of its wall. Outside rooms, it is the main height. The marks for what is covered and too tall add this height to both sides of their comparison.
+opening touches the levels along its width on both faces of its wall. Outside rooms, it is the main height.
 
-**Rationale**: FR-033 to FR-035. Heights above the floor stay as they are stored, so changing a level changes no opening and no piece (FR-034).
+A piece keeps its height above the floor. An opening keeps its place in the wall: its lower edge is stored from the main height, as `bottom`, for doors and plain openings too. Its height above the floor, which people and assistants see and give,
+is worked out from the highest level beside it.
 
-**Alternatives considered**: storing heights from the main height. Every change of a level would have to change all that is on it.
+**Rationale**: FR-033 to FR-035, as the owner decided on 2027-01-02. Both are stored in the way that changing a level changes neither (FR-034).
+
+**Consequence**: a door that stood on the floor no longer does when the rooms on both sides go down. So doors need a height that can be typed, which they don't have today. It is only shown where there are levels, so that a home without them stays as it is.
+
+**Alternatives considered**:
+- *Openings that move with the floor*: the first version of the specification. A window would leave its place in a real wall because someone builds a platform in front of it.
+- *Only windows keep their place*: simpler, but not what the owner decided, and a garden door doesn't move either when the floor inside is lowered.
+- *Giving assistants the height from the main height*: two ways to count, one for furniture and one for openings.
 
 ## 7. The ceiling of a level
 
@@ -86,7 +94,7 @@ ceiling changes.
 
 ## 9. How a level is chosen on screen
 
-**Decision, to be approved in the mockup**: a click on the label with its height selects a level and opens its settings. In a room with several levels, the ones at the main height have a label too, "0 cm". A room without a step has no such label, so a
+**Decision, approved in the mockup on 2027-01-02**: a click on the label with its height selects a level and opens its settings. In a room with several levels, the ones at the main height have a label too, "0 cm". A room without a step has no such label, so a
 small button, "Height", is under the field that opens when its name is clicked.
 
 **Rationale**: FR-022 wants a height for a whole room without drawing, but the specification doesn't say where to start. A click on the empty floor of a room clears the selection today, and homes at a single height must feel as before (SC-011).

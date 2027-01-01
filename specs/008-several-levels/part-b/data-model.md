@@ -29,6 +29,16 @@ Only for a level that has a height or a ceiling of its own.
 | `height` | -3,000 to 3,000, from the main height of the floor |
 | `ceiling` | 1,000 to 10,000, from the level up. Missing when it follows the ceiling of the floor |
 
+### Opening
+
+Every kind has one more field, in place of `aboveFloor` of windows:
+
+| Field | Meaning |
+| --- | --- |
+| `bottom` | Its lower edge, from the main height of the floor: -3,000 to 13,000 |
+
+Nothing but a typed height, or an assistant that gives one, changes it. Without levels, it is what `aboveFloor` was for a window, and 0 for the others.
+
 ## Rules for a possible plan
 
 These are added to the existing ones. No rule about the plan itself asks for levels, what is covered or what is too tall.
@@ -58,6 +68,7 @@ About a floor, whenever a height or a ceiling changes:
 | Sides of a line of a step | The levels on its left and right, and the difference between them. None where both are the same level |
 | Height under a piece | The highest level that touches it. 0 outside rooms |
 | Height beside an opening | The highest level along its width, on both sides of its wall. 0 without a room |
+| Height of an opening above the floor | Its `bottom`, without the height beside it. Below 0 when a level was raised past its lower edge |
 | Step in a door or plain opening | The difference between the levels at its middle, on both sides of its wall |
 | Smaller side of a new step | The level with the smaller area of the two that it makes. The right one when they are the same |
 
@@ -65,15 +76,17 @@ About a floor, whenever a height or a ceiling changes:
 
 The comparisons of [furniture](../../005-furniture/data-model.md) and [Part A](../data-model.md#computed-never-stored) stay, with these heights:
 
-- Top and bottom of a piece or an opening: the height under or beside it, and its own height above the floor.
+- Bottom of a piece: the height under it, and its `aboveFloor`. That of an opening: its `bottom`. Their tops: their `height` more.
 - Ceiling: the lowest one above the levels that touch it.
 
-Sentences keep counting from where the piece or the opening stands, as users type heights:
+Sentences count a piece from the level under it, and an opening from the highest one beside it, as users type heights:
 
 | When | Sentence |
 | --- | --- |
 | Too tall on a level | The wardrobe goes up to 215 cm, the ceiling is at 190 cm |
 | Covers a window that stands on another height | The chest of drawers is 80 cm high and stands 30 cm higher, the window starts at 90 cm |
+
+A window that starts at the floor or below it is one that a piece on the floor is "in front of", as a French window today.
 
 Without levels, every sentence is as before.
 
@@ -88,6 +101,9 @@ Without levels, every sentence is as before.
 | Move or delete a wall | See [research.md](research.md#3-how-a-height-stays-with-its-level) |
 | Split a wall | An attached end belongs to the half where it is |
 | Set a height to 0, without a ceiling of its own | The stored level goes |
+| Any change of a level or a step | Every `bottom` of an opening and every `aboveFloor` of a piece stays |
+| Add an opening | Its `bottom` is its usual or given height above the floor, from the height beside it |
+| Move an opening, along its wall or to another one | Its `bottom` stays |
 | Start again | The steps and levels of that floor go |
 
 Everything that an edit does to them is the same step in the history.

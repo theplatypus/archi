@@ -7,7 +7,7 @@ Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows)
 [Archi online](#archi-online) was approved on 2026-12-29.
 [How windows open](#how-windows-open) was approved on 2027-01-01.
 [Floors of the building](#floors-of-the-building) was approved on 2027-01-01.
-[Levels within a floor](#levels-within-a-floor) is **waiting for approval**.
+[Levels within a floor](#levels-within-a-floor) was approved on 2027-01-02.
 
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
@@ -202,7 +202,7 @@ settings of a floor use the left panel. The yellow button "open a house with fou
 
 ## Levels within a floor
 
-**Waiting for approval.** For part B of [spec 008](../specs/008-several-levels/spec.md). No zone changes. The tool joins the Build panel, and the settings of a level use the left panel. The yellow button
+For part B of [spec 008](../specs/008-several-levels/spec.md). No zone changes. The tool joins the Build panel, and the settings of a level use the left panel. The yellow button
 "open a home with levels" isn't part of Archi.
 
 75. "Level step", after Partition in the Build panel, draws the edge between two heights. It isn't called "Step" alone, so that nobody takes it for a stair.
@@ -215,7 +215,8 @@ settings of a floor use the left panel. The yellow button "open a house with fou
 82. A selected step shows its lengths, and how far the walls are on both sides. A click on such a distance opens the usual field. Its lines and corners can be dragged. Its toolbar only has Delete: a step has no lock.
 83. An end stays on its wall when that wall moves. A drag that isn't possible stops, with a short reason such as "Steps can't cross".
 84. A door or plain opening between two heights shows marks towards the lower side, and the difference.
-85. Furniture, doors and windows count their height from the level they stand on. The amber marks use the real heights, also while a height is typed.
+85. Furniture goes up and down with the level it stands on. Doors and windows keep their place in the wall, and their settings show another height above the floor. Doors and plain openings only have that setting where there are levels.
+    The amber marks use the real heights, also while a height is typed. The owner asked for this with the approval.
 86. A home without steps or heights looks exactly as before. Names, areas and sizes of walls never change because of a level.
 
 ## Planned for later

@@ -44,6 +44,11 @@ Story 6 and FR-037 to FR-045 apply to each part when it is delivered. Part A com
 - Q: When the user moves an outside wall, what should happen to the same wall on the other floors? → A: Nothing, but the plan makes it clear. Outside walls that line up look like one wall. Once they are apart,
   both are drawn, and the one of the other floor has the name of its floor. This only changes the drawing: no wall is cut.
 
+### Session 2027-01-02
+
+- Q: When the floor under a window or a door is raised or lowered, does the window or door move with it? → A: No. Windows and doors keep their place in the wall. Only furniture moves with the floor. This replaces the first version of
+  FR-033 and FR-034.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Add the other floors of my home (Part A, Priority: P1)
@@ -138,12 +143,15 @@ In an old house, the kitchen lies 15 cm lower than the hall. The user sets the h
 
 1. **Given** a room without steps, **When** the user sets its height to -15 cm, **Then** the whole room is at that height, and nothing had to be drawn.
 2. **Given** two rooms at different heights with a door between them, **When** the plan is shown, **Then** the door shows that there is a step and its height.
-3. **Given** a window and a piece under it in the same level, **When** the height of that level changes, **Then** both keep their height above the floor, and the piece is marked as too high exactly when it was before.
+3. **Given** a window that starts 90 cm above the floor and a chest of drawers of 80 cm under it, **When** the level they are in is raised by 20 cm, **Then** the window keeps its place in the wall, its settings say 70 cm above the floor, the
+   chest of drawers is 20 cm higher, and both are marked. **When** the level goes back, **Then** the mark disappears.
 4. **Given** a low window beside a platform, **When** a piece that fits under it on the main height is moved onto the platform and becomes too high, **Then** the window and the piece are marked, as for furniture today.
 5. **Given** a floor with a 250 cm ceiling and a level at +135 cm, **When** the user gives that level a ceiling height of 250 cm, **Then** its settings show 250 cm up to the ceiling instead of 115 cm, and
    neither the rest of the floor nor the floors above move.
 6. **Given** a wardrobe of 215 cm under a ceiling of 250 cm, **When** the level it stands on is raised to +60 cm, **Then** the level is raised, the wardrobe is marked, and its settings say that it is 215 cm high
    with 190 cm up to the ceiling. **When** the level goes back to +30 cm, **Then** the mark disappears.
+7. **Given** a door between two rooms at the main height, **When** both rooms are lowered by 30 cm, **Then** the door keeps its place, and its settings say that it is 30 cm above the floor. **When** the user types 0 there, **Then** it stands on
+   the lower floor.
 
 ---
 
@@ -190,7 +198,9 @@ The user asks: "Add an upper floor with two bedrooms, and make the living room 3
 - An outside wall is deleted, so that the room is open: its heights disappear, like its name, and come back when it is closed again.
 - Both sides of a step have the same height: the step stays and shows no difference, until the user changes a height or deletes it.
 - A piece of furniture stands across a step: this is allowed. It rests on the highest level under it.
-- A door or window touches two levels, on one side of the wall or on both: its height counts from the highest one.
+- A door or window touches two levels, on one side of the wall or on both: its height above the floor counts from the highest one.
+- A level is raised past the lower edge of a door or window: this is allowed. Its settings give a height below 0, and it isn't marked for that.
+- A door or window is dragged to a part at another height: it keeps its height in the wall there too, until the user types another one.
 - A step is dragged under a piece: the piece stays at its place and rests on the level that is now under it.
 - A level with its own ceiling height is raised or lowered: its ceiling moves with it, and the height up to it stays the same.
 - The ceiling of a floor would come down to a level that follows it, or below: this isn't possible, and Archi names the level.
@@ -275,8 +285,10 @@ The user asks: "Add an upper floor with two bedrooms, and make the living room 3
 
 *Openings and furniture*
 
-- **FR-033**: The height above the floor of an opening MUST count from the highest level that touches it, on either side of its wall. That of a piece of furniture MUST count from the highest level under it.
-- **FR-034**: Changing the height of a level MUST NOT change these heights above the floor, and MUST NOT move an opening or a piece on the plan.
+- **FR-033**: The height above the floor of an opening MUST be shown and typed from the highest level that touches it, on either side of its wall. That of a piece of furniture MUST count from the highest level under it. A new opening MUST have
+  its usual height above that level. Doors and plain openings MUST have this setting too where a level beside them, or their lower edge, isn't at the main height.
+- **FR-034**: Changing a level or a step MUST NOT move an opening in its wall, up or down included: its height above the floor changes instead. A piece of furniture MUST keep its height above the floor, and so moves up or down with its level.
+  Neither MUST move on the plan.
 - **FR-035**: Whether a piece covers an opening MUST be decided with the real heights of both, levels included. The rest of that rule stays as in the furniture feature.
 - **FR-036**: Steps MUST NOT stop or push aside furniture or openings.
 

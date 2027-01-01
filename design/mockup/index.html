@@ -809,7 +809,7 @@
       const o = P.openings[opening], W = P.walls[o.wall], a = pos(P, W.a), d = dirOf(P, o.wall), n = normal(d), at = (t, k) => add(add(a, mul(d, t)), mul(n, k));
       for (const [k, l] of [[W.p, W.p + REACH], [-W.m - REACH, -W.m]]) {
         const zone = [at(o.at - o.width / 2, k), at(o.at + o.width / 2, k), at(o.at + o.width / 2, l), at(o.at - o.width / 2, l)];
-        for (const piece in P.pieces) { const p = P.pieces[piece]; const up = standing(P, { piece }) - standing(P, { opening }); if (up + p.sill + p.height > o.sill && up + p.sill < o.sill + o.height && touch(box(p), zone)) out.push({ piece, opening }); }
+        for (const piece in P.pieces) { const p = P.pieces[piece]; const up = standing(P, { piece }); if (up + p.sill + p.height > o.sill && up + p.sill < o.sill + o.height && touch(box(p), zone)) out.push({ piece, opening }); }
       }
     }
     return out;
@@ -1076,14 +1076,18 @@ function writeLevels(P, { list, lost }) { P.levels = [...lost, ...list.filter(l 
 const levelAt = (P, p) => p && levelsOf(P).list.find(l => G.inLevel(l, p));
 const under_ = l => l.ceil != null ? l.h + l.ceil : CEIL();   // where the ceiling above a level is
 const nameOf = (P, l) => P.names.find(n => G.contains(l.room.poly, n))?.name || "Room";
-/* What a piece or an opening stands on: the highest level that touches it, and the lowest ceiling above it. */
+/* An opening keeps its place in the wall: its sill counts from the main height. People see and type it from the highest level beside it. */
+const sillOf = (P, opening) => Math.round((P.openings[opening].sill - standing(P, { opening }).base) * 10) / 10;
+function onLevel(P, opening) { P.openings[opening].sill += standing(P, { opening }).base; }   // a new one, at its usual height above that level
+/* The highest level under a piece or beside an opening, and the lowest ceiling above it. */
+function touched(P, { piece, opening }) {
+  const { list } = levelsOf(P); if (piece) return G.levelsUnder(list, P.pieces[piece], G.box(P.pieces[piece]));
+  const o = P.openings[opening], W = P.walls[o.wall], a = G.pos(P, W.a), d = G.dirOf(P, o.wall), n = G.normal(d);
+  return list.filter(l => [W.p + 1, -W.m - 1].some(k => [-0.49, -0.25, 0, 0.25, 0.49].some(q => G.inLevel(l, G.add(G.add(a, G.mul(d, o.at + q * o.width)), G.mul(n, k))))));
+}
+const beside = (P, opening) => touched(P, { opening }).some(l => l.h);   // whether one of them isn't at the main height
 function standing(P, { piece, opening }) {
-  const { list } = levelsOf(P); let on;
-  if (piece) on = G.levelsUnder(list, P.pieces[piece], G.box(P.pieces[piece]));
-  else {
-    const o = P.openings[opening], W = P.walls[o.wall], a = G.pos(P, W.a), d = G.dirOf(P, o.wall), n = G.normal(d);
-    on = list.filter(l => [W.p + 1, -W.m - 1].some(k => [-0.49, -0.25, 0, 0.25, 0.49].some(q => G.inLevel(l, G.add(G.add(a, G.mul(d, o.at + q * o.width)), G.mul(n, k))))));
-  }
+  const on = touched(P, { piece, opening });
   return on.length ? { base: Math.max(...on.map(l => l.h)), ceil: Math.min(...on.map(under_)) } : { base: 0, ceil: null };
 }
 /* Another height or ceiling for the level at a point. Returns { next } or { why }. */
@@ -1241,7 +1245,9 @@ function fillLevel(P) {
 function levelsHome() {
   let P = example(); const wall = Object.keys(P.walls).at(-1), step = (pts, more) => { P = G.addStep(P, { pts: pts.map(([x, y]) => ({ x, y })), closed: false, from: null, to: null, ...more }).plan; };
   step([[0, 440], [560, 440]], { from: { wall: "w8" }, to: { wall } }); step([[640, 0], [640, 290], [930, 290], [930, 0]], { from: { wall: "w5" }, to: { wall: "w5" } });
-  P.levels = [{ x: 280, y: 700, h: -30, ceil: null }, { x: 900, y: 150, h: 20, ceil: null }]; P.names[0].y = 380; P.pieces["f" + (++P.seq)] = { ...newPiece("wardrobe", [80, 60]), height: 215, x: 885, y: 250, turn: 180 }; return P;
+  P.levels = [{ x: 280, y: 700, h: -30, ceil: null }, { x: 900, y: 150, h: 20, ceil: null }]; P.names[0].y = 380; P.pieces["f" + (++P.seq)] = { ...newPiece("wardrobe", [80, 60]), height: 215, x: 885, y: 250, turn: 180 };
+  for (const o in P.openings) if (P.openings[o].kind !== "window") onLevel(P, o);   // the doors stand on their floor
+  return P;
 }
 
 /* ---------- floors ---------- */
@@ -1356,10 +1362,10 @@ function overFar(g, t) {
 }
 /* Pieces in front of an opening, and what is too tall for the ceiling. */
 function warnings(P) {
-  const tall = (k, s) => s.ceil !== null && s.base + top_(k) > s.ceil + 0.01;
+  const tall = (k, s, base = s.base) => s.ceil !== null && base + top_(k) > s.ceil + 0.01;
   return [...G.covers(P, (_, what) => standing(P, what).base),
     ...Object.keys(P.pieces).filter(piece => tall(P.pieces[piece], standing(P, { piece }))).map(piece => ({ piece, tall: true })),
-    ...Object.keys(P.openings).filter(opening => tall(P.openings[opening], standing(P, { opening }))).map(opening => ({ opening, tall: true }))];
+    ...Object.keys(P.openings).filter(opening => tall(P.openings[opening], standing(P, { opening }), 0)).map(opening => ({ opening, tall: true }))];
 }
 function drawFloors() {
   const b = $("storey"), name = floorName(cur); if (b.firstElementChild.textContent !== name) b.firstElementChild.textContent = name;
@@ -1600,7 +1606,7 @@ function aimPut(e, at) {
   // Hinged on the side of the nearest corner, and opening towards the pointer.
   next.openings[id] = { wall: hit.w, at: where, kind: put.kind, type: k.type, width: k.width, height: k.height, sill: k.sill, side: hit.side, hinge: where - x <= y - where ? "a" : "b" };
   if (put.kind === "window") next.openings[id].side = G.inside(plan, hit.w, where) || hit.side;   // into the room, or towards the pointer
-  put.plan = next; put.id = id;
+  onLevel(next, id); put.plan = next; put.id = id;
 }
 function dragOp(e, at) {
   const { base, id } = drag, o = base.openings[id], next = G.clone(base), n = next.openings[id];
@@ -1656,9 +1662,10 @@ let furnishing = null, warned = [];                     // the type of room that
 const called = p => p.name || KINDS[p.kind].name.toLowerCase();
 const newPiece = (kind, [width, depth] = KINDS[kind].first) => ({ kind, name: "", label: KINDS[kind].name.toLowerCase(), x: 0, y: 0, turn: 0, width, depth, height: KINDS[kind].height, sill: KINDS[kind].sill });
 function whyCovers(P, { piece, opening, tall }) {
-  if (tall) { const k = piece ? P.pieces[piece] : P.openings[opening]; return `The ${piece ? called(k) : OPS[k.kind].name.toLowerCase()} ${k.sill ? "goes up to" : "is"} ${fmt(top_(k))} cm${k.sill ? "" : " high"}, the ceiling is at ${cm(standing(P, { piece, opening }).ceil - standing(P, { piece, opening }).base)} cm`; }
-  const p = P.pieces[piece], o = P.openings[opening], name = called(p), what = OPS[o.kind].name.toLowerCase();
-  if (o.kind !== "window") return `The ${name} is in front of the ${what}`;
+  const o = opening && { ...P.openings[opening], sill: sillOf(P, opening) };   // from the level beside it, as people read it
+  if (tall) { const k = piece ? P.pieces[piece] : o; return `The ${piece ? called(k) : OPS[k.kind].name.toLowerCase()} ${k.sill ? "goes up to" : "is"} ${fmt(top_(k))} cm${k.sill ? "" : " high"}, the ceiling is at ${cm(standing(P, { piece, opening }).ceil - standing(P, { piece, opening }).base)} cm`; }
+  const p = P.pieces[piece], name = called(p), what = OPS[o.kind].name.toLowerCase();
+  if (o.kind !== "window" || (o.sill <= 0 && p.sill === 0 && o.sill !== P.openings[opening].sill)) return `The ${name} is in front of the ${what}`;
   const up = standing(P, { piece }).base - standing(P, { opening }).base, more = Math.abs(up) < 0.05 ? "" : ` and stands ${cm(Math.abs(up))} cm ${up > 0 ? "higher" : "lower"}`;
   if (more) return up + p.sill < o.sill ? `The ${name} is ${fmt(top_(p))} cm high${more}, the window starts at ${fmt(o.sill)} cm` : `The ${name} is ${fmt(p.sill)} cm above the floor${more}, the window goes up to ${fmt(top_(o))} cm`;
   return p.sill < o.sill ? `The ${name} is ${fmt(p.sill + p.height)} cm high${p.sill ? " at its top" : ""}, the window starts at ${fmt(o.sill)} cm` : `The ${name} is ${fmt(p.sill)} cm above the floor, the window goes up to ${fmt(o.sill + o.height)} cm`;
@@ -2248,7 +2255,7 @@ function addBathroom() {
     if (G.problem(G.carry(next, plan), plan)) continue;
     const spot = G.nearest(next, A.wall, 80, 150); if (!spot) continue;
     const middle = G.add(G.add(C, G.mul(u, x / 2)), G.mul(v, y / 2)), n = G.normal(G.dirOf(next, A.wall));
-    next.openings["o" + (++next.seq)] = { wall: A.wall, at: spot.at, kind: "door", type: "single", width: 80, height: 210, sill: 0, side: G.dot(n, u) > 0 ? 1 : -1, hinge: "a" };
+    next.openings["o" + (++next.seq)] = { wall: A.wall, at: spot.at, kind: "door", type: "single", width: 80, height: 210, sill: 0, side: G.dot(n, u) > 0 ? 1 : -1, hinge: "a" }; onLevel(next, "o" + next.seq);
     if (G.problem(next, plan) || next.names.some(k => G.contains(G.faces(next).find(g => g.inner && G.contains(g.poly, middle))?.poly || [], k))) continue;
     next.names.push({ ...middle, name: "Bathroom" });
     return { plan: next, label: "Add a bathroom with a door" };
@@ -2258,7 +2265,7 @@ function addBathroom() {
 function addWindow() {
   const w = sel[0]; if (!w) return { why: "It asks: which wall? Select one in the plan." };
   const spot = G.nearest(plan, w, 120, G.dist(...G.ends(plan, w)) / 2); if (!spot) return { why: "Refused: no space for the window." };
-  const next = G.clone(plan); next.openings["o" + (++next.seq)] = { wall: w, at: (spot.gap[0] + spot.gap[1]) / 2, kind: "window", width: 120, height: 120, sill: 90, type: "double", side: G.inside(plan, w, (spot.gap[0] + spot.gap[1]) / 2) || 1, hinge: "a" };
+  const next = G.clone(plan); next.openings["o" + (++next.seq)] = { wall: w, at: (spot.gap[0] + spot.gap[1]) / 2, kind: "window", width: 120, height: 120, sill: 90, type: "double", side: G.inside(plan, w, (spot.gap[0] + spot.gap[1]) / 2) || 1, hinge: "a" }; onLevel(next, "o" + next.seq);
   return { plan: next, label: "Add a window" };
 }
 function moveIt() {
@@ -2746,7 +2753,7 @@ function drawPanel(P) {
     html = head(OPS[o.kind].name)
       + (o.kind === "door" ? `<div class="seg" role="group" aria-label="Type of door">${["single", "double", "sliding"].map(k => `<button data-type="${k}" aria-pressed="${o.type === k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>` : "")
       + (o.kind === "window" ? `<div class="starts ways" role="group" aria-label="How it opens">${Object.entries(WAYS).map(([k, way]) => `<button data-way="${k}" aria-pressed="${o.type === k}">${icon(way.icon)}${way.name}</button>`).join("")}</div>` + (WAYS[o.type].tilts ? `<label class="check"><input type="checkbox" id="tilts" ${o.tilts ? "checked" : ""}> Also tilts</label>` : "") : "")
-      + number("width", "Width") + number("height", "Height") + (o.kind === "window" ? number("sill", "Height above the floor") : "") + '<p class="error" role="alert"></p><div class="covers" role="status" style="margin-top:12px"></div>';
+      + number("width", "Width") + number("height", "Height") + (o.kind === "window" || o.sill || beside(P, op) ? number("sill", "Height above the floor") : "") + '<p class="error" role="alert"></p><div class="covers" role="status" style="margin-top:12px"></div>';
   }
   else if (panel === "wall") html = head(P.walls[w].kind === "wall" ? "Wall" : "Partition") + `<h3 style="margin-top:0">Thickness</h3><div class="field"><input id="thick" inputmode="numeric" aria-label="Thickness in centimetres"><span>cm</span></div>`;
   else if (panel === "floor") html = head("Floor") + floorPanel();
@@ -2757,10 +2764,10 @@ function drawPanel(P) {
   }
   box.querySelectorAll("[data-size]").forEach(field => {
     const key = field.dataset.size;
-    if (document.activeElement !== field) field.value = Math.round(P.openings[op][key]);
+    if (document.activeElement !== field) field.value = key === "sill" ? sillOf(P, op) : Math.round(P.openings[op][key]);
     field.onchange = () => {
       const v = Math.round(parseFloat(field.value)), least = { width: NARROWEST, height: 30, sill: 0 }[key], error = box.querySelector(".error");
-      const p = v >= least && v <= 1000 ? changeOp(op, { [key]: v }) : { reason: `From ${least} to 1 000 cm` };
+      const p = v >= least && v <= 1000 ? changeOp(op, { [key]: key === "sill" ? v + standing(plan, { opening: op }).base : v }) : { reason: `From ${least} to 1 000 cm` };
       render(); if (error) error.textContent = p ? p.reason + "." : "";
     };
     field.onkeydown = e => { if (e.key === "Enter") field.blur(); };

@@ -20,6 +20,7 @@ No command creates a lock. A step can't have one.
 | --- | --- |
 | `move-wall`, `move-corner`, `attach-end`, `set-size`, `set-thickness`, `split-wall`, `delete-walls` | Attached steps and the heights of levels follow. Their inputs stay the same |
 | `set-floor` | A ceiling that a level following it would reach is refused |
+| `place-opening`, `set-opening` | `aboveFloor` is for every kind, from 0 to 10000, and counts from the highest level beside the opening. Left out, a new window starts 900 above it, and a door or plain opening 0 |
 | `start-plan` | Steps and levels go too |
 | `describe-plan` | See below |
 
@@ -29,7 +30,8 @@ No command creates a lock. A step can't have one.
 | --- | --- |
 | `steps` | `id`, `points`, `closed`, `from`, `to`, and `lines`: for each line, `length` and, where it parts two levels, `lowerSide` (`left` or `right`, or none when they are the same) and `difference` |
 | `rooms[].levels` | Only when the room has several levels, or one that isn't at the main height or has its own ceiling: `inside`, `height`, `area`, `upToCeiling`, and `ceiling` when it has its own |
-| `openings[].standsAt`, `pieces[].standsAt` | The height under or beside it, when it isn't 0 |
+| `openings[].standsAt`, `pieces[].standsAt` | The height beside or under it, when it isn't 0 |
+| `openings[].aboveFloor` | Worked out from the highest level beside it, and so below 0 when a level was raised past it. For a door or plain opening, only when it isn't 0 |
 
 ## Results
 
