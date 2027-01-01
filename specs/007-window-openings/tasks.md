@@ -157,11 +157,11 @@ the same.
 
 ## Phase 7: Polish and final checks
 
-- [ ] T043 Compare windows, their settings and their toolbar with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, and correct what differs
-- [ ] T044 [P] Put windows of every type in the homes of `tests/core/fifty-walls.ts`, run `tests/e2e/speed.spec.ts` and `tests/e2e/speed-online.spec.ts`, and compare with T001 in `specs/007-window-openings/validation.md` (SC-007)
-- [ ] T045 [P] Run 10,000 random edits with `tests/core/random-edits.test.ts` and record the result in `specs/007-window-openings/validation.md` (SC-006)
-- [ ] T046 [P] Describe windows and format 4 in `README.md`: what they can do, that earlier projects can't be opened, and the links to this specification and its project file
-- [ ] T047 Go through `specs/007-window-openings/quickstart.md`, except the parts for people, and record it in `specs/007-window-openings/validation.md`
+- [x] T043 Compare windows, their settings and their toolbar with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, and correct what differs
+- [x] T044 [P] Put windows of every type in the homes of `tests/core/fifty-walls.ts`, run `tests/e2e/speed.spec.ts` and `tests/e2e/speed-online.spec.ts`, and compare with T001 in `specs/007-window-openings/validation.md` (SC-007)
+- [x] T045 [P] Run 10,000 random edits with `tests/core/random-edits.test.ts` and record the result in `specs/007-window-openings/validation.md` (SC-006)
+- [x] T046 [P] Describe windows and format 4 in `README.md`: what they can do, that earlier projects can't be opened, and the links to this specification and its project file
+- [x] T047 Go through `specs/007-window-openings/quickstart.md`, except the parts for people, and record it in `specs/007-window-openings/validation.md`
 - [ ] T048 (project owner) Ask an assistant 10 times to change the windows of one room (SC-008), and note the results in `specs/007-window-openings/validation.md`. If fewer than 9 succeed, name the room that a window opens into in `src/core/commands/describe-plan.ts` and complete `src/mcp/wording.ts`
 - [ ] T049 (project owner) Time one window with someone new to Archi, and show a plan with the five kinds to five people (SC-001, SC-003). Note the results in `specs/007-window-openings/validation.md`
 - [ ] T050 (project owner) Compare the signs and the buttons with the mockup (SC-009), and decide on the merge, which puts format 4 online

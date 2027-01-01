@@ -142,7 +142,8 @@ function SlidingPanes({ plan, opening }: LeavesProps) {
     <>
       <path className="pane" d={pane(stays, opening.at - over, -thickness)} />
       <path className="pane" d={pane(slides, opening.at + over, thickness)} />
-      <Arrow plan={plan} opening={opening} middle={opening.at} />
+      {/* Nearer to the pane that slides than to the other one. */}
+      <Arrow plan={plan} opening={opening} middle={opening.at - way * (opening.width / 20)} />
     </>
   );
 }

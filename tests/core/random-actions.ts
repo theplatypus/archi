@@ -256,7 +256,7 @@ export const anyAction: fc.Arbitrary<Action> = fc.oneof(
   { weight: 1, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
 );
 
-export const nothingSeen = () => ({ asked: 0, changed: 0, refused: 0, joined: 0, deleted: 0, stuck: 0, placed: 0, slid: 0, resized: 0, kept: 0, pushed: 0, furnished: 0, carried: 0, changedPieces: 0, stayed: 0, aside: 0, covering: 0, turned: 0, moved: 0 });
+export const nothingSeen = () => ({ asked: 0, changed: 0, refused: 0, joined: 0, deleted: 0, stuck: 0, placed: 0, slid: 0, resized: 0, kept: 0, pushed: 0, furnished: 0, carried: 0, changedPieces: 0, stayed: 0, aside: 0, covering: 0, turned: 0, moved: 0, stayedInOrOut: 0 });
 
 const OPENING_COMMANDS = ["place-opening", "move-opening", "set-opening", "delete-openings"];
 /**
@@ -311,6 +311,12 @@ function expectRoomFor(plan: Plan, opening: Opening) {
 
 const WAYS = ["type", "hinges", "opensTo", "alsoTilts"] as const;
 
+/** Its ends, and where other walls end along it. */
+function cornersOn(plan: Plan, id: string): string[] {
+  const { start, end } = wallOf(plan, id);
+  return [start, end, ...[...plan.corners.values()].filter(({ attachedTo }) => attachedTo === id).map((corner) => corner.id)];
+}
+
 /** The side of a wall that has a room, from a point on each side of it instead of the faces that the core compares. */
 function insideFrom(plan: Plan, { wall: id, at }: Opening): "left" | "right" | undefined {
   const wall = wallOf(plan, id);
@@ -334,6 +340,9 @@ function expectSameWays(plan: Plan, was: Opening, now: Opening, input: Call["inp
       must(now[field] === was[field], "The rest stays", field, input, was, now);
     } else {
       seen.moved += 1;
+      // Where walls overlap around a corner, a point beside one of them may be in the other, so this can't tell which side has the room.
+      if ([was, now].some((opening) => cornersOn(plan, opening.wall).some((id) => isSharp(plan, id)))) continue;
+      seen.stayedInOrOut += 1;
       const [before, after] = [insideFrom(plan, was), insideFrom(plan, now)];
       const isOut = before !== undefined && was.opensTo !== before;
       must(after === undefined ? now.opensTo === "right" : (now.opensTo !== after) === isOut, "It still opens in or out", input, was, now);

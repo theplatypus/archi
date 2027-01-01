@@ -34,6 +34,7 @@ test("random edits keep the plan possible, respect locks and add none, reopen id
   // Windows that were made to open in another way, and those that went to another wall.
   expect(seen.turned).toBeGreaterThan(50);
   expect(seen.moved).toBeGreaterThan(20);
+  expect(seen.stayedInOrOut).toBeGreaterThan(10);
   // Only when another wall ends inside the joint that loses a wall, about once in a thousand.
   expect(seen.stuck).toBeLessThan(10);
 });

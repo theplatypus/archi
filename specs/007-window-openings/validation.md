@@ -76,3 +76,65 @@ floor, the window goes up to 215 cm". When the piece and the window both start a
 they need first, pass. The whole suite runs in phase 7.
 
 The descriptions of the three commands already said what the contract asks. That of the whole plan now explains each way of opening, and how to tell which room a window opens into.
+
+## Phase 7, final checks (2027-01-01)
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Passed |
+| `npm test` | 1,618 tests in 69 files, all passed |
+| `npm run test:e2e` | 935 passed, 13 skipped, none failed, in 12.5 minutes |
+
+### The mockup (T043)
+
+A new test compares each way of opening at 1,440 and 1,000 pixels: the settings, every part of the sign and the toolbar. It found two differences, which are corrected: the
+arrow of a sliding window wasn't nearer to the pane that slides, and the fields of doors and windows were 2 pixels too close to each other. These stay, on purpose:
+
+- The point of the arrow grows with the plan, as for doors. In the mockup it is always 5 pixels.
+- The toolbar of a sliding window is 4 cm of the plan further away, to keep clear of that point.
+- The settings button is dark while the settings are open, as for the rest of Archi.
+
+### Speed (T044, SC-007)
+
+The large home now has a window of each type, and a second one with one leaf. Time to show each of 60 movements, in milliseconds, with the limit at 50 for 95% of them:
+
+| Drag | 95% before the feature | 95% now | All now |
+| --- | --- | --- | --- |
+| An outer wall that five partitions follow | 32 | 33 | 33 |
+| A partition that others follow | 32 | 32 | 35 |
+| A wall held at its limit | 32 | 33 | 44 |
+| A window along the outer wall, past others | 31 | 32 | 34 |
+| A door from wall to wall | 32 | 31 | 33 |
+| An outer wall that five partitions follow, in a furnished home | 33 | 33 | 39 |
+| A partition that others follow, in a furnished home | 32 | 32 | 41 |
+| A wall held at its limit, in a furnished home | 35 | 36 | 45 |
+| A window along the outer wall, past others, in a furnished home | 32 | 31 | 34 |
+| A door from wall to wall, in a furnished home | 31 | 30 | 45 |
+| The outer wall at the bottom, up to furniture in six rooms, in a furnished home | 33 | 33 | 40 |
+| A piece through many rooms, in a furnished home | 31 | 32 | 33 |
+| A piece held where there is no place for it, in a furnished home | 32 | 32 | 33 |
+| An outer wall that five partitions follow, beside the narrowest chat | 32 | 33 | 41 |
+| An outer wall that five partitions follow, beside the widest chat | 18 | 18 | 22 |
+| An outer wall that five partitions follow, while an assistant works | 33 | 33 | 38 |
+| A wall held at its limit, while an assistant works | 42 | 42 | 46 |
+
+Besides: 30 changes by an assistant took 15, 23 and 43 ms (half, 95% and all within), and 40 changes through the relay 9, 20 and 21 ms.
+
+### Random edits (T045, SC-006)
+
+One run of the test asks for about 30,000 edits, of which about 15,000 change the plan. 60 runs with other seeds asked for 1,826,710, and no window opened in another way
+without being asked to or going to another wall.
+
+Before that, one run failed. A window had been moved to where two walls meet at 9°, and their thicknesses overlap. The check looks at a point on each side of the wall, and one was inside
+the other wall, so it found another answer than Archi. The check now leaves out the side of a window in walls with such a sharp corner, as it already did for the place of openings. Archi hasn't
+changed. In that place, which side is the inside isn't certain.
+
+### The quickstart (T047)
+
+Steps 1 to 16 were gone through by a script in `dist/archi.html`, from the disk, and the screenshots looked at. Steps 1, 2 and 4 to 14 were offline. All gave what was expected, and no dialog opened. Undoing back to step 2 took 11
+steps, one for each change. In step 15 the wall was split and a room added on its other side. Moving the halves is left to the random edits.
+
+The example opens with its six windows, and that of furniture is refused: "This project uses format 3. This version of Archi opens format 4." Saving and reopening offline is in
+`tests/e2e/files.spec.ts`.
+
+The requests to a real assistant and the checks with people are still to do, by the project owner: T048 to T050.

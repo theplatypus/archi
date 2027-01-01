@@ -103,6 +103,10 @@ const SAME = {
   units: ["#panel .field > span", ".panel .two .field", ["fontSize", "fontWeight", "color"]],
   values: ["#panel input", ".panel input"],
   reasons: ["#panel .covers p", ".panel .reasons p"],
+  "ways of opening": ["#panel .ways button", ".panel .ways button"],
+  "signs of the ways": ["#panel .ways svg", ".panel .ways svg"],
+  "also tilts": ["#panel .check, #panel .check input", ".panel .keep, .panel .keep input"],
+  "fields of a window": ["#panel .field", ".panel .field", ["words", "place", "borderColor", "borderRadius"]],
 } as const satisfies Record<string, readonly [mockup: string, archi: string, only?: readonly Look[]]>;
 
 for (const width of [1_440, 1_000]) {
@@ -166,6 +170,83 @@ for (const width of [1_440, 1_000]) {
     await press(/^Settings$/);
     await expect(page.locator(".reasons p")).toHaveCount(1);
     await compare("with the settings of a piece that is too high", ["reasons", ...settings]);
+    room.expectNoSurprise();
+  });
+}
+
+/** The parts of the sign of the selected window, in centimetres from the middle of its wall, with their lines. And its toolbar, in pixels from there. */
+const signOf = (page: Page, sign: string, toolbar: string) =>
+  page.locator(sign).evaluate((group, selector) => {
+    const glass = group.querySelector<SVGGraphicsElement>(".glass");
+    const bar = document.querySelector(selector);
+    if (!glass || !bar) throw new Error("No window is selected.");
+    // The glass fills the hole, which is 120 cm wide.
+    const hole = glass.getBBox();
+    const [middleX, middleY, scale] = [hole.x + hole.width / 2, hole.y + hole.height / 2, 120 / hole.width];
+    const parts = [".glass", ".pane", ".arc", ".dash, .dashed"].flatMap((part) =>
+      [...group.querySelectorAll<SVGGraphicsElement>(part)].slice(0, part === ".glass" ? 1 : undefined).map((shape) => {
+        const { x, y, width, height } = shape.getBBox();
+        const { stroke, strokeWidth, strokeDasharray } = getComputedStyle(shape);
+        return { place: [x - middleX, y - middleY, width, height].map((value) => value * scale), look: [part, stroke, strokeWidth, strokeDasharray] };
+      }),
+    );
+    const [wall, box] = [glass.getBoundingClientRect(), bar.getBoundingClientRect()];
+    const names = [...bar.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
+    // What opens takes more pixels when the plan is larger, so only the distance across the wall depends on it.
+    return { parts, names, size: [box.width, box.height].map(Math.round), along: box.x + box.width / 2 - (wall.x + wall.width / 2), perCentimetre: wall.width / 120, across: box.y - wall.bottom };
+  }, toolbar);
+
+for (const width of [1_440, 1_000]) {
+  test(`in a window of ${width} pixels, each way a window opens looks as in the mockup, with its settings and its toolbar`, async ({ page, context }) => {
+    const mockup = await context.newPage();
+    for (const each of [page, mockup]) await each.setViewportSize({ width, height: 900 });
+    const room = await openRoom(page);
+    await mockup.goto(MOCKUP);
+    const both = [mockup, page];
+    const press = async (name: RegExp) => {
+      for (const each of both) await each.getByRole("button", { name }).first().click();
+    };
+    await press(/^Build$/);
+    await press(/^Window/);
+    await room.move(5_000, -150);
+    await room.click(5_000, -150);
+    const at = (await mockup.evaluate("toS({ x: 500, y: -15 })")) as { x: number; y: number };
+    await mockup.mouse.move(at.x, at.y, { steps: 8 });
+    await mockup.mouse.click(at.x, at.y);
+    await press(/^Window settings$/);
+
+    const compare = async (when: string, hasTilt: boolean) => {
+      for (const each of both) await each.mouse.move(2, 2);
+      for (const part of ["title of the panel", "close button", "ways of opening", "signs of the ways", "fields of a window", "values", ...(hasTilt ? (["also tilts"] as const) : [])] as const) {
+        const [inMockup, inArchi, only] = SAME[part] as readonly [string, string, (readonly Look[])?];
+        const [there, here] = await Promise.all([looksOf(mockup.locator(inMockup), only), looksOf(page.locator(inArchi), only)]);
+        expect(there.length, `${part}, ${when}, in the mockup`).toBeGreaterThan(0);
+        expect(here, `${part}, ${when}`).toEqual(there);
+      }
+      const [there, here] = [await signOf(mockup, ".op.on", "#actions"), await signOf(page, ".opening.selected", ".selection-toolbar")];
+      expect(here.parts.map(({ look }) => look), `lines, ${when}`).toEqual(there.parts.map(({ look }) => look));
+      for (const [i, { place, look }] of there.parts.entries()) {
+        // The point of an arrow is in pixels in the mockup, and grows with the plan in Archi, as for doors.
+        const most = when.startsWith("Sliding") && look[0] === ".arc" ? 2.5 : 0.5;
+        for (const [j, value] of place.entries()) expect(Math.abs((here.parts[i]?.place[j] ?? NaN) - value), `part ${i + 1} of the sign, ${when}`).toBeLessThan(most);
+      }
+      expect([here.names, here.size], `toolbar, ${when}`).toEqual([there.names, there.size]);
+      expect(Math.abs(here.along - there.along), `toolbar along the wall, ${when}`).toBeLessThan(1.5);
+      // The plan may be larger in one of them. Archi also keeps clear of the point of the arrow, which is 4 cm wide.
+      const reach = { "One leaf": 120, "Two leaves": 60, Sliding: 14, Tilting: 15, Fixed: 0 }[when.split(",")[0] ?? ""] ?? NaN;
+      const gaps = [there, here].map(({ across, perCentimetre }) => across - reach * perCentimetre);
+      const more = when.startsWith("Sliding") ? 4 * here.perCentimetre : 0;
+      expect(Math.abs((gaps[1] ?? NaN) - (gaps[0] ?? NaN) - more), `toolbar across the wall, ${when}`).toBeLessThan(1.5);
+    };
+    for (const [way, hasTilt] of [["One leaf", true], ["Two leaves", true], ["Sliding", false], ["Tilting", false], ["Fixed", false]] as const) {
+      await mockup.locator("#panel .ways button").filter({ hasText: way }).click();
+      await page.locator(".panel .ways button").filter({ hasText: way }).click();
+      await compare(way, hasTilt);
+      if (!hasTilt) continue;
+      for (const each of both) await each.getByLabel("Also tilts").click();
+      await compare(`${way}, which also tilts`, hasTilt);
+      for (const each of both) await each.getByLabel("Also tilts").click();
+    }
     room.expectNoSurprise();
   });
 }

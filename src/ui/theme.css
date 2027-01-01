@@ -539,7 +539,7 @@ input:focus-visible {
 }
 
 .panel :is(.setting, .sides, .ways, .keep, .error) + .setting {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .panel .sides {

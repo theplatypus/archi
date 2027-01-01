@@ -19,6 +19,8 @@ An AI assistant can also look at your plan and change it, if you want: Codex
 - Names rooms and gives their areas
 - Places doors, windows and plain openings, slides them along a wall or onto another, and resizes them by dragging or
   typing. Doors are single, double or sliding
+- Shows how each window opens, and lets you choose: one leaf, two leaves, sliding, tilting or fixed, to which side, and whether its leaves
+  also tilt. A new one opens into the room. At 0 cm above the floor, a window is a French window
 - Keeps openings at their place when walls move, and pushes them aside only when it has to
 - Furnishes rooms with 39 kinds of furniture in their usual sizes, sorted by type of room. A kitchen cabinet, for example, is one
   click for 30 to 120 cm. Move, turn, copy and resize pieces by dragging or typing
@@ -60,7 +62,7 @@ This makes these files in the `dist` folder. The folder `online` in it is only f
 In Chrome and Edge, saving updates the same file. Other browsers, such as
 Safari, download a new copy each time.
 
-The project file is now in format 3, which holds furniture. Projects saved before, in format 1 or 2, can't be opened any
+The project file is now in format 4, which holds how each window opens. Projects saved before, in format 1, 2 or 3, can't be opened any
 more: until version 1.0, Archi doesn't convert older files.
 
 ## Talk to Codex beside your plan
@@ -293,8 +295,9 @@ The browser tests use the Chrome and Edge installed on your computer, and WebKit
 
 Every change to a plan goes through one list of commands, described in
 [commands.md](specs/001-draw-and-reshape/contracts/commands.md), with those
-[for doors and windows](specs/002-doors-and-windows/contracts/commands.md) and
-[for furniture](specs/005-furniture/contracts/commands.md). The screen and the tools for assistants both
+[for doors and windows](specs/002-doors-and-windows/contracts/commands.md),
+[for furniture](specs/005-furniture/contracts/commands.md) and
+[for how windows open](specs/007-window-openings/contracts/commands.md). The screen and the tools for assistants both
 use it. To add a command, write it in `src/core/commands`, add it to `registry.ts`, and add it to
 `tests/core/random-actions.ts` and `tests/e2e/assistant-changes.spec.ts`. Its tool comes by itself.
 
@@ -306,9 +309,10 @@ Archi is specified before it is built, with [Spec Kit](https://github.com/github
 - [Doors and windows](specs/002-doors-and-windows/spec.md): the second one
 - [Tools for assistants](specs/003-mcp-server/spec.md): the third one, with [every tool](specs/003-mcp-server/contracts/tools.md)
 - [A chat in Archi](specs/004-assistant-chat/spec.md): the fourth one, with [what limits the agent](specs/004-assistant-chat/contracts/agent.md)
-- [Furniture](specs/005-furniture/spec.md): the fifth one, with the current
-  [project file](specs/005-furniture/contracts/project-file.md)
+- [Furniture](specs/005-furniture/spec.md): the fifth one
 - [Archi online](specs/006-online-version/spec.md): the sixth one, with [what page and relay say to each other](specs/006-online-version/contracts/relay.md)
+- [How windows open](specs/007-window-openings/spec.md): the seventh one, with the current
+  [project file](specs/007-window-openings/contracts/project-file.md)
 
 ## Licence
 

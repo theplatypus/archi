@@ -1,5 +1,5 @@
 // A large home: 50 walls and 30 openings. A second one also has 60 pieces of furniture.
-import { type PieceKind, type Plan, computed, nearestPlaceFor } from "../../src/core";
+import { type PieceKind, type Plan, type WindowType, computed, nearestPlaceFor } from "../../src/core";
 import { BOTTOM, LEFT, RIGHT, TOP, pieceOf, rectangle, withOpening, withPiece, withWall } from "./build";
 
 const partition = { kind: "partition", thickness: 70 } as const;
@@ -22,6 +22,16 @@ function fiftyWalls(): Plan {
   return plan;
 }
 
+const TYPES: readonly WindowType[] = ["single", "double", "sliding", "tilting", "fixed"];
+
+/** One of each type, and a second single one. All that can tilt do, so that as much as possible is drawn. */
+function withEveryType(plan: Plan): Plan {
+  const openings = new Map(plan.openings);
+  const windows = [...openings.values()].filter((opening) => opening.kind === "window");
+  for (const [i, window] of windows.entries()) openings.set(window.id, { ...window, type: TYPES[i % TYPES.length] ?? "double", alsoTilts: true });
+  return { ...plan, openings };
+}
+
 /** A door in each of the first 24 partitions between columns, and three windows in the top and bottom walls. */
 function withThirtyOpenings(plan: Plan): Plan {
   let filled = plan;
@@ -33,7 +43,7 @@ function withThirtyOpenings(plan: Plan): Plan {
   return filled;
 }
 
-export const large = withThirtyOpenings(fiftyWalls());
+export const large = withEveryType(withThirtyOpenings(fiftyWalls()));
 
 const SMALL: readonly PieceKind[] = ["bedside-table", "chair", "base-cabinet", "wall-cabinet", "office-chair", "bookcase"];
 
