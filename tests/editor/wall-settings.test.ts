@@ -227,7 +227,7 @@ describe("walls with openings", () => {
     expect(door(editor)?.width).toBeCloseTo(1_100, 6);
     editor.flipHinges();
     editor.flipSide();
-    editor.setDoorType("sliding");
+    editor.setOpeningType("sliding");
     expect(door(editor)).toMatchObject({ type: "sliding", opensTo: "left" });
 
     expect(steps(editor)).toHaveLength(7);

@@ -1,5 +1,6 @@
 // Settings of the selected door, window or plain opening.
 import { ToggleGroup } from "radix-ui";
+import { type Window, waysOf } from "../../core";
 import type { OpeningSetting } from "../../editor/openings";
 import { useEditor, useEditorState } from "../useEditor";
 import { Panel } from "./Panel";
@@ -12,6 +13,15 @@ const TYPES = [
   { type: "single", name: "Single" },
   { type: "double", name: "Double" },
   { type: "sliding", name: "Sliding" },
+] as const;
+
+/** With their signs, as on the plan. What moves is in thin lines. */
+const WAYS = [
+  { type: "single", name: "One leaf", still: "M3 5h18v3H3zM4 8v13", moves: "M4 21A13 13 0 0 0 20 8" },
+  { type: "double", name: "Two leaves", still: "M3 5h18v3H3zM4 8v8M20 8v8", moves: "M4 16a8 8 0 0 0 8-8 8 8 0 0 0 8 8" },
+  { type: "sliding", name: "Sliding", still: "M3 6h11v3H3zM10 9h11v3H10z", moves: "M19 17H6M9 14.500 6 17l3 2.500" },
+  { type: "tilting", name: "Tilting", still: "M3 5h18v3H3z", moves: "m4 8 3 9h10l3-9" },
+  { type: "fixed", name: "Fixed", still: "M3 9h18v6H3zM3 12h18", moves: "" },
 ] as const;
 
 export function OpeningPanel() {
@@ -39,7 +49,7 @@ export function OpeningPanel() {
           value={opening.type}
           onValueChange={(value) => {
             const chosen = TYPES.find(({ type }) => type === value);
-            if (chosen) editor.setDoorType(chosen.type);
+            if (chosen) editor.setOpeningType(chosen.type);
           }}
         >
           {TYPES.map(({ type, name }) => (
@@ -49,10 +59,45 @@ export function OpeningPanel() {
           ))}
         </ToggleGroup.Root>
       )}
+      {opening.kind === "window" && <HowItOpens window={opening} />}
       {field("width", "Width", opening.width)}
       {field("height", "Height", opening.height)}
       {opening.kind === "window" && field("aboveFloor", "Height above the floor", opening.aboveFloor)}
       <Reasons key={opening.id} of={opening.id} />
     </Panel>
+  );
+}
+
+function HowItOpens({ window }: { window: Window }) {
+  const editor = useEditor();
+  return (
+    <>
+      <ToggleGroup.Root
+        className="shapes ways"
+        type="single"
+        aria-label="How it opens"
+        value={window.type}
+        onValueChange={(value) => {
+          const chosen = WAYS.find(({ type }) => type === value);
+          if (chosen) editor.setOpeningType(chosen.type);
+        }}
+      >
+        {WAYS.map(({ type, name, still, moves }) => (
+          <ToggleGroup.Item key={type} value={type}>
+            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={still} />
+              <path className={type === "tilting" ? "moves dashed" : "moves"} d={moves} />
+            </svg>
+            {name}
+          </ToggleGroup.Item>
+        ))}
+      </ToggleGroup.Root>
+      {waysOf(window).alsoTilts && (
+        <label className="keep">
+          <input type="checkbox" checked={window.alsoTilts} onChange={(event) => editor.setAlsoTilts(event.target.checked)} />
+          Also tilts
+        </label>
+      )}
+    </>
   );
 }

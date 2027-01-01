@@ -238,6 +238,10 @@ test.describe("in the smallest window", () => {
             await check(`${type} door, ${wall}, with its settings`);
           }
         } else {
+          for (const type of ["One leaf", "Sliding", "Tilting", "Fixed", "Two leaves"]) {
+            await page.getByRole("radio", { name: type }).click();
+            await check(`${type} window, ${wall}, with its settings`);
+          }
           await page.getByRole("textbox", { name: "Height above the floor in centimetres" }).fill("5000");
           await expect(page.getByRole("alert")).toBeVisible();
           expect(await outOfReach(page), `${wall}, with a refused value`).toEqual([]);
@@ -469,6 +473,41 @@ test.describe("with the keyboard", () => {
     await arrowTo(page, "Delete", "End");
     await page.keyboard.press("Enter");
     await expect(page.locator(".opening")).toHaveCount(0);
+    room.expectNoSurprise();
+  });
+
+  test("how a window opens", async ({ page }) => {
+    const room = await open(page);
+    const radio = (name: string) => page.getByRole("radio", { name });
+    await room.place("Window", 5_000, 100);
+    await tabTo(page, "Window settings");
+    await page.keyboard.press("Enter");
+    await expectNames(page);
+    await tabTo(page, "Two leaves");
+    await arrowTo(page, "One leaf", "ArrowLeft");
+    await page.keyboard.press("Space");
+    await expect(radio("One leaf")).toBeChecked();
+    await tabTo(page, "Also tilts");
+    await page.keyboard.press("Space");
+    const tilts = page.getByRole("checkbox", { name: "Also tilts" });
+    await expect(tilts).toBeChecked();
+    await expect(tilts).toBeFocused();
+    await tabTo(page, "Window settings");
+    await arrowTo(page, "Hinges on the other side");
+    const was = await room.signs();
+    await page.keyboard.press("Enter");
+    expect(await room.signs()).not.toEqual(was);
+    await expect(room.button("Hinges on the other side")).toBeFocused();
+    await arrowTo(page, "Open to the other side");
+    await tabTo(page, "One leaf");
+    await arrowTo(page, "Two leaves");
+    await arrowTo(page, "Sliding");
+    await arrowTo(page, "Tilting");
+    await arrowTo(page, "Fixed");
+    await page.keyboard.press("Enter");
+    await expect(radio("Fixed")).toBeFocused();
+    await expect(page.locator(".opening .leaf")).toHaveCount(0);
+    await expectNames(page);
     room.expectNoSurprise();
   });
 

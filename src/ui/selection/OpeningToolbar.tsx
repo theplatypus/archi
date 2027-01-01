@@ -1,6 +1,6 @@
 // Actions on the selected door, window or plain opening, next to it.
 import { Toolbar } from "radix-ui";
-import { directionOf, wallOf } from "../../core";
+import { directionOf, wallOf, waysOf } from "../../core";
 import { Icon, type IconName } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
 import { HEIGHT, besideOpening } from "./place";
@@ -28,12 +28,13 @@ export function OpeningToolbar() {
   const { x, y } = directionOf(plan, wallOf(plan, opening.wall));
   const [along, across] = Math.abs(y) > Math.abs(x) ? (["flip-upright", "flip-level"] as const) : (["flip-level", "flip-upright"] as const);
   const flips: Action[] = [];
-  if (opening.kind === "door") {
-    const slides = opening.type === "sliding";
-    if (opening.type !== "double") {
-      flips.push({ name: slides ? "Slide the other way" : "Hinges on the other side", icon: along, run: () => editor.flipHinges() });
-    }
-    flips.push({ name: slides ? "Put it on the other side" : "Open to the other side", icon: across, run: () => editor.flipSide() });
+  const ways = waysOf(opening);
+  const slides = opening.kind !== "plain" && opening.type === "sliding";
+  if (ways.hinges) flips.push({ name: slides ? "Slide the other way" : "Hinges on the other side", icon: along, run: () => editor.flipHinges() });
+  if (ways.opensTo) {
+    // A sliding window stays in the wall.
+    const name = slides && opening.kind === "door" ? "Put it on the other side" : "Open to the other side";
+    flips.push({ name, icon: across, run: () => editor.flipSide() });
   }
   const width = (flips.length + 2) * BUTTON + EDGES;
   const place = besideOpening(plan, opening, view, size, leftEdge, { along: opening.at, width, height: HEIGHT });

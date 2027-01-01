@@ -107,14 +107,14 @@ the same.
 
 ### Tests
 
-- [ ] T030 [P] [US2] Extend `tests/editor/opening-settings.test.ts`: each type, both flips, "Also tilts", fields found again after Fixed, one undo step for each, nothing for a flip that the type doesn't use, and doors as before
-- [ ] T031 [P] [US2] Add the seven acceptance scenarios to `tests/e2e/openings.spec.ts`: which buttons are offered for each type, their names, the keyboard, and at most two clicks (SC-002)
+- [X] T030 [P] [US2] Extend `tests/editor/opening-settings.test.ts`: each type, both flips, "Also tilts", fields found again after Fixed, one undo step for each, nothing for a flip that the type doesn't use, and doors as before
+- [X] T031 [P] [US2] Add the seven acceptance scenarios to `tests/e2e/openings.spec.ts`: which buttons are offered for each type, their names, the keyboard, and at most two clicks (SC-002)
 
 ### Implementation
 
-- [ ] T032 [US2] Change the type, hinges, side and "Also tilts" of the selected window in `src/editor/store.ts`, with the actions that doors have (FR-016, FR-017)
-- [ ] T033 [P] [US2] Add the way of opening and "Also tilts" to `src/ui/panel/OpeningPanel.tsx`, with their look in `src/ui/theme.css` (FR-005, FR-022)
-- [ ] T034 [P] [US2] Offer the hinge, direction and side buttons that the type uses in `src/ui/selection/OpeningToolbar.tsx`, with the names of `contracts/editor.md` (FR-006)
+- [X] T032 [US2] Change the type, hinges, side and "Also tilts" of the selected window in `src/editor/store.ts`, with the actions that doors have (FR-016, FR-017)
+- [X] T033 [P] [US2] Add the way of opening and "Also tilts" to `src/ui/panel/OpeningPanel.tsx`, with their look in `src/ui/theme.css` (FR-005, FR-022)
+- [X] T034 [P] [US2] Offer the hinge, direction and side buttons that the type uses in `src/ui/selection/OpeningToolbar.tsx`, with the names of `contracts/editor.md` (FR-006)
 
 **Checkpoint**: The request behind the feature is met.
 

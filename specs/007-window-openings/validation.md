@@ -54,3 +54,11 @@ the code before the feature and on this one, six times each, under that load:
 | Phase 3 | 46, 48, 49, 49, 49, 49 | None |
 
 So the feature doesn't slow it down. This drag is the nearest to the limit, and is to be measured again on a quiet computer.
+
+## Phase 4, choosing how a window opens (2027-01-01)
+
+`npm run check` and the 1,609 unit tests pass. In the browsers, 914 tests pass, 13 are skipped and none fails. On a quieter computer, 95% of the movements of the
+slow drag of phase 3, a wall held at its limit in a furnished home, show within 38 ms.
+
+A first run found that the height above the floor had to be scrolled to in the smallest window of the browser. Up to 700 pixels high, the settings of a window are now
+a little closer to each other than in the mockup, and all show at once, with an error too.
