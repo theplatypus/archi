@@ -36,3 +36,21 @@ Time to show each of 60 movements, in milliseconds. The limit is 50 for 95% of t
 | A wall held at its limit, while an assistant works | 31 | 42 | 45 |
 
 Besides: 30 changes by an assistant took 19, 27 and 50 ms, and 40 changes through the relay 9, 20 and 22 ms.
+
+## Phase 2, the shared core and the file (2027-01-01)
+
+`npm run check` and the 1,591 unit tests pass. In the browsers, 884 tests pass, 12 are skipped and none fails. In the speed tests, 95% of the movements of each drag
+show within 49 ms. That one is a wall held at its limit in a furnished home, which took 35 ms before. The others stay within 38 ms.
+
+## Phase 3, seeing how a window opens (2027-01-01)
+
+`npm run check` and the 1,605 unit tests pass. In the browsers, 895 tests pass and one failed: a wall held at its limit in a furnished home, where 95% of the
+movements showed within 50 ms, and the limit is less than 50. Another program was using the computer, with a load above 60. The same drag was then measured in turn on
+the code before the feature and on this one, six times each, under that load:
+
+| Code | 95% within, in milliseconds | Failed |
+| --- | --- | --- |
+| Before the feature | 47, 49, 50, 51, 51, 51 | 3 of 6 |
+| Phase 3 | 46, 48, 49, 49, 49, 49 | None |
+
+So the feature doesn't slow it down. This drag is the nearest to the limit, and is to be measured again on a quiet computer.

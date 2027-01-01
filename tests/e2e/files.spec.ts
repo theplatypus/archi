@@ -309,6 +309,30 @@ test.describe("with file access", () => {
     expect(JSON.parse(await room.read("Copy.archi"))).toEqual(JSON.parse(text));
   });
 
+  test("windows. each way of opening stays in the file, and looks the same", async ({ page, context }) => {
+    const room = await open(page);
+    await context.setOffline(true);
+    await room.put("House.archi", example);
+    await room.pick("House.archi");
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(page.locator(".opening.window")).toHaveCount(6);
+    const signs = await room.signs();
+    // Two leaves that also tilt, sliding, a French window, one leaf, tilting and fixed.
+    const parts = await page.locator(".opening.window").evaluateAll((all) => all.map((sign) => ["leaf", "pane", "arc", "dashed"].map((name) => sign.getElementsByClassName(name).length)));
+    expect(parts).toEqual([[2, 2, 2, 1], [0, 2, 1, 0], [2, 2, 2, 0], [1, 1, 1, 0], [0, 0, 0, 1], [0, 0, 0, 0]]);
+    await room.pick("Copy.archi");
+    await page.keyboard.press("ControlOrMeta+Shift+s");
+    await expect(room.name).toHaveText("Copy");
+    expect(await room.read("Copy.archi")).toBe(example);
+    await room.choose("New");
+    await expect(page.locator(".opening")).toHaveCount(0);
+    await room.pick("Copy.archi");
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(room.name).toHaveText("Copy");
+    expect(await room.signs()).toEqual(signs);
+    room.expectNoSurprise();
+  });
+
   test("openings 2 and 3. an impossible opening and an earlier project are refused, and nothing changes", async ({ page }) => {
     const room = await open(page);
     await room.place("Door", 3_000, 100);

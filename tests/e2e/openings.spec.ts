@@ -274,7 +274,7 @@ test("a narrow opening can still be held between its handles", async ({ page }) 
 
 test("the selected opening shows its sizes without the others, and they replace that of the wall on that side", async ({ page }) => {
   const room = await open(page);
-  await room.place("Window", 3_000, INSIDE_TOP);
+  await room.place("Opening", 3_000, INSIDE_TOP);
   // The inside of the top wall gives way, and the equal one below stays.
   const sizes = await room.sizes();
   expect(sizes.filter((size) => size === "1000 cm")).toHaveLength(1);
@@ -284,8 +284,12 @@ test("the selected opening shows its sizes without the others, and they replace 
   expect(await room.marks()).toHaveLength(3);
   // On the bottom wall, the equal one above appears instead of the one that is replaced.
   await room.button("Sizes").click();
-  await room.place("Window", 3_000, 7_900);
+  await room.place("Opening", 3_000, 7_900);
   expect((await room.sizes()).filter((size) => size === "1000 cm")).toHaveLength(1);
+  // A window opens into the room, so its sizes replace that of the outside.
+  await room.place("Window", 7_000, INSIDE_TOP);
+  expect((await room.sizes()).filter((size) => size === "1000 cm")).toHaveLength(1);
+  expect((await room.sizes()).filter((size) => size === "1060 cm")).toHaveLength(1);
 });
 
 test("walls and openings are never selected together", async ({ page }) => {
@@ -306,11 +310,12 @@ test("the toolbar stays clear of the opening, its sizes, the panel and the bars"
     ["Door", 5_000, 100], ["Door", 5_000, -400], ["Door", 5_000, 7_900], ["Door", 5_000, 8_400],
     ["Door", 100, 4_000], ["Door", -400, 4_000], ["Door", 9_900, 4_000], ["Door", 10_400, 4_000],
     ["Window", 5_000, -150], ["Window", 5_000, 8_150], ["Window", -150, 4_000], ["Window", 10_150, 4_000],
+    ["Opening", 5_000, -150], ["Opening", 5_000, 8_150], ["Opening", -150, 4_000], ["Opening", 10_150, 4_000],
   ] as const) {
     await room.place(name, x, y);
     const bar = await room.toolbar.boundingBox();
     if (!bar) throw new Error("There is no toolbar.");
-    const others = page.locator(".opening .leaf, .opening .hole, .opening-size text, .panel, .top-bar, .view-bar, .rail");
+    const others = page.locator(".opening .leaf, .opening .arc, .opening .hole, .opening-size text, .panel, .top-bar, .view-bar, .rail");
     for (const other of await others.all()) {
       const box = await other.boundingBox();
       if (!box) throw new Error("Not on screen.");
@@ -326,6 +331,7 @@ test("next to a corner or another opening, every size can be read", async ({ pag
   for (const [name, x, y] of [
     ["Door", 550, 100], ["Door", 9_450, 8_400], ["Door", 100, 600], ["Door", 10_400, 7_350],
     ["Window", 700, 100], ["Window", 9_250, 7_900], ["Window", 100, 800], ["Window", 9_900, 7_200],
+    ["Opening", 550, 100], ["Opening", 9_400, 7_900], ["Opening", 100, 650], ["Opening", 9_900, 7_350],
   ] as const) {
     await room.place(name, x, y);
     const sizes = await page.locator(".opening-size text").all();
@@ -340,7 +346,7 @@ test("next to a corner or another opening, every size can be read", async ({ pag
         expect(apart, `sizes of a ${name} at ${x}, ${y}`).toBe(true);
       }
       // Inside the room, not over the wall at the corner.
-      if (!a || name === "Door") return;
+      if (!a || name !== "Opening") return;
       expect(a.x).toBeGreaterThanOrEqual(floor.x - 1);
       expect(a.y).toBeGreaterThanOrEqual(floor.y - 1);
       expect(a.x + a.width).toBeLessThanOrEqual(floor.x + floor.width + 1);
@@ -355,7 +361,7 @@ test("next to a corner or another opening, every size can be read", async ({ pag
 
 test("the words by the pointer never cover a size", async ({ page }) => {
   const room = await open(page);
-  for (const name of ["Door", "Window"] as const) {
+  for (const name of ["Door", "Window", "Opening"] as const) {
     await room.take(name);
     for (const [x, y] of [[3_000, 100], [3_000, -200], [7_000, 8_200], [7_000, 7_900], [-200, 3_000], [100, 3_000], [10_200, 5_000], [9_900, 5_000], [700, 100], [100, 7_300]] as const) {
       await room.move(x, y);
@@ -476,13 +482,13 @@ test("typing 4. a value that doesn't fit says how much there is, and can't be ap
 
 test("the size field covers neither the opening nor its sizes", async ({ page }) => {
   const room = await withField(page);
-  for (const name of ["Door", "Window"] as const) {
+  for (const name of ["Door", "Window", "Opening"] as const) {
     for (const [x, y] of [[5_000, 100], [5_000, -200], [5_000, 7_900], [5_000, 8_200], [100, 4_000], [-200, 4_000], [9_900, 4_000], [10_200, 4_000]] as const) {
       await room.place(name, x, y);
       for (const which of [0, 1, 2] as const) {
         await room.clickSize(which);
         const card = await room.field.boundingBox();
-        for (const other of [page.locator(".opening.selected .hole"), ...(await page.locator(".opening-size text").all())]) {
+        for (const other of [page.locator(".opening.selected .hole"), ...(await page.locator(".opening.selected .leaf, .opening.selected .arc").all()), ...(await page.locator(".opening-size text").all())]) {
           const box = await other.boundingBox();
           if (!box || !card) throw new Error("Not on screen.");
           const apart = box.x >= card.x + card.width || card.x >= box.x + box.width || box.y >= card.y + card.height || card.y >= box.y + box.height;
@@ -654,4 +660,81 @@ test("the toolbar and the size field cover no part of any door", async ({ page }
       await page.getByRole("button", { name: "Cancel" }).click();
     }
   }
+});
+
+test.describe("windows, seeing how they open", () => {
+  /** The boxes of the leaves, and that of the opening in the wall. */
+  const sign = async (page: Page) => {
+    const boxes = await Promise.all((await page.locator(".opening .leaf").all()).map(async (leaf) => leaf.boundingBox()));
+    const hole = await page.locator(".opening .hole").boundingBox();
+    if (!hole || boxes.some((box) => !box)) throw new Error("There is no window.");
+    return { leaves: boxes.flatMap((box) => box ?? []), hole };
+  };
+
+  test("1 and 2. a new window has two leaves that open into the room, on every wall and from both sides, and one undo removes it", async ({ page }) => {
+    const room = await open(page);
+    for (const [x, y, across, towards] of [
+      [3_000, 100, "y", 1], [3_000, -400, "y", 1], [3_000, 7_900, "y", -1], [3_000, 8_400, "y", -1],
+      [100, 3_000, "x", 1], [-400, 3_000, "x", 1], [9_900, 3_000, "x", -1], [10_400, 3_000, "x", -1],
+    ] as const) {
+      await room.take("Window");
+      await room.move(x, y);
+      const size = across === "x" ? "width" : "height";
+      const { leaves, hole } = await sign(page);
+      expect(leaves).toHaveLength(2);
+      for (const leaf of leaves) {
+        expect(Math.sign(leaf[across] + leaf[size] / 2 - hole[across] - hole[size] / 2), `${x}, ${y}`).toBe(towards);
+        // Half of the 120 cm of the window, on a wall of 30 cm.
+        expect(leaf[size] / hole[size]).toBeCloseTo(2, 0);
+      }
+      const shown = await room.signs();
+      await room.click(x, y);
+      expect(await room.signs()).toEqual(shown);
+      await expect(room.chosen).toHaveCount(1);
+      await room.undo.click();
+      await expect(room.openings).toHaveCount(0);
+      await expect(room.undo).toBeDisabled();
+    }
+    room.expectNoSurprise();
+  });
+
+  test("3. the leaves follow while the window is dragged, on its wall and to another, and while it is widened", async ({ page }) => {
+    const room = await open(page);
+    await room.place("Window", 3_000, IN_TOP);
+    const before = await sign(page);
+    await room.grab(3_000, IN_TOP);
+    await room.move(4_500, IN_TOP);
+    const along = await sign(page);
+    expect(along.leaves.map((leaf, i) => Math.round(leaf.x - (before.leaves[i]?.x ?? 0)))).toEqual([0, 1].map(() => Math.round(along.hole.x - before.hole.x)));
+    await room.move(5_000, 7_900);
+    const below = await sign(page);
+    for (const leaf of below.leaves) expect(leaf.y + leaf.height).toBeLessThanOrEqual(below.hole.y + 3);
+    await room.drop();
+    await room.undo.click();
+    expect(await sign(page)).toEqual(before);
+
+    const { x, y } = await centreOf(page.locator(".handle").last());
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y, { steps: 4 });
+    const wider = await sign(page);
+    for (const leaf of wider.leaves) expect(leaf.height).toBeGreaterThan((before.leaves[0]?.height ?? 0) + 10);
+    await page.mouse.up();
+    await room.undo.click();
+    expect(await sign(page)).toEqual(before);
+    room.expectNoSurprise();
+  });
+
+  test("4. only the opening in the wall can be held, not its leaves", async ({ page }) => {
+    const room = await open(page);
+    await room.place("Window", 3_000, IN_TOP);
+    const before = await room.signs();
+    await room.click(6_000, 4_000);
+    await expect(room.chosen).toHaveCount(0);
+    await room.click(2_420, 300);
+    await expect(room.chosen).toHaveCount(0);
+    expect(await room.signs()).toEqual(before);
+    await room.click(3_000, IN_TOP);
+    await expect(room.chosen).toHaveCount(1);
+  });
 });

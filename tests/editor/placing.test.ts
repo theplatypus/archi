@@ -3,7 +3,7 @@ import { type Plan, Session, edgesOf, spaceOf } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, withWall } from "../core/build";
+import { LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall } from "../core/build";
 
 /** At this scale, the tool reaches 260 mm from a wall, and the middle attracts within 80 mm. */
 function open(plan: Plan = rectangle, kind: "door" | "window" | "plain" = "door") {
@@ -108,6 +108,32 @@ describe("showing an opening before the click", () => {
     const editor = open();
     editor.aimOpening(at);
     expect(shown(editor)).toMatchObject(expected);
+  });
+
+  const sideAt = (editor: Editor, at: { x: number; y: number }) => {
+    editor.aimOpening(at);
+    const opening = shown(editor);
+    return opening?.kind === "window" ? opening.opensTo : undefined;
+  };
+
+  test("a window opens into the room, whatever side the pointer is on", () => {
+    const editor = open(rectangle, "window");
+    for (const at of [{ x: 3_000, y: 100 }, { x: 3_000, y: -400 }, { x: 9_900, y: 3_000 }, { x: 10_400, y: 3_000 }, { x: 3_000, y: 7_900 }, { x: 3_000, y: 8_400 }, { x: 100, y: 3_000 }, { x: -400, y: 3_000 }]) {
+      expect(sideAt(editor, at)).toBe("right");
+    }
+    const turned = open(turnedRound(rectangle), "window");
+    for (const y of [100, -400]) expect(sideAt(turned, { x: 3_000, y })).toBe("left");
+  });
+
+  test("between two rooms and without a room, it opens to the pointer, and turns when the pointer crosses the wall", () => {
+    // Both walls go down, so that their right is towards the left of the screen.
+    const editor = open(withWall(partitioned(4_000), "free", [14_000, 0], [14_000, 8_000]), "window");
+    for (const x of [4_000, 14_000]) {
+      expect([x - 100, x + 100, x - 100].map((at) => sideAt(editor, { x: at, y: 3_000 }))).toEqual(["right", "left", "right"]);
+    }
+    editor.placeOpening();
+    expect([...editor.getState().plan.openings.values()]).toMatchObject([{ kind: "window", wall: "free", opensTo: "right" }]);
+    expect(editor.session.history.done).toHaveLength(1);
   });
 
   test("the nearest wall takes it", () => {

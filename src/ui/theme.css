@@ -1002,8 +1002,14 @@ input:focus-visible {
   stroke-width: 1;
 }
 
-.opening .glass {
+.opening .glass,
+.opening .pane {
   stroke-width: 1.2;
+}
+
+/* Glass, and not the thick line of a door. */
+.opening .pane {
+  fill: var(--sheet);
 }
 
 .opening .dashed {

@@ -82,18 +82,18 @@ the same.
 
 ### Tests
 
-- [ ] T021 [P] [US1] Extend `tests/editor/placing.test.ts`: the inside whatever side the pointer is on, the pointer's side without a single inside, and the change when the pointer crosses such a wall
-- [ ] T022 [P] [US1] Extend `tests/editor/sliding.test.ts`: along its wall, to another wall with and without a single inside, a window that opens outside, and back to the first wall in the same drag
-- [ ] T023 [P] [US1] Add the four acceptance scenarios to `tests/e2e/openings.spec.ts` with real pointer gestures: the sign during placing, dragging and widening, one undo for each, no dialog, and neither toolbar, size field nor sizes over the leaves on walls in the four directions
-- [ ] T024 [P] [US1] Save, reopen and compare a window of each type in `tests/e2e/files.spec.ts`, offline (SC-005)
+- [X] T021 [P] [US1] Extend `tests/editor/placing.test.ts`: the inside whatever side the pointer is on, the pointer's side without a single inside, and the change when the pointer crosses such a wall
+- [X] T022 [P] [US1] Extend `tests/editor/sliding.test.ts`: along its wall, to another wall with and without a single inside, a window that opens outside, and back to the first wall in the same drag
+- [X] T023 [P] [US1] Add the four acceptance scenarios to `tests/e2e/openings.spec.ts` with real pointer gestures: the sign during placing, dragging and widening, one undo for each, no dialog, and neither toolbar, size field nor sizes over the leaves on walls in the four directions
+- [X] T024 [P] [US1] Save, reopen and compare a window of each type in `tests/e2e/files.spec.ts`, offline (SC-005)
 
 ### Implementation
 
-- [ ] T025 [US1] Give a window the pointer's side where there is no single inside, while placing and sliding, in `src/editor/openings.ts` (FR-003, FR-009)
-- [ ] T026 [US1] Say how far any opening comes out of its wall, and put the sizes of a window where it doesn't open, in `src/editor/openings.ts`, with the table of types of `data-model.md` (`research.md` section 5)
-- [ ] T027 [US1] Draw the five signs and "Also tilts" as approved in `src/ui/canvas/Openings.tsx` and `src/ui/theme.css`. Only the opening in the wall can be held (FR-012 to FR-014)
-- [ ] T028 [US1] Put the toolbar and the size field past the leaves in `src/ui/selection/place.ts`, and check the labels and guides of `src/ui/canvas/GestureHints.tsx` and `src/ui/canvas/Coverings.tsx` with sizes on the other side (FR-015)
-- [ ] T029 [US1] Correct the tests that expect the sizes of a window in the room, among them those in `tests/editor/opening-sizes.test.ts`, `tests/e2e/openings.spec.ts` and `tests/e2e/screen.spec.ts`
+- [X] T025 [US1] Give a window the pointer's side where there is no single inside, while placing and sliding, in `src/editor/openings.ts` (FR-003, FR-009)
+- [X] T026 [US1] Say how far any opening comes out of its wall, and put the sizes of a window where it doesn't open, in `src/editor/openings.ts`, with the table of types of `data-model.md` (`research.md` section 5)
+- [X] T027 [US1] Draw the five signs and "Also tilts" as approved in `src/ui/canvas/Openings.tsx` and `src/ui/theme.css`. Only the opening in the wall can be held (FR-012 to FR-014)
+- [X] T028 [US1] Put the toolbar and the size field past the leaves in `src/ui/selection/place.ts`, and check the labels and guides of `src/ui/canvas/GestureHints.tsx` and `src/ui/canvas/Coverings.tsx` with sizes on the other side (FR-015)
+- [X] T029 [US1] Correct the tests that expect the sizes of a window in the room, among them those in `tests/editor/opening-sizes.test.ts`, `tests/e2e/openings.spec.ts` and `tests/e2e/screen.spec.ts`
 
 **Checkpoint**: Every new window shows how it opens. This is the smallest version worth trying.
 

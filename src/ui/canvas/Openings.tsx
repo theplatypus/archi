@@ -1,12 +1,14 @@
 // Doors, windows and plain openings, with the usual signs of a floor plan.
 import { memo } from "react";
-import { type Door, type Opening, type Plan, type Point, edgesOf } from "../../core";
-import { SLIDING, placesOn } from "../../editor/openings";
+import { type Door, type Opening, type Plan, type Point, type Window, edgesOf, waysOf } from "../../core";
+import { SLIDING, TILT, placesOn } from "../../editor/openings";
 import { gripAttributes } from "./useGestures";
 import { pathOf } from "./Walls";
 
 /** Half the thickness of the glass, in millimetres. */
 const GLASS = 25;
+/** The thickness of an open leaf of a window, and of each pane of a sliding one. */
+const PANE = 40;
 
 const NEARLY_STRAIGHT = 0.92;
 
@@ -36,9 +38,10 @@ function Sign({ plan, opening, isSelected }: { plan: Plan; opening: Opening; isS
       <path className="hole" d={whole} />
       <path className="hole-edges" d={faceLines} />
       <path d={line(on(from, left), on(from, right)) + line(on(to, left), on(to, right))} />
-      {opening.kind === "window" && <path className="glass" d={whole + across(middle - GLASS, middle + GLASS)} />}
+      {opening.kind === "window" && <path className="glass" d={opening.type === "sliding" ? whole : whole + across(middle - GLASS, middle + GLASS)} />}
       {opening.kind === "plain" && <path className="dashed" d={faceLines} />}
-      {opening.kind === "door" && <Leaves plan={plan} door={opening} />}
+      {opening.kind !== "plain" && <Leaves plan={plan} opening={opening} />}
+      {opening.kind === "window" && (opening.type === "tilting" || (opening.alsoTilts && waysOf(opening).alsoTilts)) && <Tilted plan={plan} window={opening} />}
       <path className="opening-grip" style={{ cursor: cursorAlong(direction) }} d={whole} {...gripAttributes({ kind: "opening", id: opening.id })} />
     </g>
   );
@@ -46,31 +49,46 @@ function Sign({ plan, opening, isSelected }: { plan: Plan; opening: Opening; isS
 
 interface LeavesProps {
   readonly plan: Plan;
-  readonly door: Door;
+  readonly opening: Door | Window;
 }
 
-function Leaves({ plan, door }: LeavesProps) {
-  const { from, to } = edgesOf(door);
-  if (door.type === "sliding") return <SlidingLeaf plan={plan} door={door} />;
-  if (door.type === "single") {
-    const [hinge, closed] = door.hinges === "start" ? [from, to] : [to, from];
-    return <Swing plan={plan} door={door} hinge={hinge} closed={closed} />;
+/** What comes out of the wall, and the panes of a sliding window in it. */
+function Leaves({ plan, opening }: LeavesProps) {
+  const { from, to } = edgesOf(opening);
+  const isWindow = opening.kind === "window";
+  switch (opening.type) {
+    case "sliding":
+      return isWindow ? <SlidingPanes plan={plan} opening={opening} /> : <SlidingLeaf plan={plan} opening={opening} />;
+    case "single": {
+      const [hinge, closed] = opening.hinges === "start" ? [from, to] : [to, from];
+      return <Swing plan={plan} opening={opening} hinge={hinge} closed={closed} />;
+    }
+    case "double":
+      return [from, to].map((hinge) => <Swing key={hinge} plan={plan} opening={opening} hinge={hinge} closed={opening.at} />);
+    case "tilting":
+    case "fixed":
+      return null;
   }
-  return [from, to].map((hinge) => <Swing key={hinge} plan={plan} door={door} hinge={hinge} closed={door.at} />);
 }
 
 /** A leaf open at a right angle, and the way its edge goes from there to where it is closed. */
-function Swing({ plan, door, hinge, closed }: LeavesProps & { hinge: number; closed: number }) {
-  const { on, faces } = placesOn(plan, door.wall);
-  const opensRight = door.opensTo === "right";
+function Swing({ plan, opening, hinge, closed }: LeavesProps & { hinge: number; closed: number }) {
+  const { on, faces } = placesOn(plan, opening.wall);
+  const opensRight = opening.opensTo === "right";
   const width = Math.abs(closed - hinge);
-  const face = faces[door.opensTo];
-  const open = on(hinge, face + (opensRight ? width : -width));
+  const face = faces[opening.opensTo];
+  const edge = face + (opensRight ? width : -width);
+  const open = on(hinge, edge);
   const end = on(closed, face);
   const turnsLeft = opensRight === hinge < closed;
+  const inner = hinge + Math.sign(closed - hinge) * PANE;
   return (
     <>
-      <path className="leaf" d={line(on(hinge, face), open)} />
+      {opening.kind === "window" ? (
+        <path className="leaf pane" d={pathOf([on(hinge, face), on(inner, face), on(inner, edge), open])} />
+      ) : (
+        <path className="leaf" d={line(on(hinge, face), open)} />
+      )}
       <path className="arc" d={`M${open.x} ${open.y}A${width} ${width} 0 0 ${turnsLeft ? 0 : 1} ${end.x} ${end.y}`} />
     </>
   );
@@ -79,26 +97,64 @@ function Swing({ plan, door, hinge, closed }: LeavesProps & { hinge: number; clo
 /** Of the point of the arrow, in millimetres along and across. */
 const POINT = { along: 50, across: 35 };
 
-/** Beside the wall, half open, with an arrow to where it slides. */
-function SlidingLeaf({ plan, door }: LeavesProps) {
-  const { on, faces } = placesOn(plan, door.wall);
-  const outwards = door.opensTo === "right" ? 1 : -1;
-  const way = door.hinges === "start" ? -1 : 1;
-  const { from, to } = edgesOf(door);
-  const face = faces[door.opensTo];
-  const leaf = face + outwards * SLIDING.gap;
-  const arrow = leaf + outwards * SLIDING.arrow;
-  const half = door.width / 2;
-  const middle = door.at + way * half;
-  const tip = middle + way * half * 0.7;
+const wayOf = ({ hinges }: Door | Window) => (hinges === "start" ? -1 : 1);
+const outwardsOf = ({ opensTo }: Door | Window) => (opensTo === "right" ? 1 : -1);
+
+/** Beside the wall, to where the opening slides. */
+function Arrow({ plan, opening, middle }: LeavesProps & { middle: number }) {
+  const { on, faces } = placesOn(plan, opening.wall);
+  const way = wayOf(opening);
+  const arrow = faces[opening.opensTo] + outwardsOf(opening) * (SLIDING.gap + SLIDING.arrow);
+  const half = (opening.width / 2) * 0.7;
+  const tip = middle + way * half;
   const barb = (side: 1 | -1) => line(on(tip - way * POINT.along, arrow + side * POINT.across), on(tip, arrow));
+  return <path className="arc" d={line(on(middle - way * half, arrow), on(tip, arrow)) + barb(1) + barb(-1)} />;
+}
+
+/** Beside the wall, half open. */
+function SlidingLeaf({ plan, opening }: LeavesProps) {
+  const { on, faces } = placesOn(plan, opening.wall);
+  const { from, to } = edgesOf(opening);
+  const face = faces[opening.opensTo];
+  const leaf = face + outwardsOf(opening) * SLIDING.gap;
+  const half = opening.width / 2;
+  const middle = opening.at + wayOf(opening) * half;
   return (
     <>
       <path className="dashed" d={line(on(from, face), on(to, face))} />
       <path className="leaf" d={line(on(middle - half, leaf), on(middle + half, leaf))} />
-      <path className="arc" d={line(on(middle - way * half * 0.7, arrow), on(tip, arrow)) + barb(1) + barb(-1)} />
+      <Arrow plan={plan} opening={opening} middle={middle} />
     </>
   );
+}
+
+/** Two panes in the wall, one behind the other. The one that slides is on the side the window opens to. */
+function SlidingPanes({ plan, opening }: LeavesProps) {
+  const { on, faces } = placesOn(plan, opening.wall);
+  const { from, to } = edgesOf(opening);
+  const way = wayOf(opening);
+  const middle = (faces.left + faces.right) / 2;
+  const thickness = outwardsOf(opening) * Math.min(PANE, (faces.right - faces.left) / 2);
+  const over = way * Math.min(60, opening.width / 10);
+  const [slides, stays] = way < 0 ? [to, from] : [from, to];
+  const pane = (edge: number, inner: number, side: number) => pathOf([on(edge, middle), on(inner, middle), on(inner, middle + side), on(edge, middle + side)]);
+  return (
+    <>
+      <path className="pane" d={pane(stays, opening.at - over, -thickness)} />
+      <path className="pane" d={pane(slides, opening.at + over, thickness)} />
+      <Arrow plan={plan} opening={opening} middle={opening.at} />
+    </>
+  );
+}
+
+/** The top of a tilted window, in front of the wall. */
+function Tilted({ plan, window }: { plan: Plan; window: Window }) {
+  const { on, faces } = placesOn(plan, window.wall);
+  const { from, to } = edgesOf(window);
+  const face = faces[window.opensTo];
+  const top = face + outwardsOf(window) * TILT;
+  const narrower = Math.min(90, window.width / 6);
+  return <path className="dashed" d={line(on(from, face), on(from + narrower, top)) + line(on(from + narrower, top), on(to - narrower, top)) + line(on(to - narrower, top), on(to, face))} />;
 }
 
 const line = (from: Point, to: Point) => `M${from.x} ${from.y}L${to.x} ${to.y}`;

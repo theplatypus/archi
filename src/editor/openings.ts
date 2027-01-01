@@ -2,7 +2,6 @@
 // each preview is a dry run of the session.
 import {
   type Call,
-  type Door,
   type Face,
   LIMITS,
   type Opening,
@@ -27,6 +26,7 @@ import {
   scale,
   spaceOf,
   wallOf,
+  waysOf,
 } from "../core";
 import { NO_LENGTH, type Refused, toCentimetres, tryOut } from "./modes";
 import { type Guide, type PlaceByWall, landOpening, seenFrom, toStep, wallNear } from "./snapping";
@@ -60,12 +60,17 @@ export function aimOpening(session: Session, { openingKind }: Placing, pointer: 
   const landing = landOpening(session.plan, wall, USUAL_SIZES[openingKind].width, along, within);
   if (!landing) return { ...aiming, reason: NO_SPACE[openingKind] };
   const { position: at, guides } = landing;
-  const tried = tryOut(session, call("place-opening", { wall, at, kind: openingKind, ...(openingKind === "door" ? { opensTo: side } : {}) }));
+  const opensTo = pointedSide(session.plan, openingKind, { wall, at }, side);
+  const tried = tryOut(session, call("place-opening", { wall, at, kind: openingKind, ...(opensTo ? { opensTo } : {}) }));
   if (!tried.ok) return { ...aiming, ...tried.refused };
   const { preview, transaction } = tried;
   const opening = [...preview.openings.keys()].find((id) => !session.plan.openings.has(id));
   return opening === undefined ? aiming : { ...aiming, guides, place: { opening, preview, transaction } };
 }
+
+/** The side of the pointer, for what opens to it: doors, and windows where the wall has no single inside. */
+const pointedSide = (plan: Plan, kind: OpeningKind, place: Pick<Opening, "wall" | "at">, side: Side | undefined): Side | undefined =>
+  kind === "door" || (kind === "window" && insideAt(plan, place) === undefined) ? side : undefined;
 
 /** What can be held of an opening: all of it, or its edge towards the start or the end of its wall. */
 export interface OpeningGrip {
@@ -78,7 +83,7 @@ export interface Sliding {
   readonly opening: string;
   /** Distance along its wall from its middle to where it is held. */
   readonly held: number;
-  /** The wall where it is now, and the side to which a door opens there. */
+  /** The wall where it is now, and the side from which the pointer came to it. On its first wall, the side it opens to. */
   readonly wall: string;
   readonly side: Side | undefined;
   readonly preview: Plan;
@@ -110,7 +115,7 @@ export function grabOpening(plan: Plan, { kind, id }: OpeningGrip, at: Point): S
   return { kind: "widening", opening: id, edge, held: along - (edge === "start" ? from : to), preview: plan };
 }
 
-const sideOf = (opening: Opening): Side | undefined => (opening.kind === "door" ? opening.opensTo : undefined);
+const sideOf = (opening: Opening): Side | undefined => (opening.kind === "plain" ? undefined : opening.opensTo);
 
 /** How far the pointer has to be from the wall of an opening, and how near to another one, to move it there. */
 interface Leaving {
@@ -128,13 +133,13 @@ export function slide(session: Session, mode: Sliding, pointer: Point, reach: Le
     const wanted = seenFrom(plan, wall, pointer).along - (isOwn ? mode.held : 0);
     const landing = landOpening(plan, wall, opening.width, wanted, reach.within, opening.id);
     if (!landing) return undefined;
-    const opensTo = isOwn ? sideOf(opening) : side;
+    const opensTo = isOwn ? sideOf(opening) : pointedSide(plan, opening.kind, { wall, at: landing.position }, side);
     const tried = tryOut(session, call("move-opening", { opening: opening.id, wall, at: landing.position, ...(opensTo ? { opensTo } : {}) }));
     if (!tried.ok) return undefined;
-    return { ...mode, wall, side: opensTo, preview: tried.preview, transaction: tried.transaction, guides: landing.guides };
+    return { ...mode, wall, side: isOwn ? opensTo : side, preview: tried.preview, transaction: tried.transaction, guides: landing.guides };
   };
   const next = nextWall(plan, mode.wall, pointer, reach);
-  const moved = next && goTo(next.wall, opening.kind === "door" ? next.side : undefined);
+  const moved = next && goTo(next.wall, next.side);
   return moved ?? goTo(mode.wall, mode.side) ?? mode;
 }
 
@@ -287,18 +292,32 @@ export function placesOn(plan: Plan, id: string) {
   return { on, direction, across, faces: { left: -left, right } } as const;
 }
 
-/** Millimetres between a sliding door and its wall, and between the arrow beside it and the door. */
+/** Millimetres between a sliding door and its wall, and between the door and the arrow beside it. */
 export const SLIDING = { gap: 50, arrow: 90 };
+/** Millimetres between the wall and the top of a tilted window. */
+export const TILT = 150;
 
-/** How far a door comes out of its wall, in millimetres. */
-export function doorReach({ type, width }: Door): number {
-  if (type === "sliding") return SLIDING.gap + SLIDING.arrow + 40;
-  return type === "double" ? width / 2 : width;
+/** How far an opening comes out of its wall, in millimetres. */
+export function reachOf(opening: Opening): number {
+  if (opening.kind === "plain") return 0;
+  const { type, width } = opening;
+  switch (type) {
+    case "single":
+      return width;
+    case "double":
+      return opening.kind === "window" && opening.alsoTilts ? Math.max(width / 2, TILT) : width / 2;
+    case "sliding":
+      return SLIDING.gap + SLIDING.arrow + 40;
+    case "tilting":
+      return TILT;
+    case "fixed":
+      return 0;
+  }
 }
 
-/** The side of the wall for the sizes of an opening: where a door doesn't open to, or inside the room for the others. */
+/** The side of the wall for the sizes of an opening: where it doesn't open to, or inside the room when nothing opens. */
 export function sizesSide(plan: Plan, opening: Opening): Side {
-  if (opening.kind === "door") return opening.opensTo === "right" ? "left" : "right";
+  if (opening.kind !== "plain" && waysOf(opening).opensTo) return opening.opensTo === "right" ? "left" : "right";
   return insideAt(plan, opening) ?? "right";
 }
 
