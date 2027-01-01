@@ -41,6 +41,20 @@ describe("heights", () => {
   });
 });
 
+test("the way a window opens changes no mark, only its heights count", () => {
+  for (const type of ["single", "double", "sliding", "tilting", "fixed"]) {
+    for (const opensTo of ["left", "right"]) {
+      const given = { type, opensTo, hinges: "end", alsoTilts: true };
+      expect(sentence(cabinet(withWindow(given), { height: 901 }))).toBe(sentence(cabinet(withWindow(), { height: 901 })));
+      // Under its leaves, and where they open, but too far from the wall.
+      expect(covers(cabinet(withWindow(given), { height: 900 }))).toBe(false);
+      expect(covers(cabinet(withWindow(given), { height: 2_000, y: 401 }))).toBe(false);
+      // A French window, which anything on the floor covers.
+      expect(covers(cabinet(withWindow({ ...given, aboveFloor: 0, height: 2_150 }), { height: 10 }))).toBe(true);
+    }
+  }
+});
+
 describe("places", () => {
   const high = { height: 2_000 };
 
@@ -92,6 +106,12 @@ describe("sentences", () => {
   test("are shorter for a door and a plain opening", () => {
     expect(sentence(cabinet(withOpening(rectangle, "o1", TOP, 5_000, "door"), { kind: "wardrobe", width: 1_500 }))).toBe("The wardrobe is in front of the door");
     expect(sentence(cabinet(withOpening(rectangle, "o1", TOP, 5_000, "plain"), { kind: "tv-unit", depth: 400, y: 200 }))).toBe("The TV unit is in front of the opening");
+  });
+
+  test("are as short for a French window and a piece on the floor", () => {
+    const french = withWindow({ aboveFloor: 0, height: 2_150 });
+    expect(sentence(cabinet(french))).toBe("The base cabinet is in front of the window");
+    expect(sentence(cabinet(french, { kind: "wall-cabinet", aboveFloor: 1_450, height: 700, depth: 350, y: 175 }))).toBe("The wall cabinet is 145 cm above the floor, the window goes up to 215 cm");
   });
 
   test("call a piece by its name, exactly as it was typed", () => {

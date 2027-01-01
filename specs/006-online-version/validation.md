@@ -132,3 +132,15 @@ Not tried here: going back to a version with other code, as there is only one so
 - **Back**: tried at the test address. At the real one there is no version before this one yet. Until then, the relay can be switched off, or the whole deleted.
 
 Open: the check with people (SC-001, SC-003), what the law asks of the publisher (D5), and a real assistant at this address, which got the same program as the test address, with links to the source added.
+
+## The first release that `main` made by itself
+
+2026-12-30, commit `f503d60`, version `1272087c`. From the push to the end it took 7 minutes, and nobody did anything meanwhile.
+
+- **Linux instead of Macs**: GitHub had no Mac free for most checks, twice. On its Linux computers they all start at once. The tests that install the chat need a Mac, and skip themselves there.
+- **Speed there**: 95% of movements within 81 ms in the slowest test of the last trial, 97 ms in the one before. The limit there is 200 ms. On the Mac all 19 passed with 50 ms.
+- **Found by it**: with the wider letters of Linux, a size beside a corner lay 2 pixels over the wall. Corrected. A label of two lines moved its field in the mockup, not in Archi. The mockup now does as Archi.
+- **Not faults of Archi**: a test waited too little for the hashes, one worked in a tab that Linux had slowed down, and one missed the window that asks for a file, 5 times out of 100. Corrected, the last one then passed 200 times out of 200.
+- **The key** of Cloudflare is enough to publish, and only `main` got it.
+- **From outside**: the page and the privacy notice are those built, on the Mac too. The round passed in Chrome and WebKit, with 20 changes answered within 137 and 123 ms.
+- **Back**: there is now a version before this one, `595237c5`. Going back to it wasn't tried.

@@ -5,6 +5,7 @@ Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows)
 [The chat](#the-chat), which adds a zone, was approved on 2026-12-27.
 [Furniture](#furniture) was approved on 2026-12-27.
 [Archi online](#archi-online) was approved on 2026-12-29.
+[How windows open](#how-windows-open) was approved on 2027-01-01.
 
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
@@ -155,6 +156,27 @@ isn't part of Archi: it shows one or the other. The other yellow box also tries 
     the workspace and never over it.
 
 The address in the mockup, the version and the steps in each assistant are examples until the release.
+
+## How windows open
+
+For [spec 007](../specs/007-window-openings/spec.md). No zone changes. The furnished example, at the bottom of the first page of Furnish, has a window of each
+kind: with two leaves that also tilt over the kitchen, fixed over the bed, sliding behind the sofa, tilting and with one leaf on the right, one that opens outside on the
+left, and a French window at the bottom.
+
+54. A new window has two leaves and opens into the room, whatever side the pointer is on. In a wall with a room on both sides or on neither, it opens
+    towards the pointer.
+55. Its settings start with how it opens: One leaf, Two leaves, Sliding, Tilting or Fixed, each with its sign. One and two leaves also have "Also tilts".
+    Changing this changes neither its sizes nor its place.
+56. A window always keeps its glass in the wall. Its leaves are thin double lines, open at a right angle, with the arc of their edge. The leaf of a door is one
+    thick line, so a French window doesn't look like a double door.
+57. A sliding window has two panes, one behind the other, and an arrow beside the wall. A tilting one has a dashed outline in front of the wall, which "Also tilts" adds to the leaves.
+    A fixed one only has its glass.
+58. The same buttons as for doors change the hinges, or the way it slides, and the side it opens to. What a window doesn't have isn't offered. It is found again when the window
+    opens in its earlier way.
+59. The sizes of a window go on the side where it doesn't open, and its toolbar past what opens. For a fixed window, they stay inside the room.
+60. Dragged to another wall, it still opens into the room, or outside if it did before.
+61. Its leaves may go over furniture, and nothing is said about it. Only heights count, as in rule 42.
+62. A French window is a window at 0 cm above the floor. The Build panel has no button of its own for it.
 
 ## Planned for later
 

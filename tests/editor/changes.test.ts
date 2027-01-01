@@ -66,6 +66,14 @@ describe("what a change has altered", () => {
     expect(altered(plan, move(TOP, 500))).toEqual({ walls: [TOP], openings: ["o"], pieces: [] });
   });
 
+  test("a window that only opens in another way, and no other one", () => {
+    const plan = withOpening(withOpening(rectangle, "o", TOP, 5_000), "other", TOP, 8_000);
+    for (const way of [{ type: "single" }, { type: "fixed" }, { hinges: "end" }, { opensTo: "left" }, { alsoTilts: true }]) {
+      expect(altered(plan, { name: "set-opening", input: { opening: "o", ...way } }), JSON.stringify(way)).toEqual({ walls: [], openings: ["o"], pieces: [] });
+    }
+    expect(altered(plan, { name: "set-opening", input: { opening: "o", type: "double", hinges: "start", opensTo: "right", alsoTilts: false } })).toEqual({ walls: [], openings: [], pieces: [] });
+  });
+
   test("not an opening that stays in place while the start of its wall moves", () => {
     const plan = withOpening(rectangle, "o", TOP, 5_000, "door");
     expect(altered(plan, move(LEFT, 500))).toEqual({ walls: [LEFT], openings: [], pieces: [] });

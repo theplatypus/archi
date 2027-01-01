@@ -10,7 +10,7 @@ const origin: Origin = { kind: "agent", name: "Test agent" };
 const Description = z.object({
   corners: z.array(z.object({ id: z.string(), x: z.number(), y: z.number() })),
   walls: z.array(z.object({ id: z.string(), start: z.string(), end: z.string(), thickness: z.number(), locked: z.boolean() })),
-  openings: z.array(z.object({ id: z.string(), wall: z.string(), kind: z.string(), at: z.number(), width: z.number(), before: z.number(), after: z.number() })),
+  openings: z.array(z.object({ id: z.string(), wall: z.string(), kind: z.string(), at: z.number(), width: z.number(), before: z.number(), after: z.number(), type: z.string().optional(), hinges: z.string().optional(), opensTo: z.string().optional(), alsoTilts: z.boolean().optional() })),
   freeSpaces: z.array(z.object({ wall: z.string(), from: z.number(), to: z.number() })),
   pieces: z.array(
     z.object({ id: z.string(), kind: z.string(), x: z.number(), y: z.number(), angle: z.number(), width: z.number(), depth: z.number(), height: z.number(), aboveFloor: z.number(), room: z.string().optional() }),
@@ -254,6 +254,55 @@ describe("an agent, without a screen", () => {
     const reading = readProject(writeProject(session.plan));
     expect("plan" in reading && samePlan(reading.plan, session.plan)).toBe(true);
     expect("plan" in reading && [...reading.plan.openings.values()]).toEqual([...session.plan.openings.values()]);
+  });
+
+  test("gives windows every way of opening, in and out of the rooms", () => {
+    const session = new Session();
+    const agent = agentOn(session);
+    const { change, look } = agent;
+    change(...twoRooms(agent));
+    const view = () => look().openings.find(({ id }) => id === "view");
+    /** The side of a wall that faces the rooms, as the sizes of the rooms tell. */
+    const insideOf = (wall: string) => {
+      const sides = new Set(look().rooms.flatMap(({ sizes }) => sizes.filter((size) => size.wall === wall).map(({ side }) => side)));
+      return sides.size === 1 ? [...sides][0] : undefined;
+    };
+
+    for (const { id } of look().walls.filter((wall) => wall.id !== "divider")) {
+      change(ask("place-opening", { wall: id, at: 2_000, kind: "window", newOpening: "view" }));
+      expect(view()).toMatchObject({ type: "double", opensTo: insideOf(id), alsoTilts: false });
+      change(ask("delete-openings", { openings: ["view"] }));
+    }
+    expect(insideOf("divider")).toBeUndefined();
+    change(ask("place-opening", { wall: "divider", at: 2_000, kind: "window", newOpening: "view" }));
+    expect(view()).toMatchObject({ opensTo: "right" });
+    change(ask("delete-openings", { openings: ["view"] }));
+
+    const [top, bottom] = [agent.across("top"), agent.across("bottom")];
+    change(ask("place-opening", { wall: top, at: 2_000, kind: "window", width: 1_400, type: "single", hinges: "end", alsoTilts: true, newOpening: "view" }));
+    const first = view();
+    for (const type of ["double", "sliding", "tilting", "fixed", "single"]) {
+      change(ask("set-opening", { opening: "view", type }));
+      expect(view()).toEqual({ ...first, type });
+    }
+    change(ask("move-opening", { opening: "view", wall: bottom, at: 2_000 }));
+    expect(view()).toMatchObject({ wall: bottom, opensTo: insideOf(bottom) });
+    const outside = insideOf(bottom) === "left" ? "right" : "left";
+    change(ask("set-opening", { opening: "view", opensTo: outside }));
+    change(ask("move-opening", { opening: "view", wall: top, at: 2_000 }));
+    expect(view()?.opensTo).not.toBe(insideOf(top));
+
+    change(ask("place-opening", { wall: top, at: 7_000, kind: "door", newOpening: "door" }), ask("place-opening", { wall: bottom, at: 7_000, kind: "plain", newOpening: "gap" }));
+    const { plan } = session;
+    for (const input of [{ opening: "door", type: "tilting" }, { opening: "door", alsoTilts: true }, { opening: "gap", type: "single" }]) {
+      expect(agent.run([ask("set-opening", input)])).toMatchObject({ status: "refused", refusal: { code: "invalid-input" } });
+      expect(session.plan).toBe(plan);
+    }
+
+    const text = writeProject(plan);
+    const reading = readProject(text);
+    expect("plan" in reading && samePlan(reading.plan, plan)).toBe(true);
+    expect(readProject(text.replace('"type": "single", "hinges": "end", ', '"hinges": "end", '))).toHaveProperty("problem");
   });
 
   test("places a wardrobe against a wall and a bed by its middle, and is refused inside a wall", () => {

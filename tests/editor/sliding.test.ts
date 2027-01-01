@@ -3,7 +3,7 @@ import { type Plan, Session, edgesOf } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, type Held, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, withWall } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall } from "../core/build";
 
 /**
  * At this scale, the middle attracts within 80 mm. An opening leaves its wall 240 mm away from it, for another one
@@ -192,6 +192,64 @@ describe("another wall", () => {
     expect(shown(other)).toMatchObject({ wall: TOP, at: 4_550 });
     other.dragTo({ x: 7_000, y: -150 });
     expect(shown(other)).toMatchObject({ wall: "half", at: 2_000 });
+  });
+});
+
+describe("the side of a window", () => {
+  const windowAt3m = withOpening(partitioned(7_000), "o", TOP, 3_000);
+  const opening3 = windowAt3m.openings.get("o");
+  if (opening3?.kind !== "window") throw new Error("There is no window.");
+  const outwards: Plan = { ...windowAt3m, openings: new Map([["o", { ...opening3, opensTo: "left" }]]) };
+  const grabbed = (plan: Plan) => {
+    const editor = open(plan);
+    editor.grab(opening, HELD);
+    return editor;
+  };
+  const to = (editor: Editor, x: number, y: number) => {
+    editor.dragTo({ x, y });
+    const { wall, ...now } = shown(editor);
+    return [wall, now.kind === "window" && now.opensTo];
+  };
+
+  test("stays along its wall, on both sides of the pointer", () => {
+    for (const [plan, side] of [[windowAt3m, "right"], [outwards, "left"]] as const) {
+      const editor = grabbed(plan);
+      for (const y of [-290, 60]) expect(to(editor, 4_000, y)).toEqual([TOP, side]);
+    }
+  });
+
+  test("is still into the room, or out of it, on another wall, and as before when it is back", () => {
+    const bottom = turnedRound(rectangle).walls.get(BOTTOM);
+    if (!bottom) throw new Error("There is no wall at the bottom.");
+    for (const [from, inside, outside] of [[windowAt3m, "right", "left"], [outwards, "left", "right"]] as const) {
+      // The bottom wall goes the other way here, so that the room is on its left.
+      const plan: Plan = { ...from, walls: new Map(from.walls).set(BOTTOM, bottom) };
+      const editor = grabbed(plan);
+      expect(to(editor, 100, 3_000)).toEqual([LEFT, inside]);
+      // From inside, then crossing that wall.
+      expect(to(editor, 3_000, 7_900)).toEqual([BOTTOM, outside]);
+      expect(to(editor, 3_000, 8_280)).toEqual([BOTTOM, outside]);
+      expect(to(editor, 3_100, -150)).toEqual([TOP, inside]);
+      editor.drop();
+      expect(editor.session.history.done).toHaveLength(0);
+      expect(editor.getState().plan).toBe(plan);
+    }
+  });
+
+  test("is that of the pointer when it came to a wall between two rooms", () => {
+    for (const from of [windowAt3m, outwards]) {
+      const editor = grabbed(from);
+      // The partition goes down, so that its right is towards the left of the screen.
+      expect(to(editor, 6_900, 3_000)).toEqual(["p", "right"]);
+      // Crossing it doesn't turn the window.
+      expect(to(editor, 7_100, 3_500)).toEqual(["p", "right"]);
+      expect(to(editor, 3_100, -150)[0]).toBe(TOP);
+      expect(to(editor, 7_100, 3_000)).toEqual(["p", "left"]);
+      editor.drop();
+      expect(editor.session.history.done).toHaveLength(1);
+      editor.undo();
+      expect(editor.getState().plan).toBe(from);
+    }
   });
 });
 

@@ -274,7 +274,7 @@ test("a narrow opening can still be held between its handles", async ({ page }) 
 
 test("the selected opening shows its sizes without the others, and they replace that of the wall on that side", async ({ page }) => {
   const room = await open(page);
-  await room.place("Window", 3_000, INSIDE_TOP);
+  await room.place("Opening", 3_000, INSIDE_TOP);
   // The inside of the top wall gives way, and the equal one below stays.
   const sizes = await room.sizes();
   expect(sizes.filter((size) => size === "1000 cm")).toHaveLength(1);
@@ -284,8 +284,12 @@ test("the selected opening shows its sizes without the others, and they replace 
   expect(await room.marks()).toHaveLength(3);
   // On the bottom wall, the equal one above appears instead of the one that is replaced.
   await room.button("Sizes").click();
-  await room.place("Window", 3_000, 7_900);
+  await room.place("Opening", 3_000, 7_900);
   expect((await room.sizes()).filter((size) => size === "1000 cm")).toHaveLength(1);
+  // A window opens into the room, so its sizes replace that of the outside.
+  await room.place("Window", 7_000, INSIDE_TOP);
+  expect((await room.sizes()).filter((size) => size === "1000 cm")).toHaveLength(1);
+  expect((await room.sizes()).filter((size) => size === "1060 cm")).toHaveLength(1);
 });
 
 test("walls and openings are never selected together", async ({ page }) => {
@@ -306,11 +310,12 @@ test("the toolbar stays clear of the opening, its sizes, the panel and the bars"
     ["Door", 5_000, 100], ["Door", 5_000, -400], ["Door", 5_000, 7_900], ["Door", 5_000, 8_400],
     ["Door", 100, 4_000], ["Door", -400, 4_000], ["Door", 9_900, 4_000], ["Door", 10_400, 4_000],
     ["Window", 5_000, -150], ["Window", 5_000, 8_150], ["Window", -150, 4_000], ["Window", 10_150, 4_000],
+    ["Opening", 5_000, -150], ["Opening", 5_000, 8_150], ["Opening", -150, 4_000], ["Opening", 10_150, 4_000],
   ] as const) {
     await room.place(name, x, y);
     const bar = await room.toolbar.boundingBox();
     if (!bar) throw new Error("There is no toolbar.");
-    const others = page.locator(".opening .leaf, .opening .hole, .opening-size text, .panel, .top-bar, .view-bar, .rail");
+    const others = page.locator(".opening .leaf, .opening .arc, .opening .hole, .opening-size text, .panel, .top-bar, .view-bar, .rail");
     for (const other of await others.all()) {
       const box = await other.boundingBox();
       if (!box) throw new Error("Not on screen.");
@@ -326,6 +331,7 @@ test("next to a corner or another opening, every size can be read", async ({ pag
   for (const [name, x, y] of [
     ["Door", 550, 100], ["Door", 9_450, 8_400], ["Door", 100, 600], ["Door", 10_400, 7_350],
     ["Window", 700, 100], ["Window", 9_250, 7_900], ["Window", 100, 800], ["Window", 9_900, 7_200],
+    ["Opening", 550, 100], ["Opening", 9_400, 7_900], ["Opening", 100, 650], ["Opening", 9_900, 7_350],
   ] as const) {
     await room.place(name, x, y);
     const sizes = await page.locator(".opening-size text").all();
@@ -340,7 +346,7 @@ test("next to a corner or another opening, every size can be read", async ({ pag
         expect(apart, `sizes of a ${name} at ${x}, ${y}`).toBe(true);
       }
       // Inside the room, not over the wall at the corner.
-      if (!a || name === "Door") return;
+      if (!a || name !== "Opening") return;
       expect(a.x).toBeGreaterThanOrEqual(floor.x - 1);
       expect(a.y).toBeGreaterThanOrEqual(floor.y - 1);
       expect(a.x + a.width).toBeLessThanOrEqual(floor.x + floor.width + 1);
@@ -355,7 +361,7 @@ test("next to a corner or another opening, every size can be read", async ({ pag
 
 test("the words by the pointer never cover a size", async ({ page }) => {
   const room = await open(page);
-  for (const name of ["Door", "Window"] as const) {
+  for (const name of ["Door", "Window", "Opening"] as const) {
     await room.take(name);
     for (const [x, y] of [[3_000, 100], [3_000, -200], [7_000, 8_200], [7_000, 7_900], [-200, 3_000], [100, 3_000], [10_200, 5_000], [9_900, 5_000], [700, 100], [100, 7_300]] as const) {
       await room.move(x, y);
@@ -476,13 +482,13 @@ test("typing 4. a value that doesn't fit says how much there is, and can't be ap
 
 test("the size field covers neither the opening nor its sizes", async ({ page }) => {
   const room = await withField(page);
-  for (const name of ["Door", "Window"] as const) {
+  for (const name of ["Door", "Window", "Opening"] as const) {
     for (const [x, y] of [[5_000, 100], [5_000, -200], [5_000, 7_900], [5_000, 8_200], [100, 4_000], [-200, 4_000], [9_900, 4_000], [10_200, 4_000]] as const) {
       await room.place(name, x, y);
       for (const which of [0, 1, 2] as const) {
         await room.clickSize(which);
         const card = await room.field.boundingBox();
-        for (const other of [page.locator(".opening.selected .hole"), ...(await page.locator(".opening-size text").all())]) {
+        for (const other of [page.locator(".opening.selected .hole"), ...(await page.locator(".opening.selected .leaf, .opening.selected .arc").all()), ...(await page.locator(".opening-size text").all())]) {
           const box = await other.boundingBox();
           if (!box || !card) throw new Error("Not on screen.");
           const apart = box.x >= card.x + card.width || card.x >= box.x + box.width || box.y >= card.y + card.height || card.y >= box.y + box.height;
@@ -507,7 +513,7 @@ async function withSettings(page: Page) {
   return {
     ...room,
     panel,
-    type: (name: "Single" | "Double" | "Sliding") => page.getByRole("radio", { name }),
+    type: (name: "Single" | "Double" | "Sliding" | "One leaf" | "Two leaves" | "Tilting" | "Fixed") => page.getByRole("radio", { name }),
     field: (name: "Width" | "Height" | "Height above the floor") => page.getByRole("textbox", { name: `${name} in centimetres`, exact: true }),
     error: page.getByRole("alert"),
     /** Where its leaf is from the middle of the opening, in pixels. */
@@ -588,7 +594,6 @@ test("settings 5. the sizes of a window, one step each, and none that it doesn't
   const room = await withSettings(page);
   await room.place("Window", 5_000, IN_TOP);
   await room.button("Window settings").click();
-  await expect(page.getByRole("radio")).toHaveCount(0);
   for (const [name, was, text] of [["Width", "120", "160"], ["Height", "120", "135,5"], ["Height above the floor", "90", "0"]] as const) {
     await expect(room.field(name)).toHaveValue(was);
     await room.field(name).click();
@@ -606,6 +611,7 @@ test("settings 5. the sizes of a window, one step each, and none that it doesn't
   await room.place("Opening", 5_000, IN_TOP);
   await room.button("Opening settings").click();
   await expect(room.panel("Opening").getByRole("textbox")).toHaveCount(2);
+  await expect(page.getByRole("radio")).toHaveCount(0);
 });
 
 test("settings 6. a value that isn't possible says why, and changes nothing", async ({ page }) => {
@@ -654,4 +660,225 @@ test("the toolbar and the size field cover no part of any door", async ({ page }
       await page.getByRole("button", { name: "Cancel" }).click();
     }
   }
+});
+
+test.describe("windows, seeing how they open", () => {
+  /** The boxes of the leaves, and that of the opening in the wall. */
+  const sign = async (page: Page) => {
+    const boxes = await Promise.all((await page.locator(".opening .leaf").all()).map(async (leaf) => leaf.boundingBox()));
+    const hole = await page.locator(".opening .hole").boundingBox();
+    if (!hole || boxes.some((box) => !box)) throw new Error("There is no window.");
+    return { leaves: boxes.flatMap((box) => box ?? []), hole };
+  };
+
+  test("1 and 2. a new window has two leaves that open into the room, on every wall and from both sides, and one undo removes it", async ({ page }) => {
+    const room = await open(page);
+    for (const [x, y, across, towards] of [
+      [3_000, 100, "y", 1], [3_000, -400, "y", 1], [3_000, 7_900, "y", -1], [3_000, 8_400, "y", -1],
+      [100, 3_000, "x", 1], [-400, 3_000, "x", 1], [9_900, 3_000, "x", -1], [10_400, 3_000, "x", -1],
+    ] as const) {
+      await room.take("Window");
+      await room.move(x, y);
+      const size = across === "x" ? "width" : "height";
+      const { leaves, hole } = await sign(page);
+      expect(leaves).toHaveLength(2);
+      for (const leaf of leaves) {
+        expect(Math.sign(leaf[across] + leaf[size] / 2 - hole[across] - hole[size] / 2), `${x}, ${y}`).toBe(towards);
+        // Half of the 120 cm of the window, on a wall of 30 cm.
+        expect(leaf[size] / hole[size]).toBeCloseTo(2, 0);
+      }
+      const shown = await room.signs();
+      await room.click(x, y);
+      expect(await room.signs()).toEqual(shown);
+      await expect(room.chosen).toHaveCount(1);
+      await room.undo.click();
+      await expect(room.openings).toHaveCount(0);
+      await expect(room.undo).toBeDisabled();
+    }
+    room.expectNoSurprise();
+  });
+
+  test("3. the leaves follow while the window is dragged, on its wall and to another, and while it is widened", async ({ page }) => {
+    const room = await open(page);
+    await room.place("Window", 3_000, IN_TOP);
+    const before = await sign(page);
+    await room.grab(3_000, IN_TOP);
+    await room.move(4_500, IN_TOP);
+    const along = await sign(page);
+    expect(along.leaves.map((leaf, i) => Math.round(leaf.x - (before.leaves[i]?.x ?? 0)))).toEqual([0, 1].map(() => Math.round(along.hole.x - before.hole.x)));
+    await room.move(5_000, 7_900);
+    const below = await sign(page);
+    for (const leaf of below.leaves) expect(leaf.y + leaf.height).toBeLessThanOrEqual(below.hole.y + 3);
+    await room.drop();
+    await room.undo.click();
+    expect(await sign(page)).toEqual(before);
+
+    const { x, y } = await centreOf(page.locator(".handle").last());
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y, { steps: 4 });
+    const wider = await sign(page);
+    for (const leaf of wider.leaves) expect(leaf.height).toBeGreaterThan((before.leaves[0]?.height ?? 0) + 10);
+    await page.mouse.up();
+    await room.undo.click();
+    expect(await sign(page)).toEqual(before);
+    room.expectNoSurprise();
+  });
+
+  test("4. only the opening in the wall can be held, not its leaves", async ({ page }) => {
+    const room = await open(page);
+    await room.place("Window", 3_000, IN_TOP);
+    const before = await room.signs();
+    await room.click(6_000, 4_000);
+    await expect(room.chosen).toHaveCount(0);
+    await room.click(2_420, 300);
+    await expect(room.chosen).toHaveCount(0);
+    expect(await room.signs()).toEqual(before);
+    await room.click(3_000, IN_TOP);
+    await expect(room.chosen).toHaveCount(1);
+  });
+});
+
+test.describe("windows, choosing how they open", () => {
+  const FLIPS = ["Hinges on the other side", "Slide the other way", "Open to the other side", "Put it on the other side"] as const;
+  const withWindow = async (page: Page) => {
+    const room = await withSettings(page);
+    await room.place("Window", 5_000, IN_TOP);
+    await room.button("Window settings").click();
+    await expect(room.panel("Window")).toBeVisible();
+    return { ...room, tilts: page.getByRole("checkbox", { name: "Also tilts" }) };
+  };
+
+  test("1, 6 and 7. each way has its sign and its buttons, and one undo brings back the one before", async ({ page }) => {
+    const room = await withWindow(page);
+    await expect(room.type("Two leaves")).toBeChecked();
+    await expect(page.getByRole("radio")).toHaveText(["One leaf", "Two leaves", "Sliding", "Tilting", "Fixed"]);
+    const marks = await room.marks();
+    for (const [name, parts, flips, tilts] of [
+      ["One leaf", [1, 1, 1, 0], [0, 2], true],
+      ["Two leaves", [2, 2, 2, 0], [2], true],
+      ["Sliding", [0, 2, 1, 0], [1, 2], false],
+      ["Tilting", [0, 0, 0, 1], [2], false],
+      ["Fixed", [0, 0, 0, 0], [], false],
+    ] as const) {
+      const before = await room.signs();
+      await room.type(name).click();
+      await expect(room.type(name)).toBeChecked();
+      for (const [i, part] of ["leaf", "pane", "arc", "dashed"].entries()) await expect(page.locator(`.opening .${part}`)).toHaveCount(parts[i] ?? 0);
+      for (const [i, flip] of FLIPS.entries()) await expect(room.button(flip)).toHaveCount(flips.some((one) => one === i) ? 1 : 0);
+      await expect(room.tilts).toHaveCount(tilts ? 1 : 0);
+      expect(await room.marks()).toEqual(marks);
+      const after = await room.signs();
+      await room.undo.click();
+      expect(await room.signs()).toEqual(before);
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      expect(await room.signs()).toEqual(after);
+    }
+    room.expectNoSurprise();
+  });
+
+  test("2, 4 and 7. the buttons flip the hinges and the side, on a level and an upright wall", async ({ page }) => {
+    const room = await withSettings(page);
+    for (const [x, y, along, across] of [[5_000, IN_TOP, "x", "y"], [10_150, 4_000, "y", "x"]] as const) {
+      await room.place("Window", x, y);
+      await room.button("Window settings").click();
+      await room.type("One leaf").click();
+      const signs = await room.signs();
+      const was = await room.leafFrom();
+      await room.button("Hinges on the other side").click();
+      const hinged = await room.leafFrom();
+      expect(hinged[along]).toBeCloseTo(-was[along], -1);
+      expect(Math.sign(hinged[along])).toBe(-Math.sign(was[along]));
+      expect(hinged[across]).toBe(was[across]);
+      await room.button("Open to the other side").click();
+      const flipped = await room.leafFrom();
+      expect(flipped[along]).toBe(hinged[along]);
+      expect(Math.sign(flipped[across])).toBe(-Math.sign(was[across]));
+      await expect(room.toolbar).toBeVisible();
+      await room.undo.click();
+      await room.undo.click();
+      expect(await room.signs()).toEqual(signs);
+      await room.button("Close").click();
+      await page.keyboard.press("Delete");
+    }
+    room.expectNoSurprise();
+  });
+
+  test("3 and 4. a sliding window slides the other way, and is on the other side", async ({ page }) => {
+    const room = await withWindow(page);
+    await room.type("Sliding").click();
+    const arrow = page.locator(".opening .arc");
+    const [drawn, box, hole] = [await arrow.getAttribute("d"), await arrow.boundingBox(), await page.locator(".opening .hole").boundingBox()];
+    await room.button("Slide the other way").click();
+    await expect(arrow).not.toHaveAttribute("d", drawn ?? "");
+    expect((await arrow.boundingBox())?.y).toBeCloseTo(box?.y ?? 0, 0);
+    await room.button("Open to the other side").click();
+    expect((await arrow.boundingBox())?.y).toBeLessThan(hole?.y ?? 0);
+    expect(box?.y).toBeGreaterThan(hole?.y ?? 0);
+  });
+
+  test("5. also tilts adds a dashed line to the leaves, and is found again after a fixed window", async ({ page }) => {
+    const room = await withWindow(page);
+    const leaves = await page.locator(".opening .leaf").evaluateAll((all) => all.map((leaf) => leaf.getAttribute("d")));
+    await expect(room.tilts).not.toBeChecked();
+    await room.tilts.click();
+    await expect(room.tilts).toBeChecked();
+    await expect(page.locator(".opening .dashed")).toHaveCount(1);
+    expect(await page.locator(".opening .leaf").evaluateAll((all) => all.map((leaf) => leaf.getAttribute("d")))).toEqual(leaves);
+    await room.type("Fixed").click();
+    await expect(page.locator(".opening .dashed")).toHaveCount(0);
+    await room.type("One leaf").click();
+    await expect(room.tilts).toBeChecked();
+    await expect(page.locator(".opening .dashed")).toHaveCount(1);
+    for (let i = 0; i < 3; i++) await room.undo.click();
+    await expect(room.tilts).not.toBeChecked();
+    await expect(page.locator(".opening .dashed")).toHaveCount(0);
+    room.expectNoSurprise();
+  });
+
+  test("in a low window of the browser, every setting can be reached", async ({ page }) => {
+    const room = await withWindow(page);
+    await page.setViewportSize({ width: 900, height: 420 });
+    await expect(room.field("Height above the floor")).not.toBeInViewport();
+    await room.field("Height above the floor").fill("0");
+    await page.keyboard.press("Enter");
+    await expect(room.field("Height above the floor")).toBeInViewport();
+    await room.type("Fixed").click();
+    await expect(room.type("Fixed")).toBeInViewport();
+    room.expectNoSurprise();
+  });
+});
+
+test("a French window is typed in the settings, and doesn't look like a double door", async ({ page }) => {
+  const room = await withSettings(page);
+  await room.place("Window", 3_000, IN_TOP);
+  await room.button("Window settings").click();
+  for (const [name, text] of [["Width", "140"], ["Height above the floor", "0"], ["Height", "215"]] as const) {
+    await room.field(name).fill(text);
+    await page.keyboard.press("Enter");
+    await expect(room.error).toHaveCount(0);
+    await expect(room.field(name)).toHaveValue(text);
+  }
+  await expect(room.type("Two leaves")).toBeChecked();
+  await room.button("Close").click();
+  await room.place("Door", 7_000, INSIDE_TOP);
+  await room.button("Door settings").click();
+  await room.type("Double").click();
+  await expect(room.field("Width")).toHaveValue("140");
+  await room.button("Close").click();
+  await page.keyboard.press("Escape");
+  await expect(room.chosen).toHaveCount(0);
+
+  const look = (kind: "window" | "door") =>
+    page.locator(`.opening.${kind}`).evaluate((sign) => {
+      const box = (name: string) => [...sign.querySelectorAll<SVGGraphicsElement>(name)].map((part) => part.getBBox());
+      const line = Number.parseFloat(getComputedStyle(sign.querySelector(".leaf") ?? sign).strokeWidth);
+      return { glass: box(".glass").length, leaves: box(".leaf").map(({ width, height }) => [Math.round(width), Math.round(height)]), line };
+    });
+  const [window, door] = [await look("window"), await look("door")];
+  // Both open 70 cm into the room.
+  expect(window).toMatchObject({ glass: 1, leaves: [[40, 700], [40, 700]] });
+  expect(door).toMatchObject({ glass: 0, leaves: [[0, 700], [0, 700]] });
+  expect(door.line).toBeGreaterThan(2 * window.line);
+  room.expectNoSurprise();
 });

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { type Plan, Session, edgesOf } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
+import { reachOf, sizesSide } from "../../src/editor/openings";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { BOTTOM, TOP, rectangle, withLock, withOpening } from "../core/build";
 
@@ -165,4 +166,36 @@ test("undo while typing drops the field", () => {
   editor.openOpeningSize("before", { x: 0, y: 0 });
   editor.undo();
   expect(editor.getState().mode.kind).toBe("idle");
+});
+
+describe("where an opening comes out, and where its sizes go", () => {
+  const of = (kind: "door" | "window" | "plain", given: object = {}) => {
+    const from = withOpening(rectangle, "o", TOP, 3_000, kind, 1_200);
+    const opening = { ...from.openings.get("o"), ...given } as Parameters<typeof reachOf>[0];
+    return [reachOf(opening), sizesSide(from, opening)];
+  };
+
+  test.each([
+    ["one leaf", { type: "single" }, 1_200],
+    ["one leaf that also tilts", { type: "single", alsoTilts: true }, 1_200],
+    ["two leaves", { type: "double" }, 600],
+    ["two leaves that also tilt", { type: "double", alsoTilts: true }, 600],
+    ["two narrow leaves that also tilt", { type: "double", alsoTilts: true, width: 300 }, 150],
+    ["a sliding one", { type: "sliding", alsoTilts: true }, 180],
+    ["a tilting one", { type: "tilting" }, 150],
+  ])("%s: on the other side", (_name, given, reach) => {
+    expect(of("window", { ...given, opensTo: "right" })).toEqual([reach, "left"]);
+    expect(of("window", { ...given, opensTo: "left" })).toEqual([reach, "right"]);
+  });
+
+  test("a fixed window and a plain opening: inside the room, whatever the window keeps for later", () => {
+    for (const opensTo of ["left", "right"]) expect(of("window", { type: "fixed", opensTo, alsoTilts: true })).toEqual([0, "right"]);
+    expect(of("plain")).toEqual([0, "right"]);
+  });
+
+  test("doors: as before", () => {
+    expect(of("door")).toEqual([1_200, "left"]);
+    expect(of("door", { type: "double" })).toEqual([600, "left"]);
+    expect(of("door", { type: "sliding", opensTo: "left" })).toEqual([180, "right"]);
+  });
 });

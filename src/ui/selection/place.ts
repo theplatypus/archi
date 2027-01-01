@@ -1,6 +1,6 @@
 // Where what follows the selection goes on screen.
-import { type Opening, type Piece, type Plan, type Point, add, boxOf, scale } from "../../core";
-import { type Side, doorReach, placesOn, sizesSide } from "../../editor/openings";
+import { type Opening, type Piece, type Plan, type Point, type Side, add, boxOf, scale } from "../../core";
+import { placesOn, reachOf, sizesSide } from "../../editor/openings";
 import { type Size, type View, toScreen } from "../../editor/view";
 import { marksEnd } from "../canvas/OpeningMarks";
 
@@ -27,7 +27,7 @@ interface Box extends Size {
   readonly along: number;
 }
 
-/** Past the swing of a door, otherwise beside the sizes. Where the workspace ends too soon, on the other side of the wall. */
+/** Past what opens, otherwise beside the sizes. Where the workspace ends too soon, on the other side of the wall. */
 export function besideOpening(plan: Plan, opening: Opening, view: View, workspace: Size, leftEdge: number, { along, width, height }: Box): Point {
   const { on, faces, direction, across } = placesOn(plan, opening.wall);
   const isUpright = Math.abs(direction.y) > Math.abs(direction.x);
@@ -44,8 +44,8 @@ export function besideOpening(plan: Plan, opening: Opening, view: View, workspac
   const away = marksEnd(plan, opening, view) + PAST_SIZES;
   const other = sizes === "right" ? "left" : "right";
   const [first, second] =
-    opening.kind === "door"
-      ? [spot(other, doorReach(opening) * view.scale + PAST_SWING), spot(sizes, away)]
+    reachOf(opening) > 0
+      ? [spot(other, reachOf(opening) * view.scale + PAST_SWING), spot(sizes, away)]
       : [spot(sizes, away), spot(other, AWAY)];
   return first.pushed > PUSHED && second.pushed < first.pushed ? second.place : first.place;
 }

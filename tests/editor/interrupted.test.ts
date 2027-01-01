@@ -152,6 +152,53 @@ describe("typing the size of an opening", () => {
   });
 });
 
+/** A window that an assistant makes open in another way. */
+describe("a window that changes meanwhile", () => {
+  const withWindow = () => withOpening(rectangle, "o", TOP, 5_000);
+  const ways = { type: "single", hinges: "end", opensTo: "left", alsoTilts: true } as const;
+  const change: Command = { name: "set-opening", input: { opening: "o", ...ways } };
+
+  test("keeps the width and the height that are typed, and opens as the assistant said", () => {
+    const { editor, send, mode, plan } = connected(withWindow());
+    editor.selectOpening("o");
+    editor.openOpeningSize("width", { x: 5_000, y: 0 });
+    editor.typeOpeningSize({ text: "140" });
+    send(change);
+    expect(mode()).toMatchObject({ kind: "opening-size", text: "140" });
+    expect(shownPlan(editor.getState()).openings.get("o")).toMatchObject({ ...ways, width: 1_400 });
+    editor.applySize();
+    expect(plan().openings.get("o")).toMatchObject({ ...ways, width: 1_400 });
+
+    editor.toggleSettings();
+    editor.typeSetting("aboveFloor", "0");
+    send({ name: "set-opening", input: { opening: "o", type: "tilting" } });
+    expect(mode()).toMatchObject({ kind: "opening-setting", setting: "aboveFloor", text: "0" });
+    editor.applySetting();
+    expect(plan().openings.get("o")).toMatchObject({ ...ways, type: "tilting", width: 1_400, aboveFloor: 0 });
+  });
+
+  test("waits while the window is dragged, and is too old once it is dropped", async () => {
+    for (const drops of [false, true]) {
+      const { editor, ask, mode, plan } = connected(withWindow());
+      const before = plan();
+      editor.grab({ kind: "opening", id: "o" }, { x: 5_000, y: 0 });
+      editor.dragTo({ x: 7_000, y: 0 });
+      const held = mode();
+      expect(isGesture(held)).toBe(true);
+      const answer = ask(change);
+      expect(answer()).toBeUndefined();
+      expect(mode()).toBe(held);
+      expect(plan()).toBe(before);
+      if (drops) editor.drop();
+      else editor.escape();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(answer()).toMatchObject({ status: drops ? "outdated" : "changed" });
+      expect(plan().openings.get("o")).toMatchObject(drops ? { at: 7_000, type: "double", opensTo: "right", alsoTilts: false } : { at: 5_000, ...ways });
+    }
+  });
+});
+
 describe("typing a setting", () => {
   test("keeps a thickness", () => {
     const { editor, send, mode, plan } = connected();

@@ -196,6 +196,53 @@ test("furniture 3. reading gives every piece, what covers what, and the kinds th
   for (const { sizes } of pieceKinds) expect(sizes.length).toBeGreaterThan(0);
 });
 
+/** Two windows of the starting room, which an assistant reads as it placed them. */
+const WINDOWS: Command[] = [
+  { name: "place-opening", input: { wall: "w1", at: 2_500, kind: "window", type: "single", hinges: "end", opensTo: "left", alsoTilts: true, newOpening: "first" } },
+  { name: "place-opening", input: { wall: "w1", at: 7_000, kind: "window", newOpening: "second" } },
+];
+
+test("windows 1. reading gives how each window opens, and the side that faces the room", async ({ page, start }) => {
+  const { change, read } = await begin(page, start);
+  const { failed, text } = await change("Two windows", WINDOWS);
+  expect(failed, text).toBe(false);
+  const { openings, rooms } = (await read()) as unknown as { openings: object[]; rooms: { sizes: { wall: string; side: string }[] }[] };
+  expect(openings).toEqual([
+    expect.objectContaining({ id: "first", type: "single", hinges: "end", opensTo: "left", alsoTilts: true }),
+    expect.objectContaining({ id: "second", type: "double", opensTo: "right", alsoTilts: false }),
+  ]);
+  expect(rooms[0]?.sizes.find(({ wall }) => wall === "w1")?.side).toBe("right");
+});
+
+test("windows 2. how they open changes at once, and one undo takes it back", async ({ page, start }) => {
+  const { change, drawn, undo, read } = await begin(page, start);
+  await change("Two windows", WINDOWS);
+  const before = await drawn();
+  const both = ["first", "second"].map((opening) => ({ name: "set-opening", input: { opening, type: "double", opensTo: "right", alsoTilts: false } }));
+  const { failed, text } = await change("Open into the room", both);
+  expect(failed, text).toBe(false);
+  await expect(page.locator(".news")).toContainText("Claude: Open into the room");
+  // Only the first one was different.
+  await expect(page.locator(".fresh")).toHaveCount(1);
+  await expect.poll(drawn).not.toBe(before);
+  const { openings } = (await read()) as unknown as { openings: object[] };
+  for (const opening of openings) expect(opening).toMatchObject({ type: "double", opensTo: "right", alsoTilts: false });
+  await undo.click();
+  await expect.poll(drawn).toBe(before);
+});
+
+test("windows 3. a way of opening that only the other kind has is refused, with the reason", async ({ page, start }) => {
+  const { change, drawn } = await begin(page, start);
+  await change("A door and a window", [...WINDOWS, { name: "place-opening", input: { wall: "w3", at: 5_000, kind: "door", newOpening: "front" } }]);
+  const before = await drawn();
+  for (const [input, reason] of [[{ type: "tilting" }, "type: tilting is only for a window"], [{ alsoTilts: true }, "alsoTilts: only for a window"]] as const) {
+    const { failed, text } = await change("Make the door tilt", [{ name: "set-opening", input: { opening: "first", type: "fixed" } }, { name: "set-opening", input: { opening: "front", ...input } }]);
+    expect(failed).toBe(true);
+    expect(text).toContain(`Command 2 of 2, set-opening, was refused, and nothing has changed: A door has no such setting. ${reason}`);
+    expect(await drawn()).toBe(before);
+  }
+});
+
 /** For each tool, what is possible in the plan below, and what isn't. */
 const CALLS: Record<string, [possible: object, impossible: object]> = {
   "start-plan": [{ shape: "blank" }, { shape: "castle" }],

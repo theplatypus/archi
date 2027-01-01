@@ -5,10 +5,10 @@ import { type Page, expect, test } from "@playwright/test";
 import { centreOf, openRoom } from "./plan-on-screen";
 import { expectNames, outOfReach, zones } from "./whole-screen";
 
-const example = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi"), "utf8"));
+const example = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../specs/007-window-openings/contracts/example.archi"), "utf8"));
 
 /** Of 120 cm at 5 m along the wall at the top. */
-const WINDOW = { id: "o1", wall: "w1", at: 5_000, kind: "window", width: 1_200, height: 1_200, aboveFloor: 700 };
+const WINDOW = { id: "o1", wall: "w1", at: 5_000, kind: "window", width: 1_200, height: 1_200, aboveFloor: 700, type: "double", hinges: "start", opensTo: "right", alsoTilts: false };
 const DOOR = { id: "o1", wall: "w1", at: 5_000, kind: "door", width: 900, height: 2_100, type: "single", hinges: "start", opensTo: "left" };
 /** In the middle of the room. */
 const CABINET = { id: "f1", kind: "base-cabinet", x: 5_000, y: 4_000, angle: 0, width: 600, depth: 600, height: 900, aboveFloor: 0 };
@@ -290,3 +290,32 @@ for (const size of [{ width: 1280, height: 800 }, { width: 760, height: 600 }]) 
     room.expectNoSurprise();
   });
 }
+
+test("a French window is marked with what stands against it, on the opening in the wall and not on its leaves", async ({ page }) => {
+  const french = { ...WINDOW, width: 1_400, height: 2_150, aboveFloor: 0 };
+  const room = await open(page, [french], [{ ...CABINET, height: 400 }]);
+  // Under its leaves, which go 70 cm into the room, but not against it.
+  await room.grab(5_000, 4_000);
+  await room.move(5_000, 700);
+  await room.expectMarked();
+  await room.move(5_000, 300);
+  await room.expectMarked("f1", "o1");
+  await expect(room.care).toHaveText("The base cabinet is in front of the window");
+  await room.drop();
+  await room.expectMarked("f1", "o1");
+  /** From its top to its bottom on screen, without the thickness of its line. */
+  const between = (selector: string) =>
+    page.locator(selector).evaluate((shape: SVGGraphicsElement) => {
+      const { y, height } = shape.getBBox();
+      const matrix = shape.getScreenCTM();
+      if (!matrix) throw new Error("It isn't on screen.");
+      return [matrix.f + matrix.d * y, matrix.f + matrix.d * (y + height)] as const;
+    });
+  const [marked, hole] = [await between('.covering[data-covering="o1"]'), await between(".opening .hole")];
+  expect(marked[0]).toBeCloseTo(hole[0], 0);
+  expect(marked[1]).toBeCloseTo(hole[1], 0);
+  const sign = await centreOf(page.locator('.covering-sign[data-sign="o1"]'));
+  expect(sign.y).toBeGreaterThan(hole[0]);
+  expect(sign.y).toBeLessThan(hole[1]);
+  room.expectNoSurprise();
+});

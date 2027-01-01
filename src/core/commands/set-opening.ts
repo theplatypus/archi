@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { withOpenings } from "../plan/computed";
-import { type DoorType, type Opening, type Plan, usualWidth } from "../plan/model";
+import { type Opening, type Plan, type WindowType, usualWidth } from "../plan/model";
 import { nearestPlace } from "../plan/openings";
-import { MAY_BE_COVERED, aboveFloor, defineCommand, doorType, hinges, id, onlyGiven, openingSize, opensTo, unknownElement } from "./command";
-import { wrongFor } from "./place-opening";
+import { MAY_BE_COVERED, aboveFloor, defineCommand, hinges, id, onlyGiven, openingSize, opensTo, unknownElement, windowType } from "./command";
+import { isDoorType, wrongFor } from "./place-opening";
 
 export const setOpening = defineCommand({
   name: "set-opening",
@@ -11,8 +11,10 @@ export const setOpening = defineCommand({
   description:
     "Changes the settings of a door, a window or a plain opening, in millimetres. Only what is named changes. keeps tells " +
     "what stays in place when the width changes: the middle, or the edge towards the start or the end of the wall. type, " +
-    "hinges and opensTo are for doors only, aboveFloor for windows only. A new door type without a width also gives the " +
-    "door the usual width of that type, unless its width was changed before or there is no space." +
+    "hinges and opensTo are for doors and windows, aboveFloor and alsoTilts for windows only. A door is single, double or " +
+    "sliding. A window is one of these too, or tilting or fixed, and a single or double one can also tilt. A new door type " +
+    "without a width also gives the door the usual width of that type, unless its width was changed before or there is no " +
+    "space. A new window type changes neither its sizes nor its other settings. A French window is a window with aboveFloor 0." +
     MAY_BE_COVERED,
   capability: "edit",
   input: z.strictObject({
@@ -20,9 +22,10 @@ export const setOpening = defineCommand({
     width: openingSize.optional(),
     height: openingSize.optional(),
     aboveFloor: aboveFloor.optional(),
-    type: doorType.optional(),
+    type: windowType.optional(),
     hinges: hinges.optional(),
     opensTo: opensTo.optional(),
+    alsoTilts: z.boolean().optional(),
     keeps: z.enum(["middle", "start", "end"]).optional(),
   }),
   run(plan, { opening: openingId, keeps = "middle", width: given, ...settings }) {
@@ -32,7 +35,8 @@ export const setOpening = defineCommand({
     if (wrong) return wrong;
     const placed = (width: number) => ({ width, at: opening.at + towards[keeps] * (width - opening.width) });
     const width = given ?? widthOfType(plan, opening, settings.type, (value) => placed(value).at);
-    const changed = { ...opening, ...onlyGiven(settings), ...placed(width) };
+    // `wrongFor` has refused what this kind of opening can't have.
+    const changed = { ...opening, ...onlyGiven(settings), ...placed(width) } as Opening;
     return { plan: withOpenings(plan, new Map(plan.openings).set(openingId, changed)) };
   },
 });
@@ -41,8 +45,8 @@ export const setOpening = defineCommand({
 const towards = { start: 0.5, middle: 0, end: -0.5 } as const;
 
 /** FR-019. A width that isn't the usual one was chosen, so it stays. */
-function widthOfType(plan: Plan, opening: Opening, type: DoorType | undefined, placeFor: (width: number) => number): number {
-  if (opening.kind !== "door" || type === undefined || opening.width !== usualWidth(opening.type)) return opening.width;
+function widthOfType(plan: Plan, opening: Opening, type: WindowType | undefined, placeFor: (width: number) => number): number {
+  if (opening.kind !== "door" || !isDoorType(type) || opening.width !== usualWidth(opening.type)) return opening.width;
   const usual = usualWidth(type);
   const at = placeFor(usual);
   const nearest = nearestPlace(plan, opening.wall, usual, at, opening.id);

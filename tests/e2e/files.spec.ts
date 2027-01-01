@@ -6,8 +6,10 @@ import { type Page, expect, test } from "@playwright/test";
 import { FURNITURE_BY_ROOM, PIECE_KINDS } from "../../src/core/plan/kinds";
 import { centreOf, listenForFileWindows, openRoom } from "./plan-on-screen";
 
-const EXAMPLE = resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi");
+const EXAMPLE = resolve(import.meta.dirname, "../../specs/007-window-openings/contracts/example.archi");
 const example = readFileSync(EXAMPLE, "utf8");
+/** Saved before the ways windows open. */
+const furnished = readFileSync(resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi"), "utf8");
 /** Saved before furniture. */
 const openingsOnly = readFileSync(resolve(import.meta.dirname, "../../specs/002-doors-and-windows/contracts/example.archi"), "utf8");
 /** Saved before doors and windows. */
@@ -18,6 +20,8 @@ interface Desk {
   pick: string | undefined;
   asked: string[];
   isFull: boolean;
+  /** How many times a file was written to its end. */
+  written: number;
 }
 declare global {
   interface Window {
@@ -26,7 +30,7 @@ declare global {
 }
 
 function replaceFileWindows() {
-  const desk: Desk = { pick: undefined, asked: [], isFull: false };
+  const desk: Desk = { pick: undefined, asked: [], isFull: false, written: 0 };
   window.desk = desk;
   const pick = async (asked: string) => {
     desk.asked.push(asked);
@@ -44,6 +48,11 @@ function replaceFileWindows() {
           throw new DOMException("The disk is full.", "QuotaExceededError");
         };
       }
+      const close = copy.close.bind(copy);
+      copy.close = async () => {
+        await close();
+        desk.written += 1;
+      };
       return copy;
     };
     return handle;
@@ -95,6 +104,7 @@ async function open(page: Page) {
     pick: (file?: string) => page.evaluate((pick) => void (window.desk.pick = pick), file),
     fill: (isFull: boolean) => page.evaluate((full) => void (window.desk.isFull = full), isFull),
     asked: () => page.evaluate(() => window.desk.asked),
+    written: () => page.evaluate(() => window.desk.written),
     read: (file: string) =>
       page.evaluate(async (wanted) => {
         const folder = await navigator.storage.getDirectory();
@@ -134,7 +144,7 @@ test.describe("with file access", () => {
     await expect(room.unsaved).toHaveCount(0);
     await expect(room.name).toHaveText("House");
     const first = await room.read("House.archi");
-    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 3, unit: "mm" });
+    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 4, unit: "mm" });
 
     await room.pull(1, 2);
     await expect(room.unsaved).toHaveCount(1);
@@ -173,6 +183,8 @@ test.describe("with file access", () => {
     await expect(room.unsaved).toHaveCount(0);
     // Saving it again without a change gives the same file.
     await page.keyboard.press("ControlOrMeta+s");
+    // Nothing on screen tells when it is done.
+    await expect.poll(room.written).toBe(1);
     expect(await room.read("House.archi")).toBe(text);
     room.expectNoSurprise();
   });
@@ -230,7 +242,7 @@ test.describe("with file access", () => {
     const before = await room.walls();
     for (const [text, reason] of [
       ["Dear diary", "This file isn't an Archi project."],
-      [example.replace('"version": 3', '"version": 99'), "This project uses format 99. This version of Archi opens format 3."],
+      [example.replace('"version": 4', '"version": 99'), "This project uses format 99. This version of Archi opens format 4."],
       [example.replace('"end": "c2"', '"end": "c9"'), "This project is damaged and can't be opened."],
     ] as const) {
       await room.put("Bad.archi", text);
@@ -300,11 +312,35 @@ test.describe("with file access", () => {
     await room.put("House.archi", text);
     await room.pick("House.archi");
     await page.keyboard.press("ControlOrMeta+o");
-    await expect(page.locator(".opening")).toHaveCount(6);
+    await expect(page.locator(".opening")).toHaveCount(10);
     await room.pick("Copy.archi");
     await page.keyboard.press("ControlOrMeta+Shift+s");
     await expect(room.name).toHaveText("Copy");
     expect(JSON.parse(await room.read("Copy.archi"))).toEqual(JSON.parse(text));
+  });
+
+  test("windows. each way of opening stays in the file, and looks the same", async ({ page, context }) => {
+    const room = await open(page);
+    await context.setOffline(true);
+    await room.put("House.archi", example);
+    await room.pick("House.archi");
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(page.locator(".opening.window")).toHaveCount(6);
+    const signs = await room.signs();
+    // Two leaves that also tilt, sliding, a French window, one leaf, tilting and fixed.
+    const parts = await page.locator(".opening.window").evaluateAll((all) => all.map((sign) => ["leaf", "pane", "arc", "dashed"].map((name) => sign.getElementsByClassName(name).length)));
+    expect(parts).toEqual([[2, 2, 2, 1], [0, 2, 1, 0], [2, 2, 2, 0], [1, 1, 1, 0], [0, 0, 0, 1], [0, 0, 0, 0]]);
+    await room.pick("Copy.archi");
+    await page.keyboard.press("ControlOrMeta+Shift+s");
+    await expect(room.name).toHaveText("Copy");
+    expect(await room.read("Copy.archi")).toBe(example);
+    await room.choose("New");
+    await expect(page.locator(".opening")).toHaveCount(0);
+    await room.pick("Copy.archi");
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(room.name).toHaveText("Copy");
+    expect(await room.signs()).toEqual(signs);
+    room.expectNoSurprise();
   });
 
   test("openings 2 and 3. an impossible opening and an earlier project are refused, and nothing changes", async ({ page }) => {
@@ -315,8 +351,9 @@ test.describe("with file access", () => {
     for (const [text, reason] of [
       [example.replace('"wall": "w1", "at": 2000', '"wall": "w1", "at": 9500'), damaged],
       [example.replace('"wall": "w5", "at": 2000', '"wall": "w5", "at": 5500'), damaged],
-      [earlier, "This project uses format 1. This version of Archi opens format 3."],
-      [openingsOnly, "This project uses format 2. This version of Archi opens format 3."],
+      [earlier, "This project uses format 1. This version of Archi opens format 4."],
+      [openingsOnly, "This project uses format 2. This version of Archi opens format 4."],
+      [furnished, "This project uses format 3. This version of Archi opens format 4."],
       // A cabinet inside the top wall.
       [example.replace('"x": 1700, "y": 300', '"x": 1700, "y": 200'), damaged],
     ] as const) {
@@ -412,8 +449,9 @@ test.describe("with file access", () => {
       [example.replace('"x": 1700, "y": 300', '"x": 1700, "y": 200'), damaged],
       [example.replace('"kind": "wardrobe"', '"kind": "throne"'), damaged],
       [example.replace('"height": 2000', '"height": 200000'), damaged],
-      [earlier, "This project uses format 1. This version of Archi opens format 3."],
-      [openingsOnly, "This project uses format 2. This version of Archi opens format 3."],
+      [earlier, "This project uses format 1. This version of Archi opens format 4."],
+      [openingsOnly, "This project uses format 2. This version of Archi opens format 4."],
+      [furnished, "This project uses format 3. This version of Archi opens format 4."],
     ] as const) {
       expect(text).not.toBe(example);
       await room.put("Bad.archi", text);

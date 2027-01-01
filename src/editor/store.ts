@@ -1,6 +1,6 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Call, type Door, type DoorType, type InputOf, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Transaction, type WallKind, call, calledPiece, computed, readProject, samePlan, writeProject } from "../core";
+import { type Call, type InputOf, type Opening, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, readProject, samePlan, waysOf, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import type { News } from "./changes";
@@ -115,6 +115,8 @@ export const projectName = ({ file }: EditorState): string => file?.name.replace
 
 /** `tell` hears of every change of the conversation. */
 export type MakeChat = (assistant: Assistant, tell: (conversation: Conversation) => void) => Chat;
+
+type OpeningChange = Omit<InputOf<"set-opening">, "opening">;
 
 export class Editor {
   #session: Session;
@@ -394,26 +396,37 @@ export class Editor {
     if (refused) this.#refuse(refused);
   }
 
-  /** A door with the usual width of its old type takes that of the new one, if there is space. */
-  setDoorType(type: DoorType): void {
-    this.#changeDoor(() => ({ type }));
+  /** How a door or a window opens. A door with the usual width of its old type takes that of the new one, if there is space. */
+  setOpeningType(type: WindowType): void {
+    this.#changeOpening((opening) => opening.kind !== "plain" && { type });
   }
 
-  /** Hinges on the other side, or for a sliding door, the other way to slide. */
+  /** Whether a window with leaves also tilts. */
+  setAlsoTilts(alsoTilts: boolean): void {
+    this.#changeWay("alsoTilts", () => ({ alsoTilts }));
+  }
+
+  /** Hinges on the other side, or for what slides, the other way to slide. */
   flipHinges(): void {
-    this.#changeDoor(({ hinges }) => ({ hinges: hinges === "start" ? "end" : "start" }));
+    this.#changeWay("hinges", ({ hinges }) => ({ hinges: hinges === "start" ? "end" : "start" }));
   }
 
-  /** Opens the door to the other side of its wall. */
+  /** Opens the door or the window to the other side of its wall. */
   flipSide(): void {
-    this.#changeDoor(({ opensTo }) => ({ opensTo: opensTo === "left" ? "right" : "left" }));
+    this.#changeWay("opensTo", ({ opensTo }) => ({ opensTo: opensTo === "left" ? "right" : "left" }));
   }
 
-  #changeDoor(change: (door: Door) => Omit<InputOf<"set-opening">, "opening">): void {
+  /** Does nothing for an opening that doesn't use this, so that what it keeps for later stays. */
+  #changeWay(way: keyof Ways, change: (opening: Exclude<Opening, { kind: "plain" }>) => OpeningChange): void {
+    this.#changeOpening((opening) => opening.kind !== "plain" && waysOf(opening)[way] && change(opening));
+  }
+
+  #changeOpening(change: (opening: Opening) => OpeningChange | false): void {
     this.finishTyping();
     const { plan, opening: id } = this.#state;
-    const door = plan.openings.get(id ?? "");
-    if (door?.kind === "door") this.#ask(call("set-opening", { opening: door.id, ...change(door) }));
+    const opening = plan.openings.get(id ?? "");
+    const changes = opening && change(opening);
+    if (changes) this.#ask(call("set-opening", { opening: opening.id, ...changes }));
   }
 
   /** Takes the tool that places a door, a window or a plain opening, or puts it back. */

@@ -1,6 +1,7 @@
 // Where there is space on a wall, and what doors and windows do when walls change. See data-model.md of doors-and-windows.
 import { computed, withOpenings } from "./computed";
-import { type Opening, type Plan, attachedTo, cornerOf, distanceAlong, endsOf, wallOf } from "./model";
+import { type Opening, type Plan, type Side, attachedTo, cornerOf, distanceAlong, endsOf, wallOf } from "./model";
+import type { Face } from "./rooms";
 import type { Problem } from "./rules";
 import { type Point, cross, distance, dot, subtract, unit } from "./vector";
 
@@ -81,6 +82,24 @@ export function nearestPlace(plan: Plan, wall: string, width: number, wanted: nu
     if (!best || Math.abs(at - wanted) < Math.abs(best.at - wanted)) best = { at, space };
   }
   return best;
+}
+
+/** The one of these faces that is on a side of a wall, at a distance from its start. */
+export function faceAt(plan: Plan, faces: readonly Face[], { wall: id, at }: Pick<Opening, "wall" | "at">, side: Side): Face | undefined {
+  const wall = wallOf(plan, id);
+  return faces.find((face) => {
+    if (face.wall !== id || face.side !== side) return false;
+    const [a, b] = [distanceAlong(plan, wall, face.start), distanceAlong(plan, wall, face.end)];
+    return at > Math.min(a, b) && at < Math.max(a, b);
+  });
+}
+
+/** The side of a wall that has a room at this place, when the other one has none. */
+export function insideAt(plan: Plan, place: Pick<Opening, "wall" | "at">): Side | undefined {
+  const { rooms } = computed(plan);
+  const [left, right] = (["left", "right"] as const).map((side) => rooms.some(({ faces }) => faceAt(plan, faces, place, side)));
+  if (left === right) return undefined;
+  return left ? "left" : "right";
 }
 
 export function openingProblem(plan: Plan): Problem | undefined {

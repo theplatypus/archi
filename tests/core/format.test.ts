@@ -4,11 +4,12 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { type Plan, computed, coveringsIn, readProject, samePlan, writeProject } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
-import { LEFT, TOP, partitioned, withLock, withOpening, withPiece } from "./build";
+import { LEFT, TOP, partitioned, rectangle, withLock, withOpening, withPiece } from "./build";
 
-const contracts = resolve(import.meta.dirname, "../../specs/005-furniture/contracts");
+const contracts = resolve(import.meta.dirname, "../../specs/007-window-openings/contracts");
 const earlier = readFileSync(resolve(contracts, "../../001-draw-and-reshape/contracts/example.archi"), "utf8");
 const openingsOnly = readFileSync(resolve(contracts, "../../002-doors-and-windows/contracts/example.archi"), "utf8");
+const furnished = readFileSync(resolve(contracts, "../../005-furniture/contracts/example.archi"), "utf8");
 const example = readFileSync(resolve(contracts, "example.archi"), "utf8");
 const schema = z.fromJSONSchema(JSON.parse(readFileSync(resolve(contracts, "project-file.schema.json"), "utf8")));
 
@@ -24,6 +25,11 @@ describe("saving and opening", () => {
     ["a blank plan", startingPlan("blank")],
     ["a partition, a lock, a long number and a strange name", awkward],
     ["a door, a window and a plain opening", withOpening(withOpening(withOpening(awkward, "o1", TOP, 2_000 / 3 + 1_000, "door"), "o2", TOP, 5_000.123_456), "o3", LEFT, 4_000, "plain")],
+    ["a window of every type", ["a", "b", "c", "d", "e"].reduce((plan, id, i) => {
+      const window = withOpening(plan, id, LEFT, 800 + i * 1_500).openings.get(id);
+      const type = (["single", "double", "sliding", "tilting", "fixed"] as const)[i];
+      return window?.kind === "window" && type ? { ...plan, openings: new Map(plan.openings).set(id, { ...window, type, hinges: "end", opensTo: "left", alsoTilts: i % 2 === 0 }) } : plan;
+    }, rectangle)],
     ["pieces at an angle, with a strange name, and in front of a window", withPiece(withPiece(withPiece(withOpening(awkward, "o1", TOP, 2_000), "f1", 2_000, 300, { height: 2_000 }), "f2", 2_000.123_456, 5_000, { angle: 100 / 3, width: 1_234.5, depth: 1_987, height: 456, aboveFloor: 12, name: 'Léa\'s "bed"\n— 床', kind: "single-bed" }), "f3", 20_000, 0)],
   ])("%s comes back identical, and matches the documented schema", (_name, plan) => {
     const text = writeProject(plan);
@@ -38,7 +44,9 @@ describe("saving and opening", () => {
     if (!("plan" in reading)) throw new Error(reading.problem);
     expect(writeProject(reading.plan)).toBe(example);
     expect(reading.plan.walls.get("w4")?.locked).toBe(true);
-    expect([...reading.plan.openings.values()].map((opening) => (opening.kind === "door" ? opening.type : opening.kind))).toEqual(["single", "sliding", "double", "window", "window", "plain"]);
+    expect([...reading.plan.openings.values()].map((opening) => (opening.kind === "plain" ? "plain" : `${opening.type} ${opening.kind}`))).toEqual([
+      "single door", "sliding door", "double door", "double window", "sliding window", "plain", "double window", "single window", "tilting window", "fixed window",
+    ]);
     expect([...reading.plan.pieces.values()].map(({ kind, name }) => name ?? kind)).toEqual(["sink-unit", "base-cabinet", "wall-cabinet", "Grandmother's table", "chair", "double-bed", "wardrobe", "Outside"]);
     expect(coveringsIn(reading.plan).map(({ piece, opening }) => [piece, opening])).toEqual([["f2", "o4"]]);
     const rooms = computed(reading.plan).rooms.map(({ name, area }) => [name, (area / 1e6).toFixed(1)]);
@@ -81,14 +89,15 @@ describe("refusals", () => {
     expect(readProject(text)).toEqual({ problem: NOT_A_PROJECT });
   });
 
-  test.each([0, 1, 2, 99])("format %d isn't supported, whatever else is in the file", (version) => {
-    const problem = `This project uses format ${version}. This version of Archi opens format 3.`;
+  test.each([0, 1, 2, 3, 99])("format %d isn't supported, whatever else is in the file", (version) => {
+    const problem = `This project uses format ${version}. This version of Archi opens format 4.`;
     expect(readProject(broken((content) => Object.assign(content, { version, corners: "new" })))).toEqual({ problem });
   });
 
   test("projects of the earlier formats aren't supported", () => {
-    expect(readProject(earlier)).toEqual({ problem: "This project uses format 1. This version of Archi opens format 3." });
-    expect(readProject(openingsOnly)).toEqual({ problem: "This project uses format 2. This version of Archi opens format 3." });
+    expect(readProject(earlier)).toEqual({ problem: "This project uses format 1. This version of Archi opens format 4." });
+    expect(readProject(openingsOnly)).toEqual({ problem: "This project uses format 2. This version of Archi opens format 4." });
+    expect(readProject(furnished)).toEqual({ problem: "This project uses format 3. This version of Archi opens format 4." });
   });
 
   test.each([
@@ -112,7 +121,15 @@ describe("refusals", () => {
     ["an opening over another one", set("openings", 5, { at: 5_500 })],
     ["an opening without its wall", set("openings", 0, { wall: "w9" })],
     ["two openings with one id", set("openings", 1, { id: "o1" })],
-    ["a window with hinges", set("openings", 3, { hinges: "start" })],
+    ...["type", "hinges", "opensTo", "alsoTilts"].map((field) => [`a window without ${field}`, broken(({ openings }) => delete openings[3]?.[field])] as [string, string]),
+    ["a window with another type", set("openings", 3, { type: "folding" })],
+    ["a window with other hinges", set("openings", 3, { hinges: "left" })],
+    ["a window that opens to nowhere", set("openings", 3, { opensTo: "inside" })],
+    ["a window that tilts a little", set("openings", 3, { alsoTilts: 1 })],
+    ["a door that tilts", set("openings", 0, { type: "tilting" })],
+    ["a fixed door", set("openings", 0, { type: "fixed" })],
+    ["a door that also tilts", set("openings", 0, { alsoTilts: false })],
+    ["a plain opening with hinges", set("openings", 5, { hinges: "start" })],
     ["a door above the floor", set("openings", 0, { aboveFloor: 100 })],
     ["a door without a type", broken(({ openings }) => delete openings[0]?.["type"])],
     ["an unknown kind of opening", set("openings", 5, { kind: "hatch" })],

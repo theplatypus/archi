@@ -72,6 +72,11 @@ export const describePlan = defineCommand({
     "grows downwards. A wall's left and right are those of someone facing from its start to its end. A corner with " +
     "attachedTo sits along that wall. The place of an opening, called at, goes from the start of its wall to the middle of the opening. before and after " +
     "are its distances to its neighbours, a corner, a wall or another opening, towards the start and the end of the wall. " +
+    "type tells how a door or a window opens. single has one leaf, hinged at the end of the wall that hinges names. double has two leaves. " +
+    "sliding slides towards the end that hinges names. tilting tilts at the top, and fixed doesn't open: both are for windows only. opensTo is the " +
+    "side of the wall it opens to, left or right, and alsoTilts tells that a single or double window tilts too. hinges only counts for single and sliding, " +
+    "opensTo for all but fixed, and alsoTilts for single and double windows: otherwise they are kept for later. The sizes of a room " +
+    "name each wall around it and the side of that wall that faces the room. So a door or a window opens into a room when its opensTo is that side. " +
     "freeSpaces lists where openings can still go on each wall. " +
     "pieces lists the furniture: x and y are the middle of a piece, and at an angle of 0 its back is towards the top of the plan. The angle " +
     "is in degrees and grows when the piece turns to the right. room is the name of the room it is in. coverings lists the pieces in front of an " +

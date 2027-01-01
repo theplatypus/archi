@@ -26,10 +26,10 @@ const window = withOpening(rectangle, "o", TOP, 3_000);
 describe("the type of a door", () => {
   test("changes its usual width with it, around its middle, as one step", () => {
     const editor = open(door);
-    editor.setDoorType("double");
+    editor.setOpeningType("double");
     expect(now(editor)).toMatchObject({ type: "double", width: 1_400, at: 3_000 });
     expect(steps(editor)).toBe(1);
-    editor.setDoorType("sliding");
+    editor.setOpeningType("sliding");
     expect(now(editor)).toMatchObject({ type: "sliding", width: 900, at: 3_000 });
     editor.undo();
     editor.undo();
@@ -39,16 +39,16 @@ describe("the type of a door", () => {
 
   test("keeps a width that was changed, or that has no space to grow", () => {
     const changed = open(withOpening(rectangle, "o", TOP, 3_000, "door", 800));
-    changed.setDoorType("double");
+    changed.setOpeningType("double");
     expect(now(changed)).toMatchObject({ type: "double", width: 800 });
     const tight = open(withOpening(rectangle, "o", TOP, 500, "door"));
-    tight.setDoorType("double");
+    tight.setOpeningType("double");
     expect(now(tight)).toMatchObject({ type: "double", width: 900, at: 500 });
   });
 
   test("the same type again is no step", () => {
     const editor = open(door);
-    editor.setDoorType("single");
+    editor.setOpeningType("single");
     expect(steps(editor)).toBe(0);
   });
 });
@@ -69,16 +69,17 @@ describe("the two buttons of a door", () => {
   test("the hinges are found again after a double door", () => {
     const editor = open(door);
     editor.flipHinges();
-    editor.setDoorType("double");
-    editor.setDoorType("single");
+    editor.setOpeningType("double");
+    editor.setOpeningType("single");
     expect(now(editor)).toMatchObject({ type: "single", hinges: "end", width: 900 });
   });
 
-  test("do nothing for a window, or without a selected opening", () => {
-    for (const editor of [open(window), new Editor(new Session(door))]) {
+  test("do nothing for a plain opening, or without a selected one", () => {
+    for (const editor of [open(withOpening(rectangle, "o", TOP, 3_000, "plain")), new Editor(new Session(door))]) {
       editor.flipHinges();
       editor.flipSide();
-      editor.setDoorType("double");
+      editor.setOpeningType("double");
+      editor.setAlsoTilts(true);
       expect(steps(editor)).toBe(0);
       expect(editor.getState().refused).toBeUndefined();
     }
@@ -89,6 +90,68 @@ describe("the two buttons of a door", () => {
     editor.typeSetting("height", "220");
     editor.flipHinges();
     expect(now(editor)).toMatchObject({ height: 2_200, hinges: "end" });
+  });
+});
+
+describe("how a window opens", () => {
+  const was = of(window);
+
+  test("each type is one step, and changes nothing else", () => {
+    for (const type of ["single", "sliding", "tilting", "fixed"] as const) {
+      const editor = open(window);
+      editor.setOpeningType(type);
+      expect(now(editor)).toEqual({ ...was, type });
+      expect(steps(editor)).toBe(1);
+      editor.undo();
+      expect(editor.getState().plan).toBe(window);
+      expect(editor.getState()).toMatchObject({ opening: "o", panel: "settings" });
+    }
+    const editor = open(window);
+    editor.setOpeningType("double");
+    expect(steps(editor)).toBe(0);
+  });
+
+  test("flips and tilts only what its type uses, one step each", () => {
+    const uses = { single: [1, 1, 1], double: [0, 1, 1], sliding: [1, 1, 0], tilting: [0, 1, 0], fixed: [0, 0, 0] } as const;
+    for (const [type, [hinges, side, tilts]] of Object.entries(uses)) {
+      const from: Plan = { ...window, openings: new Map([["o", { ...was, type } as Opening]]) };
+      const other = { hinges: "end", opensTo: "left", alsoTilts: true };
+      for (const [does, change, key] of [
+        [hinges, (editor: Editor) => editor.flipHinges(), "hinges"],
+        [side, (editor: Editor) => editor.flipSide(), "opensTo"],
+        [tilts, (editor: Editor) => editor.setAlsoTilts(true), "alsoTilts"],
+      ] as const) {
+        const editor = open(from);
+        change(editor);
+        expect(now(editor), `${type}, ${key}`).toEqual(does ? { ...of(from), [key]: other[key] } : of(from));
+        expect(steps(editor)).toBe(does);
+        expect(editor.getState().refused).toBeUndefined();
+        if (does) editor.undo();
+        expect(editor.getState().plan).toBe(from);
+      }
+    }
+  });
+
+  test("its hinges, side and tilting are found again after a fixed one", () => {
+    const editor = open(window);
+    editor.setOpeningType("single");
+    editor.flipHinges();
+    editor.flipSide();
+    editor.setAlsoTilts(true);
+    const chosen = now(editor);
+    expect(chosen).toMatchObject({ type: "single", hinges: "end", opensTo: "left", alsoTilts: true });
+    editor.setOpeningType("fixed");
+    editor.setOpeningType("single");
+    expect(now(editor)).toEqual(chosen);
+    editor.setAlsoTilts(false);
+    expect(now(editor)).toEqual({ ...chosen, alsoTilts: false });
+  });
+
+  test("keeps a possible value that is being typed", () => {
+    const editor = open(window);
+    editor.typeSetting("width", "140");
+    editor.setOpeningType("sliding");
+    expect(now(editor)).toMatchObject({ width: 1_400, type: "sliding" });
   });
 });
 

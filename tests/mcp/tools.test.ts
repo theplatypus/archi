@@ -3,9 +3,11 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, test } from "vitest";
 import { type Result, largestMessage, version } from "../../src/bridge/messages";
 import { makeCode } from "../../src/bridge/proof";
-import { type CommandInfo, listCommands } from "../../src/core";
+import { type CommandInfo, Session, listCommands } from "../../src/core";
+import { describe as described } from "../../src/core/commands/describe-plan";
 import { type Door, openDoor } from "../../src/mcp/door";
 import { createServer } from "../../src/mcp/tools";
+import { TOP, rectangle, withOpening } from "../core/build";
 import { TestPage, testPorts } from "./test-page";
 
 const closing: (() => unknown)[] = [];
@@ -93,6 +95,22 @@ describe("the list", () => {
     const changing = tools.filter(({ name, annotations }) => !annotations?.readOnlyHint && name !== "undo-change").map(({ name }) => name);
     expect(saying(/Answers with.*warnings/)).toEqual(changing.toSorted());
     expect(saying(/warnings/)).toContain("try-change");
+  });
+
+  test("tells how windows open, and what is only for them", async () => {
+    const { client } = await start();
+    const { tools } = await client.listTools();
+    const about = (name: string) => tools.find((tool) => tool.name === name)?.description ?? "";
+    for (const words of [/single has one leaf.*double has two leaves.*sliding slides.*tilting tilts.*fixed doesn't open/, /hinges only counts for.*opensTo for all but.*alsoTilts for/, /opens into a room when its opensTo is that side/]) {
+      expect(about("describe-plan")).toMatch(words);
+    }
+    for (const name of ["place-opening", "set-opening"]) {
+      expect(about(name)).toMatch(/A door is single, double or sliding\. A window is one of these too.*tilting or.*fixed/);
+      expect(about(name)).toMatch(/alsoTilts/);
+      expect(about(name)).toContain("A French window is a window with aboveFloor 0.");
+    }
+    expect(about("place-opening")).toContain("a window opens into the room, or to the right when there is a room on both sides or on neither");
+    expect(about("move-opening")).toMatch(/A window that goes to another wall keeps opening into the room, or out of it/);
   });
 
   test("explains how to furnish, and what to do with a warning", async () => {
@@ -217,6 +235,15 @@ describe("describe-plan", () => {
     expect(failed).toBe(false);
     expect(JSON.parse(text)).toEqual({ project: "Home", version: "a-1.0", selected: [{ id: "w1", kind: "wall" }], mayChange: false, unit: "mm", totalArea: 80 });
 
+    const ways = { type: "double", hinges: "start", opensTo: "right", alsoTilts: false };
+    const home = described(withOpening(rectangle, "o", TOP, 5_000));
+    const again = ask("describe-plan");
+    await page.answer({ ...plan, plan: home });
+    const read = JSON.parse((await again).text) as typeof home;
+    expect(read.openings).toEqual([expect.objectContaining({ id: "o", kind: "window", ...ways })]);
+    // That is how to tell that it opens into the room.
+    expect(read.rooms[0]?.sizes.find(({ wall }) => wall === TOP)?.side).toBe(ways.opensTo);
+
     const silent = ask("describe-plan");
     expect(await silent).toEqual({ failed: true, text: expect.stringContaining("didn't answer") as string });
     page.send({ type: "bye", reason: "disconnected" });
@@ -319,6 +346,27 @@ describe("changing", () => {
     expect(accepted.failed).toBe(false);
     const refused = await through(name, { ...input, version: seen }, { status: "refused", command: 0, name, refusal: { code: "unknown-element", message: "The plan has no piece f1.", id: "f1" } });
     expect(refused).toMatchObject({ failed: true, text: expect.stringContaining(`${name} was refused, and nothing has changed: The plan has no piece f1.`) as string });
+  });
+
+  // The page's answers are those of the real commands.
+  test.each<[name: string, possible: object, impossible: object, reason: string]>([
+    ["place-opening", { wall: TOP, at: 2_000, kind: "window", type: "single", hinges: "end", opensTo: "left", alsoTilts: true }, { wall: TOP, at: 2_000, kind: "door", type: "tilting" }, "A door has no such setting. type: tilting is only for a window"],
+    ["set-opening", { opening: "window", type: "fixed" }, { opening: "door", alsoTilts: true }, "A door has no such setting. alsoTilts: only for a window"],
+    ["move-opening", { opening: "window", at: 8_500, opensTo: "left" }, { opening: "plain", at: 2_000, opensTo: "left" }, "A plain opening has no such setting. opensTo: only for a door or a window"],
+  ])("%s changes how a window opens, and refuses what its kind doesn't have", async (name, possible, impossible, reason) => {
+    const { through } = await connected();
+    const home = withOpening(withOpening(withOpening(rectangle, "window", TOP, 8_000), "door", TOP, 6_000, "door"), "plain", TOP, 4_000, "plain");
+    for (const input of [possible, impossible]) {
+      const outcome = new Session(home).run({ commands: [{ name, input }], origin: { kind: "user" } });
+      const isPossible = input === possible;
+      expect(outcome.status).toBe(isPossible ? "accepted" : "refused");
+      const result = outcome.status === "refused" ? { status: "refused", command: 0, name, refusal: outcome.refusal } : { status: "changed", version: "a-1.5", created: [], removed: [], warnings: [] };
+      const { request, text, failed } = await through(name, { ...input, version: seen }, result as Result);
+      expect(request).toMatchObject({ commands: [{ name, input }] });
+      expect(failed).toBe(!isPossible);
+      if (!isPossible) expect(text).toContain(`${name} was refused, and nothing has changed: ${reason}`);
+    }
+    expect(await through(name, { ...possible, version: seen }, { status: "look-only" })).toMatchObject({ failed: true, text: expect.stringContaining("only lets you look") as string });
   });
 
   test("warnings are passed on, when changing and when trying", async () => {
