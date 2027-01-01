@@ -49,6 +49,10 @@ export function FloorList() {
             event.preventDefault();
             current.current?.focus();
           }}
+          onCloseAutoFocus={(event) => {
+            // This comes a moment after closing. By then the user may be in a field, which would end what they type there.
+            if (document.activeElement !== document.body) event.preventDefault();
+          }}
         >
           {isFull ? <p className="why">{REASONS["too-many-floors"]}.</p> : <Adding where="above" beside={highest} onDone={() => setOpen(false)} />}
           {home.floors.toReversed().map(({ id, plan }) => (
