@@ -1,0 +1,38 @@
+# Validation: Window Openings
+
+What was checked, and what it gave. The checks are those of [quickstart.md](quickstart.md).
+
+## Before the feature (T001, 2026-12-31)
+
+On the unchanged code of commit `2d6ee80`. The computer was in use: its load went from 7.6 to 3.9 during the run, and the mockup was open in another browser for part of it.
+The speed tests ran near the end, on their own.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Passed |
+| `npm test` | 1,542 tests in 69 files, all passed |
+| `npm run test:e2e` | 884 passed, 12 skipped, none failed, in 13.8 minutes |
+
+Time to show each of 60 movements, in milliseconds. The limit is 50 for 95% of them:
+
+| Drag | Half within | 95% within | All within |
+| --- | --- | --- | --- |
+| An outer wall that five partitions follow | 16 | 32 | 33 |
+| A partition that others follow | 17 | 32 | 40 |
+| A wall held at its limit | 17 | 32 | 32 |
+| A window along the outer wall, past others | 16 | 31 | 34 |
+| A door from wall to wall | 16 | 32 | 39 |
+| An outer wall that five partitions follow, in a furnished home | 16 | 33 | 34 |
+| A partition that others follow, in a furnished home | 17 | 32 | 42 |
+| A wall held at its limit, in a furnished home | 32 | 35 | 45 |
+| A window along the outer wall, past others, in a furnished home | 16 | 32 | 34 |
+| A door from wall to wall, in a furnished home | 16 | 31 | 36 |
+| The outer wall at the bottom, up to furniture in six rooms, in a furnished home | 16 | 33 | 40 |
+| A piece through many rooms, in a furnished home | 16 | 31 | 34 |
+| A piece held where there is no place for it, in a furnished home | 16 | 32 | 33 |
+| An outer wall that five partitions follow, beside the narrowest chat | 16 | 32 | 40 |
+| An outer wall that five partitions follow, beside the widest chat | 16 | 18 | 22 |
+| An outer wall that five partitions follow, while an assistant works | 16 | 33 | 36 |
+| A wall held at its limit, while an assistant works | 31 | 42 | 45 |
+
+Besides: 30 changes by an assistant took 19, 27 and 50 ms, and 40 changes through the relay 9, 20 and 22 ms.

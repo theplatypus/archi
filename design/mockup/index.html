@@ -51,6 +51,9 @@
   .choice small { margin-left: auto; color: var(--muted); font-size: 12px; }
   .starts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .starts button { border: 1px solid var(--line); border-radius: 8px; background: none; padding: 8px 0 6px; display: grid; justify-items: center; gap: 4px; font-size: 12px; }
+  .ways { margin-top: 2px; } .ways button { font-size: 11.5px; } .ways svg { width: 28px; height: 28px; }
+  .ways button[aria-pressed="true"] { border-color: var(--mark); background: var(--mark-soft); }
+  #panel label.check { display: flex; gap: 8px; align-items: center; margin-top: 10px; } #panel label.check input { accent-color: var(--ink); width: 16px; height: 16px; margin: 0; }
   .starts button:hover { border-color: var(--ink); }
   .field { display: flex; align-items: center; border: 1px solid #aab4c3; border-radius: 8px; padding: 0 10px; height: 38px; }
   .field:focus-within { border-color: var(--ink); }
@@ -104,6 +107,7 @@
   .angle text { fill: #fff; font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
   .op .hole { fill: var(--sheet); } .op path, .op line { stroke: var(--ink); stroke-width: 1.5; fill: none; }
   .op .leaf { stroke-width: 3; } .op .arc { stroke-width: 1; } .op .glass { stroke-width: 1.2; } .op .dash { stroke-dasharray: 4 3; stroke-width: 1; }
+  .op .pane { fill: var(--sheet); stroke-width: 1.2; }
   .op.on path, .op.on line { stroke: var(--mark); } .op .hole { stroke: none !important; }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .seg button { border: 0; background: none; height: 32px; font-size: 13px; } .seg button + button { border-left: 1px solid var(--line); }
@@ -732,6 +736,11 @@
   }
   const isFree = (bars, c) => bars.every(b => deep(b, c) < 0.05);
   const roomAt = (P, c) => faces(P).find(f => f.inner && contains(f.poly, c));
+  /* The side of a wall that has a room there, 0 when both or neither do. */
+  function inside(P, w, t) {
+    const W = P.walls[w], d = dirOf(P, w), n = normal(d), a = pos(P, W.a), has = k => !!roomAt(P, add(add(a, mul(d, t)), mul(n, k)));
+    return has(W.p + 1) - has(-W.m - 1);
+  }
   /* The possible place nearest to c, inside a room if it has to be. */
   function nearestPlace(P, p, c, inside) {
     const bars = barred(P, p), rooms = inside && faces(P).filter(f => f.inner);
@@ -797,7 +806,7 @@
     return null;
   }
 
-  const Geo = { axes, box, barred, isFree, roomAt, nearestPlace, touch, covers, ray, carry, nearest, gapOf, onWall, add, sub, mul, dot, cross, len, dist, unit, normal, meet, clone, pos, ends, dirOf, wallsAt, nodesOn, along,
+  const Geo = { axes, box, barred, isFree, roomAt, inside, nearestPlace, touch, covers, ray, carry, nearest, gapOf, onWall, add, sub, mul, dot, cross, len, dist, unit, normal, meet, clone, pos, ends, dirOf, wallsAt, nodesOn, along,
     other, fromRing, shapes, faces, contains, segDist, labelPoint, problem, offsetWall, moveNode, setLength, findSide,
     splitWall, deleteWall, addWall, joinEnd, setThickness, spokes };
   if (typeof module !== "undefined") module.exports = Geo; else root.Geo = Geo;
@@ -821,10 +830,25 @@ let snapOn = true, allSizes = true, panel = null, guides = [], angleAt = null, f
 const thick = { wall: 30, partition: 7 };
 const OPS = {
   door: { name: "Door", width: 90, height: 210, sill: 0, type: "single", icon: '<path d="M2 20h3M19 20h3M5 20V6"/><path d="M5 6a14 14 0 0 1 14 14" stroke-width="1"/>' },
-  window: { name: "Window", width: 120, height: 120, sill: 90, icon: '<path d="M3 9h18v6H3zM3 12h18"/>' },
+  window: { name: "Window", width: 120, height: 120, sill: 90, type: "double", icon: '<path d="M3 9h18v6H3zM3 12h18"/>' },
   gap: { name: "Opening", width: 90, height: 210, sill: 0, icon: '<path d="M3 9h4v6H3zM17 9h4v6h-4M9 9h1.500M13.500 9H15M9 15h1.500M13.500 15H15"/>' },
 };
 const NARROWEST = 30;
+/* How windows open: the name, what they use, and the sign in the settings. */
+const WAYS = {
+  single: { name: "One leaf", hinge: true, side: true, tilts: true, icon: '<path d="M3 5h18v3H3z"/><path d="M4 8v13"/><path d="M4 21A13 13 0 0 0 20 8" stroke-width="1"/>' },
+  double: { name: "Two leaves", side: true, tilts: true, icon: '<path d="M3 5h18v3H3zM4 8v8M20 8v8"/><path d="M4 16a8 8 0 0 0 8-8 8 8 0 0 0 8 8" stroke-width="1"/>' },
+  sliding: { name: "Sliding", hinge: true, side: true, icon: '<path d="M3 6h11v3H3zM10 9h11v3H10z"/><path d="M19 17H6M9 14.500 6 17l3 2.500" stroke-width="1"/>' },
+  tilting: { name: "Tilting", side: true, icon: '<path d="M3 5h18v3H3z"/><path d="m4 8 3 9h10l3-9" stroke-width="1" stroke-dasharray="2.500 2"/>' },
+  fixed: { name: "Fixed", icon: '<path d="M3 9h18v6H3zM3 12h18"/>' },
+};
+const TILT = 15;   // how far the top of a tilted window is drawn from the wall
+/* How far an opening comes out of its wall. */
+function reachOf(o) {
+  if (o.kind === "gap" || o.type === "fixed") return 0;
+  if (o.type === "tilting") return TILT;
+  return o.type === "sliding" ? 14 : o.type === "double" ? Math.max(o.width / 2, o.tilts ? TILT : 0) : o.width;
+}
 
 const toS = p => ({ x: (p.x - cam.x) * z, y: (p.y - cam.y) * z });
 const toW = p => ({ x: p.x / z + cam.x, y: p.y / z + cam.y });
@@ -1014,6 +1038,7 @@ function aimPut(e, at) {
   const next = G.clone(plan), id = "o" + (++next.seq), [x, y] = G.nearest(plan, hit.w, k.width, where).gap;
   // Hinged on the side of the nearest corner, and opening towards the pointer.
   next.openings[id] = { wall: hit.w, at: where, kind: put.kind, type: k.type, width: k.width, height: k.height, sill: k.sill, side: hit.side, hinge: where - x <= y - where ? "a" : "b" };
+  if (put.kind === "window") next.openings[id].side = G.inside(plan, hit.w, where) || hit.side;   // into the room, or towards the pointer
   put.plan = next; put.id = id;
 }
 function dragOp(e, at) {
@@ -1024,6 +1049,8 @@ function dragOp(e, at) {
   let w = here, t = G.along(plan, here, at) - (here === o.wall ? drag.grip : 0), side = shown.openings[id].side;
   if (near && near.w !== here) { const moved = G.nearest(plan, near.w, o.width, near.t, id); if (moved) { w = near.w; t = near.t; side = near.side; } }
   const where = land(e, w, o.width, t, id);
+  // A window keeps opening into the room, or out of it.
+  if (o.kind === "window" && w !== o.wall) { const was = G.inside(plan, o.wall, o.at), is = G.inside(plan, w, where ?? t); if (is) side = was && o.side !== was ? -is : is; }
   if (where != null) { Object.assign(n, { wall: w, at: where, side: w === o.wall ? o.side : side }); shown = next; }
 }
 function dragJamb(e, at) {
@@ -1241,12 +1268,16 @@ function fillPanel(P) {
     };
   });
 }
-/* Mockup only: two rooms to try things in. The kitchen window is low, and one cabinet is too high for it. */
+/* Mockup only: two rooms to try things in. The kitchen window is low, and one cabinet is too high for it.
+   There is a window of each kind, a French window, one that opens outside, and furniture under several of them. */
 function example() {
   let P = G.fromRing(RECT); P = G.addWall(P, { wall: "w5", at: { x: 560, y: 0 } }, { wall: "w7", at: { x: 560, y: 800 } }, "partition", 7).plan;
   const wall = Object.keys(P.walls).at(-1), open = (w, at, kind, more) => { const { width, height, sill, type } = OPS[kind]; P.openings["o" + (++P.seq)] = { wall: w, at, kind, type, width, height, sill, side: 1, hinge: "a", ...more }; };
   const put = (kind, x, y, turn = 0, dims, more) => { P.pieces["f" + (++P.seq)] = { ...newPiece(kind, dims), x, y, turn, ...more }; };
-  open("w5", 330, "window", { sill: 70 }); open("w6", 400, "window"); open(wall, 560, "door", { side: -1 }); open("w7", 800, "door", { hinge: "b" });
+  open("w5", 330, "window", { sill: 70, tilts: true }); open("w5", 780, "window", { type: "fixed", width: 140, height: 50, sill: 150 });
+  open("w6", 250, "window", { type: "single", width: 80, hinge: "b" }); open("w6", 600, "window", { type: "tilting", width: 60, height: 50, sill: 160 }); open("w7", 200, "window", { width: 140, height: 215, sill: 0 });
+  open("w8", 180, "window", { type: "sliding", width: 180 }); open("w8", 480, "window", { type: "single", width: 80, side: -1 });
+  open(wall, 560, "door", { side: -1 }); open("w7", 800, "door", { hinge: "b" });
   put("fridge", 30, 32.5); put("sink", 100, 30); put("cooker", 170, 30); put("base", 230, 30); put("base", 300, 30, 0, [80, 60]); put("upper", 100, 17.5, 0, [80, 35]); put("hood", 170, 25);
   put("table", 330, 250); for (const [x, y, t] of [[290, 190, 0], [370, 190, 0], [290, 310, 180], [370, 310, 180]]) put("chair", x, y, t);
   put("sofa", 45, 620, 270); put("coffee", 160, 620, 90); put("double", 780, 100); put("night", 677, 20); put("night", 883, 20); put("wardrobe", 593.5, 330, 270);
@@ -1647,7 +1678,7 @@ function addBathroom() {
 function addWindow() {
   const w = sel[0]; if (!w) return { why: "It asks: which wall? Select one in the plan." };
   const spot = G.nearest(plan, w, 120, G.dist(...G.ends(plan, w)) / 2); if (!spot) return { why: "Refused: no space for the window." };
-  const next = G.clone(plan); next.openings["o" + (++next.seq)] = { wall: w, at: (spot.gap[0] + spot.gap[1]) / 2, kind: "window", width: 120, height: 120, sill: 90, side: 1, hinge: "a" };
+  const next = G.clone(plan); next.openings["o" + (++next.seq)] = { wall: w, at: (spot.gap[0] + spot.gap[1]) / 2, kind: "window", width: 120, height: 120, sill: 90, type: "double", side: G.inside(plan, w, (spot.gap[0] + spot.gap[1]) / 2) || 1, hinge: "a" };
   return { plan: next, label: "Add a window" };
 }
 function moveIt() {
@@ -1660,9 +1691,9 @@ function moveIt() {
 
 function addCabinet() {
   const o = plan.openings[op]; if (o?.kind !== "window") return { why: "It asks: which window? Select one in the plan." };
-  const next = G.clone(plan), id = "f" + (++next.seq), W = plan.walls[o.wall], n = G.mul(G.normal(G.dirOf(plan, o.wall)), sizesSide(plan, op)), p = next.pieces[id] = newPiece("base", [80, 60]);
+  const next = G.clone(plan), id = "f" + (++next.seq), W = plan.walls[o.wall], k = G.inside(plan, o.wall, o.at) || o.side, n = G.mul(G.normal(G.dirOf(plan, o.wall)), k), p = next.pieces[id] = newPiece("base", [80, 60]);
   p.turn = turned(n);
-  const want = G.add(G.add(G.pos(plan, W.a), G.mul(G.dirOf(plan, o.wall), o.at)), G.mul(n, (sizesSide(plan, op) > 0 ? W.p : W.m) + 30)), spot = G.nearestPlace(next, p, want, true);
+  const want = G.add(G.add(G.pos(plan, W.a), G.mul(G.dirOf(plan, o.wall), o.at)), G.mul(n, (k > 0 ? W.p : W.m) + 30)), spot = G.nearestPlace(next, p, want, true);
   if (!spot) return { why: "Refused: no space for the base cabinet." };
   Object.assign(p, spot); const c = G.covers(next).find(c => c.piece === id); return { plan: next, label: "Add a base cabinet", care: c && whyCovers(next, c) };
 }
@@ -1870,22 +1901,42 @@ function drawOp(P, id, on) {
     const H = at(hinge, face), T = at(hinge, face + o.side * wide), C = at(tip, face), turn = G.cross(G.sub(T, H), G.sub(C, H)) > 0 ? 1 : 0;
     return `<path class="leaf" d="M${f(H)}L${f(T)}"/><path class="arc" d="M${f(T)}A${wide * z} ${wide * z} 0 0 ${turn} ${f(C)}"/>`;
   };
-  if (o.kind === "window") out.push(`<path class="glass" d="${box(x, y, W.p, -W.m)}"/><path class="glass" d="${box(x, y, mid + 2.5, mid - 2.5)}"/>`);
+  const arrow = () => {
+    const k = face + o.side * 5, half = o.width / 2, way = o.hinge === "a" ? -1 : 1, c = o.at + way * half * (o.kind === "window" ? -0.1 : 1), tip = at(c + way * half * 0.7, k + o.side * 9), tail = at(c - way * half * 0.7, k + o.side * 9);
+    const v = G.mul(G.unit(G.sub(tip, tail)), 5), u = G.normal(v);
+    return `M${f(tail)}L${f(tip)}M${f(G.add(G.sub(tip, v), G.mul(u, 0.7)))}L${f(tip)}L${f(G.sub(G.sub(tip, v), G.mul(u, 0.7)))}`;
+  };
+  if (o.kind === "window") {
+    const pane = (hinge, tip, wide) => {   // a leaf of glass, open at a right angle, with the path of its edge
+      const way = Math.sign(tip - hinge), T = at(hinge, face + o.side * wide), C = at(tip, face), turn = G.cross(G.sub(T, at(hinge, face)), G.sub(C, at(hinge, face))) > 0 ? 1 : 0;
+      return `<path class="arc" d="M${f(T)}A${wide * z} ${wide * z} 0 0 ${turn} ${f(C)}"/><path class="pane" d="${box(hinge, hinge + way * 4, face, face + o.side * wide)}"/>`;
+    };
+    out.push(`<path class="glass" d="${box(x, y, W.p, -W.m)}"/>`);
+    if (o.type === "sliding") {   // one pane behind the other: the one that slides is on the side it opens to
+      const t = Math.min(4, (W.p + W.m) / 2 - 0.5), way = o.hinge === "a" ? -1 : 1, over = Math.min(6, o.width / 10), [near, far] = way < 0 ? [y, x] : [x, y];
+      out.push(`<path class="pane" d="${box(far, o.at - way * over, mid, mid - o.side * t)}"/><path class="pane" d="${box(near, o.at + way * over, mid, mid + o.side * t)}"/><path class="arc" d="${arrow()}"/>`);
+    } else out.push(`<path class="glass" d="${box(x, y, mid + 2.5, mid - 2.5)}"/>`);
+    if (o.type === "single") out.push(o.hinge === "a" ? pane(x, y, o.width) : pane(y, x, o.width));
+    if (o.type === "double") out.push(pane(x, o.at, o.width / 2), pane(y, o.at, o.width / 2));
+    if (o.type === "tilting" || (o.tilts && WAYS[o.type].tilts)) {
+      const k = face + o.side * TILT, i = Math.min(9, o.width / 6);
+      out.push(`<path class="dash" d="M${f(at(x, face))}L${f(at(x + i, k))}L${f(at(y - i, k))}L${f(at(y, face))}"/>`);
+    }
+  }
   else if (o.kind === "gap") out.push(`<path class="dash" d="M${f(at(x, W.p))}L${f(at(y, W.p))}M${f(at(x, -W.m))}L${f(at(y, -W.m))}"/>`);
   else if (o.type === "single") out.push(o.hinge === "a" ? leaf(x, y, o.width) : leaf(y, x, o.width));
   else if (o.type === "double") out.push(leaf(x, o.at, o.width / 2), leaf(y, o.at, o.width / 2));
   else {
-    const k = face + o.side * 5, half = o.width / 2, way = o.hinge === "a" ? -1 : 1, c = o.at + way * half, tip = at(c + way * half * 0.7, k + o.side * 9), tail = at(c - way * half * 0.7, k + o.side * 9);
-    const v = G.mul(G.unit(G.sub(tip, tail)), 5), u = G.normal(v);
-    out.push(`<path class="leaf" d="M${f(at(c - half, k))}L${f(at(c + half, k))}"/><path class="arc" d="M${f(tail)}L${f(tip)}M${f(G.add(G.sub(tip, v), G.mul(u, 0.7)))}L${f(tip)}L${f(G.sub(G.sub(tip, v), G.mul(u, 0.7)))}"/><path class="dash" d="M${f(at(x, face))}L${f(at(y, face))}"/>`);
+    const k = face + o.side * 5, half = o.width / 2, c = o.at + (o.hinge === "a" ? -half : half);
+    out.push(`<path class="leaf" d="M${f(at(c - half, k))}L${f(at(c + half, k))}"/><path class="arc" d="${arrow()}"/><path class="dash" d="M${f(at(x, face))}L${f(at(y, face))}"/>`);
   }
   if (mode === "select") out.push(`<path class="hit ${Math.abs(d.y) > 0.92 ? "move-y" : Math.abs(d.x) > 0.92 ? "move-x" : "move"}" style="stroke:transparent;stroke-width:8;fill:transparent" data-hit="op:${id}" d="${box(x, y, W.p, -W.m)}"/>`);
   return `<g class="op ${on ? "on" : ""}">${out.join("")}</g>`;
 }
-/* Its sizes go on the side a door doesn't open to, or inside the room for the others. */
+/* Its sizes go on the side it doesn't open to, or inside the room when nothing opens. */
 function sizesSide(P, id) {
   const o = P.openings[id], W = P.walls[o.wall];
-  if (o.kind === "door") return -o.side;
+  if (reachOf(o)) return -o.side;
   return W.p < W.m ? 1 : W.m < W.p ? -1 : o.side;
 }
 function render() {
@@ -2015,24 +2066,24 @@ function controls(P, rooms) {
     const spots = [Math.max(...ys) + 44, Math.min(...ys) - 88], y = spots.find(k => k >= low && k <= high) ?? Math.max(low, Math.min(high, spots[0]));
     bar.style.left = Math.max(edge, Math.min(space.clientWidth - wide - 12, (Math.min(...xs) + Math.max(...xs)) / 2 - wide / 2)) + "px"; bar.style.top = y + "px";
   } else if (forOp) {
-    const o = P.openings[op], isDoor = o.kind === "door", name = OPS[o.kind].name, slides = o.type === "sliding";
+    const o = P.openings[op], isDoor = o.kind === "door", uses = isDoor ? { hinge: o.type !== "double", side: true } : WAYS[o.type] || {}, name = OPS[o.kind].name, slides = o.type === "sliding";
     const W = P.walls[o.wall], d = G.dirOf(P, o.wall), upright = Math.abs(d.y) > Math.abs(d.x);
     const FLIP = ['<path d="M12 4v16" stroke-dasharray="2 3"/><path d="M9 8 4 12l5 4M15 8l5 4-5 4"/>', '<path d="M4 12h16" stroke-dasharray="2 3"/><path d="m8 9 4-5 4 5M8 15l4 5 4-5"/>'];
     const html = btn("settings", name + " settings", SETTINGS)
-      + (isDoor && o.type !== "double" ? btn("hinge", slides ? "Slide the other way" : "Hinges on the other side", FLIP[+upright]) : "")
-      + (isDoor ? btn("side", slides ? "Put it on the other side" : "Open to the other side", FLIP[+!upright]) : "")
+      + (uses.hinge ? btn("hinge", slides ? "Slide the other way" : "Hinges on the other side", FLIP[+upright]) : "")
+      + (uses.side ? btn("side", slides && isDoor ? "Put it on the other side" : "Open to the other side", FLIP[+!upright]) : "")
       + btn("delete", "Delete", BIN, "danger");
     if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
-    const wide = bar.offsetWidth, swing = isDoor ? o.side : sizesSide(P, op);
+    const wide = bar.offsetWidth, out = reachOf(o), swing = out ? o.side : sizesSide(P, op);
     const spot = (way, reach) => {
       const n = G.mul(G.normal(d), way), c = toS(G.add(G.add(G.pos(P, W.a), G.mul(d, o.at)), G.mul(n, way > 0 ? W.p : W.m))), x = c.x + n.x * reach, y = c.y + n.y * reach;
       const at = { x: upright ? (n.x > 0 ? x : x - wide) : x - wide / 2, y: upright ? y - 22 : (n.y > 0 ? y : y - 44) };
       const kept = { x: Math.max(edge, Math.min(space.clientWidth - wide - 12, at.x)), y: Math.max(70, Math.min(space.clientHeight - 116, at.y)) };
       return { ...kept, off: upright ? Math.abs(kept.x - at.x) : Math.abs(kept.y - at.y) };
     };
-    // Past the swing of a door. Where the window ends too soon, on its other side, past the sizes.
-    let place = spot(swing, isDoor ? (slides ? 14 : (o.type === "double" ? o.width / 2 : o.width)) * z + 14 : 42);
-    if (isDoor && place.off > 4) { const other = spot(-swing, 42); if (other.off < place.off) place = other; }
+    // Past what opens. Where the window ends too soon, on its other side, past the sizes.
+    let place = spot(swing, out ? out * z + 14 : 42);
+    if (out && place.off > 4) { const other = spot(-swing, 42); if (other.off < place.off) place = other; }
     bar.style.left = place.x + "px"; bar.style.top = place.y + "px";
   } else if (show) {
     const w = sel[0], locked = sel.every(x => P.walls[x].locked);
@@ -2084,6 +2135,7 @@ function drawPanel(P) {
     const o = P.openings[op], number = (key, name) => `<h3>${name}</h3><div class="field"><input data-size="${key}" inputmode="numeric" aria-label="${name} in centimetres"><span>cm</span></div>`;
     html = head(OPS[o.kind].name)
       + (o.kind === "door" ? `<div class="seg" role="group" aria-label="Type of door">${["single", "double", "sliding"].map(k => `<button data-type="${k}" aria-pressed="${o.type === k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>` : "")
+      + (o.kind === "window" ? `<div class="starts ways" role="group" aria-label="How it opens">${Object.entries(WAYS).map(([k, way]) => `<button data-way="${k}" aria-pressed="${o.type === k}">${icon(way.icon)}${way.name}</button>`).join("")}</div>` + (WAYS[o.type].tilts ? `<label class="check"><input type="checkbox" id="tilts" ${o.tilts ? "checked" : ""}> Also tilts</label>` : "") : "")
       + number("width", "Width") + number("height", "Height") + (o.kind === "window" ? number("sill", "Height above the floor") : "") + '<p class="error" role="alert"></p><div class="covers" role="status" style="margin-top:12px"></div>';
   }
   else if (panel === "wall") html = head(P.walls[w].kind === "wall" ? "Wall" : "Partition") + `<h3 style="margin-top:0">Thickness</h3><div class="field"><input id="thick" inputmode="numeric" aria-label="Thickness in centimetres"><span>cm</span></div>`;
@@ -2103,6 +2155,7 @@ function drawPanel(P) {
     field.onkeydown = e => { if (e.key === "Enter") field.blur(); };
   });
   fillPanel(P);
+  if ($("tilts")) $("tilts").onchange = e => { changeOp(op, { tilts: e.target.checked }); render(); $("tilts")?.focus(); };
   const t = $("thick");
   if (t && document.activeElement !== t) t.value = P.walls[w].p + P.walls[w].m;
   if (t) t.onchange = () => {
@@ -2123,6 +2176,7 @@ $("panel").onclick = e => {
   if (b.dataset.example) { cancelAll(); sel = []; op = item = null; commit(example(), "Open the example"); fit(); }
   if (b.dataset.furn) { const dims = b.dataset.dims.split(",").map(Number); mode === "put" && put.furn === b.dataset.furn && String(put.size) === b.dataset.dims ? (cancelAll(), render()) : setMode("put", { furn: b.dataset.furn, size: dims }); }
   if (b.dataset.usual) { const [width, depth] = b.dataset.usual.split(",").map(Number), why = changePiece(item, { width, depth }); render(); $("panel").querySelector(".error").textContent = why ? why.reason + "." : ""; }
+  if (b.dataset.way) { changeOp(op, { type: b.dataset.way }); render(); $("panel").querySelector(`[data-way="${b.dataset.way}"]`)?.focus(); }
   if (b.dataset.type) {
     // A door that still has the usual width takes the usual width of its new type.
     const o = plan.openings[op], usual = { single: 90, double: 140, sliding: 90 }, change = { type: b.dataset.type };
