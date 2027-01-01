@@ -142,14 +142,14 @@ the same.
 
 ### Tests
 
-- [ ] T038 [P] [US4] Extend `tests/mcp/tools.test.ts` for `contracts/tools.md`: the four fields in what is read, one accepted and one refused call for each of the three tools, and "Look only"
-- [ ] T039 [P] [US4] Extend `tests/editor/changes.test.ts` and `tests/editor/interrupted.test.ts`: news about a window that only opens differently, and typing or dragging a window while an assistant changes it
-- [ ] T040 [P] [US4] Add the three acceptance scenarios to `tests/e2e/assistant-changes.spec.ts`, and a change of a window through the relay to `tests/e2e/online-assistant.spec.ts`
+- [x] T038 [P] [US4] Extend `tests/mcp/tools.test.ts` for `contracts/tools.md`: the four fields in what is read, one accepted and one refused call for each of the three tools, and "Look only"
+- [x] T039 [P] [US4] Extend `tests/editor/changes.test.ts` and `tests/editor/interrupted.test.ts`: news about a window that only opens differently, and typing or dragging a window while an assistant changes it
+- [x] T040 [P] [US4] Add the three acceptance scenarios to `tests/e2e/assistant-changes.spec.ts`, and a change of a window through the relay to `tests/e2e/online-assistant.spec.ts`
 
 ### Implementation
 
-- [ ] T041 [US4] Describe windows for assistants in `src/core/commands/describe-plan.ts`, as in `contracts/tools.md` (FR-018). The descriptions of the three commands were written with them in phase 2: check them against the same contract
-- [ ] T042 [US4] Write the fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json` again, because they include the descriptions. The number stays 2, which hasn't been online yet
+- [x] T041 [US4] Describe windows for assistants in `src/core/commands/describe-plan.ts`, as in `contracts/tools.md` (FR-018). The descriptions of the three commands were written with them in phase 2: check them against the same contract
+- [x] T042 [US4] Write the fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json` again, because they include the descriptions. The number stays 2, which hasn't been online yet
 
 **Checkpoint**: All stories work.
 

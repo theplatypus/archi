@@ -31,6 +31,25 @@ for (const protocol of ["older", "newest"] as const) {
   });
 }
 
+test("a window opens in another way through the relay, and back with undo", async ({ page, relay }) => {
+  await page.goto(relay.address);
+  const { ask, read } = await connect(page, await relay.assistant());
+  const window = async () => ((await read()) as unknown as { openings: object[] }).openings[0];
+  const call = async (name: string, input: object) => ask(name, { ...input, version: (await read()).version });
+  const placed = await call("place-opening", { wall: "w1", at: 5_000, kind: "window", newOpening: "o" });
+  expect(placed.failed, placed.text).toBe(false);
+  const sign = page.locator(".opening");
+  await expect(page.locator(".opening")).toHaveCount(1);
+  const before = await sign.innerHTML();
+  const changed = await call("set-opening", { opening: "o", type: "single", hinges: "end", opensTo: "left", alsoTilts: true });
+  expect(changed.failed, changed.text).toBe(false);
+  expect(await window()).toMatchObject({ type: "single", hinges: "end", opensTo: "left", alsoTilts: true });
+  await expect.poll(() => sign.innerHTML()).not.toBe(before);
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect.poll(() => sign.innerHTML()).toBe(before);
+  expect(await window()).toMatchObject({ type: "double", opensTo: "right", alsoTilts: false });
+});
+
 test("the approval says where the plan goes, and the user can refuse, or only let it look", async ({ page, relay }) => {
   await page.goto(relay.address);
   const assistant = await relay.assistant();

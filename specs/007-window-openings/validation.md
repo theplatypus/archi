@@ -69,3 +69,10 @@ a little closer to each other than in the mockup, and all show at once, with an 
 
 The tests found nothing to correct in how French windows and their marks are drawn. They found a sentence that explained nothing: "The base cabinet is 0 cm above the
 floor, the window goes up to 215 cm". When the piece and the window both start at the floor, it is now "The base cabinet is in front of the window".
+
+## Phase 6, asking an assistant (2027-01-01)
+
+`npm run check` and the 1,618 unit tests pass. In the browsers, the 165 tests of an assistant that changes the plan, on this computer and through the relay, and of those
+they need first, pass. The whole suite runs in phase 7.
+
+The descriptions of the three commands already said what the contract asks. That of the whole plan now explains each way of opening, and how to tell which room a window opens into.
