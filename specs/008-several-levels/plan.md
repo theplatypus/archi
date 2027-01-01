@@ -1,6 +1,6 @@
 # Implementation Plan: Several Levels, Part A (Floors of the Building)
 
-**Branch**: to be created from main once [window openings](../007-window-openings/spec.md) is merged | **Date**: 2027-01-01 | **Spec**: [spec.md](spec.md)
+**Branch**: `claude/speckit-clarify-7af9c4`, on top of that of [window openings](../007-window-openings/spec.md), which isn't merged yet | **Date**: 2027-01-01 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/008-several-levels/spec.md`: stories 1 to 3, the part of story 6 about floors, FR-001 to FR-020, FR-046, and what FR-037 to FR-045 say about floors
 

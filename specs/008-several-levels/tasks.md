@@ -33,11 +33,11 @@ goes online by itself.
 
 **Purpose**: Start from a finished window openings, with one mockup that shows both.
 
-- [ ] T001 (project owner) Merge window openings of `specs/007-window-openings/`, or decide to start without it
-- [ ] T002 Create the branch `008-several-levels` from main, with the documents of `specs/008-several-levels/` and the changes to `design/`. Join both versions of `design/mockup/index.html` and `design/README.md`, keep every rule, and give the rules for floors the numbers after those for windows, references such as "(62)" in rule 43 included
-- [ ] T003 Correct the two differences named in `specs/008-several-levels/plan.md` in `design/mockup/index.html`: walls that stand free inside a room aren't copied, and an opening in a wall without a room beside it isn't marked for the ceiling. Then try windows and floors in it again, at 1,440, 1,000 and 760 pixels
-- [ ] T004 Compare the files listed under "Source Code" in `specs/008-several-levels/plan.md`, the format, the version and the number of the relay with the merged code, and correct the documents and these tasks where they differ. If window openings wasn't merged, take format 4, Archi 0.4.0 and number 2, and take the fields of windows out of `specs/008-several-levels/contracts/example.archi` and `specs/008-several-levels/contracts/project-file.schema.json`
-- [ ] T005 Run all tests on the unchanged code, on a computer that isn't busy, and record their number and the times of `tests/e2e/speed.spec.ts` in `specs/008-several-levels/validation.md`
+- [X] T001 (project owner) Merge window openings of `specs/007-window-openings/`, or decide to start without it. Decided on 2027-01-01: start on its branch, before it is merged
+- [X] T002 Put the branch of this feature on top of that of window openings, with the documents of `specs/008-several-levels/` and the changes to `design/`. Join both versions of `design/mockup/index.html` and `design/README.md`, keep every rule, and give the rules for floors the numbers after those for windows, references such as "(62)" in rule 43 included
+- [X] T003 Correct the two differences named in `specs/008-several-levels/plan.md` in `design/mockup/index.html`: walls that stand free inside a room aren't copied, and an opening in a wall without a room beside it isn't marked for the ceiling. Then try windows and floors in it again, at 1,440, 1,000 and 760 pixels
+- [X] T004 Compare the files listed under "Source Code" in `specs/008-several-levels/plan.md`, the format, the version and the number of the relay with the merged code, and correct the documents and these tasks where they differ. If window openings wasn't merged, take format 4, Archi 0.4.0 and number 2, and take the fields of windows out of `specs/008-several-levels/contracts/example.archi` and `specs/008-several-levels/contracts/project-file.schema.json`
+- [X] T005 Run all tests on the unchanged code, on a computer that isn't busy, and record their number and the times of `tests/e2e/speed.spec.ts` in `specs/008-several-levels/validation.md`
 
 ---
 
