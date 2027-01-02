@@ -271,24 +271,51 @@ function joined(loops: readonly Loop[], faces: ReadonlySet<string>): Space[] {
   });
 }
 
-/** The middle of the widest stretch on a few lines across the space. */
-function roomiestPlace({ outline, holes }: Pick<Space, "outline" | "holes">): Point {
+/** A line across a space, and how far up and down the same edges are beside it. */
+interface Across {
+  readonly y: number;
+  readonly depth: number;
+}
+
+/**
+ * The middle of the widest stretch on a few lines across the space. Where its outline crosses itself, a part of it is inside out and holds
+ * nothing (see `surrounds`), so only stretches that are in the space count. What is left of it can be so small that all of those lines miss it.
+ */
+function roomiestPlace(space: Pick<Space, "outline" | "holes">): Point {
+  const { outline, holes } = space;
   const [, [top, bottom] = [0, 0]] = boundsOf(outline);
   const edges = [outline, ...holes].flatMap((points) => linesOf({ points, closed: true }));
-  let best: Point = outline[0] ?? { x: 0, y: 0 };
-  let most = -1;
-  for (const part of [0.5, 0.31, 0.69, 0.13, 0.87, 0.03, 0.97]) {
-    const y = top + (bottom - top) * part;
+  const usual = [0.5, 0.31, 0.69, 0.13, 0.87, 0.03, 0.97].map((part) => ({ y: top + (bottom - top) * part, depth: 1 }));
+  return roomiestOn(usual, edges, space) ?? roomiestOn(betweenTurns(edges), edges, space) ?? outline[0] ?? { x: 0, y: 0 };
+}
+
+function roomiestOn(lines: readonly Across[], edges: readonly Line[], space: Pick<Space, "outline" | "holes">): Point | undefined {
+  let best: Point | undefined;
+  let most = 0;
+  for (const { y, depth } of lines) {
     const xs = edges
       .filter(({ start, end }) => start.y > y !== end.y > y)
       .map(({ start, end }) => ((start.x - end.x) * (y - end.y)) / (start.y - end.y) + end.x)
       .sort((a, b) => a - b);
-    for (let i = 0; i + 1 < xs.length; i += 2) {
-      const [left = 0, right = 0] = [xs[i], xs[i + 1]];
-      if (right - left > most) [best, most] = [{ x: (left + right) / 2, y }, right - left];
+    for (const [i, right] of xs.entries()) {
+      const left = xs[i - 1] ?? right;
+      const middle = { x: (left + right) / 2, y };
+      if ((right - left) * depth > most && isIn(space, middle)) [best, most] = [middle, (right - left) * depth];
     }
   }
   return best;
+}
+
+/** Halfway between the heights where edges end or cross, so that at least one line goes through every part of a space. */
+function betweenTurns(edges: readonly Line[]): Across[] {
+  const crossings = edges.flatMap((a, i) =>
+    edges.slice(i + 1).flatMap((b) => {
+      const part = partOfCrossing(a, b);
+      return part === undefined ? [] : [a.start.y + (a.end.y - a.start.y) * part];
+    }),
+  );
+  const turns = [...edges.map(({ start }) => start.y), ...crossings].sort((a, b) => a - b);
+  return turns.slice(1).map((y, i) => ({ y: (y + (turns[i] ?? y)) / 2, depth: y - (turns[i] ?? y) }));
 }
 
 const placed = new WeakMap<readonly Divided[], { readonly levels: Plan["levels"]; readonly found: readonly PlacedLevel[] }>();
