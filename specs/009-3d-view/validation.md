@@ -99,3 +99,12 @@ The floors below, their slabs and the ground were built in phase 2, and Fit alre
 | Typing the height of a piece there | All within 16 ms |
 
 Nothing had to be left out for speed. This was measured on the computer of the project, and not yet on an ordinary laptop (T077).
+
+## Changes by an assistant (phase 7, 2027-01-02)
+
+| Check | Result |
+| --- | --- |
+| The acceptance scenarios with a real test assistant, in Chrome | Passed: outlined as long as the message is there, the viewpoint stays, a refusal changes nothing, a change waits for the end of a pull, one on another floor leaves the picture as it is |
+| The same through the relay, on the online page, in Chrome and WebKit | Passed |
+
+After a pull, an assistant that had read the home before it is told to read it again, as on the plan.

@@ -205,11 +205,11 @@ changed.
 
 ### Tests
 
-- [ ] T078 [P] [US5] Add the two acceptance scenarios to `tests/e2e/assistant-changes.spec.ts` and `tests/e2e/online-assistant.spec.ts`: an outline as long as on the plan, a viewpoint and a view that stay, a refusal, a change that waits for the end of a pull, and one on another floor (FR-028)
+- [x] T078 [P] [US5] Add the two acceptance scenarios to `tests/e2e/assistant-changes.spec.ts` and `tests/e2e/online-assistant.spec.ts`: an outline as long as on the plan, a viewpoint and a view that stay, a refusal, a change that waits for the end of a pull, and one on another floor (FR-028)
 
 ### Implementation
 
-- [ ] T079 [US5] Outline what an assistant changed in `src/ui/solid/SolidMarks.tsx` and `src/editor/solid/scene.ts`, from the same state as `src/ui/canvas/Fresh.tsx`
+- [x] T079 [US5] Outline what an assistant changed in `src/ui/solid/SolidMarks.tsx` and `src/editor/solid/places.ts`, from the same state as `src/ui/canvas/Fresh.tsx`
 
 **Checkpoint**: Both views show the work of an assistant.
 

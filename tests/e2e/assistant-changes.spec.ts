@@ -527,3 +527,87 @@ test("levels 5. a room on a floor that isn't shown is lowered, and the message s
   expect(await heightsOf(page)).toContain("Bedroom 1, 20 cm lower");
   expect((await read("up")).shown).toBe("up");
 });
+
+/** With the 3D view open, and how it looks without the message and the outlines. */
+async function beginInSolid(page: Page, start: Start) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const room = await begin(page, start);
+  const shown = (name: "2D" | "3D") => page.getByRole("button", { name, exact: true });
+  await shown("3D").click();
+  await expect(page.locator(".solid canvas")).toBeVisible();
+  const picture = () => page.screenshot({ clip: { x: 200, y: 130, width: 850, height: 500 }, style: ".news, .fresh, .solid-marks { visibility: hidden }" });
+  return { ...room, shown, picture, fresh: page.locator(".solid-marks .fresh"), news: page.locator(".news"), view: page.getByRole("application", { name: /^3D view/ }) };
+}
+
+test("3D 1 and 2. a change shows at once and is outlined as long as on the plan, the viewpoint stays, and undo takes it out of both views", async ({ page, start }) => {
+  const { change, picture, fresh, news, shown, undo, view } = await beginInSolid(page, start);
+  // Another viewpoint than the first one, to see that it stays.
+  await page.mouse.move(700, 600);
+  await page.mouse.down();
+  await page.mouse.move(800, 580, { steps: 4 });
+  await page.mouse.up();
+  const before = await picture();
+  expect((await change("Add a sofa", [{ name: "place-piece", input: { kind: "sofa", place: { x: 5_000, y: 4_000 }, newPiece: "sofa" } }])).failed).toBe(false);
+  await expect(news).toContainText("Claude: Add a sofa");
+  await expect(fresh).toHaveCount(1);
+  await expect(view).toBeVisible();
+  await expect.poll(async () => (await picture()).equals(before)).toBe(false);
+  // It goes with the message.
+  await expect(news.locator("p")).toHaveCount(0, { timeout: 10_000 });
+  await expect(fresh).toHaveCount(0);
+  await undo.click();
+  await expect.poll(async () => (await picture()).equals(before)).toBe(true);
+  await shown("2D").click();
+  await expect(page.locator(".piece")).toHaveCount(0);
+
+  // A wall that goes isn't there any more, and nothing is left to outline.
+  await shown("3D").click();
+  await change("Add a partition", [{ name: "add-wall", input: { from: { wall: "w1", distance: 5_000 }, to: { wall: "w3", distance: 5_000 }, kind: "partition", newWall: "middle" } }]);
+  await expect(fresh).toHaveCount(1);
+  const closed = await picture();
+  const { failed, text } = await change("Delete the partition", [{ name: "delete-walls", input: { walls: ["middle"] } }]);
+  expect(failed, text).toBe(false);
+  await expect.poll(async () => (await picture()).equals(closed)).toBe(false);
+  await expect(fresh).toHaveCount(0);
+});
+
+test("3D 3. a refusal changes nothing, and a change waits for the end of a pull", async ({ page, start }) => {
+  const { change, picture, fresh, view } = await beginInSolid(page, start);
+  const before = await picture();
+  expect((await change("Delete what isn't there", [{ name: "delete-walls", input: { walls: ["none"] } }])).failed).toBe(true);
+  expect((await picture()).equals(before)).toBe(true);
+  await expect(fresh).toHaveCount(0);
+
+  await change("Add a sofa", [{ name: "place-piece", input: { kind: "sofa", place: { x: 5_000, y: 4_000 }, newPiece: "sofa" } }]);
+  const outline = /M([\d.-]+) ([\d.-]+)L[\d.-]+ [\d.-]+L([\d.-]+) ([\d.-]+)/.exec((await fresh.getAttribute("d")) ?? "")?.slice(1).map(Number) ?? [];
+  const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = outline;
+  await page.mouse.click((x1 + x2) / 2, (y1 + y2) / 2);
+  const arrow = page.locator('[data-arrow="depth"]');
+  const tipOf = async () => (/M([\d.-]+) ([\d.-]+)/.exec((await arrow.locator(".head").getAttribute("d")) ?? "") ?? []).slice(1).map(Number);
+  const [x = 0, y = 0] = await tipOf();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 10, y + 30, { steps: 4 });
+  await expect(arrow.locator("text")).toBeVisible();
+  let isDone = false;
+  const answer = change("Add a table", [{ name: "place-piece", input: { kind: "table", place: { x: 2_000, y: 2_000 }, newPiece: "table" } }]).finally(() => (isDone = true));
+  await page.waitForTimeout(700);
+  expect(isDone).toBe(false);
+  await expect(arrow.locator("text")).toBeVisible();
+  await page.mouse.up();
+  // The pull has changed the home since it was read, so the assistant is told to look again.
+  const { text, failed } = await answer;
+  expect(failed, text).toBe(true);
+  expect((await change("Add a table", [{ name: "place-piece", input: { kind: "table", place: { x: 2_000, y: 2_000 }, newPiece: "table" } }])).failed).toBe(false);
+  await expect(fresh).toHaveCount(1);
+  await expect(view).toBeVisible();
+});
+
+test("3D 4. a change on another floor leaves the picture as it is", async ({ page, start }) => {
+  const { change, picture, fresh, news } = await beginInSolid(page, start);
+  const before = await picture();
+  expect((await change("Add an upper floor", [{ name: "add-floor", input: { where: "above", walls: "same", newFloor: "up" } }])).failed).toBe(false);
+  await expect(news).toContainText("on Floor 1");
+  await expect(fresh).toHaveCount(0);
+  expect((await picture()).equals(before)).toBe(true);
+});

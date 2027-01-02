@@ -1,9 +1,9 @@
 // What is drawn over the home in 3D, on screen, so that it keeps its size: names of rooms, what is selected, signs, and the way back from an empty floor.
 import { useSyncExternalStore } from "react";
 import { DEFAULT_ROOM_NAME, computed, formatArea, levelAt } from "../../core";
-import { levelsOf } from "../../editor/solid/levels";
+import type { News } from "../../editor/changes";
 import { type Sight, isSeen } from "../../editor/solid/looking";
-import { holeOf, topOfOpening, topOfPiece, topOfWall } from "../../editor/solid/places";
+import { aroundLevel, holeOf, outlinesOf, sidesOf, topOfOpening, topOfPiece, topOfWall } from "../../editor/solid/places";
 import type { Place } from "../../editor/solid/shapes";
 import { toScreen } from "../../editor/solid/viewpoint";
 import { type EditorState, lockInTheWay } from "../../editor/store";
@@ -33,6 +33,7 @@ export function SolidMarks({ picture }: { picture: Picture }) {
     <>
       <svg className="solid-marks">
         {(state.outside?.tilt ?? 0) >= LOWEST_NAMED && <Names sight={sight} />}
+        {state.news && <Fresh sight={sight} news={state.news} />}
         <Chosen sight={sight} state={state} />
         <Signs sight={sight} lit={lockInTheWay(state)} />
         <Arrows picture={picture} camera={sight.camera} />
@@ -74,16 +75,17 @@ function Names({ sight }: { sight: Sight }) {
   });
 }
 
+/** What an assistant has just changed, as on the plan. Another change starts the fading again, and moving the view doesn't. */
+function Fresh({ sight: { plan, ceiling, camera }, news }: { sight: Sight; news: News }) {
+  return outlinesOf(plan, ceiling, news).map(({ key, lines }) => <path key={`${news.id} ${key}`} className="fresh" d={lines.map((places) => pathThrough(camera, places)).join("")} />);
+}
+
 /** The lines of what its colour doesn't show well enough: an opening, and the level or the step that was selected on the plan. */
-function Chosen({ sight: { plan, ceiling, camera }, state: { opening, level: at, step } }: { sight: Sight; state: EditorState }) {
-  const level = at && levelAt(plan, at);
-  const sides = step ? (levelsOf(plan).sides.get(step.id) ?? []) : [];
+function Chosen({ sight: { plan, ceiling, camera }, state: { opening, level, step } }: { sight: Sight; state: EditorState }) {
   const paths = [
     ...(opening !== undefined && plan.openings.has(opening) ? [pathThrough(camera, holeOf(plan, ceiling, opening))] : []),
-    ...(level ? [[level.outline, ...level.holes].map((points) => pathThrough(camera, points.map(({ x, y }): Place => [x, level.height, y]))).join("")] : []),
-    ...sides.map(({ start, end, left, right }) =>
-      pathThrough(camera, [[start.x, left.height, start.y], [end.x, left.height, end.y], [end.x, right.height, end.y], [start.x, right.height, start.y]]),
-    ),
+    ...(level ? [aroundLevel(plan, level).map((places) => pathThrough(camera, places)).join("")] : []),
+    ...(step ? sidesOf(plan, step.id).map((places) => pathThrough(camera, places)) : []),
   ];
   return paths.map((path, i) => <path key={i} className="chosen" d={path} />);
 }

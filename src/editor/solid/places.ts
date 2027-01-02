@@ -1,18 +1,22 @@
 // Places of what can be selected, for what is drawn beside it or over it on screen.
-import { type Plan, boxOf, edgesOf, endsOf, underPiece, wallOf } from "../../core";
+import { type Plan, type Point, boxOf, computed, edgesOf, endsOf, levelAt, underPiece, wallOf } from "../../core";
+import type { Marks } from "../changes";
 import { placesOn } from "../openings";
-import { reachesOf } from "./levels";
+import { levelsOf, reachesOf } from "./levels";
 import type { Place } from "./shapes";
 import { heightsOf } from "./walls";
 
 const known = new WeakMap<Plan, { readonly ceiling: number; readonly reaches: ReturnType<typeof reachesOf> }>();
 
 /** Asked for many openings of the same plan. */
-function highOf(plan: Plan, ceiling: number, wall: string): number {
+function reachOf(plan: Plan, ceiling: number, wall: string) {
   let found = known.get(plan);
   if (found?.ceiling !== ceiling) known.set(plan, (found = { ceiling, reaches: reachesOf(plan, ceiling) }));
-  return found.reaches.get(wall)?.high ?? ceiling;
+  return found.reaches.get(wall);
 }
+
+const highOf = (plan: Plan, ceiling: number, wall: string): number => reachOf(plan, ceiling, wall)?.high ?? ceiling;
+const lowOf = (plan: Plan, ceiling: number, wall: string): number => reachOf(plan, ceiling, wall)?.low ?? 0;
 
 /** The corners of the hole of an opening, on one face of its wall or between both. */
 export function holeOf(plan: Plan, ceiling: number, id: string, face: "left" | "right" | "middle" = "middle"): readonly [Place, Place, Place, Place] {
@@ -50,3 +54,33 @@ export const aroundPiece = (plan: Plan, id: string, up: number, more = 0): reado
   const piece = plan.pieces.get(id);
   return piece ? boxOf({ ...piece, width: piece.width + 2 * more, depth: piece.depth + 2 * more }).map(({ x, y }): Place => [x, up, y]) : [];
 };
+
+const at = (points: readonly Point[], up: number): readonly Place[] => points.map(({ x, y }): Place => [x, up, y]);
+
+/** The sides of a step, upright. */
+export const sidesOf = (plan: Plan, step: string): (readonly Place[])[] =>
+  (levelsOf(plan).sides.get(step) ?? []).map(({ start, end, left, right }) => [...at([start, end], left.height), ...at([end, start], right.height)]);
+
+/** Around a level, at its height. */
+export function aroundLevel(plan: Plan, inside: Point): (readonly Place[])[] {
+  const level = levelAt(plan, inside);
+  return level ? [level.outline, ...level.holes].map((points) => at(points, level.height)) : [];
+}
+
+/** What is new or different, each with a name of its own, and closed lines around it. Without what isn't there any more. */
+export function outlinesOf(plan: Plan, ceiling: number, { walls, openings, pieces, steps, levels }: Marks): { readonly key: string; readonly lines: readonly (readonly Place[])[] }[] {
+  return [
+    ...walls.map((id) => {
+      const points = computed(plan).walls.get(id)?.points;
+      return { key: `wall ${id}`, lines: points ? [at(points, highOf(plan, ceiling, id)), at(points, lowOf(plan, ceiling, id))] : [] };
+    }),
+    ...openings.map((id) => ({ key: `opening ${id}`, lines: plan.openings.has(id) ? (["left", "right"] as const).map((face) => holeOf(plan, ceiling, id, face)) : [] })),
+    ...pieces.map((id) => {
+      const piece = plan.pieces.get(id);
+      const top = piece ? topOfPiece(plan, id)[1] : 0;
+      return { key: `piece ${id}`, lines: piece ? [aroundPiece(plan, id, top), aroundPiece(plan, id, top - piece.height)] : [] };
+    }),
+    ...steps.map((id) => ({ key: `step ${id}`, lines: sidesOf(plan, id) })),
+    ...levels.map((inside, i) => ({ key: `level ${i}`, lines: aroundLevel(plan, inside) })),
+  ].filter(({ lines }) => lines.length > 0);
+}
