@@ -32,7 +32,7 @@ describe("view", () => {
   });
 
   test("a plan without walls, or in a tiny window, still has a view", () => {
-    const blank = { corners: new Map(), walls: new Map(), openings: new Map(), pieces: new Map(), rooms: [] };
+    const blank = { corners: new Map(), walls: new Map(), openings: new Map(), pieces: new Map(), rooms: [], steps: new Map(), levels: [] };
     for (const view of [fit(blank, size), fit(plan, { width: 0, height: 0 })]) {
       expect([view.scale > 0, Number.isFinite(view.x), Number.isFinite(view.y)]).toEqual([true, true, true]);
     }

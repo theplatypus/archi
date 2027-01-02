@@ -1,13 +1,15 @@
 // The content of a project file. See contracts/project-file.md.
 import { z } from "zod";
 import { aboveFloor, alongWall, doorType, hinges, id, openingSize, opensTo, pieceHeight, pieceKind, pieceSize, position, windowType } from "./commands/command";
-import { type Corner, LIMITS, type Opening, type Piece, type Plan, type Wall } from "./plan/model";
+import { type Corner, type FloorStep, LIMITS, type Opening, type Piece, type Plan, type Wall } from "./plan/model";
 import { FLOOR_LIMITS, type Floor, type Home, findFloor } from "./home/home";
 import { problemIn } from "./plan/rules";
 
-const VERSION = 5;
+const VERSION = 6;
 
-const openingFields = { id, wall: id, at: alongWall, width: openingSize, height: openingSize };
+const openingFields = { id, wall: id, at: alongWall, width: openingSize, height: openingSize, bottom: z.number().min(LIMITS.bottom.min).max(LIMITS.bottom.max) };
+const point = z.strictObject({ x: position, y: position });
+const host = z.union([z.strictObject({ wall: id }), z.strictObject({ step: id })]);
 
 const floorInFile = z.strictObject({
   id,
@@ -29,8 +31,20 @@ const floorInFile = z.strictObject({
   openings: z.array(
     z.discriminatedUnion("kind", [
       z.strictObject({ ...openingFields, kind: z.literal("door"), type: doorType, hinges, opensTo }),
-      z.strictObject({ ...openingFields, kind: z.literal("window"), aboveFloor, type: windowType, hinges, opensTo, alsoTilts: z.boolean() }),
+      z.strictObject({ ...openingFields, kind: z.literal("window"), type: windowType, hinges, opensTo, alsoTilts: z.boolean() }),
       z.strictObject({ ...openingFields, kind: z.literal("plain") }),
+    ]),
+  ),
+  steps: z.array(
+    z.discriminatedUnion("closed", [
+      z.strictObject({
+        id,
+        points: z.array(point).min(LIMITS.stepPoints.min).max(LIMITS.stepPoints.max),
+        closed: z.literal(false),
+        from: z.exactOptional(host),
+        to: z.exactOptional(host),
+      }),
+      z.strictObject({ id, points: z.array(point).min(LIMITS.stepPoints.minClosed).max(LIMITS.stepPoints.max), closed: z.literal(true) }),
     ]),
   ),
   pieces: z.array(
@@ -48,6 +62,14 @@ const floorInFile = z.strictObject({
     }),
   ),
   rooms: z.array(z.strictObject({ name: z.string().min(1).max(LIMITS.roomName.max), x: position, y: position })),
+  levels: z.array(
+    z.strictObject({
+      x: position,
+      y: position,
+      height: z.number().min(LIMITS.levelHeight.min).max(LIMITS.levelHeight.max),
+      ceiling: z.exactOptional(z.number().min(LIMITS.levelCeiling.min).max(LIMITS.levelCeiling.max)),
+    }),
+  ),
 });
 
 const projectFile = z.strictObject({
@@ -58,7 +80,7 @@ const projectFile = z.strictObject({
   floors: z.array(floorInFile).min(FLOOR_LIMITS.count.min).max(FLOOR_LIMITS.count.max),
 });
 
-/** One line for each corner, wall, opening, piece and room, so that two versions of a project are easy to compare. */
+/** One line for each corner, wall, opening, step, piece, room and level, so that two versions of a project are easy to compare. */
 export function writeProject({ floors, ground }: Home): string {
   const parts = ['  "format": "archi"', `  "version": ${VERSION}`, '  "unit": "mm"', `  "ground": ${JSON.stringify(ground)}`, `  "floors": [\n${floors.map(writeFloor).join(",\n")}\n  ]`];
   return `{\n${parts.join(",\n")}\n}\n`;
@@ -79,6 +101,8 @@ function writeFloor({ id: floor, name: called, ceiling, thickness: between, plan
   }));
   const rooms = plan.rooms.map(({ name, x, y }) => ({ name, x, y }));
   const openings = [...plan.openings.values()].map(writeOpening);
+  const steps = [...plan.steps.values()].map(({ id, points, closed, from, to }) => ({ id, points: points.map(({ x, y }) => ({ x, y })), closed, from, to }));
+  const levels = plan.levels.map(({ x, y, height, ceiling: own }) => ({ x, y, height, ceiling: own }));
   const pieces = [...plan.pieces.values()].map(({ id, kind, name, x, y, angle, width, depth, height, aboveFloor: above }) => ({
     id,
     kind,
@@ -97,23 +121,25 @@ function writeFloor({ id: floor, name: called, ceiling, thickness: between, plan
     list("corners", corners),
     list("walls", walls),
     list("openings", openings),
+    list("steps", steps),
     list("pieces", pieces),
     list("rooms", rooms),
+    list("levels", levels),
   ];
   return `    {\n${parts.join(",\n")}\n    }`;
 }
 
 function writeOpening(opening: Opening): Opening {
-  const { id, wall, at, width, height } = opening;
+  const { id, wall, at, width, height, bottom } = opening;
   switch (opening.kind) {
     case "door":
-      return { id, wall, at, kind: opening.kind, width, height, type: opening.type, hinges: opening.hinges, opensTo: opening.opensTo };
+      return { id, wall, at, kind: opening.kind, width, height, bottom, type: opening.type, hinges: opening.hinges, opensTo: opening.opensTo };
     case "window": {
-      const { kind, aboveFloor: above, type, hinges: hingesAt, opensTo: side, alsoTilts } = opening;
-      return { id, wall, at, kind, width, height, aboveFloor: above, type, hinges: hingesAt, opensTo: side, alsoTilts };
+      const { kind, type, hinges: hingesAt, opensTo: side, alsoTilts } = opening;
+      return { id, wall, at, kind, width, height, bottom, type, hinges: hingesAt, opensTo: side, alsoTilts };
     }
     case "plain":
-      return { id, wall, at, kind: opening.kind, width, height };
+      return { id, wall, at, kind: opening.kind, width, height, bottom };
   }
 }
 
@@ -154,13 +180,14 @@ function homeIn({ floors: given, ground }: z.infer<typeof projectFile>): Home | 
   return isWhole ? home : undefined;
 }
 
-function planOf({ corners, walls, openings, pieces, rooms }: Pick<z.infer<typeof floorInFile>, "corners" | "walls" | "openings" | "pieces" | "rooms">): Plan | undefined {
-  const plan: Plan = { corners: byId<Corner>(corners), walls: byId<Wall>(walls), openings: byId<Opening>(openings), pieces: byId<Piece>(pieces), rooms };
+function planOf({ corners, walls, openings, steps, pieces, rooms, levels }: Omit<z.infer<typeof floorInFile>, "id" | "name" | "ceiling" | "thickness">): Plan | undefined {
+  const plan: Plan = { corners: byId<Corner>(corners), walls: byId<Wall>(walls), openings: byId<Opening>(openings), pieces: byId<Piece>(pieces), rooms, steps: byId<FloorStep>(steps), levels };
   const isWhole =
     plan.corners.size === corners.length &&
     plan.walls.size === walls.length &&
     plan.openings.size === openings.length &&
     plan.pieces.size === pieces.length &&
+    plan.steps.size === steps.length &&
     isConnected(plan);
   return isWhole && !problemIn(plan) ? plan : undefined;
 }
@@ -169,8 +196,13 @@ const byId = <T extends { readonly id: string }>(items: readonly T[]): ReadonlyM
   new Map(items.map((item) => [item.id, item]));
 
 /** Everything that is mentioned exists, and every corner is the end of a wall. */
-function isConnected({ corners, walls, openings }: Plan): boolean {
+function isConnected({ corners, walls, openings, steps }: Plan): boolean {
   if ([...openings.values()].some((opening) => !walls.has(opening.wall))) return false;
+  for (const { id: own, from, to } of steps.values()) {
+    for (const end of [from, to]) {
+      if (end && !("wall" in end ? walls.has(end.wall) : end.step !== own && steps.has(end.step))) return false;
+    }
+  }
   const used = new Set<string>();
   for (const { start, end } of walls.values()) {
     if (start === end || !corners.has(start) || !corners.has(end)) return false;

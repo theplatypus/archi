@@ -30,6 +30,8 @@ export function OpeningPanel() {
   const opening = useEditorState((state) => state.plan.openings.get(state.opening ?? ""));
   const mode = useEditorState((state) => state.mode);
   if (!isOpen || !opening) return null;
+  // Doors nearly always stand on the floor. Only one that doesn't shows its height, and keeps the field while it is typed.
+  const hasHeight = opening.kind === "window" || opening.bottom !== 0 || (mode.kind === "opening-setting" && mode.setting === "aboveFloor");
   const field = (setting: OpeningSetting, name: string, value: number) => (
     <SettingField
       key={`${opening.id} ${setting}`}
@@ -62,7 +64,7 @@ export function OpeningPanel() {
       {opening.kind === "window" && <HowItOpens window={opening} />}
       {field("width", "Width", opening.width)}
       {field("height", "Height", opening.height)}
-      {opening.kind === "window" && field("aboveFloor", "Height above the floor", opening.aboveFloor)}
+      {hasHeight && field("aboveFloor", "Height above the floor", opening.bottom)}
       <Reasons key={opening.id} of={opening.id} />
     </Panel>
   );

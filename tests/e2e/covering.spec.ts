@@ -5,13 +5,13 @@ import { type Page, expect, test } from "@playwright/test";
 import { centreOf, openRoom } from "./plan-on-screen";
 import { expectNames, outOfReach, zones } from "./whole-screen";
 
-const { floors, ...project } = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../specs/008-several-levels/contracts/example.archi"), "utf8"));
+const { floors, ...project } = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../specs/008-several-levels/part-b/contracts/example.archi"), "utf8"));
 
 const example = floors.find(({ id }: { id: string }) => id === project.ground);
 
 /** Of 120 cm at 5 m along the wall at the top. */
-const WINDOW = { id: "o1", wall: "w1", at: 5_000, kind: "window", width: 1_200, height: 1_200, aboveFloor: 700, type: "double", hinges: "start", opensTo: "right", alsoTilts: false };
-const DOOR = { id: "o1", wall: "w1", at: 5_000, kind: "door", width: 900, height: 2_100, type: "single", hinges: "start", opensTo: "left" };
+const WINDOW = { id: "o1", wall: "w1", at: 5_000, kind: "window", width: 1_200, height: 1_200, bottom: 700, type: "double", hinges: "start", opensTo: "right", alsoTilts: false };
+const DOOR = { id: "o1", wall: "w1", at: 5_000, kind: "door", width: 900, height: 2_100, bottom: 0, type: "single", hinges: "start", opensTo: "left" };
 /** In the middle of the room. */
 const CABINET = { id: "f1", kind: "base-cabinet", x: 5_000, y: 4_000, angle: 0, width: 600, depth: 600, height: 900, aboveFloor: 0 };
 const WHY = "The base cabinet is 90 cm high, the window starts at 70 cm";
@@ -25,6 +25,8 @@ async function open(page: Page, openings: readonly object[], pieces: readonly ob
     openings,
     pieces,
     rooms: [],
+    steps: [],
+    levels: [],
   };
   await page.addInitScript((text) => {
     const file = { kind: "file", name: "House.archi", getFile: () => Promise.resolve(new File([text], "House.archi")) };
@@ -296,7 +298,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 760, height: 600 }]) 
 }
 
 test("a French window is marked with what stands against it, on the opening in the wall and not on its leaves", async ({ page }) => {
-  const french = { ...WINDOW, width: 1_400, height: 2_150, aboveFloor: 0 };
+  const french = { ...WINDOW, width: 1_400, height: 2_150, bottom: 0 };
   const room = await open(page, [french], [{ ...CABINET, height: 400 }]);
   // Under its leaves, which go 70 cm into the room, but not against it.
   await room.grab(5_000, 4_000);
@@ -376,4 +378,21 @@ test("what is too tall moves as freely as anything else, and the label says why 
   await room.drop();
   await expect(page.locator('.covering[data-covering="f1"]')).toHaveCount(0);
   room.expectNoSurprise();
+});
+
+test("a door that isn't on the floor shows its height, and one on the floor doesn't", async ({ page }) => {
+  const door = { kind: "door", width: 900, height: 2_100, type: "single", hinges: "start", opensTo: "right" };
+  const room = await open(page, [{ id: "o1", wall: "w1", at: 3_000, ...door, bottom: 200 }, { id: "o2", wall: "w1", at: 7_000, ...door, bottom: 0 }], []);
+  const above = page.getByRole("textbox", { name: "Height above the floor in centimetres" });
+  await room.click(7_000, -150);
+  await room.settings("door").click();
+  await expect(page.getByRole("textbox", { name: "Width in centimetres" })).toBeVisible();
+  await expect(above).toHaveCount(0);
+  await room.click(3_000, -150);
+  await expect(above).toHaveValue("20");
+  await above.fill("0");
+  await expect(above).toHaveValue("0");
+  await page.keyboard.press("Enter");
+  await room.undo.click();
+  await expect(above).toHaveValue("20");
 });

@@ -64,7 +64,7 @@ This makes these files in the `dist` folder. The folder `online` in it is only f
 In Chrome and Edge, saving updates the same file. Other browsers, such as
 Safari, download a new copy each time.
 
-The project file is now in format 5, which holds all the floors of a home. Projects saved before, in format 1 to 4, can't be opened any
+The project file is now in format 6, which is ready for levels within a floor. Projects saved before, in format 1 to 5, can't be opened any
 more: until version 1.0, Archi doesn't convert older files.
 
 ## Talk to Codex beside your plan

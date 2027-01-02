@@ -67,12 +67,12 @@ export function withLock(plan: Plan, id: string): Plan {
 
 /** With a window of 120 cm with two leaves, a door of 90 cm that opens inside, or a plain opening of 90 cm. */
 export function withOpening(plan: Plan, id: string, wall: string, at: number, kind: Opening["kind"] = "window", width = kind === "window" ? 1_200 : 900): Plan {
-  const base = { id, wall, at, width };
+  const base = { id, wall, at, width, bottom: kind === "window" ? 900 : 0 };
   const opening: Opening =
     kind === "door"
       ? { ...base, kind, height: 2_100, type: "single", hinges: "start", opensTo: "right" }
       : kind === "window"
-        ? { ...base, kind, height: 1_200, aboveFloor: 900, type: "double", hinges: "start", opensTo: "right", alsoTilts: false }
+        ? { ...base, kind, height: 1_200, type: "double", hinges: "start", opensTo: "right", alsoTilts: false }
         : { ...base, kind, height: 2_100 };
   return { ...plan, openings: new Map(plan.openings).set(id, opening) };
 }

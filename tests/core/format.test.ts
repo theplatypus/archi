@@ -2,16 +2,17 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { type Home, type Plan, computed, coveringsIn, floorName, readProject, sameHome, writeProject } from "../../src/core";
+import { type FloorStep, type Home, type Plan, computed, coveringsIn, floorName, readProject, sameHome, writeProject } from "../../src/core";
 import { floorOf, homeOf } from "../../src/core/home/home";
 import { startingPlan } from "../../src/core/plan/model";
-import { LEFT, TOP, partitioned, rectangle, withLock, withOpening, withPiece } from "./build";
+import { BOTTOM, LEFT, TOP, partitioned, rectangle, withLock, withOpening, withPiece } from "./build";
 
-const contracts = resolve(import.meta.dirname, "../../specs/008-several-levels/contracts");
-const earlier = readFileSync(resolve(contracts, "../../001-draw-and-reshape/contracts/example.archi"), "utf8");
-const openingsOnly = readFileSync(resolve(contracts, "../../002-doors-and-windows/contracts/example.archi"), "utf8");
-const furnished = readFileSync(resolve(contracts, "../../005-furniture/contracts/example.archi"), "utf8");
-const windows = readFileSync(resolve(contracts, "../../007-window-openings/contracts/example.archi"), "utf8");
+const contracts = resolve(import.meta.dirname, "../../specs/008-several-levels/part-b/contracts");
+const earlier = readFileSync(resolve(contracts, "../../../001-draw-and-reshape/contracts/example.archi"), "utf8");
+const openingsOnly = readFileSync(resolve(contracts, "../../../002-doors-and-windows/contracts/example.archi"), "utf8");
+const furnished = readFileSync(resolve(contracts, "../../../005-furniture/contracts/example.archi"), "utf8");
+const windows = readFileSync(resolve(contracts, "../../../007-window-openings/contracts/example.archi"), "utf8");
+const floorsOnly = readFileSync(resolve(contracts, "../../contracts/example.archi"), "utf8");
 const example = readFileSync(resolve(contracts, "example.archi"), "utf8");
 const schema = z.fromJSONSchema(JSON.parse(readFileSync(resolve(contracts, "project-file.schema.json"), "utf8")));
 
@@ -46,6 +47,38 @@ describe("saving and opening", () => {
     expectSame(homeOf(plan));
   });
 
+  test("steps, heights and lower edges, at every limit, come back identical", () => {
+    const steps: FloorStep[] = [
+      { id: "t1", points: [{ x: 1_000 / 3, y: 0 }, { x: 1_000 / 3, y: 8_000 }], closed: false, from: { wall: TOP }, to: { wall: BOTTOM } },
+      { id: "t2", points: [{ x: 5_000, y: 1_000 }, { x: 6_000, y: 1_000 }, { x: 6_000, y: 2_000.123_4 }], closed: true },
+      { id: "platform", points: [{ x: 1_000 / 3, y: 4_000 }, { x: 3_000, y: 4_000 }], closed: false, from: { step: "t1" } },
+    ];
+    const openings = new Map(
+      ([["o1", "door", -3_000], ["o2", "window", 13_000], ["o3", "plain", 0.1 + 0.2]] as const).map(([id, kind, bottom], i) => {
+        const opening = withOpening(rectangle, id, TOP, 2_000 + i * 2_500, kind).openings.get(id);
+        if (!opening) throw new Error(id);
+        return [id, { ...opening, bottom }];
+      }),
+    );
+    const levels = [
+      { x: 100, y: 4_000, height: -3_000 },
+      { x: 5_900, y: 1_100, height: 3_000, ceiling: 1_000 },
+      { x: 9_000, y: 4_000, height: 0, ceiling: 10_000 },
+    ];
+    expectSame(homeOf({ ...rectangle, openings, steps: new Map(steps.map((step) => [step.id, step])), levels }));
+  });
+
+  test("another point, end or height is another home", () => {
+    const plan = (point: number, end: string, height: number): Plan => ({
+      ...rectangle,
+      steps: new Map([["t1", { id: "t1", points: [{ x: 3_000, y: 0 }, { x: point, y: 8_000 }], closed: false, from: { wall: TOP }, to: { wall: end } }]]),
+      levels: [{ x: 100, y: 100, height }],
+    });
+    const same = (other: Plan) => sameHome(homeOf(plan(3_000, BOTTOM, 150)), homeOf(other));
+    expect(same(plan(3_000, BOTTOM, 150))).toBe(true);
+    expect([plan(3_001, BOTTOM, 150), plan(3_000, LEFT, 150), plan(3_000, BOTTOM, 151)].map(same)).toEqual([false, false, false]);
+  });
+
   test("several floors, with and without a name, at every limit, come back identical", () => {
     const floor = (id: string, plan: Plan, more: object = {}) => ({ id, ceiling: 2_500, thickness: 200, plan, ...more });
     expectSame({
@@ -67,6 +100,13 @@ describe("saving and opening", () => {
     expect(writeProject(home)).toBe(example);
     expect(home.floors.map(({ id, ceiling }) => [floorName(home, id), ceiling])).toEqual([["Basement", 2_100], ["Ground floor", 2_500], ["Floor 1", 2_500], ["Attic", 1_900]]);
     const { plan } = floorOf(home, home.ground);
+    expect([...plan.steps.values()].map(({ id, closed, from, to }) => [id, closed, from, to])).toEqual([
+      ["t1", false, { wall: "w5" }, { wall: "w2" }],
+      ["t2", true, undefined, undefined],
+      ["t3", false, { step: "t1" }, undefined],
+    ]);
+    expect(plan.levels).toEqual([{ x: 7_000, y: 7_000, height: -300 }, { x: 1_000, y: 7_000, height: 150, ceiling: 2_200 }]);
+    expect([...plan.openings.values()].map(({ bottom }) => bottom)).toEqual([-300, 0, 0, 700, 800, 0, -300, 1_200, 1_600, 1_200]);
     expect(plan.walls.get("w4")?.locked).toBe(true);
     expect([...plan.openings.values()].map((opening) => (opening.kind === "plain" ? "plain" : `${opening.type} ${opening.kind}`))).toEqual([
       "single door", "sliding door", "double door", "double window", "sliding window", "plain", "double window", "single window", "tilting window", "fixed window",
@@ -80,6 +120,8 @@ describe("saving and opening", () => {
   test("each element has a line of its own", () => {
     const lines = example.split("\n");
     for (const id of ["c1", "w1", "f1"]) expect(lines.filter((line) => line.includes(`{ "id": "${id}"`)).length).toBeGreaterThan(1);
+    for (const id of ["t1", "t2", "t3"]) expect(lines.filter((line) => line.includes(`{ "id": "${id}"`))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes('"height": ') && !line.includes('"id"'))).toHaveLength(2);
     expect(Math.max(...lines.map((line) => line.split('"id"').length - 1))).toBe(1);
   });
 });
@@ -96,8 +138,10 @@ interface FloorContent extends Item {
   corners: Item[];
   walls: Item[];
   openings: Item[];
+  steps: Item[];
   pieces: Item[];
   rooms: Item[];
+  levels: Item[];
 }
 
 /** The example after a change that nothing in Archi would make. */
@@ -112,7 +156,7 @@ const brokenFloor = (change: (floor: FloorContent) => void) =>
     const ground = floors.find(({ id }) => id === "s1");
     if (ground) change(ground);
   });
-const set = (list: "corners" | "walls" | "openings" | "pieces" | "rooms", index: number, values: Item) =>
+const set = (list: "corners" | "walls" | "openings" | "steps" | "pieces" | "rooms" | "levels", index: number, values: Item) =>
   brokenFloor((floor) => Object.assign(floor[list][index] ?? {}, values));
 
 describe("refusals", () => {
@@ -129,16 +173,17 @@ describe("refusals", () => {
     expect(readProject(text)).toEqual({ problem: NOT_A_PROJECT });
   });
 
-  test.each([0, 1, 2, 3, 4, 99])("format %d isn't supported, whatever else is in the file", (version) => {
-    const problem = `This project uses format ${version}. This version of Archi opens format 5.`;
+  test.each([0, 1, 2, 3, 4, 5, 99])("format %d isn't supported, whatever else is in the file", (version) => {
+    const problem = `This project uses format ${version}. This version of Archi opens format 6.`;
     expect(readProject(broken((content) => Object.assign(content, { version, floors: "new" })))).toEqual({ problem });
   });
 
   test("projects of the earlier formats aren't supported", () => {
-    expect(readProject(earlier)).toEqual({ problem: "This project uses format 1. This version of Archi opens format 5." });
-    expect(readProject(openingsOnly)).toEqual({ problem: "This project uses format 2. This version of Archi opens format 5." });
-    expect(readProject(furnished)).toEqual({ problem: "This project uses format 3. This version of Archi opens format 5." });
-    expect(readProject(windows)).toEqual({ problem: "This project uses format 4. This version of Archi opens format 5." });
+    expect(readProject(earlier)).toEqual({ problem: "This project uses format 1. This version of Archi opens format 6." });
+    expect(readProject(openingsOnly)).toEqual({ problem: "This project uses format 2. This version of Archi opens format 6." });
+    expect(readProject(furnished)).toEqual({ problem: "This project uses format 3. This version of Archi opens format 6." });
+    expect(readProject(windows)).toEqual({ problem: "This project uses format 4. This version of Archi opens format 6." });
+    expect(readProject(floorsOnly)).toEqual({ problem: "This project uses format 5. This version of Archi opens format 6." });
   });
 
   test.each([
@@ -188,12 +233,36 @@ describe("refusals", () => {
     ["a fixed door", set("openings", 0, { type: "fixed" })],
     ["a door that also tilts", set("openings", 0, { alsoTilts: false })],
     ["a plain opening with hinges", set("openings", 5, { hinges: "start" })],
-    ["a door above the floor", set("openings", 0, { aboveFloor: 100 })],
+    ["a height above the floor, as in the earlier formats", set("openings", 3, { aboveFloor: 700 })],
+    ...[0, 3, 5].map((index) => [`opening ${index} without its lower edge`, brokenFloor(({ openings }) => delete openings[index]?.["bottom"])] as [string, string]),
+    ["a lower edge that is too low", set("openings", 0, { bottom: -3_001 })],
+    ["a lower edge that is too high", set("openings", 3, { bottom: 13_001 })],
     ["a door without a type", brokenFloor(({ openings }) => delete openings[0]?.["type"])],
     ["an unknown kind of opening", set("openings", 5, { kind: "hatch" })],
     ["a locked opening", set("openings", 5, { locked: true })],
     ["an opening that is too narrow", set("openings", 5, { width: 299 })],
     ["an opening that is too high", set("openings", 5, { height: 10_001 })],
+    ["no list of steps", brokenFloor((floor) => delete (floor as Item)["steps"])],
+    ["two steps with one id", set("steps", 1, { id: "t1" })],
+    ["a step with one point", set("steps", 0, { points: [{ x: 4_000, y: 5_200 }] })],
+    ["a closed step with two points", set("steps", 1, { points: [{ x: 300, y: 6_300 }, { x: 2_000, y: 6_300 }] })],
+    ["a step with 101 points", set("steps", 1, { points: Array.from({ length: 101 }, (_, i) => ({ x: 300 + i * 10, y: 6_300 + i * i * 0.1 })) })],
+    ["a point too far away", set("steps", 2, { points: [{ x: 7_000, y: 5_200 }, { x: 7_000, y: 10_000_001 }] })],
+    ["a closed step that is attached", set("steps", 1, { from: { wall: "w4" } })],
+    ["a step without closed", brokenFloor(({ steps }) => delete steps[0]?.["closed"])],
+    ["a step attached to a wall that isn't there", set("steps", 0, { to: { wall: "w9" } })],
+    ["a step attached to a step that isn't there", set("steps", 2, { from: { step: "t9" } })],
+    ["a step attached to itself", set("steps", 2, { from: { step: "t3" } })],
+    ["a step attached to a wall and a step", set("steps", 2, { from: { wall: "w1", step: "t1" } })],
+    ["a locked step", set("steps", 0, { locked: true })],
+    ["no list of levels", brokenFloor((floor) => delete (floor as Item)["levels"])],
+    ["a level without a height", brokenFloor(({ levels }) => delete levels[0]?.["height"])],
+    ["a level that is too low", set("levels", 0, { height: -3_001 })],
+    ["a level that is too high", set("levels", 1, { height: 3_001 })],
+    ["a level with a ceiling that is too low", set("levels", 1, { ceiling: 999 })],
+    ["a level with a ceiling that is too high", set("levels", 1, { ceiling: 10_001 })],
+    ["a level too far away", set("levels", 0, { x: 10_000_001 })],
+    ["a level with a name", set("levels", 0, { name: "Den" })],
     ["no list of pieces", brokenFloor((floor) => delete (floor as Item)["pieces"])],
     ["a piece inside a wall", set("pieces", 0, { y: 290 })],
     ["a piece through a partition", set("pieces", 3, { x: 4_000 })],

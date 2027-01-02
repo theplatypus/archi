@@ -43,7 +43,7 @@ export function copyOutside(plan: Plan): Plan {
     const isAttached = corner.attachedTo === undefined || outer.has(corner.attachedTo);
     corners.set(id, isAttached ? corner : { id, x: corner.x, y: corner.y });
   }
-  return { ...plan, corners, walls, openings: new Map(), pieces: new Map(), rooms: [] };
+  return { ...plan, corners, walls, openings: new Map(), pieces: new Map(), rooms: [], steps: new Map(), levels: [] };
 }
 
 /** Where a face lies along another one in the same direction, and how far outwards from it. */

@@ -159,7 +159,7 @@ describe("typing a setting", () => {
   test.each([
     ["width", "140", { width: 1_400, at: 3_000 }],
     ["height", "135,5", { height: 1_355 }],
-    ["aboveFloor", "0", { aboveFloor: 0 }],
+    ["aboveFloor", "0", { bottom: 0 }],
   ] as const)("%s shows on the plan, and applying it is one step", (setting, text, expected) => {
     const editor = open(window);
     editor.typeSetting(setting, text);
@@ -204,6 +204,17 @@ describe("typing a setting", () => {
     expect(editor.getState().panel).toBe("settings");
     escape(editor);
     expect(editor.getState()).toMatchObject({ panel: undefined, opening: "o" });
+  });
+
+  test.each(["door", "plain"] as const)("a %s above the floor is put back on it", (kind) => {
+    const standing = withOpening(rectangle, "o", TOP, 3_000, kind);
+    const raised = { ...standing, openings: new Map([["o", { ...of(standing), bottom: 300 }]]) };
+    const editor = open(raised);
+    editor.typeSetting("aboveFloor", "0");
+    editor.applySetting();
+    expect(now(editor)).toEqual(of(standing));
+    editor.undo();
+    expect(editor.getState().plan).toBe(raised);
   });
 
   test("typing what is there already is no step, even with fractions", () => {

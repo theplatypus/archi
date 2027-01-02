@@ -33,7 +33,7 @@ describe("which", () => {
     const plan = withOpening(rectangle, "o1", TOP, 5_000);
     expect(found(plan, 2_099)).toEqual(["o1"]);
     expect(found(plan, 2_100)).toEqual([]);
-    expect(found(withSizes(plan, "o1", { aboveFloor: 0, height: 2_150 }), 2_149)).toEqual(["o1"]);
+    expect(found(withSizes(plan, "o1", { bottom: 0, height: 2_150 }), 2_149)).toEqual(["o1"]);
   });
 
   test("not an opening in a wall without a room beside it", () => {

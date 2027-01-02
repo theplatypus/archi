@@ -35,6 +35,8 @@ interface OpeningBase {
   readonly at: number;
   readonly width: number;
   readonly height: number;
+  /** Its lower edge, from the main height of the floor. Only asking for another height changes it: a level that goes up or down doesn't. */
+  readonly bottom: number;
 }
 
 export interface Door extends OpeningBase {
@@ -47,7 +49,6 @@ export interface Door extends OpeningBase {
 
 export interface Window extends OpeningBase {
   readonly kind: "window";
-  readonly aboveFloor: number;
   /** What its type doesn't use among the fields below is kept for later. See `waysOf`. */
   readonly type: WindowType;
   /** An end of the wall. A sliding window slides towards it. */
@@ -98,12 +99,36 @@ export interface NamedRoom extends Point {
   readonly name: string;
 }
 
+/** What an end of a step is attached to. */
+export type StepHost = { readonly wall: string } | { readonly step: string };
+
+/** A line where two levels meet, as a chain of points. Not a wall, and not a step in the history. */
+export interface FloorStep {
+  readonly id: string;
+  readonly points: readonly Point[];
+  /** Whether its last point is joined to the first one. It then has no ends. */
+  readonly closed: boolean;
+  /** Missing for a free end. */
+  readonly from?: StepHost;
+  readonly to?: StepHost;
+}
+
+/** A part of a room with a height or a ceiling of its own. Its x and y are those of a point inside it. */
+export interface Level extends Point {
+  /** From the main height of the floor. */
+  readonly height: number;
+  /** From the level up. Missing when it follows the ceiling of the floor. */
+  readonly ceiling?: number;
+}
+
 export interface Plan {
   readonly corners: ReadonlyMap<string, Corner>;
   readonly walls: ReadonlyMap<string, Wall>;
   readonly openings: ReadonlyMap<string, Opening>;
   readonly pieces: ReadonlyMap<string, Piece>;
   readonly rooms: readonly NamedRoom[];
+  readonly steps: ReadonlyMap<string, FloorStep>;
+  readonly levels: readonly Level[];
 }
 
 export const LIMITS = {
@@ -112,6 +137,11 @@ export const LIMITS = {
   size: { max: 100_000 },
   opening: { min: 300, max: 10_000 },
   aboveFloor: { min: 0, max: 10_000 },
+  /** As far as `aboveFloor` goes from the lowest and the highest level. */
+  bottom: { min: -3_000, max: 13_000 },
+  levelHeight: { min: -3_000, max: 3_000 },
+  levelCeiling: { min: 1_000, max: 10_000 },
+  stepPoints: { min: 2, max: 100, minClosed: 3 },
   piece: { min: 100, max: 10_000 },
   pieceHeight: { min: 10, max: 10_000 },
   pieceName: { max: 60 },
@@ -126,9 +156,9 @@ export const THICKNESS: Readonly<Record<WallKind, number>> = { wall: 300, partit
 
 /** Of a new opening. A double door is wider: see `usualWidth`. */
 export const USUAL_SIZES = {
-  door: { width: 900, height: 2_100 },
-  window: { width: 1_200, height: 1_200, aboveFloor: 900 },
-  plain: { width: 900, height: 2_100 },
+  door: { width: 900, height: 2_100, bottom: 0 },
+  window: { width: 1_200, height: 1_200, bottom: 900 },
+  plain: { width: 900, height: 2_100, bottom: 0 },
 } as const;
 
 export const usualWidth = (type: DoorType): number => (type === "double" ? 1_400 : USUAL_SIZES.door.width);
@@ -161,6 +191,8 @@ export function startingPlan(shape: Shape): Plan {
     openings: new Map(),
     pieces: new Map(),
     rooms: [],
+    steps: new Map(),
+    levels: [],
   };
 }
 
@@ -177,9 +209,9 @@ export function wallOf(plan: Plan, id: string): Wall {
 }
 
 /** The next unused id, such as "w5". A number is used again only when nothing after it is left. */
-export function freeId(plan: Plan, letter: "c" | "w" | "o" | "f"): string {
-  const ids = [...{ c: plan.corners, w: plan.walls, o: plan.openings, f: plan.pieces }[letter].keys()];
-  const numbers = ids.map((id) => Number(/^[cwof](\d{1,9})$/.exec(id)?.[1] ?? 0));
+export function freeId(plan: Plan, letter: "c" | "w" | "o" | "f" | "t"): string {
+  const ids = [...{ c: plan.corners, w: plan.walls, o: plan.openings, f: plan.pieces, t: plan.steps }[letter].keys()];
+  const numbers = ids.map((id) => Number(/^[cwoft](\d{1,9})$/.exec(id)?.[1] ?? 0));
   return `${letter}${Math.max(0, ...numbers) + 1}`;
 }
 
@@ -226,9 +258,20 @@ export function samePlan(a: Plan, b: Plan): boolean {
     sameItems([...a.walls.values()], [...b.walls.values()]) &&
     sameItems([...a.openings.values()], [...b.openings.values()]) &&
     sameItems([...a.pieces.values()], [...b.pieces.values()]) &&
-    sameItems(a.rooms, b.rooms)
+    sameItems(a.rooms, b.rooms) &&
+    sameItems(a.levels, b.levels) &&
+    (a.steps === b.steps || sameSteps([...a.steps.values()], [...b.steps.values()]))
   );
 }
+
+const sameSteps = (a: readonly FloorStep[], b: readonly FloorStep[]): boolean =>
+  a.length === b.length &&
+  a.every((step, i) => {
+    const other = b[i];
+    return other !== undefined && (step === other || (step.id === other.id && step.closed === other.closed && sameItems(step.points, other.points) && sameItems(hostsOf(step), hostsOf(other))));
+  });
+
+const hostsOf = ({ from, to }: FloorStep): readonly object[] => [from ?? {}, to ?? {}];
 
 function sameItems<T extends object>(a: readonly T[], b: readonly T[]): boolean {
   return (

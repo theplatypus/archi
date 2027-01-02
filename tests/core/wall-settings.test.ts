@@ -139,7 +139,7 @@ describe("delete-walls", () => {
   test("several at once, up to the whole plan", () => {
     const plan = after(partitioned(4_000), remove(TOP, LEFT, TOP));
     expect([...plan.corners.keys()]).toEqual(["c2", "c3", "c4", "p-a", "p-b"]);
-    expect(after(partitioned(4_000), remove(TOP, LEFT, RIGHT, BOTTOM, "p"))).toEqual({ corners: new Map(), walls: new Map(), openings: new Map(), pieces: new Map(), rooms: [] });
+    expect(after(partitioned(4_000), remove(TOP, LEFT, RIGHT, BOTTOM, "p"))).toEqual({ corners: new Map(), walls: new Map(), openings: new Map(), pieces: new Map(), rooms: [], steps: new Map(), levels: [] });
     expect(run(rectangle, remove("w9"))).toMatchObject({ refusal: { code: "unknown-element" } });
     expect(run(rectangle, remove())).toMatchObject({ refusal: { code: "invalid-input" } });
   });

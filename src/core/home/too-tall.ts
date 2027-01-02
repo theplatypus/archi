@@ -17,7 +17,7 @@ export interface TooTall {
 }
 
 const CALLED = { door: "door", window: "window", plain: "opening" } as const satisfies Record<Opening["kind"], string>;
-const topOf = (opening: Opening) => (opening.kind === "window" ? opening.aboveFloor : 0) + opening.height;
+const topOf = ({ bottom, height }: Opening) => bottom + height;
 
 /** For the last ceiling only: it changes seldom, and the plan at every step of a gesture. */
 const known = new WeakMap<Plan, { readonly ceiling: number; readonly found: readonly TooTall[] }>();

@@ -14,7 +14,7 @@ test.use({ baseURL: ONLINE });
 
 const root = resolve(import.meta.dirname, "../..");
 const inSpecs = (name: string) => resolve(root, `specs/${name}.archi`);
-const EXAMPLE = inSpecs("008-several-levels/contracts/example");
+const EXAMPLE = inSpecs("008-several-levels/part-b/contracts/example");
 /** From before doors and windows, before furniture, before the ways windows open, and before floors. Archi doesn't open them any more. */
 const EARLIER = ["001-draw-and-reshape/contracts/example", "002-doors-and-windows/contracts/example", "005-furniture/contracts/example", "007-window-openings/contracts/example", "003-mcp-server/fifty-walls"].map(inSpecs);
 

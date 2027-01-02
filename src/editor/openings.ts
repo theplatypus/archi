@@ -272,7 +272,7 @@ export const typeSetting = (session: FloorSession, opening: string, setting: Ope
 function tryHeight(session: FloorSession, id: string, setting: "height" | "aboveFloor", text: string): Typed {
   const same = { preview: session.plan };
   const opening = session.plan.openings.get(id);
-  const was = setting === "height" ? opening?.height : opening?.kind === "window" ? opening.aboveFloor : undefined;
+  const was = setting === "height" ? opening?.height : opening?.bottom;
   if (was === undefined) return same;
   const length = readLength(text);
   if (length === undefined) return { ...same, reason: NO_LENGTH };

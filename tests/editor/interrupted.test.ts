@@ -175,7 +175,7 @@ describe("a window that changes meanwhile", () => {
     send({ name: "set-opening", input: { opening: "o", type: "tilting" } });
     expect(mode()).toMatchObject({ kind: "opening-setting", setting: "aboveFloor", text: "0" });
     editor.applySetting();
-    expect(plan().openings.get("o")).toMatchObject({ ...ways, type: "tilting", width: 1_400, aboveFloor: 0 });
+    expect(plan().openings.get("o")).toMatchObject({ ...ways, type: "tilting", width: 1_400, bottom: 0 });
   });
 
   test("waits while the window is dragged, and is too old once it is dropped", async () => {

@@ -18,7 +18,7 @@ export { formatArea, formatLength, readAngle, readLength } from "./units";
 export { type Computed, computed } from "./plan/computed";
 export { type Covering, coveringsIn, newCoverings } from "./plan/coverings";
 export { FURNITURE_BY_ROOM, PIECE_KINDS, type PieceKind, type PieceKindInfo, type PieceSize } from "./plan/kinds";
-export type { Corner, Door, DoorType, NamedRoom, Opening, Piece, Plan, Reference, Shape, Side, Wall, WallKind, Ways, Window, WindowType } from "./plan/model";
+export type { Corner, Door, DoorType, FloorStep, Level, NamedRoom, Opening, Piece, Plan, Reference, Shape, Side, StepHost, Wall, WallKind, Ways, Window, WindowType } from "./plan/model";
 export { ID_PATTERN, LIMITS, THICKNESS, USUAL_SIZES, cornerOf, directionOf, distanceAlong, endsOf, isFree, otherEnd, reach, samePlan, wallOf, wallsAt, waysOf } from "./plan/model";
 export { type Space, edgesOf, faceAt, freeSpaces, insideAt, nearestPlace, spaceOf } from "./plan/openings";
 export { type Angle, type Joint, type Outline, angleAt, angleBeside } from "./plan/outlines";

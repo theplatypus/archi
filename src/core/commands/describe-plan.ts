@@ -25,7 +25,10 @@ const describeFace = (face: Face) => ({
 function describeOpening(plan: Plan, opening: Opening) {
   const { from, to } = edgesOf(opening);
   const space = spaceOf(plan, opening.id) ?? { from, to };
-  return { ...opening, before: round(from - space.from, 0.01), after: round(space.to - to, 0.01) };
+  const { bottom, ...others } = opening;
+  // Most doors stand on the floor, which needs no words.
+  const height = opening.kind === "window" || bottom !== 0 ? { aboveFloor: bottom } : {};
+  return { ...others, ...height, before: round(from - space.from, 0.01), after: round(space.to - to, 0.01) };
 }
 
 /** With the name of its room, or without one outside. */
@@ -91,7 +94,7 @@ export const describePlan = defineHomeCommand({
     "Ids of corners, walls, openings and pieces are unique on their floor only. Each floor has its corners, walls, doors, windows and plain openings, furniture, rooms with their area in square metres, and the size of every wall face " +
     "seen from each room and from outside. Lengths and positions are in millimetres. x grows to the right and y " +
     "grows downwards. A wall's left and right are those of someone facing from its start to its end. A corner with " +
-    "attachedTo sits along that wall. The place of an opening, called at, goes from the start of its wall to the middle of the opening. before and after " +
+    "attachedTo sits along that wall. The place of an opening, called at, goes from the start of its wall to the middle of the opening. aboveFloor is the height of its lower edge, and a door or plain opening without it starts at the floor. before and after " +
     "are its distances to its neighbours, a corner, a wall or another opening, towards the start and the end of the wall. " +
     "type tells how a door or a window opens. single has one leaf, hinged at the end of the wall that hinges names. double has two leaves. " +
     "sliding slides towards the end that hinges names. tilting tilts at the top, and fixed doesn't open: both are for windows only. opensTo is the " +

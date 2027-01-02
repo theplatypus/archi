@@ -198,10 +198,11 @@ const setAny = fc
     type: fc.constantFrom("single" as const, "double" as const, "sliding" as const),
     ways: anyWays,
     keeps: fc.constantFrom("middle" as const, "start" as const, "end" as const),
+    aboveFloor: fc.constantFrom(undefined, 0, 200, 1_000),
   })
   .map(({ pick, type, ways, ...rest }) => (plan: Plan) => {
     const opening = openingOf(plan, pick);
-    const own = opening?.kind === "door" ? { type } : opening?.kind === "window" ? { aboveFloor: 1_000, ...ways } : {};
+    const own = opening?.kind === "door" ? { type } : opening?.kind === "window" ? ways : {};
     return call("set-opening", { opening: opening?.id ?? "none", ...rest, ...own });
   });
 const deleteOpeningAny = fc.nat().map((pick) => (plan: Plan) => call("delete-openings", { openings: [openingOf(plan, pick)?.id ?? "none"] }));
@@ -445,7 +446,7 @@ function expectCoverings(plan: Plan) {
     const wall = wallOf(plan, opening.wall);
     const direction = directionOf(plan, wall);
     const { left, right } = reach(wall);
-    const bottom = opening.kind === "window" ? opening.aboveFloor : 0;
+    const { bottom } = opening;
     // A little inside the zones, which are 100 deep.
     const points = [right + 2, right + 50, right + 98, -left - 2, -left - 50, -left - 98].flatMap((away) =>
       [-0.5, -0.25, 0, 0.25, 0.5].map((part) =>

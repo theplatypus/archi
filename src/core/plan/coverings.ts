@@ -16,10 +16,8 @@ export interface Covering {
   readonly message: string;
 }
 
-const bottomOf = (opening: Opening) => (opening.kind === "window" ? opening.aboveFloor : 0);
-
 const shareHeight = (piece: Piece, opening: Opening) =>
-  piece.aboveFloor + piece.height > bottomOf(opening) + SAME && piece.aboveFloor < bottomOf(opening) + opening.height - SAME;
+  piece.aboveFloor + piece.height > opening.bottom + SAME && piece.aboveFloor < opening.bottom + opening.height - SAME;
 
 /** In front of an opening, on both sides of its wall. */
 function zonesOf(plan: Plan, { wall: id, at, width }: Opening): readonly (readonly Point[])[] {
@@ -65,10 +63,10 @@ export function newCoverings(before: Plan, after: Plan, gone: readonly string[] 
 function whyCovers(piece: Piece, opening: Opening): string {
   const name = startsSentence(piece);
   if (opening.kind !== "window") return `${name} is in front of the ${opening.kind === "door" ? "door" : "opening"}`;
-  const { aboveFloor, height } = opening;
+  const { bottom, height } = opening;
   // A French window, where heights explain nothing.
-  if (aboveFloor === 0 && piece.aboveFloor === 0) return `${name} is in front of the window`;
-  if (piece.aboveFloor >= aboveFloor) return `${name} is ${formatLength(piece.aboveFloor)} cm above the floor, the window goes up to ${formatLength(aboveFloor + height)} cm`;
+  if (bottom <= 0 && piece.aboveFloor === 0) return `${name} is in front of the window`;
+  if (piece.aboveFloor >= bottom) return `${name} is ${formatLength(piece.aboveFloor)} cm above the floor, the window goes up to ${formatLength(bottom + height)} cm`;
   const top = `${formatLength(piece.aboveFloor + piece.height)} cm high${piece.aboveFloor > 0 ? " at its top" : ""}`;
-  return `${name} is ${top}, the window starts at ${formatLength(aboveFloor)} cm`;
+  return `${name} is ${top}, the window starts at ${formatLength(bottom)} cm`;
 }

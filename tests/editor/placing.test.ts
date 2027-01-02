@@ -36,7 +36,7 @@ describe("showing an opening before the click", () => {
   });
 
   test.each([
-    ["window", { kind: "window", width: 1_200, height: 1_200, aboveFloor: 900 }],
+    ["window", { kind: "window", width: 1_200, height: 1_200, bottom: 900 }],
     ["plain", { kind: "plain", width: 900, height: 2_100 }],
   ] as const)("a %s has its usual size", (kind, expected) => {
     const editor = open(rectangle, kind);

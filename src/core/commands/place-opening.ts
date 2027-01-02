@@ -11,12 +11,12 @@ export const placeOpening = defineCommand({
     "Adds a door, a window or a plain opening to a wall. at is the distance in millimetres from the start of the wall to " +
     "the middle of the opening. It has to fit exactly there: describe-plan lists the free space on each wall, and nothing " +
     "is pushed aside. By default a door is single, 900 wide and 2100 high (1400 wide when double), a window is 1200 by 1200, " +
-    "900 above the floor, and a plain opening is 900 by 2100. A French window is a window with aboveFloor 0. type, hinges " +
+    "900 above the floor, and a plain opening is 900 by 2100. Doors and plain openings start at the floor. aboveFloor gives the lower edge another height. A French window is a window with aboveFloor 0. type, hinges " +
     "and opensTo are for doors and windows. A door is single, double or sliding. A window is one of these too, by default " +
     "double, or it is tilting or fixed. hinges names an end of the wall, by default the nearest neighbour's, and a sliding " +
     "door or window slides towards it. opensTo is a side of the wall, facing its end. By default it is right for a door, " +
-    "and a window opens into the room, or to the right when there is a room on both sides or on neither. aboveFloor is for " +
-    "windows only, and so is alsoTilts, for a single or double one that also tilts. A locked wall accepts openings. " +
+    "and a window opens into the room, or to the right when there is a room on both sides or on neither. alsoTilts is for " +
+    "windows only, for a single or double one that also tilts. A locked wall accepts openings. " +
     "newOpening chooses the new id." +
     MAY_BE_COVERED,
   capability: "edit",
@@ -40,7 +40,7 @@ export const placeOpening = defineCommand({
     if (wrong) return wrong;
     const doorsType = isDoorType(given.type) ? given.type : "single";
     const width = given.width ?? (kind === "door" ? usualWidth(doorsType) : USUAL_SIZES[kind].width);
-    const base = { id: newOpening, wall, at, width, height: given.height ?? USUAL_SIZES[kind].height };
+    const base = { id: newOpening, wall, at, width, height: given.height ?? USUAL_SIZES[kind].height, bottom: given.aboveFloor ?? USUAL_SIZES[kind].bottom };
     let opening: Opening;
     if (kind === "door") {
       opening = { ...base, kind, type: doorsType, hinges: given.hinges ?? nearestNeighbour(plan, base), opensTo: given.opensTo ?? "right" };
@@ -48,7 +48,6 @@ export const placeOpening = defineCommand({
       opening = {
         ...base,
         kind,
-        aboveFloor: given.aboveFloor ?? USUAL_SIZES.window.aboveFloor,
         type: given.type ?? "double",
         hinges: given.hinges ?? nearestNeighbour(plan, base),
         opensTo: given.opensTo ?? insideAt(plan, base) ?? "right",
@@ -71,7 +70,6 @@ export const isDoorType = (type: WindowType | undefined): type is Door["type"] =
 
 /** What only some kinds of openings have. */
 const OWNERS = {
-  aboveFloor: ["window"],
   type: ["door", "window"],
   hinges: ["door", "window"],
   opensTo: ["door", "window"],
