@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
@@ -27,6 +28,10 @@ test("Archi is one file that opens from disk, offline", async ({ page, context }
   await expect(page.getByTitle("Total area")).toHaveText("80.0 m²");
   expect(others).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("each page stays under 400 kB when it is compressed", () => {
+  for (const name of ["archi.html", "online/page/index.html"]) expect(gzipSync(readFileSync(resolve(folder, name))).length, name).toBeLessThan(400_000);
 });
 
 test("the file for Claude Desktop holds the tools and lists them", () => {

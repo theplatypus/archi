@@ -58,24 +58,24 @@ goes online by itself.
 
 ### Tests
 
-- [ ] T012 [P] Write tests in `tests/editor/solid/shapes.test.ts`: blocks, slanted outlines, outlines with holes, turned faces that all look outwards, edges, and the box around a part
-- [ ] T013 [P] Write tests in `tests/editor/solid/walls.test.ts`: stretches between openings, an opening from the floor, above it, and up to or above the ceiling, several in one wall, joints at a slant and of three walls, walls that stand free, hinges and side of every door, and each type of window as in "Walls and openings" in `contracts/shapes.md` (FR-004 to FR-006)
-- [ ] T014 [P] Write tests in `tests/editor/solid/levels.test.ts`: a platform, a sunken part, a platform with a hole, a side only where heights differ, walls down to the lowest level and up to the highest ceiling beside them, a door with a `bottom`, and nothing new for a home without levels (FR-036)
-- [ ] T015 [P] Write tests in `tests/editor/solid/viewpoint.test.ts`: from the home to the screen and back, every limit of `Outside`, Fit with the bottom of the plan nearest, the middle beside the middle of the canvas, a workspace that changes size, turning in both directions, and a nearest distance that grows with that of the viewpoint (FR-012 to FR-014, FR-033)
-- [ ] T016 [P] Write tests in `tests/editor/solid/scene.test.ts`: the parts of `Scene`, which are the same objects after a change elsewhere, and which are new after one to the wall, a neighbour, an opening, a level or the ceiling
-- [ ] T017 [P] Write a test in `tests/editor/solid/layers.test.ts` that `src/editor/solid/` imports neither the store nor anything of `src/ui/` or `three`, that only `src/ui/solid/renderer.ts` imports `three` and imports nothing about homes, that no colour is written outside `src/editor/solid/colours.ts`, and that no file of the 3D view changes a home except through a command (FR-018)
+- [x] T012 [P] Write tests in `tests/editor/solid/shapes.test.ts`: blocks, slanted outlines, outlines with holes, turned faces that all look outwards, edges, and the box around a part
+- [x] T013 [P] Write tests in `tests/editor/solid/walls.test.ts`: stretches between openings, an opening from the floor, above it, and up to or above the ceiling, several in one wall, joints at a slant and of three walls, walls that stand free, hinges and side of every door, and each type of window as in "Walls and openings" in `contracts/shapes.md` (FR-004 to FR-006)
+- [x] T014 [P] Write tests in `tests/editor/solid/levels.test.ts`: a platform, a sunken part, a platform with a hole, a side only where heights differ, walls down to the lowest level and up to the highest ceiling beside them, a door with a `bottom`, and nothing new for a home without levels (FR-036)
+- [x] T015 [P] Write tests in `tests/editor/solid/viewpoint.test.ts`: from the home to the screen and back, every limit of `Outside`, Fit with the bottom of the plan nearest, the middle beside the middle of the canvas, a workspace that changes size, turning in both directions, and a nearest distance that grows with that of the viewpoint (FR-012 to FR-014, FR-033)
+- [x] T016 [P] Write tests in `tests/editor/solid/scene.test.ts`: the parts of `Scene`, which are the same objects after a change elsewhere, and which are new after one to the wall, a neighbour, an opening, a level or the ceiling
+- [x] T017 [P] Write a test in `tests/editor/solid/layers.test.ts` that `src/editor/solid/` imports neither the store nor anything of `src/ui/` or `three`, that only `src/ui/solid/renderer.ts` imports `three` and imports nothing about homes, that no colour is written outside `src/editor/solid/colours.ts`, and that no file of the 3D view changes a home except through a command (FR-018)
 
 ### Implementation
 
-- [ ] T018 [P] Make blocks and faces into triangles and lines in `src/editor/solid/shapes.ts`, with their colours and the box around them
-- [ ] T019 [P] List the colours of the approved mockup in `src/editor/solid/colours.ts`, as in "Colours" in `contracts/shapes.md` (FR-011)
-- [ ] T020 Build walls with their holes, joints, feet, doors and windows in `src/editor/solid/walls.ts`, following "Rules" under `Scene` in `data-model.md` (FR-004 to FR-006, `research.md` section 4)
-- [ ] T021 Build floors of rooms at the height of their levels, and the sides of steps, in `src/editor/solid/levels.ts` (FR-036)
-- [ ] T022 [P] Work out the viewpoint from outside in `src/editor/solid/viewpoint.ts`, following `data-model.md` for `Outside.turn`, `Outside.tilt`, `Outside.about`, `Outside.scale` and `Outside.fitted`, to and from the screen (FR-012 to FR-014)
-- [ ] T023 Put the parts of one floor together and keep those that didn't change in `src/editor/solid/scene.ts` (`research.md` section 3). Pieces are plain boxes until T038
-- [ ] T024 Draw parts with Three.js in `src/ui/solid/renderer.ts`, as in "How it is used" in `research.md` section 1: one mesh or set of lines for each part and kind, light put into the colours, see-through parts last and without depth, parts that are taken away disposed of, and nothing made before the first call
-- [ ] T025 Compare the scene with the project in 1,000 random homes in `tests/editor/solid/random-homes.test.ts`: every wall, opening, piece and level within 1 mm in place, size and height (SC-003), using `tests/core/random-actions.ts`
-- [ ] T026 Extend `tests/e2e/build.spec.ts` and `tests/e2e/online.spec.ts`: the licence of Three.js once in each page, each page under 400 kB when compressed with gzip, and a canvas that draws without internet and under the content policy. Raise the limit for the length of notices if needed (FR-030)
+- [x] T018 [P] Make blocks and faces into triangles and lines in `src/editor/solid/shapes.ts`, with their colours and the box around them
+- [x] T019 [P] List the colours of the approved mockup in `src/editor/solid/colours.ts`, as in "Colours" in `contracts/shapes.md` (FR-011)
+- [x] T020 Build walls with their holes, joints, feet, doors and windows in `src/editor/solid/walls.ts`, following "Rules" under `Scene` in `data-model.md` (FR-004 to FR-006, `research.md` section 4)
+- [x] T021 Build floors of rooms at the height of their levels, and the sides of steps, in `src/editor/solid/levels.ts` (FR-036)
+- [x] T022 [P] Work out the viewpoint from outside in `src/editor/solid/viewpoint.ts`, following `data-model.md` for `Outside.turn`, `Outside.tilt`, `Outside.about`, `Outside.scale` and `Outside.fitted`, to and from the screen (FR-012 to FR-014)
+- [x] T023 Put the parts of one floor together and keep those that didn't change in `src/editor/solid/scene.ts` (`research.md` section 3). Pieces are plain boxes until T038
+- [x] T024 Draw parts with Three.js in `src/ui/solid/renderer.ts`, as in "How it is used" in `research.md` section 1: one mesh or set of lines for each part and kind, light put into the colours, see-through parts last and without depth, parts that are taken away disposed of, and nothing made before the first call
+- [x] T025 Compare the scene with the project in 1,000 random homes in `tests/editor/solid/random-homes.test.ts`: every wall, opening, piece and level within 1 mm in place, size and height (SC-003), using `tests/core/random-actions.ts`
+- [ ] T026 Extend `tests/e2e/build.spec.ts` and `tests/e2e/online.spec.ts`: the licence of Three.js once in each page, each page under 400 kB when compressed with gzip, and a canvas that draws without internet and under the content policy. Raise the limit for the length of notices if needed (FR-030). **Partly done**: the limit of 400 kB is checked, and a home is drawn in `tests/e2e/solid.spec.ts` on a page only for tests. The licence, and the canvas without internet and under the policy, can only be checked once Archi itself uses the renderer, so they go with T042
 
 **Checkpoint**: Any home can be worked out in 3D and drawn by a test. On screen, nothing has changed.
 
@@ -188,7 +188,7 @@ changed.
 
 ### Implementation
 
-- [ ] T074 [US4] Add the floors below, each as one part in grey, their slabs and the ground to `src/editor/solid/scene.ts` (FR-010)
+- [ ] T074 [US4] Add the floors below, each as one part in grey, their slabs and the ground to `src/editor/solid/scene.ts` (FR-010). Built with T023 already: check it against the mockup, with T071 and T075
 - [ ] T075 [US4] Use all shown floors for Fit, the limits and the nearest distance in `src/editor/solid/viewpoint.ts` (FR-012, FR-014)
 - [ ] T076 [US4] Bring T073 within the limits where it isn't: first fewer edges on the floors below in `src/editor/solid/scene.ts`, then normal resolution while turning in `src/ui/solid/SolidView.tsx`. Record the times in `specs/009-3d-view/validation.md`
 - [ ] T077 [US4] (project owner) Run the speed tests on an ordinary laptop that is some years old, on battery, and note the times in `specs/009-3d-view/validation.md` (SC-006)
@@ -233,7 +233,7 @@ Can be put off: phase 9 then comes first, and this is merged later by itself.
 
 - [ ] T083 [US6] Work out where a person can be and how high their eyes are in `src/editor/solid/walking.ts`, following `data-model.md` for `Inside.at` (FR-026, FR-027)
 - [ ] T084 [US6] Add the viewpoint from inside to `src/editor/solid/viewpoint.ts`, following `data-model.md` for `Inside.turn` and `Inside.tilt`
-- [ ] T085 [US6] Add ceilings, and no walls that fade, inside, in `src/editor/solid/scene.ts` (FR-026)
+- [ ] T085 [US6] Add ceilings, and no walls that fade, inside, in `src/editor/solid/scene.ts` (FR-026). Ceilings are parts of the scene since T023: what is left is when they are shown
 - [ ] T086 [US6] Choose a place, go in and out, and end it when it must, in `src/editor/store.ts`, `src/editor/carry-on.ts` and `src/editor/shortcuts.ts`, following `data-model.md` for `State.inside` (FR-025)
 - [ ] T087 [US6] Look around and walk in `src/ui/solid/useSolidGestures.ts`
 - [ ] T088 [US6] Add Go inside and Go out to `src/ui/view-bar/ViewBar.tsx`, the sentences while choosing to `src/ui/solid/SolidMarks.tsx`, and announce both
@@ -246,7 +246,7 @@ Can be put off: phase 9 then comes first, and this is merged later by itself.
 
 - [x] T089 Merge the finished several levels into this branch, correct what it changed under the 3D view, and run everything again. Done early, on 2027-01-02, during phase 1. The names of T006 were compared again and haven't changed
 - [ ] T090 Compare the view bar, the toolbars in 3D, the dialog and the smallest windows with `design/mockup/index.html` at 1,440, 1,000 and 760 pixels in `tests/e2e/screen.spec.ts`, and correct what differs (FR-032)
-- [ ] T091 [P] Run 1,000 random edits, undos and switches in `tests/editor/solid/random-homes.test.ts`: after each, the kept scene is the same as a fresh one, and switching alone changed nothing. Count the changes of each kind, so that the test can't pass on refusals alone (SC-007)
+- [ ] T091 [P] Run 1,000 random edits, undos and switches in `tests/editor/solid/random-homes.test.ts`: after each, the kept scene is the same as a fresh one, and switching alone changed nothing. Count the changes of each kind, so that the test can't pass on refusals alone (SC-007). The random homes of T025 already compare the last kept scene with a fresh one
 - [ ] T092 [P] Measure the time until a first visitor can draw in `tests/e2e/speed-online.spec.ts`, and that nothing of 3D is made before the first click (SC-009)
 - [ ] T093 [P] Describe the 3D view, what it needs from the browser and the setting in `README.md`, and check in `PRIVACY.md` that what is kept in the browser is still described rightly
 - [ ] T094 Go through `specs/009-3d-view/quickstart.md`, except the parts for people, with the internet disconnected where it says so, and record it in `specs/009-3d-view/validation.md` (SC-008)

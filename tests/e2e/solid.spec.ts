@@ -1,5 +1,7 @@
-// The 3D view, as it is drawn. So far only that the browsers of these tests can draw in 3D at all, which every later test here needs.
+// The 3D view, as it is drawn: that the browsers of these tests can draw in 3D at all, and that a home looks as its parts say.
 import { type Page, expect, test } from "@playwright/test";
+import { COLOURS, partsOfColour } from "../../src/editor/solid/colours";
+import type {} from "./solid-page";
 
 const BEHIND = [255, 255, 255];
 const TRIANGLE = [51, 102, 204];
@@ -75,4 +77,78 @@ test("this browser draws with WebGL 2, and tests can look at the picture", async
   expectColour(drawn.outside, BEHIND);
   expectColour(await colourOnScreen(page, 20, 80), TRIANGLE);
   expectColour(await colourOnScreen(page, 80, 20), BEHIND);
+});
+
+const PAGE = "http://localhost:4180/tests/e2e/solid.html";
+const rgb = (colour: `#${string}`) => partsOfColour(colour).map((part) => part * 255);
+
+async function openSolid(page: Page, wanted = "") {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning") errors.push(message.text());
+  });
+  await page.goto(`${PAGE}${wanted}`);
+  await expect(page).toHaveTitle("Drawn");
+  return errors;
+}
+
+const placeOf = (page: Page, place: readonly [number, number, number]) => page.evaluate((at) => globalThis.solid?.at(at) ?? { x: 0, y: 0 }, place);
+async function expectAt(page: Page, place: readonly [number, number, number], colour: `#${string}`) {
+  const { x, y } = await placeOf(page, place);
+  expectColour(await colourOnScreen(page, Math.floor(x), Math.floor(y)), rgb(colour));
+}
+/** Straight from above, where nothing hides the floor. */
+const FROM_ABOVE = { turn: 0, tilt: 89.5 };
+/** In the middle of the top of the outer wall at the bottom, where no other wall meets it. */
+const TOP_OF_WALL = [5_700, 2_500, 8_150] as const;
+
+test("a home is drawn in the colours of its parts", async ({ page }) => {
+  const errors = await openSolid(page);
+  await page.evaluate((outside) => globalThis.solid?.draw({ outside }), FROM_ABOVE);
+  await expectAt(page, TOP_OF_WALL, COLOURS.cut);
+  // A place on the floor that no piece or open door is over.
+  const free = await page.evaluate((): [number, number, number] => {
+    const scene = globalThis.solid?.scene();
+    const others = scene?.parts.filter(({ is }) => ["piece", "opening", "wall"].includes(is)).map(({ box }) => box) ?? [];
+    for (let y = 300; y < 7_800; y += 100)
+      for (let x = 300; x < 9_800; x += 100) if (!others.some(({ from, to }) => x > from[0] - 250 && x < to[0] + 250 && y > from[2] - 250 && y < to[2] + 250)) return [x, 0, y];
+    throw new Error("No free place");
+  });
+  await expectAt(page, free, COLOURS.floor);
+  expect(errors).toEqual([]);
+});
+
+test("a wall that is selected is drawn again, and one in the way is seen through", async ({ page }) => {
+  const errors = await openSolid(page);
+  const wall = await page.evaluate(() => globalThis.solid?.scene().parts.find(({ is, box }) => is === "wall" && box.from[2] >= 7_999 && box.to[0] - box.from[0] > 5_000)?.selects?.id ?? "none");
+  await expectAt(page, TOP_OF_WALL, COLOURS.cut);
+  await page.evaluate((id) => globalThis.solid?.draw({ shown: { walls: [id] } }), wall);
+  await expectAt(page, TOP_OF_WALL, COLOURS.chosen.ink);
+  await page.evaluate((id) => globalThis.solid?.draw({ faded: [id] }), wall);
+  const { x, y } = await placeOf(page, TOP_OF_WALL);
+  // Nearly all of what is behind comes through: nothing there is as dark.
+  expect(Math.min(...(await colourOnScreen(page, Math.floor(x), Math.floor(y))))).toBeGreaterThan(120);
+  // Its foot stays, behind what is left of the wall.
+  const foot = await placeOf(page, [5_700, 35, 8_300]);
+  expect(Math.max(...(await colourOnScreen(page, Math.floor(foot.x), Math.floor(foot.y))))).toBeLessThan(100);
+  await page.evaluate(() => globalThis.solid?.draw());
+  await expectAt(page, TOP_OF_WALL, COLOURS.cut);
+  expect(errors).toEqual([]);
+});
+
+test("steps and floors below are drawn without errors, from every side", async ({ page }) => {
+  for (const wanted of ["?levels", "?floors"]) {
+    const errors = await openSolid(page, wanted);
+    for (const turn of [0, 90, 180, 270]) await page.evaluate((outside) => globalThis.solid?.draw({ outside }), { turn, tilt: 30 });
+    expect(errors).toEqual([]);
+  }
+});
+
+test("without WebGL 2, the renderer says so instead of failing", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto(PAGE);
+  await expect(page).toHaveTitle("No 3D");
 });
