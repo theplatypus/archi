@@ -485,6 +485,8 @@ const SOLID = {
 
 for (const width of [1_440, 1_000, 760]) {
   test(`in a window of ${width} pixels, 3D has its controls where the mockup has them`, async ({ page, context }) => {
+    // Two pages in 3D. Without a graphics card, as on GitHub's computers, that takes about 30 seconds.
+    test.slow();
     test.skip(isOnline() && width < 800, "There, Archi asks for a larger window.");
     const mockup = await context.newPage();
     const both = [mockup, page];

@@ -83,6 +83,8 @@ export async function openSolid(page: Page, given: Plan | Home, { isStill = true
   if (isStill) await keepStill(page);
   const problems: string[] = [];
   page.on("console", (message) => {
+    // Without a graphics card, as on GitHub's computers, Chrome notes that taking a picture for a test is slow. Archi never reads the picture.
+    if (/GL Driver Message \(OpenGL, Performance, .*GPU stall due to ReadPixels/.test(message.text())) return;
     if (message.type() === "error" || message.type() === "warning") problems.push(message.text());
   });
   const room = await openFile(page, writeProject(home));
