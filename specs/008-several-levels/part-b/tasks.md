@@ -9,7 +9,7 @@ description: "Tasks for several levels, Part B: levels within a floor"
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](../spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
 
-**⏸ Waits for**: The owner's word on merging [Part A](../tasks.md) first (T101)
+**Decided by the owner on 2027-01-02**: [Part A](../tasks.md) isn't merged first. Both are delivered together (T101)
 
 **Tests**: Included, because the constitution and the quickstart require them. Within a phase, write the tests first and see them fail. When a new test passes at once, break the code on purpose to see that it can fail.
 
@@ -32,9 +32,9 @@ goes online by itself.
 
 **Purpose**: Start from a finished Part A.
 
-- [ ] T101 (project owner) Decide whether Part A is merged into main before this is built, as [plan.md](plan.md#order-of-work) recommends, or whether both are delivered together
-- [ ] T102 Bring this branch up to date with main, and compare the files under "Source Code" in `plan.md`, the format, the version and the number of the relay with the code. Correct the documents and these tasks where they differ
-- [ ] T103 Run all tests on the unchanged code, on a computer that isn't busy, and record their number and the times of `tests/e2e/speed.spec.ts` in `validation.md`
+- [X] T101 (project owner) Decide whether Part A is merged into main before this is built, or whether both are delivered together. Decided on 2027-01-02: together
+- [X] T102 Bring this branch up to date with main, and compare the files under "Source Code" in `plan.md`, the format, the version and the number of the relay with the code. Correct the documents and these tasks where they differ
+- [X] T103 Run all tests on the unchanged code, on a computer that isn't busy, and record their number and the times of `tests/e2e/speed.spec.ts` in `validation.md`
 
 ---
 
@@ -181,7 +181,7 @@ goes online by itself.
 ## Dependencies
 
 ```text
-⏸ T101 ──▶ Phase 1 ──▶ Phase 2 ──▶ Phase 3 ──▶ Phase 4 (US4) ──🛑▶ Phase 5 (US5) ──▶ Phase 6 (US6) ──▶ Phase 7
+Phase 1 ──▶ Phase 2 ──▶ Phase 3 ──▶ Phase 4 (US4) ──🛑▶ Phase 5 (US5) ──▶ Phase 6 (US6) ──▶ Phase 7
 ```
 
 - Phase 2: T106 → T107 and T108 → T109.

@@ -123,7 +123,7 @@ existing test of the layers checks this too.
 
 Each step ends with all tests passing, a commit and a light tag. Nothing is merged before step 6, because main goes online by itself.
 
-**Part A should be merged before step 1 starts.** It is finished apart from its trials by the owner, can be delivered alone, and the branch would otherwise hold two features.
+**Part A isn't merged first.** The owner decided on 2027-01-02 that floors and levels go online together, so this branch holds both.
 
 ## Risks
 
