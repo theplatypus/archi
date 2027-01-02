@@ -6,6 +6,8 @@ Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows)
 [Furniture](#furniture) was approved on 2026-12-27.
 [Archi online](#archi-online) was approved on 2026-12-29.
 [How windows open](#how-windows-open) was approved on 2027-01-01.
+[Floors of the building](#floors-of-the-building) was approved on 2027-01-01.
+[The 3D view](#the-3d-view) was approved on 2027-01-02.
 
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
@@ -18,11 +20,11 @@ Nothing is saved, so reloading starts again.
 
 | Zone | Holds |
 | --- | --- |
-| Top bar | Level name, undo, redo, Snap, Sizes, total area, assistant |
+| Top bar | Floor name, undo, redo, Snap, Sizes, total area, assistant |
 | Left rail | Build, Furnish, Decorate, Networks |
 | Left panel | One panel at a time: a rail category, the settings of what is selected, or the assistant |
-| Canvas | The plan |
-| View bar (bottom) | Zoom, Fit, 2D, 3D |
+| Canvas | The plan, or the 3D view in its place |
+| View bar (bottom) | Zoom, Fit, 2D, 3D. In 3D also Go inside |
 | Chat panel (right) | The chat with the user's own agent. Only there while it is used |
 
 Two things follow the selection and may only hold actions on it: its toolbar and the size field.
@@ -76,8 +78,7 @@ in for the assistant's own window, so that the mockup can be tried without one.
 23. It never interrupts a gesture. The change comes when the mouse button is released.
 24. Undo and redo say what they concern, and name the assistant for its changes.
 
-In Archi, the project menu will also have "Connect an assistant", which opens the same panel. The mockup has no project
-menu.
+In Archi, the project menu also has "Connect an assistant", which opens the same panel.
 
 ## The chat
 
@@ -130,7 +131,7 @@ low window and a cabinet that is too high for it.
 42. A piece less than 10 cm from the wall, in front of a window, may be too high for it. That is never refused: the piece and the
     window both get amber stripes, a thick amber line and a sign with "!", during the drag too. A label by the pointer says why, and
     the settings of both repeat it. Doors and plain openings work in the same way.
-43. The marks go away by themselves once the heights or the places fit. Amber means only this. Orange-red stays for
+43. The marks go away by themselves once the heights or the places fit. Amber means only this, and with floors also too tall for the ceiling (71). Orange-red stays for
     what is selected and what is impossible.
 44. A piece that isn't on the floor, such as a wall cabinet, has a dashed outline. Where pieces are one above the other, a click selects the highest one,
     and clicking again the next one below.
@@ -178,15 +179,68 @@ left, and a French window at the bottom.
 61. Its leaves may go over furniture, and nothing is said about it. Only heights count, as in rule 42.
 62. A French window is a window at 0 cm above the floor. The Build panel has no button of its own for it.
 
+## Floors of the building
+
+For part A of [spec 008](../specs/008-several-levels/spec.md). No zone changes. The name of the floor, already in the top bar, now opens the list of floors, and the
+settings of a floor use the left panel. The yellow button "open a house with four floors" isn't part of Archi.
+
+63. The name of the floor in the top bar opens the list of floors, in their order, with the area of each and of the whole home. A click shows another one, at the same zoom
+    and place. The top bar has the area of the floor that is shown.
+64. "Add above" is over the list and "Add below" under it, each with "Same outside walls" and "Blank". One click adds the floor and shows it. When there are no walls to copy, the list says why.
+65. A floor is named after its position, such as "Floor 1" or "Basement", until the user gives it a name.
+66. Its settings have its name, ceiling height and thickness, and say how high it lies. Deleting it asks nothing: a message names it, with "Undo" beside it for 8 seconds.
+67. Away from the ground floor, the next floor towards it is shown faded: pale, flat, and without a reaction to clicks. New walls snap onto its walls, exactly above or below, and stay free.
+68. Outside walls of two floors that line up look like one wall. Where they don't, the wall of the floor above or below is drawn faded with the name of its floor on it, also on the ground floor and during a drag. No wall is cut,
+    and nothing moves on the other floor.
+69. While an outside wall is dragged or selected, white labels give its distance to that wall on each of those floors. Dragged back, it snaps to where they line up.
+70. One switch in the list hides everything of the other floors. It also stops the snapping to them.
+71. Furniture, doors and windows that are too tall for the ceiling get the amber marks of furniture, with the two heights as the reason. Amber now means "doesn't fit in height", and still refuses nothing.
+72. Undo is the same for all floors. It says on which floor the step was, and shows that floor.
+73. An assistant can change a floor that isn't shown. The user stays where they are, and the message names the floor.
+74. The top bar has one more name in it. When the workspace gets narrow, Snap and Sizes lose their words at 740 pixels, and the assistant button at 640. At 540, the two names lose their arrows.
+
+## The 3D view
+
+For [spec 009](../specs/009-3d-view/spec.md), approved on 2027-01-02. No zone changes: 2D and 3D in the view bar were planned for this, and Go inside joins them. To try it, open
+"a house with four floors" at the bottom of the list of floors, then click 3D.
+
+75. 3D takes the place of the plan, and 2D brings it back. Each keeps its own place and zoom, and both have the same selection. The first time, the view tilts out of the plan, with the
+    bottom of the plan nearest to the user.
+76. Dragging turns the view, wherever it starts except on an arrow (rule 81). The home follows the pointer: its near side goes right when dragging right. Settings can reverse this (rule 87). Shift or the right button moves the view. The wheel, the trackpad, the slider and Fit work as on the plan. The arrow keys
+    turn it, and move it with Shift.
+77. Walls are white with a dark top, so that the home looks like its plan from above. A wall between the eye and a room becomes an outline by itself, and its foot stays dark on the floor. Its doors and
+    windows can still be seen and clicked.
+78. Doors are open as on the plan, windows closed. The bars and the handle of a window show how it opens: two panes one behind the other for sliding, a handle at the top for tilting, none for fixed.
+79. Furniture has simple shapes in a few quiet colours, at its real sizes. Doors, drawers or cushions show its front.
+80. A click selects, in orange-red as on the plan, and the same toolbar appears above. Its settings are in the left panel, and the view follows them. There are no sizes and no handles in 3D, so Sizes is greyed out.
+81. Only furniture can be moved, and only with the three arrows of the selected piece: along its width, along its depth, and up. Each moves it in both directions of its line and nothing else, without turning it. Dragging the piece
+    itself turns the view. The arrows are dark, and orange-red under the pointer. Those on the floor point to where there is space, and never lie over the one that goes up. The toolbar is above them.
+    During the drag only the arrow in use stays, with the distance, or with the height above the floor. Snapping, Alt, the reasons, the guides, the dashed shade on the floor and Escape are as on the plan.
+    Up and down, a piece stops at the floor and the ceiling, and snaps to the tops and bottoms of what is near. A piece can be pulled through a wall into the next room, but not out of the home.
+82. What doesn't fit in height is amber with the same sign as on the plan.
+83. The floors below the current one are shown in plain grey and don't react. Those above are hidden, so the top floor shows the whole house. A basement is shown alone.
+84. Go inside asks for a place on the floor of a room, then stands there, with the eyes at 160 cm. Dragging looks around, and the arrow keys or the wheel walk. Walls and windows stop the user, doors and openings don't.
+    Escape or Go out leads back to the same view from outside.
+85. Picking something to draw or place, or Split, shows the plan with that tool. An empty floor says that there is nothing to see yet, with a way back.
+86. A change by an assistant is outlined in 3D too, and the view stays where it is.
+87. "Settings…" in the project menu opens a small window with what each user prefers. Its first choice is how the 3D view turns: "The home follows the pointer", the usual one, or "The viewpoint follows the pointer". It applies at once, inside too,
+    and is kept in the browser, not in the project.
+
+Feedback of 2027-01-02: fading walls and the colours are fine as they are. Turning was reversed, and the arrows of rule 81 replace dragging a piece itself.
+
+In this mockup, the view follows a typed setting when the field is left, and not yet while typing.
+
 ## Planned for later
 
 **Networks** (low priority) switches the plan to a technical view, electricity or plumbing, drawn over
 the same walls. The switch opens in the left panel like every other rail category. How it works is
 still to be designed.
 
+**Colours in 3D**: users will be able to change the colours of walls, floors and furniture. Until then they are those of rules 77 and 79.
+
 A quantities menu was considered and dropped: it isn't needed any time soon.
 
 ## Not in the mockup
 
-3D, saving, several levels, printing. Two separate walls can still overlap by
+Saving, levels within a floor (part B of [spec 008](../specs/008-several-levels/spec.md)), stairs, printing. Two separate walls can still overlap by
 their thickness, because only their reference lines are checked for crossing.
