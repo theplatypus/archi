@@ -1,6 +1,6 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Call, type InputOf, type Opening, type FloorSession, type Home, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Step, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, findFloor, floorName, floorOf, levelAt, nearestFloor, readProject, sameHome, waysOf, writeProject } from "../core";
+import { type Call, type InputOf, type Opening, type FloorSession, type Home, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Step, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, findFloor, floorName, floorOf, levelAt, nearestFloor, readProject, roomAround, sameHome, waysOf, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import { type Marks, NO_MARKS, type News } from "./changes";
@@ -19,6 +19,7 @@ import type { Places } from "./snapping";
 import { type Scene, type Shown, sceneOf } from "./solid/scene";
 import type { Box } from "./solid/shapes";
 import { type Outside, fitOutside, followed } from "./solid/viewpoint";
+import { type Inside, canEnter, canStand, enter, walk } from "./solid/walking";
 import { type ChosenStep, type DrawingStep, type MovingStep, type StepGrip, type StepSizeName, type StepSizing, aimStep, continueStep, dragStep, grabStep, openStepSize, startStep, stillChosen, typeStepLength, typeStepSize } from "./steps";
 import { type Size, type View, fit } from "./view";
 
@@ -44,7 +45,14 @@ const OFFER_FOR = 8_000;
 export type Panel = "build" | "furnish" | "settings" | "level" | "floor" | "assistant";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece | Stretching | Pulling | PieceSizing | SettingPiece | SettingFloor | DrawingStep | MovingStep | StepSizing | SettingLevel;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece | Stretching | Pulling | Entering | PieceSizing | SettingPiece | SettingFloor | DrawingStep | MovingStep | StepSizing | SettingLevel;
+
+/** Going inside: choosing where to stand, in 3D. */
+export interface Entering {
+  readonly kind: "entering";
+  /** Where the pointer is, if a person can stand there. */
+  readonly at?: Point;
+}
 
 /** What can be dragged. */
 export type Held = Grip | OpeningGrip | PieceGrip | StepGrip;
@@ -96,6 +104,8 @@ export interface EditorState {
   readonly shows: "plan" | "solid";
   /** The viewpoint in 3D. Missing until it is needed for this project. */
   readonly outside: Outside | undefined;
+  /** Where the user stands in the home. Missing when they look at it from outside. */
+  readonly inside: Inside | undefined;
   /** What this user prefers in every project. */
   readonly preferences: Preferences;
   /** The selected walls. */
@@ -171,8 +181,17 @@ const solidOf = (state: EditorState): Shown => ({
   piece: state.piece,
 });
 
+/** Outside again, when the floor, the room or the place where the user stood isn't there any more. */
+function stillInside(before: EditorState, next: EditorState): EditorState {
+  const { inside, plan, floor } = next;
+  if (!inside || (before.plan === plan && before.floor === floor)) return next;
+  const wasInRoom = roomAround(before.plan, inside.at) !== undefined;
+  const isThere = before.floor === floor && canStand(plan, inside.at) && (!wasInRoom || roomAround(plan, inside.at) !== undefined);
+  return isThere ? next : { ...next, inside: undefined };
+}
+
 /** For what needs the plan to point at. */
-const ON_PLAN = { shows: "plan" } as const;
+const ON_PLAN = { shows: "plan", inside: undefined } as const;
 
 /** `tell` hears of every change of the conversation. */
 export type MakeChat = (assistant: Assistant, tell: (conversation: Conversation) => void) => Chat;
@@ -212,6 +231,7 @@ export class Editor {
       fitted: true,
       shows: "plan",
       outside: undefined,
+      inside: undefined,
       preferences: readPreferences(),
       selection: [],
       opening: undefined,
@@ -273,7 +293,10 @@ export class Editor {
   fit(): void {
     const { home, floor, size, shows } = this.#state;
     if (shows === "plan") this.#set({ view: fit(planToFit(home, floor), size), fitted: true });
-    else this.#set({ outside: undefined });
+    else {
+      if (this.#state.mode.kind === "entering") this.cancel();
+      this.#set({ outside: undefined, inside: undefined });
+    }
   }
 
   /** Shows the home in 3D. What is unfinished ends as with Escape, and a typed setting is kept. */
@@ -285,7 +308,8 @@ export class Editor {
   }
 
   showPlan(): void {
-    if (this.#state.mode.kind === "pulling-piece") this.cancel();
+    const { kind } = this.#state.mode;
+    if (kind === "pulling-piece" || kind === "entering") this.cancel();
     this.#set(ON_PLAN);
   }
 
@@ -304,6 +328,47 @@ export class Editor {
   lookFrom(change: (outside: Outside, home: Box, size: Size) => Outside): void {
     const { outside, size, shows } = this.#state;
     if (outside && shows === "solid") this.#set({ outside: change(outside, this.scene.box, size) });
+  }
+
+  /** Waits for a place to stand in a room, or stops waiting. */
+  toggleEntering(): void {
+    const { shows, mode, inside } = this.#state;
+    if (shows === "plan" || inside) return;
+    this.finishTyping();
+    this.cancel();
+    if (mode.kind !== "entering") this.#set({ mode: { kind: "entering" } });
+  }
+
+  /** Follows the pointer over the floor. */
+  aimInside(at: Point | undefined): void {
+    const { mode, plan } = this.#state;
+    if (mode.kind !== "entering") return;
+    const isPossible = at !== undefined && canEnter(plan, at);
+    if (isPossible || mode.at) this.#set({ mode: { kind: "entering", ...(isPossible && { at }) } });
+  }
+
+  /** Stands at the chosen place, and looks in the same direction as before. */
+  goInside(): void {
+    const { mode, outside } = this.#state;
+    if (mode.kind === "entering" && mode.at && outside) this.#set({ mode: IDLE, inside: enter(mode.at, outside.turn), selection: [] });
+  }
+
+  /** Back to the viewpoint from before. */
+  goOut(): void {
+    if (this.#state.inside) this.#set({ inside: undefined });
+  }
+
+  lookAround(change: (inside: Inside) => Inside): void {
+    const { inside } = this.#state;
+    if (inside) this.#set({ inside: change(inside) });
+  }
+
+  /** So many millimetres ahead and to the right, as far as walls let one. */
+  walk(ahead: number, aside: number): void {
+    const { inside, plan } = this.#state;
+    if (!inside) return;
+    const next = walk(plan, this.scene.box, inside, { ahead, aside });
+    if (next !== inside) this.#set({ inside: next });
   }
 
   /** Keeps what the user prefers, for all projects. */
@@ -749,7 +814,7 @@ export class Editor {
     this.cancel();
     this.#floor.run({ commands: [call("start-plan", { shape })], origin: { kind: "user" } });
     const { home, floor, size } = this.#state;
-    this.#set({ selection: [], view: fit(planToFit(home, floor), size), fitted: true, outside: undefined });
+    this.#set({ selection: [], view: fit(planToFit(home, floor), size), fitted: true, outside: undefined, inside: undefined });
   }
 
   /** Shows where a click would put the end of a wall. `freely` suspends snapping, not joining corners and walls. */
@@ -960,6 +1025,7 @@ export class Editor {
       return;
     }
     if (this.cancel()) return;
+    if (this.#state.inside) return this.goOut();
     if (this.#state.panel) this.#set({ panel: undefined });
     else this.select([]);
   }
@@ -1068,7 +1134,7 @@ export class Editor {
     const { plan } = floorOf(home, home.ground);
     const view = fit(planToFit(home, home.ground), this.#state.size);
     const panel = this.#state.panel === "assistant" ? "assistant" : undefined;
-    this.#set({ mode: IDLE, home, floor: home.ground, plan, saved: home, file, selection: [], panel, notice: undefined, news: undefined, view, fitted: true, outside: undefined });
+    this.#set({ mode: IDLE, home, floor: home.ground, plan, saved: home, file, selection: [], panel, notice: undefined, news: undefined, view, fitted: true, outside: undefined, inside: undefined });
   }
 
   /** Runs a command from a button or a shortcut, and shows for a moment why it isn't possible. */
@@ -1162,7 +1228,7 @@ export class Editor {
     // The settings are those of an opening, a piece or a single wall.
     const hasSettings = next.opening !== undefined || next.piece !== undefined || next.selection.length === 1;
     const isEmpty = (next.panel === "settings" && !hasSettings) || (next.panel === "level" && !next.level);
-    this.#state = this.#withViewpoint(isEmpty ? { ...next, panel: undefined } : next);
+    this.#state = this.#withViewpoint(stillInside(this.#state, isEmpty ? { ...next, panel: undefined } : next));
     // An attempt to connect ends with its panel, unless it is that of the chat. The assistant then calls this again.
     const isOfChat = this.#state.chat.state !== "closed" && this.#state.chat.state !== "ended";
     if (!isOfChat && was === "assistant" && this.#state.panel !== was) this.assistant.closePanel();

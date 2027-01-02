@@ -225,18 +225,18 @@ Can be put off: phase 9 then comes first, and this is merged later by itself.
 
 ### Tests
 
-- [ ] T080 [P] [US6] Write tests in `tests/editor/solid/walking.test.ts`: walls, corners and windows that stop, sliding along a wall, doors and openings that let through, narrow ones included, furniture and steps that don't stop, eyes that follow the level and stay under a low ceiling, and never through a wall after 1,000 random walks (FR-026, FR-027)
-- [ ] T081 [P] [US6] Extend `tests/editor/switching.test.ts` for `State.inside`: choosing, going out with the same viewpoint as before, and everything that ends it in "Changes between views" in `data-model.md`
-- [ ] T082 [US6] Write `tests/e2e/solid-inside.spec.ts` with real pointer gestures for the four acceptance scenarios, every row of "Pointer, inside" and of the keyboard, both directions of turning, a selected piece without arrows, and the announcements
+- [x] T080 [P] [US6] Write tests in `tests/editor/solid/walking.test.ts`: walls, corners and windows that stop, sliding along a wall, doors and openings that let through, narrow ones included, furniture and steps that don't stop, eyes that follow the level and stay under a low ceiling, and never through a wall after 1,000 random walks (FR-026, FR-027)
+- [x] T081 [P] [US6] Extend `tests/editor/switching.test.ts` for `State.inside`: choosing, going out with the same viewpoint as before, and everything that ends it in "Changes between views" in `data-model.md`
+- [x] T082 [US6] Write `tests/e2e/solid-inside.spec.ts` with real pointer gestures for the four acceptance scenarios, every row of "Pointer, inside" and of the keyboard, both directions of turning, a selected piece without arrows, and the announcements
 
 ### Implementation
 
-- [ ] T083 [US6] Work out where a person can be and how high their eyes are in `src/editor/solid/walking.ts`, following `data-model.md` for `Inside.at` (FR-026, FR-027)
-- [ ] T084 [US6] Add the viewpoint from inside to `src/editor/solid/viewpoint.ts`, following `data-model.md` for `Inside.turn` and `Inside.tilt`
-- [ ] T085 [US6] Add ceilings, and no walls that fade, inside, in `src/editor/solid/scene.ts` (FR-026). Ceilings are parts of the scene since T023: what is left is when they are shown
-- [ ] T086 [US6] Choose a place, go in and out, and end it when it must, in `src/editor/store.ts`, `src/editor/carry-on.ts` and `src/editor/shortcuts.ts`, following `data-model.md` for `State.inside` (FR-025)
-- [ ] T087 [US6] Look around and walk in `src/ui/solid/useSolidGestures.ts`
-- [ ] T088 [US6] Add Go inside and Go out to `src/ui/view-bar/ViewBar.tsx`, the sentences while choosing to `src/ui/solid/SolidMarks.tsx`, and announce both
+- [x] T083 [US6] Work out where a person can be and how high their eyes are in `src/editor/solid/walking.ts`, following `data-model.md` for `Inside.at` (FR-026, FR-027)
+- [x] T084 [US6] Add the viewpoint from inside to `src/editor/solid/viewpoint.ts`, following `data-model.md` for `Inside.turn` and `Inside.tilt`
+- [x] T085 [US6] Add ceilings, and no walls that fade, inside, in `src/editor/solid/scene.ts` (FR-026). Ceilings are parts of the scene since T023: what is left is when they are shown
+- [x] T086 [US6] Choose a place, go in and out, and end it when it must, in `src/editor/store.ts`, `src/editor/carry-on.ts` and `src/editor/shortcuts.ts`, following `data-model.md` for `State.inside` (FR-025)
+- [x] T087 [US6] Look around and walk in `src/ui/solid/useSolidGestures.ts`
+- [x] T088 [US6] Add Go inside and Go out to `src/ui/view-bar/ViewBar.tsx`, the sentences while choosing to `src/ui/solid/SolidMarks.tsx`, and announce both
 
 **Checkpoint**: All stories work.
 

@@ -1090,10 +1090,20 @@ input:focus-visible {
   transform: translateX(-50%);
 }
 
+.view-bar .tool {
+  white-space: nowrap;
+}
+
 .view-bar input {
   width: 150px;
   margin: 0 4px;
   accent-color: var(--ink);
+}
+
+@container workspace (max-width: 700px) {
+  .solid ~ .view-bar input {
+    width: 80px;
+  }
 }
 
 @container workspace (max-width: 540px) {
@@ -1151,6 +1161,19 @@ input:focus-visible {
   stroke: var(--mark);
   stroke-width: 2.5;
   stroke-linejoin: round;
+}
+
+.solid-marks .landing {
+  fill: rgb(200 64 26 / 13%);
+  stroke: var(--mark);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.solid-marks .spot {
+  fill: rgb(11 128 128 / 19%);
+  stroke: var(--guide);
+  stroke-width: 2;
 }
 
 .solid-marks .guide {

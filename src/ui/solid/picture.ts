@@ -1,11 +1,13 @@
 // The picture of the home in 3D: when it is drawn, the way from one viewpoint to another, and walls that fade. Kept while the page is open, because
 // browsers only allow a few. See research.md of the 3D view, sections 5 and 10.
+import type { Point } from "../../core";
 import { type Editor, type EditorState, shownCeiling, shownPlan } from "../../editor/store";
 import { COLOURS, partsOfColour } from "../../editor/solid/colours";
 import { type Sight, opacityOf, wallsInTheWay } from "../../editor/solid/looking";
 import type { Part, Scene } from "../../editor/solid/scene";
-import { type Camera, type Pose, between, cameraFrom, matricesOf, poseOutside, poseOverPlan } from "../../editor/solid/viewpoint";
+import { type Camera, type Pose, between, cameraFrom, matricesOf, poseInside, poseOutside, poseOverPlan } from "../../editor/solid/viewpoint";
 import type { PullAxis } from "../../editor/pulling";
+import { eyesAt } from "../../editor/solid/walking";
 import { type Renderer, createRenderer } from "./renderer";
 
 /** Milliseconds. */
@@ -23,13 +25,18 @@ export interface Progress {
   readonly isFlying: boolean;
   /** The arrow under the pointer. */
   readonly arrow?: PullAxis | undefined;
+  /** The pointer, while the user chooses where to stand. */
+  readonly pointer?: Point | undefined;
 }
 
+const NONE: ReadonlySet<string> = new Set();
 const AT_REST: Progress = { faded: new Set(), isFlying: false };
 const isSame = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((id) => b.has(id));
 
 /** The viewpoint as the editor has it. */
-function poseIn({ outside, size }: EditorState): Pose | undefined {
+function poseIn(state: EditorState): Pose | undefined {
+  const { outside, inside, size } = state;
+  if (inside) return poseInside(inside, eyesAt(shownPlan(state), shownCeiling(state), inside.at), size);
   return outside && poseOutside(outside, size);
 }
 
@@ -42,7 +49,7 @@ export const cameraIn = (state: EditorState): Camera | undefined => {
 export const sightIn = (editor: Editor, { faded }: Progress): Sight | undefined => {
   const state = editor.getState();
   const camera = cameraIn(state);
-  return camera && { scene: editor.scene, plan: shownPlan(state), ceiling: shownCeiling(state), camera, faded, hasCeiling: false };
+  return camera && { scene: editor.scene, plan: shownPlan(state), ceiling: shownCeiling(state), camera, faded, hasCeiling: state.inside !== undefined };
 };
 
 export class Picture {
@@ -90,7 +97,8 @@ export class Picture {
     const stop = this.#editor.subscribe(() => {
       const state = this.#editor.getState();
       // Fit shows the whole home again from wherever one was.
-      if (state.outside !== before.outside && state.outside?.fitted && state.size === before.size && state.floor === before.floor) this.#fly();
+      if ((state.inside === undefined) !== (before.inside === undefined)) this.#fly();
+      else if (state.outside !== before.outside && state.outside?.fitted && state.size === before.size && state.floor === before.floor) this.#fly();
       before = state;
       this.#draw();
     });
@@ -113,9 +121,9 @@ export class Picture {
     this.#tell(AT_REST);
   }
 
-  /** Lights the arrow under the pointer. */
-  point(arrow: PullAxis | undefined): void {
-    this.#tell({ ...this.#progress, arrow });
+  /** Lights the arrow under the pointer, or moves the words beside it. */
+  point(to: Pick<Progress, "arrow" | "pointer">): void {
+    this.#tell({ ...this.#progress, arrow: undefined, pointer: undefined, ...to });
   }
 
   /** Ends the way to another viewpoint at once, when the user takes over. */
@@ -153,12 +161,15 @@ export class Picture {
     const pose = this.#flight ? between(this.#flight.from, goal, part) : goal;
     this.#pose = pose;
     const camera = cameraFrom(pose, size);
-    const isFading = this.#goOnFading(wallsInTheWay(shownPlan(state), camera.eye, this.#inTheWay), isCalm() ? 1 : passed / FADE);
+    // Inside, all walls are there, and the ceiling once the eyes are under it.
+    const isInside = state.inside !== undefined;
+    const isUnder = isInside && (!this.#flight || camera.eye[1] < shownCeiling(state));
+    const isFading = this.#goOnFading(isInside ? NONE : wallsInTheWay(shownPlan(state), camera.eye, this.#inTheWay), isCalm() ? 1 : passed / FADE);
 
     const { scene } = this.#editor;
     if (scene !== this.#scene) this.#renderer.show(scene.parts);
     this.#scene = scene;
-    this.#renderer.draw({ ...matricesOf(camera, scene.box, scene.ground), ...size, density: devicePixelRatio }, (each) => opacityOf(each, (wall) => this.#left.get(wall) ?? 1, false));
+    this.#renderer.draw({ ...matricesOf(camera, scene.box, scene.ground), ...size, density: devicePixelRatio }, (each) => opacityOf(each, (wall) => this.#left.get(wall) ?? 1, isUnder));
 
     const faded = new Set([...this.#left].filter(([, left]) => left <= 0.5).map(([wall]) => wall));
     this.#tell({ ...this.#progress, faded: isSame(faded, this.#progress.faded) ? this.#progress.faded : faded, isFlying: this.#flight !== undefined });
@@ -181,7 +192,7 @@ export class Picture {
   }
 
   #tell(progress: Progress): void {
-    if (progress.faded === this.#progress.faded && progress.isFlying === this.#progress.isFlying && progress.arrow === this.#progress.arrow) return;
+    if (progress.faded === this.#progress.faded && progress.isFlying === this.#progress.isFlying && progress.arrow === this.#progress.arrow && progress.pointer === this.#progress.pointer) return;
     this.#progress = progress;
     for (const listener of this.#listeners) listener();
   }

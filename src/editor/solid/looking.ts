@@ -1,10 +1,10 @@
 // What is seen from a viewpoint: which walls are in the way, how much is left of them, and what is under the pointer.
 // See research.md of the 3D view, sections 5 and 6.
-import { type Plan, type Point, add, computed, contains, directionOf, dot, endsOf, rightOf, scale } from "../../core";
+import { type Plan, type Point, add, computed, contains, directionOf, dot, endsOf, levelAt, levelsIn, rightOf, scale } from "../../core";
 import type { Part } from "./scene";
 import { holeOf } from "./places";
 import type { Corners, Place } from "./shapes";
-import { type Camera, rayAt } from "./viewpoint";
+import { type Camera, atHeight, rayAt } from "./viewpoint";
 
 interface Standing {
   readonly id: string;
@@ -113,6 +113,16 @@ export function thingAt(sight: Sight, at: Point): Part["selects"] {
   if (!opening || nearest > near + IN_HOLE) return found?.selects;
   const isOpen = opening.kind !== "window" || sight.faded.has(opening.wall);
   return isOpen && found?.is === "piece" ? found.selects : { kind: "opening", id: opening.id };
+}
+
+/** The place on the floor of a room under a point of the screen, whatever stands in front of it. The higher one, where two levels are. */
+export function floorAt(plan: Plan, camera: Camera, at: Point): Point | undefined {
+  const heights = [...new Set(levelsIn(plan).map(({ height }) => height))].sort((a, b) => b - a);
+  for (const height of heights) {
+    const place = atHeight(camera, at, height);
+    if (place && levelAt(plan, place)?.height === height) return place;
+  }
+  return undefined;
 }
 
 /** Whether nothing stands in front of a place: no furniture, and no wall that hasn't faded. */

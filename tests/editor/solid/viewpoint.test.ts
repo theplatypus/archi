@@ -2,7 +2,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import type { Box, Place } from "../../../src/editor/solid/shapes";
-import { FIRST, OUTSIDE_LIMITS, type Outside, atHeight, between, cameraFrom, cameraOutside, fitOutside, followed, matricesOf, movedBy, poseOutside, poseOverPlan, toScreen, turnedBy, within, zoomedTo } from "../../../src/editor/solid/viewpoint";
+import { FIRST, OUTSIDE_LIMITS, type Outside, atHeight, between, cameraFrom, cameraOutside, fitOutside, followed, lookedAround, matricesOf, movedBy, poseInside, poseOutside, poseOverPlan, toScreen, turnedBy, within, zoomedTo } from "../../../src/editor/solid/viewpoint";
 
 const home: Box = { from: [-300, 0, -300], to: [10_300, 2_500, 8_300] };
 const size = { width: 1_440, height: 900 };
@@ -183,5 +183,32 @@ describe("the way from the plan to 3D", () => {
     for (const [from, to, half] of [[350, 10, 360], [10, 350, 0], [0, 720, 0], [-170, 170, -180]] as const) {
       expect(between({ ...over, turn: from }, { ...goal, turn: to }, 0.5).turn).toBeCloseTo(half);
     }
+  });
+});
+
+describe("from inside", () => {
+  const inside = { at: { x: 3_000, y: 4_000 }, turn: 0, tilt: 0 };
+  const see = (now: typeof inside, place: Place) => toScreen(cameraFrom(poseInside(now, 1_600, size), size), place);
+
+  test("the eyes are where the user stands, and look straight ahead at what is as high", () => {
+    const camera = cameraFrom(poseInside(inside, 1_600, size), size);
+    expect(camera.eye).toEqual([3_000, 1_600, 4_000]);
+    const { x, y } = see(inside, [3_000, 1_600, 0]);
+    expect(x).toBeCloseTo(size.width / 2, 6);
+    expect(y).toBeCloseTo(size.height / 2, 6);
+  });
+
+  test("what is seen follows the pointer, or goes the other way", () => {
+    const place: Place = [3_000, 1_600, 0];
+    for (const [turning, way] of [["home-follows", 1], ["viewpoint-follows", -1]] as const) {
+      const [aside, down] = [see(lookedAround(inside, { x: 50, y: 0 }, turning), place), see(lookedAround(inside, { x: 0, y: 50 }, turning), place)];
+      expect(Math.sign(aside.x - size.width / 2)).toBe(way);
+      expect(Math.sign(down.y - size.height / 2)).toBe(way);
+    }
+  });
+
+  test("looks up and down as far as a person can", () => {
+    expect(lookedAround(inside, { x: 0, y: 9_000 }, "home-follows").tilt).toBe(-75);
+    expect(lookedAround(inside, { x: 0, y: -9_000 }, "home-follows").tilt).toBe(80);
   });
 });

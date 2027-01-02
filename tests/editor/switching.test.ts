@@ -215,6 +215,138 @@ describe("the viewpoint", () => {
   });
 });
 
+describe("going inside", () => {
+  const IN_LEFT = { x: 2_000, y: 4_000 };
+  const flat = () => homeWith([partitioned(), full], { ground: "s1" });
+  /** Stands in the left room of the first floor. */
+  const inside = (files?: Files) => {
+    const opened = open(flat(), files);
+    const { editor, state, move } = opened;
+    editor.showSolid();
+    move();
+    const before = opened.outside();
+    editor.toggleEntering();
+    editor.aimInside(IN_LEFT);
+    editor.goInside();
+    expect(state()).toMatchObject({ mode: { kind: "idle" }, inside: { at: IN_LEFT, turn: before.turn, tilt: 4 } });
+    return { ...opened, before };
+  };
+
+  test("waits for a place in a room, and only in 3D", () => {
+    const { editor, state, steps } = open(flat());
+    editor.toggleEntering();
+    expect(state().mode.kind).toBe("idle");
+    editor.showSolid();
+    editor.toggleEntering();
+    expect(state().mode).toEqual({ kind: "entering" });
+    editor.aimInside(IN_LEFT);
+    expect(state().mode).toEqual({ kind: "entering", at: IN_LEFT });
+    for (const nowhere of [{ x: 4_000, y: 4_000 }, { x: -5_000, y: 0 }, undefined]) {
+      editor.aimInside(nowhere);
+      expect(state().mode).toEqual({ kind: "entering" });
+      editor.goInside();
+      expect(state()).toMatchObject({ mode: { kind: "entering" }, inside: undefined });
+    }
+    editor.toggleEntering();
+    expect(state().mode.kind).toBe("idle");
+    expect(steps()).toBe(0);
+  });
+
+  test("choosing ends with Escape, Fit, and the plan", () => {
+    const { editor, state } = open(flat());
+    for (const end of [() => editor.escape(), () => editor.fit(), () => editor.showPlan()]) {
+      editor.showSolid();
+      editor.toggleEntering();
+      end();
+      expect(state()).toMatchObject({ mode: { kind: "idle" }, inside: undefined });
+    }
+  });
+
+  test("Escape and Go out lead back to the same view, and what is in progress or selected ends first or stays", () => {
+    for (const leave of ["escape", "goOut"] as const) {
+      const { editor, state, outside, before } = inside();
+      editor.walk(500, 0);
+      editor.select([LEFT]);
+      editor.typeThickness("20");
+      editor.escape();
+      expect(state().inside).toBeDefined();
+      editor[leave]();
+      expect(state()).toMatchObject({ shows: "solid", inside: undefined, selection: [LEFT] });
+      expect(outside()).toEqual(before);
+    }
+  });
+
+  test("Fit shows the whole home", () => {
+    const { editor, state, outside } = inside();
+    editor.fit();
+    expect(state().inside).toBeUndefined();
+    expect(outside().fitted).toBe(true);
+  });
+
+  test("the plan, another floor and another project end it", async () => {
+    for (const end of [(editor: Editor) => editor.showPlan(), (editor: Editor) => editor.showFloor("s2"), (editor: Editor) => editor.startAgain("l-shape"), (editor: Editor) => editor.toggleDrawing("wall")]) {
+      const { editor, state } = inside();
+      end(editor);
+      expect(state().inside).toBeUndefined();
+      editor.escape();
+      editor.showSolid();
+      expect(state().inside).toBeUndefined();
+    }
+    const { editor, state } = inside();
+    await editor.newProject();
+    await editor.answer("discard");
+    await expect.poll(() => state().inside).toBeUndefined();
+  });
+
+  test("a wall where the user stands, and a room that is gone, end it. Other changes don't", () => {
+    const run = (editor: Editor, ...commands: Parameters<typeof call>[]) => expect(editor.session.run({ commands: commands.map(([name, input]) => call(name, input as never)), origin: user }).status).toBe("accepted");
+    const other = inside();
+    run(other.editor, ["set-thickness", { floor: "s1", wall: "p", thickness: 200 }]);
+    expect(other.state().inside).toBeDefined();
+    other.editor.undo();
+    expect(other.state().inside).toBeDefined();
+
+    const walled = inside();
+    run(walled.editor, ["add-wall", { floor: "s1", kind: "partition", from: { x: 2_000, y: 2_000 }, to: { x: 2_000, y: 6_000 } }]);
+    expect(walled.state()).toMatchObject({ shows: "solid", inside: undefined });
+
+    const gone = inside();
+    run(gone.editor, ["set-locked", { floor: "s1", walls: [LEFT], locked: false }], ["delete-walls", { floor: "s1", walls: [LEFT] }]);
+    expect(gone.state()).toMatchObject({ shows: "solid", inside: undefined });
+
+    const both = inside();
+    run(both.editor, ["delete-walls", { floor: "s1", walls: ["p"] }]);
+    expect(both.state().inside).toBeDefined();
+  });
+
+  test("walking and looking around aren't steps", () => {
+    const { editor, state, steps } = inside();
+    editor.lookAround((now) => ({ ...now, turn: 90 }));
+    editor.walk(1_000, 0);
+    expect(state().inside?.at.x).toBeCloseTo(3_000);
+    editor.walk(9_000, 0);
+    expect(state().inside?.at.x).toBeLessThan(3_800);
+    const before = state();
+    editor.walk(9_000, 0);
+    expect(state()).toBe(before);
+    expect(steps()).toBe(0);
+    expect(hasUnsavedChanges(state())).toBe(false);
+  });
+
+  test("the viewpoint outside follows the size of the workspace meanwhile", () => {
+    const { editor, state, outside } = open(flat());
+    editor.showSolid();
+    const { scale } = outside();
+    editor.toggleEntering();
+    editor.aimInside(IN_LEFT);
+    editor.goInside();
+    editor.resize({ width: 800, height: 600 });
+    expect(state().inside).toBeDefined();
+    editor.goOut();
+    expect(outside().scale).toBeLessThan(scale);
+  });
+});
+
 test("3D shows what is being typed, and the same parts again for what stays", () => {
   const { editor, state } = open();
   editor.showSolid();

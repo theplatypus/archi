@@ -1,7 +1,8 @@
 // The home in 3D, in place of the plan.
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Editor } from "../../editor/store";
-import { useEditor } from "../useEditor";
+import { DEFAULT_ROOM_NAME, roomAround } from "../../core";
+import type { Editor, EditorState } from "../../editor/store";
+import { useEditor, useEditorState } from "../useEditor";
 import { SolidMarks } from "./SolidMarks";
 import { Picture } from "./picture";
 import { useSolidGestures } from "./useSolidGestures";
@@ -11,6 +12,11 @@ const STOPPED = "3D stopped working in this browser. Your plan is still here";
 
 /** Made at the first click on 3D, and again after it has stopped working. */
 const kept = new WeakMap<Editor, Picture>();
+
+const KEYS = {
+  outside: "3D view. Arrow keys turn it, Shift and arrow keys move it, plus and minus zoom",
+  inside: "3D view from inside. Arrow keys turn and walk, Shift and arrow keys step aside, Escape leads out",
+};
 
 const never = () => () => {};
 
@@ -30,6 +36,7 @@ export function SolidView() {
   const [picture] = useState(() => pictureOf(editor));
   const { cursor, handlers } = useSolidGestures(holder, picture);
 
+  const isInside = useEditorState((state) => state.inside !== undefined);
   const isFlying = useSyncExternalStore(picture?.subscribe ?? never, () => picture?.progress().isFlying ?? false);
 
   useLayoutEffect(() => {
@@ -62,12 +69,31 @@ export function SolidView() {
         ref={holder}
         className={isFlying ? "solid flying" : "solid"}
         role="application"
-        aria-label="3D view. Arrow keys turn it, Shift and arrow keys move it, plus and minus zoom"
+        aria-label={isInside ? KEYS.inside : KEYS.outside}
         tabIndex={0}
         style={{ cursor }}
         {...handlers}
       />
+      <Whereabouts />
       {picture && <SolidMarks picture={picture} />}
     </>
+  );
+}
+
+function roomIn({ inside, plan }: EditorState): string | undefined {
+  if (!inside) return undefined;
+  const room = roomAround(plan, inside.at);
+  return room ? `You are in ${room.name ?? DEFAULT_ROOM_NAME}` : "You are outside the home";
+}
+
+/** Read out when the user goes inside, into another room, and out. Always there, because only what changes is read out. */
+function Whereabouts() {
+  const where = useEditorState(roomIn);
+  const [wasInside, setWasInside] = useState(false);
+  if (where !== undefined && !wasInside) setWasInside(true);
+  return (
+    <span className="unseen" role="status">
+      {where ?? (wasInside ? "You see the home from outside again" : "")}
+    </span>
   );
 }

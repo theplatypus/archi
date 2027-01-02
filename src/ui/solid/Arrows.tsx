@@ -7,6 +7,7 @@ import type { Arrow } from "../../editor/solid/arrows";
 import { aroundPiece } from "../../editor/solid/places";
 import type { Place } from "../../editor/solid/shapes";
 import { type Camera, lineOnScreen } from "../../editor/solid/viewpoint";
+import type { Size } from "../../editor/view";
 import { CARE, HINT_HEIGHT, HINT_WIDTH, Words } from "../canvas/GestureHints";
 import { useEditor, useEditorState } from "../useEditor";
 import { arrowsIn, pulledAt } from "./arrows-on-screen";
@@ -16,6 +17,7 @@ import type { Picture } from "./picture";
 /** Pixels. */
 const HEAD = { long: 13, wide: 7 };
 const TEXT = { up: 14, aside: 24, edge: 80 };
+const PAST_POINTER = { x: 16, y: 20 };
 /** Millimetres around the piece of the line at the height that attracted it, and of a line on the floor on each side. */
 const AROUND = 250;
 const FAR = 100_000;
@@ -80,7 +82,7 @@ function Gone({ arrow, text, width }: { arrow: Arrow; text: string; width: numbe
   );
 }
 
-/** The line or the height that attracts. */
+/** Where the piece would stand, and the line or the height that attracts. */
 function Attracted({ pulling: { piece: id, preview, guides, level }, camera }: { pulling: Pulling; camera: Camera }) {
   const piece = preview.pieces.get(id);
   if (!piece) return null;
@@ -91,7 +93,14 @@ function Attracted({ pulling: { piece: id, preview, guides, level }, camera }: {
     return ends ? `M${write(ends[0])}L${write(ends[1])}` : "";
   });
   const around = level === undefined ? [] : [pathThrough(camera, aroundPiece(preview, id, level, AROUND))];
-  return [...lines, ...around].map((path, i) => <path key={i} className="guide" fill="none" d={path} />);
+  return (
+    <>
+      <path className="landing" d={pathThrough(camera, aroundPiece(preview, id, floor))} />
+      {[...lines, ...around].map((path, i) => (
+        <path key={i} className="guide" fill="none" d={path} />
+      ))}
+    </>
+  );
 }
 
 /** By the pointer: why the piece stays behind, or what it covers now. */
@@ -104,8 +113,11 @@ export function PullHint() {
   const text = reason ?? coveringToTell(state);
   if (text === undefined) return null;
   const size = reason === undefined ? CARE : { width: HINT_WIDTH, height: HINT_HEIGHT };
-  const { width, height } = state.size;
-  const isOnLeft = at.x + 16 + size.width > width;
-  const place = { ...(isOnLeft ? { right: width - at.x + 16 } : { left: at.x + 16 }), top: Math.min(at.y + 20, height - size.height) };
-  return <Words text={text} look={reason === undefined ? "care" : "reason"} place={place} />;
+  return <Words text={text} look={reason === undefined ? "care" : "reason"} place={besidePointer(at, state.size, size)} />;
+}
+
+/** On its right and under it, or on its left when there is no room. */
+export function besidePointer(at: Point, { width, height }: Size, words: Size) {
+  const isOnLeft = at.x + PAST_POINTER.x + words.width > width;
+  return { ...(isOnLeft ? { right: width - at.x + PAST_POINTER.x } : { left: at.x + PAST_POINTER.x }), top: Math.min(at.y + PAST_POINTER.y, height - words.height) };
 }

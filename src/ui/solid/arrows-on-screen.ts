@@ -21,7 +21,7 @@ export function arrowsIn(editor: Editor): readonly Arrow[] {
   if (before?.state === state) return before.arrows;
   const { piece, mode } = state;
   const isShown = mode.kind === "idle" || mode.kind === "pulling-piece" || mode.kind === "piece-setting" || mode.kind === "floor-setting";
-  const camera = piece === undefined || !isShown || state.shows !== "solid" ? undefined : cameraIn(state);
+  const camera = piece === undefined || !isShown || state.shows !== "solid" || state.inside ? undefined : cameraIn(state);
   const ways = before?.piece === piece ? before?.ways : undefined;
   const arrows = camera && piece !== undefined ? arrowsOf(camera, shownPlan(state), piece, ways, mode.kind === "pulling-piece" ? mode.axis : undefined) : NONE;
   last.set(editor, { state, arrows, piece, ways: { ...ways, ...Object.fromEntries(arrows.map(({ axis, way }) => [axis, way])) } });

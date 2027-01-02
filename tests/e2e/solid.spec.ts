@@ -5,7 +5,7 @@ import { type Outside, movedBy, rotated, turnedBy, zoomedTo } from "../../src/ed
 import type { Plan } from "../../src/core";
 import { BOTTOM, LEFT, TOP, homeWith, partitioned, rectangle, without, withLevels, withOpening, withPiece, withStep } from "../core/build";
 import { openRoom } from "./plan-on-screen";
-import { colourOnScreen, expectColour, openSolid, rgb } from "./solid-on-screen";
+import { colourOnScreen, expectColour, looksSame, openSolid, settledAfter, rgb } from "./solid-on-screen";
 import type {} from "./solid-page";
 
 const BEHIND = [255, 255, 255];
@@ -487,8 +487,8 @@ test.describe("changing something in 3D", () => {
         const { x, y } = solid.at(solid.first, place);
         await page.mouse.click(x, y);
       },
-      /** Without the toolbar, which changes its colours under the pointer. */
-      picture: () => page.screenshot({ clip: { x: 360, y: 80, width: 600, height: 560 }, style: ".selection-toolbar { visibility: hidden }" }),
+      /** Without the toolbar, which changes its colours under the pointer, and the shadow of the top bar, which is rounded in different ways. */
+      picture: () => page.screenshot({ clip: { x: 360, y: 110, width: 600, height: 530 }, style: ".selection-toolbar { visibility: hidden }" }),
     };
   }
 
@@ -500,12 +500,11 @@ test.describe("changing something in 3D", () => {
     await solid.toolbar.getByRole("button", { name: "Settings" }).click();
     const before = await solid.picture();
     await solid.field("Height").fill("100");
-    await expect.poll(async () => (await solid.picture()).equals(before)).toBe(false);
-    const typed = await solid.picture();
+    const typed = await settledAfter(page, before, solid.picture);
     await solid.field("Height").press("Enter");
-    expect((await solid.picture()).equals(typed)).toBe(true);
+    expect(await looksSame(page, await solid.picture(), typed)).toBe(true);
     await solid.room.undo.click();
-    await expect.poll(async () => (await solid.picture()).equals(before)).toBe(true);
+    await expect.poll(async () => looksSame(page, await solid.picture(), before)).toBe(true);
     await expect(solid.room.undo).toBeDisabled();
     // What isn't possible is refused as on the plan.
     await solid.field("Height").fill("0");

@@ -2,7 +2,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { type Plan, homeOf } from "../../../src/core";
-import { type Sight, isSeen, opacityOf, thingAt, wallsInTheWay } from "../../../src/editor/solid/looking";
+import { type Sight, floorAt, isSeen, opacityOf, thingAt, wallsInTheWay } from "../../../src/editor/solid/looking";
 import type { Part } from "../../../src/editor/solid/scene";
 import type { Place } from "../../../src/editor/solid/shapes";
 import { cameraOutside, fitOutside, rayAt, toScreen } from "../../../src/editor/solid/viewpoint";
@@ -104,6 +104,24 @@ describe("how much is left", () => {
       expect(opacityOf(ceiling, gone([]), false)).toBeUndefined();
       expect(opacityOf(ceiling, gone([]), true)).toMatchObject({ faces: 1 });
     }
+  });
+});
+
+describe("the floor under the pointer", () => {
+  const camera = cameraOutside(fitOutside(scene.box, size), size);
+  const split = withLevels(withStep(rectangle, "t", [[5_000, 0], [5_000, 8_000]], TOP, BOTTOM), [8_000, 4_000, 600]);
+
+  test("is found where there is a room, also behind a wall", () => {
+    const found = floorAt(plan, camera, toScreen(camera, [7_000, 0, 7_700]));
+    expect(found?.x).toBeCloseTo(7_000, 0);
+    expect(found?.y).toBeCloseTo(7_700, 0);
+    expect(floorAt(plan, camera, toScreen(camera, [15_000, 0, 4_000]))).toBeUndefined();
+    expect(floorAt(plan, camera, { x: 640, y: -9_000 })).toBeUndefined();
+  });
+
+  test("is the higher one of two levels", () => {
+    expect(floorAt(split, camera, toScreen(camera, [8_000, 600, 4_000]))?.x).toBeCloseTo(8_000, 0);
+    expect(floorAt(split, camera, toScreen(camera, [2_000, 0, 4_000]))?.x).toBeCloseTo(2_000, 0);
   });
 });
 

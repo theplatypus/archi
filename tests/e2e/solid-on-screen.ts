@@ -23,6 +23,49 @@ export async function colourOnScreen(page: Page, x: number, y: number): Promise<
   }, `data:image/png;base64,${picture.toString("base64")}`);
 }
 
+/** Pixels that browsers may smooth in another way from one picture to the next, at the edges of arrows and in shadows. */
+const SMOOTHED = 30;
+
+/** How many pixels of two pictures differ. */
+const differing = (page: Page, a: Buffer, b: Buffer) =>
+  page.evaluate(
+    async (sources) => {
+      const [first, second] = await Promise.all(
+        sources.map(async (source) => {
+          const image = new Image();
+          image.src = source;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          [canvas.width, canvas.height] = [image.width, image.height];
+          const context = canvas.getContext("2d");
+          context?.drawImage(image, 0, 0);
+          return context?.getImageData(0, 0, image.width, image.height).data ?? new Uint8ClampedArray();
+        }),
+      );
+      if (!first || !second || first.length !== second.length) return Infinity;
+      let found = 0;
+      for (let i = 0; i < first.length; i += 4) if ([0, 1, 2].some((k) => Math.abs((first[i + k] ?? 0) - (second[i + k] ?? 0)) > 3)) found += 1;
+      return found;
+    },
+    [a, b].map((picture) => `data:image/png;base64,${picture.toString("base64")}`),
+  );
+
+export const looksSame = async (page: Page, a: Buffer, b: Buffer): Promise<boolean> => a.equals(b) || (await differing(page, a, b)) <= SMOOTHED;
+
+/** A picture that differs from the one before, once nothing in it changes any more. */
+export async function settledAfter(page: Page, before: Buffer, take: () => Promise<Buffer>): Promise<Buffer> {
+  let last = before;
+  await expect
+    .poll(async () => {
+      const now = await take();
+      const isSettled = (await looksSame(page, now, last)) && !(await looksSame(page, now, before));
+      last = now;
+      return isSettled;
+    })
+    .toBe(true);
+  return last;
+}
+
 export const rgb = (colour: Colour) => partsOfColour(colour).map((part) => part * 255);
 
 /** Computers round colours a little differently. */

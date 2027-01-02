@@ -8,6 +8,7 @@ import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, type
 import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
 import { type PieceSizing, aimPiece, openPieceSize, startFurnishing, typePieceSetting, typePieceSize } from "./pieces";
 import { type Places, wallNear } from "./snapping";
+import { canEnter } from "./solid/walking";
 import { type ChosenStep, type StepSizing, aimStep, openStepSize, startStep, typeStepSize } from "./steps";
 import type { Mode } from "./store";
 
@@ -70,6 +71,8 @@ export function carryOn(mode: Mode, change: Change): Mode {
     }
     case "furnishing":
       return mode.pointer ? aimPiece(session, mode, mode.pointer, reach) : startFurnishing(mode.pieceKind, mode.size);
+    case "entering":
+      return mode.at && canEnter(plan, mode.at) ? mode : { kind: "entering" };
     case "splitting":
       return mode.pointer ? aimCut(session, wallNear(plan, mode.pointer, UNDER)?.wall, mode.pointer, reach.within) : mode;
     default:

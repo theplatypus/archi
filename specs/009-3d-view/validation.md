@@ -108,3 +108,16 @@ Nothing had to be left out for speed. This was measured on the computer of the p
 | The same through the relay, on the online page, in Chrome and WebKit | Passed |
 
 After a pull, an assistant that had read the home before it is told to read it again, as on the plan.
+
+## Standing in a room (phase 8, 2027-01-02)
+
+| Check | Result |
+| --- | --- |
+| `npm run check`, `npm run build` and `npx vitest run` | Passed |
+| More than 1,000 random walks in random plans, half of them towards doors | None led through a wall. Checked in another way than the one that stops the user |
+| The acceptance scenarios in `solid-inside.spec.ts`, in Chrome and Edge | Passed |
+| Walking and turning in the full home, and on the highest of 5 such floors | 60 images per second, each within 17 ms. At least 30 are asked for (SC-006) |
+
+The tests found one defect, which was corrected: the edge of a door or the end of a wall held the user, instead of letting them slide past.
+
+Two things differ from the code of the mockup, not from how it feels. Corners are round for the one who walks, so that they slide around them, and a door narrower than a person still lets them through, as the mockup does.

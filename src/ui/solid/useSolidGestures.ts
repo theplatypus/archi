@@ -2,8 +2,9 @@
 import { type KeyboardEvent, type PointerEvent, type RefObject, useEffect, useMemo, useState } from "react";
 import { type Point, distance } from "../../core";
 import { type Arrow, alongLine, arrowAt } from "../../editor/solid/arrows";
-import { thingAt } from "../../editor/solid/looking";
-import { type Outside, movedBy, rotated, toScreen, turnedBy, zoomedTo } from "../../editor/solid/viewpoint";
+import { floorAt, thingAt } from "../../editor/solid/looking";
+import { type Outside, lookedAround, movedBy, rotated, toScreen, turnedBy, zoomedTo } from "../../editor/solid/viewpoint";
+import type { Inside } from "../../editor/solid/walking";
 import { placeOn } from "../canvas/placeOn";
 import { useEditor } from "../useEditor";
 import { arrowsIn, pulledAt } from "./arrows-on-screen";
@@ -16,6 +17,8 @@ const WHEEL_STEP = 40;
 const ZOOM_STEP = 1.25;
 /** In degrees and pixels for each second that a key is held. */
 const SPEED = { turn: 80, tilt: 50, move: 500 };
+/** Inside, in degrees and millimetres for each second, and for each pixel of a drag and of the wheel. */
+const WALK = { turn: 90, ahead: 1_800, aside: 1_400, dragged: 8, wheel: 5 };
 /** Seconds: what a short press does at least, and the most that one image goes on by. */
 const SHORTEST = 0.05;
 const LONGEST = 0.05;
@@ -24,6 +27,9 @@ interface Press {
   readonly pointer: number;
   readonly start: Point;
   readonly from: Outside;
+  readonly inside: Inside | undefined;
+  /** Where the pointer was last. */
+  readonly last: Point;
   /** Whether letting go without a movement selects what is there. */
   readonly clicks: boolean;
   /** Instead of turning. */
@@ -70,6 +76,16 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
       else editor.select(thing ? [thing.id] : []);
     };
 
+    /** Chooses where to stand. */
+    const aim = (at: Point) => {
+      const state = editor.getState();
+      const camera = cameraIn(state);
+      picture?.point({ pointer: at });
+      editor.aimInside(camera && floorAt(state.plan, camera, at));
+      const { mode } = editor.getState();
+      setCursor(mode.kind === "entering" && mode.at ? "pointer" : "not-allowed");
+    };
+
     /** Takes the arrow there, if any. */
     const take = (pointer: number, at: Point): boolean => {
       const arrow = arrowAt(arrowsIn(editor), at);
@@ -100,6 +116,11 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
     const go = (seconds: number) => {
       const on = (key: string) => (held.has(key) ? seconds : 0);
       const [x, y] = [on("ArrowRight") - on("ArrowLeft"), on("ArrowUp") - on("ArrowDown")];
+      if (editor.getState().inside) {
+        editor.walk(y * WALK.ahead, isAside ? x * WALK.aside : 0);
+        if (!isAside && x !== 0) editor.lookAround((inside) => ({ ...inside, turn: inside.turn + x * WALK.turn }));
+        return;
+      }
       editor.lookFrom((outside, home) =>
         isAside ? movedBy(outside, { x: -x * SPEED.move, y: y * SPEED.move }, home) : rotated(outside, { turn: -x * SPEED.turn, tilt: y * SPEED.tilt }, home),
       );
@@ -125,6 +146,7 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
         event.preventDefault();
         if (pull) return;
         picture?.land();
+        if (editor.getState().inside) return editor.walk(-event.deltaY * WALK.wheel, event.deltaX * WALK.wheel);
         const isPinch = event.ctrlKey || event.metaKey;
         if (isPinch || (Math.abs(event.deltaY) >= WHEEL_STEP && event.deltaX === 0)) {
           const factor = Math.exp(-event.deltaY * (isPinch ? 0.01 : 0.002));
@@ -139,9 +161,15 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
           event.currentTarget.setPointerCapture(event.pointerId);
           editor.finishTyping();
           if (event.button === 0 && !event.shiftKey && take(event.pointerId, placeOn(event))) return;
-          const { outside } = editor.getState();
+          const { outside, inside, mode } = editor.getState();
+          const start = placeOn(event);
+          if (mode.kind === "entering") {
+            aim(start);
+            editor.goInside();
+            return;
+          }
           if (!outside) return;
-          press = { pointer: event.pointerId, start: placeOn(event), from: outside, clicks: event.button === 0 && !event.shiftKey, moves: event.button > 0 || event.shiftKey, moving: false };
+          press = { pointer: event.pointerId, start, last: start, from: outside, inside, clicks: event.button === 0 && !event.shiftKey, moves: event.button > 0 || event.shiftKey, moving: false };
         },
         onPointerMove(event: PointerEvent<HTMLDivElement>) {
           const now = placeOn(event);
@@ -149,9 +177,10 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
             if (pull.pointer === event.pointerId) follow(pull, now, event.altKey);
             return;
           }
+          if (editor.getState().mode.kind === "entering") return aim(now);
           if (!press) {
             const arrow = arrowAt(arrowsIn(editor), now);
-            picture?.point(arrow?.axis);
+            picture?.point({ arrow: arrow?.axis });
             setCursor(arrow ? "grab" : thingUnder(now) ? "pointer" : undefined);
             return;
           }
@@ -163,7 +192,17 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
             press = { ...press, moving: true };
           }
           const by = { x: now.x - start.x, y: now.y - start.y };
-          const { turning } = editor.getState().preferences;
+          const { preferences, inside } = editor.getState();
+          const { turning } = preferences;
+          const { inside: wasInside, last: was } = press;
+          press = { ...press, last: now };
+          if (inside && wasInside) {
+            if (moves) editor.walk((now.y - was.y) * WALK.dragged, (was.x - now.x) * WALK.dragged);
+            else editor.lookAround(({ at }) => ({ ...lookedAround(wasInside, by, turning), at }));
+            return;
+          }
+          // Inside ended or began during the drag.
+          if (inside || wasInside) return;
           editor.lookFrom((_, home) => (moves ? movedBy(from, by, home) : turnedBy(from, by, turning, home)));
         },
         onPointerUp(event: PointerEvent<HTMLDivElement>) {

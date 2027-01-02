@@ -322,6 +322,45 @@ test("typing the height of a piece in 3D, in five floors", async ({ page }) => {
   expect(report("typing a height in 3D, in five floors", "changes", times)).toBeLessThan(LIMIT);
 });
 
+// SC-006 of the 3D view: at least 30 images per second in 95% of the time, for three seconds of walking and looking around.
+for (const [home, open] of [["a full home", openLevels], ["five floors", openTower]] as const) {
+  test(`walking in ${home}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    await page.getByRole("button", { name: "Go inside", exact: true }).click();
+    const canStand = page.getByText("Click to stand here");
+    for (let x = 500; x < 900 && (await canStand.count()) === 0; x += 20) await page.mouse.move(x, 380);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByRole("button", { name: "Go out", exact: true })).toBeVisible();
+    await page.getByRole("application").focus();
+    const times = page.evaluate(
+      () =>
+        new Promise<number[]>((done) => {
+          const found: number[] = [];
+          const start = performance.now();
+          const next = (now: number) => {
+            found.push(now);
+            if (now - start < 3_000) requestAnimationFrame(next);
+            else done(found.slice(1).map((one, i) => one - (found[i] ?? one)));
+          };
+          requestAnimationFrame(next);
+        }),
+    );
+    for (const key of ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"]) {
+      await page.keyboard.down("ArrowUp");
+      await page.keyboard.down(key);
+      await page.waitForTimeout(700);
+      await page.keyboard.up(key);
+      await page.keyboard.up("ArrowUp");
+    }
+    const images = await times;
+    expect(images.length).toBeGreaterThan(90);
+    expect(report(`walking in ${home}`, "images", images)).toBeLessThan(1_000 / 30);
+  });
+}
+
 // SC-009 of the chat. The width changes how much of the plan is drawn, and what the chat costs doesn't depend on the agent.
 for (const [size, key] of [
   ["narrowest", "ArrowRight"],

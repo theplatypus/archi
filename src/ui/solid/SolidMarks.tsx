@@ -1,6 +1,6 @@
 // What is drawn over the home in 3D, on screen, so that it keeps its size: names of rooms, what is selected, signs, and the way back from an empty floor.
 import { useSyncExternalStore } from "react";
-import { DEFAULT_ROOM_NAME, computed, formatArea, levelAt } from "../../core";
+import { DEFAULT_ROOM_NAME, type Point, computed, formatArea, levelAt } from "../../core";
 import type { News } from "../../editor/changes";
 import { type Sight, isSeen } from "../../editor/solid/looking";
 import { aroundLevel, holeOf, outlinesOf, sidesOf, topOfOpening, topOfPiece, topOfWall } from "../../editor/solid/places";
@@ -10,7 +10,8 @@ import { type EditorState, lockInTheWay } from "../../editor/store";
 import { CoveringSign, markedIn } from "../canvas/Coverings";
 import { Padlock } from "../canvas/Locks";
 import { useEditor, useEditorState } from "../useEditor";
-import { Arrows, PullHint } from "./Arrows";
+import { HINT_HEIGHT, HINT_WIDTH, Words } from "../canvas/GestureHints";
+import { Arrows, PullHint, besidePointer } from "./Arrows";
 import { NEAREST, pathThrough } from "./paths";
 import { type Picture, sightIn } from "./picture";
 
@@ -18,6 +19,11 @@ import { type Picture, sightIn } from "./picture";
 const SMALLEST_NAMED = 6_000;
 const LOWEST_NAMED = 22;
 /** Millimetres between the top of something and its sign. */
+/** Of the circle where the user would stand, and how far it lies over the floor. */
+const SPOT = 280;
+const OVER_FLOOR = 10;
+/** Pixels from the top, before the pointer has been over the home. */
+const HIGHEST_HINT = 60;
 const OVER = { piece: 40, opening: -140 };
 
 export function SolidMarks({ picture }: { picture: Picture }) {
@@ -32,13 +38,15 @@ export function SolidMarks({ picture }: { picture: Picture }) {
   return (
     <>
       <svg className="solid-marks">
-        {(state.outside?.tilt ?? 0) >= LOWEST_NAMED && <Names sight={sight} />}
+        {!state.inside && (state.outside?.tilt ?? 0) >= LOWEST_NAMED && <Names sight={sight} />}
         {state.news && <Fresh sight={sight} news={state.news} />}
         <Chosen sight={sight} state={state} />
         <Signs sight={sight} lit={lockInTheWay(state)} />
+        {state.mode.kind === "entering" && state.mode.at && <Spot sight={sight} at={state.mode.at} />}
         <Arrows picture={picture} camera={sight.camera} />
       </svg>
       <PullHint />
+      <EnteringHint picture={picture} />
     </>
   );
 }
@@ -73,6 +81,22 @@ function Names({ sight }: { sight: Sight }) {
       </g>
     );
   });
+}
+
+/** Where the user would stand. */
+function Spot({ sight: { plan, camera }, at }: { sight: Sight; at: Point }) {
+  const up = (levelAt(plan, at)?.height ?? 0) + OVER_FLOOR;
+  const around = Array.from({ length: 28 }, (_, i): Place => [at.x + SPOT * Math.cos((i * Math.PI) / 14), up, at.y + SPOT * Math.sin((i * Math.PI) / 14)]);
+  return <path className="spot" d={pathThrough(camera, around)} />;
+}
+
+/** By the pointer, while the user chooses where to stand. */
+function EnteringHint({ picture }: { picture: Picture }) {
+  const { mode, size } = useEditorState((state) => state);
+  const at = useSyncExternalStore(picture.subscribe, () => picture.progress().pointer);
+  if (mode.kind !== "entering") return null;
+  const text = mode.at ? "Click to stand here. Esc to cancel" : "Point at the floor of a room";
+  return <Words text={text} look={undefined} place={besidePointer(at ?? { x: size.width / 2 - HINT_WIDTH / 2, y: HIGHEST_HINT }, size, { width: HINT_WIDTH, height: HINT_HEIGHT })} />;
 }
 
 /** What an assistant has just changed, as on the plan. Another change starts the fading again, and moving the view doesn't. */

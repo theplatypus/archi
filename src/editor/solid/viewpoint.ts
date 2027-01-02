@@ -2,6 +2,7 @@
 import type { Point } from "../../core";
 import { type Size, type View, toPlan } from "../view";
 import type { Box, Place } from "./shapes";
+import { INSIDE_LIMITS, type Inside } from "./walking";
 
 export interface Outside {
   /** Direction in which it looks, in degrees. 0 is towards the top of the plan, and it grows when turning right. */
@@ -37,14 +38,16 @@ export interface Camera {
 
 /** The focal length, for each pixel of the height of the canvas. */
 const FOCAL = 1.7;
+/** Inside, one sees much more at once. */
+const FOCAL_INSIDE = 0.72;
 const FITTED_SCALE_MAX = 0.2;
 /** Kept free around the home, in pixels, for the bars, and for the left panel when there is room for it. */
 const MARGIN = { left: 360, leftWhenNarrow: 120, right: 260, rightWhenNarrow: 60, top: 90, bottom: 100, narrow: 1_100 };
 /** Degrees for each pixel of a drag. */
-const PER_PIXEL = { turn: 0.35, tilt: 0.3 };
+const PER_PIXEL = { turn: 0.35, tilt: 0.3, inside: 0.14 };
 /** How far around the home the ground is drawn. */
 export const GROUND = 30_000;
-const NEAREST = 120;
+const NEAREST = 40;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -82,6 +85,15 @@ export function poseOutside({ turn, tilt, about, scale }: Outside, size: Size): 
   const focal = FOCAL * size.height;
   return { turn, tilt, eye: plus(about, times(directionsOf(turn, tilt).ahead, -focal / scale)), focal, middle: freeIn(size).middle };
 }
+
+/** From where a person stands, with their eyes at this height. */
+export const poseInside = ({ at, turn, tilt }: Inside, eyes: number, size: Size): Pose => ({
+  turn,
+  tilt,
+  eye: [at.x, eyes, at.y],
+  focal: FOCAL_INSIDE * size.height,
+  middle: { x: size.width / 2, y: size.height / 2 },
+});
 
 /** Straight above what the plan shows, and as large. */
 export function poseOverPlan(view: View, size: Size): Pose {
@@ -176,6 +188,13 @@ export const followed = (outside: Outside, home: Box, size: Size): Outside => (o
 export function turnedBy(outside: Outside, by: Point, turning: Turning, home: Box): Outside {
   const way = turning === "home-follows" ? 1 : -1;
   return rotated(outside, { turn: way * by.x * PER_PIXEL.turn, tilt: way * by.y * PER_PIXEL.tilt }, home);
+}
+
+/** Looking around by a drag of so many pixels. What is seen goes along with the pointer, or the other way. */
+export function lookedAround(inside: Inside, by: Point, turning: Turning): Inside {
+  const way = turning === "home-follows" ? -1 : 1;
+  const { min, max } = INSIDE_LIMITS.tilt;
+  return { ...inside, turn: inside.turn + way * by.x * PER_PIXEL.inside, tilt: clamp(inside.tilt + way * by.y * PER_PIXEL.inside, min, max) };
 }
 
 /** Turned and tilted by so many degrees. */
