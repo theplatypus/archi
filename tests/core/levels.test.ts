@@ -64,6 +64,37 @@ describe("what divides a room", () => {
   });
 });
 
+describe("a wall that touches another one without being attached takes its place from the floor, whichever way it was drawn", () => {
+  test.each([
+    ["on the right", [9_000, 4_000], [10_000, 4_000], 0, 0.3],
+    ["on the left", [0, 4_000], [1_000, 4_000], 0.3, 0],
+    ["at the top", [7_000, 0], [7_000, 1_000], 0, 0.3],
+    ["at the bottom", [7_000, 7_000], [7_000, 8_000], 0, 0.3],
+    ["along a wall", [9_850, 3_000], [9_850, 4_000], 0, 0.3],
+    ["outside", [10_300, 4_000], [11_300, 4_000], 0, 0],
+  ] as const)("%s", (_, from, to, left, right) => {
+    for (const [start, end] of [[from, to], [to, from]] as const) {
+      const standing = withWall(rectangle, "s", start, end);
+      expect(computed(standing).totalArea / 1e6).toBeCloseTo(80 - left - right, 3);
+      expectAreas(withStep(standing, "t1", ACROSS, TOP, BOTTOM), 24 - left, 56 - right);
+    }
+  });
+});
+
+test("walls that touch without being attached can separate two parts of a room: both are levels once there is a step", () => {
+  const standing = withWall(rectangle, "s", [7_000, 0], [7_000, 8_000]);
+  expect(computed(standing).totalArea / 1e6).toBeCloseTo(77.6, 3);
+  expectAreas(withStep(standing, "t1", ACROSS, TOP, BOTTOM), 22.8, 24, 30.8);
+});
+
+test("a corner of a room that touches another of its walls, with a step along that wall: no floor is lost", () => {
+  const places = [[-1_000, 0], [10_000, 0], [10_000, 4_000], [0, 0], [5_000, 9_000], [-1_000, 9_000]] as const;
+  const corners = new Map(places.map(([x, y], i) => [`c${i}`, { id: `c${i}`, x, y }]));
+  let plan: Plan = { ...rectangle, corners, walls: new Map() };
+  for (const i of places.keys()) plan = withWall(plan, `w${i}`, `c${i}`, `c${(i + 1) % places.length}`, { reference: "right" });
+  expectAreas(withStep(plan, "t1", [[-500, 0], [9_000, 0]], "w0", "w0"), 20, 31.5);
+});
+
 test("a wall that stands free across the edge of a platform cuts off a corner of it", () => {
   const cut = withWall(withStep(rectangle, "t1", [[7_000, 1_000], [9_000, 1_000], [9_000, 3_000], [7_000, 3_000]]), "s", [6_200, 3_360], [8_000, 960], { thickness: 300 });
   const spaces = spacesIn(cut);

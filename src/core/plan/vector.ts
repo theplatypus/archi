@@ -71,3 +71,16 @@ export function distanceToSegment(p: Point, a: Point, b: Point): number {
   const t = Math.max(0, Math.min(1, dot(subtract(p, a), d) / (dot(d, d) || 1)));
   return distance(p, add(a, scale(d, t)));
 }
+
+/** Closer than this to an outline is on it. */
+const ON_IT = 0.05;
+
+/**
+ * Whether what stands free is inside an outline. It may touch the outline, and a place on it says nothing about the side, so the others decide:
+ * most of its points and the middles of its sides.
+ */
+export function standsIn(outline: readonly Point[], standing: readonly Point[]): boolean {
+  const places = standing.flatMap((a, i) => [a, scale(add(a, standing[(i + 1) % standing.length] ?? a), 0.5)]);
+  const apart = places.filter((p) => !outline.some((a, i) => distanceToSegment(p, a, outline[(i + 1) % outline.length] ?? a) < ON_IT));
+  return apart.filter((p) => contains(outline, p)).length * 2 > apart.length;
+}
