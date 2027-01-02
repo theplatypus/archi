@@ -154,20 +154,20 @@ changed.
 
 ### Tests
 
-- [ ] T059 [P] [US3] Write tests in `tests/editor/pulling.test.ts` for every rule of `Pull`, without a screen: whole centimetres, lining up, Snap off and Alt, the nearest possible place and its reason, through a wall into another room but never out of the home, a turned piece, onto another level, heights that stop and attract, a piece that is already too tall, a pointer that can't reach the line, one step, no step without a change, Escape, and an assistant that waits (FR-020 to FR-023, FR-035)
-- [ ] T060 [US3] Add random pulls to `tests/editor/pulling.test.ts`: only the place on the line changes, and `move-piece` accepts the same place on the plan (SC-010)
-- [ ] T061 [US3] Write `tests/e2e/solid-furniture.spec.ts` with real pointer gestures for the seven acceptance scenarios, arrows that keep their size, lie over walls and never over each other or the toolbar, one that points at the viewpoint, a viewpoint that stays, no dialog, and a file saved and opened after a pull
-- [ ] T062 [P] [US3] Measure each movement of a pulled piece in `tests/e2e/speed.spec.ts`, also held where there is no place for it (SC-005)
+- [x] T059 [P] [US3] Write tests in `tests/editor/pulling.test.ts` for every rule of `Pull`, without a screen: whole centimetres, lining up, Snap off and Alt, the nearest possible place and its reason, through a wall into another room but never out of the home, a turned piece, onto another level, heights that stop and attract, a piece that is already too tall, a pointer that can't reach the line, one step, no step without a change, Escape, and an assistant that waits (FR-020 to FR-023, FR-035)
+- [x] T060 [US3] Add random pulls to `tests/editor/pulling.test.ts`: only the place on the line changes, and `move-piece` accepts the same place on the plan (SC-010)
+- [x] T061 [US3] Write `tests/e2e/solid-furniture.spec.ts` with real pointer gestures for the seven acceptance scenarios, arrows that keep their size, lie over walls and never over each other or the toolbar, one that points at the viewpoint, a viewpoint that stays, no dialog, and a file saved and opened after a pull
+- [x] T062 [P] [US3] Measure each movement of a pulled piece in `tests/e2e/speed.spec.ts`, also held where there is no place for it (SC-005)
 
 ### Implementation
 
-- [ ] T063 [US3] Share `linesAcross` and `nearestLine` in `src/editor/piece-snapping.ts`, without changing what they give
-- [ ] T064 [US3] Write the gesture in `src/editor/pulling.ts`, following `data-model.md` for `Pull.axis`, `Pull.by`, `Pull.guides`, `Pull.level` and `Pull.reason` (`research.md` section 7)
-- [ ] T065 [US3] Add it to the modes in `src/editor/store.ts` and `src/editor/carry-on.ts`, as a gesture that assistants wait for
-- [ ] T066 [P] [US3] Turn the pointer into a distance along an axis, and give each arrow its direction and length, in `src/editor/solid/viewpoint.ts`, with the distances of "Pointer, outside" in `contracts/editor.md` (FR-020, FR-023)
-- [ ] T067 [US3] Draw the arrows in `src/ui/solid/Arrows.tsx`, and take them first in `src/ui/solid/useSolidGestures.ts` (FR-020)
-- [ ] T068 [US3] Show guides, the distance or the height, and the reason in `src/ui/solid/SolidMarks.tsx`, and hide the toolbar during a pull in `src/ui/selection/PieceToolbar.tsx` (FR-022)
-- [ ] T069 [US3] Bring T062 under 50 ms where it isn't, and record the times in `specs/009-3d-view/validation.md`
+- [x] T063 [US3] Share `linesAcross` and `nearestLine` in `src/editor/piece-snapping.ts`, without changing what they give
+- [x] T064 [US3] Write the gesture in `src/editor/pulling.ts`, following `data-model.md` for `Pull.axis`, `Pull.by`, `Pull.guides`, `Pull.level` and `Pull.reason` (`research.md` section 7)
+- [x] T065 [US3] Add it to the modes in `src/editor/store.ts` and `src/editor/carry-on.ts`, as a gesture that assistants wait for
+- [x] T066 [P] [US3] Turn the pointer into a distance along an axis, and give each arrow its direction and length, in `src/editor/solid/arrows.ts`, with the distances of "Pointer, outside" in `contracts/editor.md` (FR-020, FR-023)
+- [x] T067 [US3] Draw the arrows in `src/ui/solid/Arrows.tsx`, and take them first in `src/ui/solid/useSolidGestures.ts` (FR-020)
+- [x] T068 [US3] Show guides, the distance or the height, and the reason in `src/ui/solid/Arrows.tsx`, and hide the toolbar during a pull in `src/ui/selection/PieceToolbar.tsx` (FR-022)
+- [x] T069 [US3] Bring T062 under 50 ms where it isn't, and record the times in `specs/009-3d-view/validation.md`
 - [ ] T070 [US3] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, rows 6 to 12 of `quickstart.md`. Write what feels different in `specs/009-3d-view/feel-review.md` and fix it before phase 6
 
 **Checkpoint**: 🛑 The feel of pulling is approved. Nothing is built on top before that.

@@ -1,11 +1,13 @@
 // Turning, moving and zooming in 3D with the mouse, the trackpad and the keyboard. See contracts/editor.md of the 3D view.
 import { type KeyboardEvent, type PointerEvent, type RefObject, useEffect, useMemo, useState } from "react";
 import { type Point, distance } from "../../core";
+import { type Arrow, alongLine, arrowAt } from "../../editor/solid/arrows";
 import { thingAt } from "../../editor/solid/looking";
-import { type Outside, movedBy, rotated, turnedBy, zoomedTo } from "../../editor/solid/viewpoint";
+import { type Outside, movedBy, rotated, toScreen, turnedBy, zoomedTo } from "../../editor/solid/viewpoint";
 import { placeOn } from "../canvas/placeOn";
 import { useEditor } from "../useEditor";
-import { type Picture, sightIn } from "./picture";
+import { arrowsIn, pulledAt } from "./arrows-on-screen";
+import { type Picture, cameraIn, sightIn } from "./picture";
 
 /** Below this many pixels, a press is a click. */
 const DRAG_STARTS = 3;
@@ -29,6 +31,17 @@ interface Press {
   readonly moving: boolean;
 }
 
+/** An arrow that is held, where it was, and how far along it the pointer began. The viewpoint stays until it is let go. */
+interface Pull {
+  readonly pointer: number;
+  readonly start: Point;
+  readonly arrow: Arrow;
+  readonly from: number;
+  /** Pixels for each millimetre where the piece is. */
+  readonly scale: number;
+  readonly moving: boolean;
+}
+
 const ARROWS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
 export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, picture: Picture | undefined) {
@@ -37,8 +50,12 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
 
   const { handlers, wheel, letGo } = useMemo(() => {
     let press: Press | undefined;
+    let pull: Pull | undefined;
     const end = () => {
       press = undefined;
+      if (pull) editor.cancel();
+      pull = undefined;
+      pulledAt.delete(editor);
       setCursor(undefined);
     };
 
@@ -51,6 +68,29 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
       if (thing?.kind === "opening") editor.selectOpening(thing.id);
       else if (thing?.kind === "piece") editor.selectPiece(thing.id);
       else editor.select(thing ? [thing.id] : []);
+    };
+
+    /** Takes the arrow there, if any. */
+    const take = (pointer: number, at: Point): boolean => {
+      const arrow = arrowAt(arrowsIn(editor), at);
+      const camera = cameraIn(editor.getState());
+      const from = arrow && camera && alongLine(camera, at, arrow.through, arrow.direction);
+      if (!arrow || !camera || from === undefined) return false;
+      pull = { pointer, start: at, arrow, from, scale: camera.focal / toScreen(camera, arrow.through).far, moving: false };
+      setCursor("grabbing");
+      return true;
+    };
+    const follow = (given: Pull, at: Point, freely: boolean) => {
+      const { arrow, from, scale } = given;
+      if (!given.moving) {
+        if (distance(at, given.start) < DRAG_STARTS) return;
+        editor.grabArrow(arrow.axis);
+        pull = { ...given, moving: true };
+      }
+      pulledAt.set(editor, at);
+      const camera = cameraIn(editor.getState());
+      const by = camera && alongLine(camera, at, arrow.through, arrow.direction);
+      if (by !== undefined) editor.pull((by - from) * arrow.way, scale, { freely });
     };
 
     const held = new Set<string>();
@@ -83,6 +123,7 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
       },
       wheel: (event: WheelEvent) => {
         event.preventDefault();
+        if (pull) return;
         picture?.land();
         const isPinch = event.ctrlKey || event.metaKey;
         if (isPinch || (Math.abs(event.deltaY) >= WHEEL_STEP && event.deltaX === 0)) {
@@ -93,17 +134,27 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
       },
       handlers: {
         onPointerDown(event: PointerEvent<HTMLDivElement>) {
-          if (press || event.button > 2) return;
+          if (press || pull || event.button > 2) return;
           picture?.land();
           event.currentTarget.setPointerCapture(event.pointerId);
           editor.finishTyping();
+          if (event.button === 0 && !event.shiftKey && take(event.pointerId, placeOn(event))) return;
           const { outside } = editor.getState();
           if (!outside) return;
           press = { pointer: event.pointerId, start: placeOn(event), from: outside, clicks: event.button === 0 && !event.shiftKey, moves: event.button > 0 || event.shiftKey, moving: false };
         },
         onPointerMove(event: PointerEvent<HTMLDivElement>) {
           const now = placeOn(event);
-          if (!press) return setCursor(thingUnder(now) ? "pointer" : undefined);
+          if (pull) {
+            if (pull.pointer === event.pointerId) follow(pull, now, event.altKey);
+            return;
+          }
+          if (!press) {
+            const arrow = arrowAt(arrowsIn(editor), now);
+            picture?.point(arrow?.axis);
+            setCursor(arrow ? "grab" : thingUnder(now) ? "pointer" : undefined);
+            return;
+          }
           if (press.pointer !== event.pointerId) return;
           const { start, from, moves } = press;
           if (!press.moving) {
@@ -116,6 +167,10 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
           editor.lookFrom((_, home) => (moves ? movedBy(from, by, home) : turnedBy(from, by, turning, home)));
         },
         onPointerUp(event: PointerEvent<HTMLDivElement>) {
+          if (pull?.pointer === event.pointerId) {
+            if (pull.moving) editor.drop();
+            end();
+          }
           if (press?.pointer !== event.pointerId) return;
           const { start, clicks, moving } = press;
           end();
@@ -128,6 +183,7 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
           if (event.key === "Shift") isAside = true;
           if (ARROWS.includes(event.key)) {
             event.preventDefault();
+            if (pull) return;
             picture?.land();
             isAside = event.shiftKey;
             if (held.has(event.key)) return;
@@ -136,7 +192,8 @@ export function useSolidGestures(holder: RefObject<HTMLDivElement | null>, pictu
             go(SHORTEST);
             last = performance.now();
             frame = requestAnimationFrame(goOn);
-          } else if (event.key === "+" || event.key === "=") zoom(ZOOM_STEP);
+          } else if (pull) return;
+          else if (event.key === "+" || event.key === "=") zoom(ZOOM_STEP);
           else if (event.key === "-") zoom(1 / ZOOM_STEP);
         },
         onKeyUp(event: KeyboardEvent<HTMLDivElement>) {

@@ -48,10 +48,10 @@ const NEAREST = 120;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
-const times = ([x, up, y]: Place, k: number): Place => [x * k, up * k, y * k];
-const plus = (a: Place, b: Place): Place => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const minus = (a: Place, b: Place): Place => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: Place, b: Place) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const times = ([x, up, y]: Place, k: number): Place => [x * k, up * k, y * k];
+export const plus = (a: Place, b: Place): Place => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const minus = (a: Place, b: Place): Place => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const dot = (a: Place, b: Place) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** What is free for the home, from the edges of the canvas. */
 function freeIn({ width, height }: Size) {
@@ -112,6 +112,17 @@ export function toScreen({ eye, ahead, right, up, focal, middle }: Camera, place
   const from = minus(place, eye);
   const far = dot(from, ahead);
   return { x: middle.x + (focal * dot(from, right)) / far, y: middle.y - (focal * dot(from, up)) / far, far };
+}
+
+/** In millimetres in front of the eye, where lines are cut off. */
+const CUT = 200;
+
+/** Both ends of a line on screen, without what is behind the eye. */
+export function lineOnScreen(camera: Camera, from: Place, to: Place): readonly [Point, Point] | undefined {
+  const [a, b] = [from, to].map((place) => dot(minus(place, camera.eye), camera.ahead) - CUT) as [number, number];
+  if (a < 0 && b < 0) return undefined;
+  const cut = plus(from, times(minus(to, from), a / (a - b)));
+  return [toScreen(camera, a < 0 ? cut : from), toScreen(camera, b < 0 ? cut : to)];
 }
 
 /** The direction of what is under a point of the screen. It is 1 long straight ahead. */

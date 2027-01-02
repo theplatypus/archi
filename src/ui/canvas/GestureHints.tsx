@@ -14,12 +14,12 @@ import { SIGN } from "./Coverings";
 import { marksEnd } from "./OpeningMarks";
 
 const FAR = 10_000;
-const HINT_WIDTH = 220;
+export const HINT_WIDTH = 220;
 /** Those about steps are a little longer. */
 const STEP_HINT_WIDTH = 250;
-const HINT_HEIGHT = 25;
+export const HINT_HEIGHT = 25;
 /** Of a sentence about a covering, which can take a few lines. As in theme.css. */
-const CARE = { width: 340, height: 44 };
+export const CARE = { width: 340, height: 44 };
 const PAST_CORNER = 12;
 /** Leaves the round handle visible too. */
 const PAST_HANDLE = 32;
@@ -173,7 +173,7 @@ export function PointerHint() {
   return <Words text={text} look={look} place={beside ?? byPointer} />;
 }
 
-function Words({ text, look, place }: { text: string; look: string | undefined; place: Place | undefined }) {
+export function Words({ text, look, place }: { text: string; look: string | undefined; place: Place | undefined }) {
   return (
     <div className={look === undefined ? "hint" : `hint ${look}`} role="status" style={place}>
       {text}

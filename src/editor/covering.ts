@@ -6,7 +6,7 @@ import { type EditorState, isGesture, shownPlan } from "./store";
 /** The piece or the opening that is held. All that a placed one covers is new, so it needs no name here. */
 function heldIn({ mode }: EditorState): string | undefined {
   if (mode.kind === "moving-piece") return mode.grip.id;
-  if (mode.kind === "stretching") return mode.piece;
+  if (mode.kind === "stretching" || mode.kind === "pulling-piece") return mode.piece;
   return mode.kind === "sliding" || mode.kind === "widening" ? mode.opening : undefined;
 }
 

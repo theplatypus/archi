@@ -104,7 +104,7 @@ A mode of the editor like the other gestures. It counts as one for assistants, w
 - While the pointer can't reach the line, such as beyond the horizon, nothing changes (FR-023).
 - Upwards, from 0 to the height between what it stands on and the lowest ceiling over it, less its own. A piece that is too tall already can only go down.
 - Along the floor onto another level, it goes up or down with it, and `aboveFloor` stays.
-- Letting go is one step, "Move" with the name of the piece. Without a change there is none. Escape leaves everything as it was.
+- Letting go is one step, "Move piece", as on the plan. Without a change there is none. Escape leaves everything as it was.
 
 ## User settings
 

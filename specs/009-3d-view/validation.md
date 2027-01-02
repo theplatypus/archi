@@ -70,3 +70,18 @@ So the test is right, and there is a defect in the levels of `src/core/`, in abo
 | `set-thickness` to 84.9 cm | 30 cm, with a ceiling of its own | 0 | `seed: -572819562, path: "33938:3:1:3:12:12:23:19:13:13:13:13:25:23:23:23:23:39:47:49:45:45:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40"` |
 
 Both are replayed by giving seed and path to `fc.assert` in `tests/core/random-edits.test.ts`, as long as its actions don't change. It is left for a change of its own, because this feature doesn't touch `src/core/`.
+
+## Pulling furniture (phase 5, 2027-01-02)
+
+| Check | Result |
+| --- | --- |
+| `npm run check` and `npm run build` | Passed |
+| `npx vitest run` | 2,359 tests, all passed. Two more, of an assistant that waits for a pull, were added after that and passed with their file |
+| `solid-furniture.spec.ts`, `solid.spec.ts`, `files.spec.ts` and `build.spec.ts`, in Chrome and Edge | 106 tests passed |
+| 300 random pulls | Only the chosen direction changes, and the plan accepts the same place |
+| Pulling a piece in the full home | 95% of the movements on screen within 18 ms, all within 29 ms. The limit is 50 ms |
+| The same, held where there is no place | 95% within 17 ms, all within 28 ms |
+
+A pointer that can't reach the line, such as beyond the horizon, is tested without a screen only.
+
+**The project owner hasn't tried how pulling feels yet (T070).** Work went on because they asked for the next steps while they were away. Stories 4 to 6 don't build on pulling.

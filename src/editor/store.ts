@@ -14,6 +14,7 @@ import { type LevelSetting, type SettingLevel, onlyLevel, ownCeiling, stillLevel
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
 import { type Furnishing, type MovingPiece, type PieceGrip, type PiecePart, type PieceSetting, type PieceSizing, type SettingPiece, type Stretching, aimPiece, copyOf, dragPiece, grabPiece, openPieceSize, piecesAt, quarterTurn, resizePiece, startFurnishing, stretch, typePieceSetting, typePieceSize } from "./pieces";
 import { type Preferences, keepPreferences, readPreferences } from "./preferences";
+import { type PullAxis, type Pulling, pull, startPulling } from "./pulling";
 import type { Places } from "./snapping";
 import { type Scene, type Shown, sceneOf } from "./solid/scene";
 import type { Box } from "./solid/shapes";
@@ -43,7 +44,7 @@ const OFFER_FOR = 8_000;
 export type Panel = "build" | "furnish" | "settings" | "level" | "floor" | "assistant";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece | Stretching | PieceSizing | SettingPiece | SettingFloor | DrawingStep | MovingStep | StepSizing | SettingLevel;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece | Stretching | Pulling | PieceSizing | SettingPiece | SettingFloor | DrawingStep | MovingStep | StepSizing | SettingLevel;
 
 /** What can be dragged. */
 export type Held = Grip | OpeningGrip | PieceGrip | StepGrip;
@@ -60,7 +61,7 @@ function afterEdit(mode: Mode): Mode {
 
 /** Whether something is held, or being drawn. Changes by an assistant wait for its end. */
 export const isGesture = (mode: Mode): boolean =>
-  mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "moving-piece" || mode.kind === "stretching" || mode.kind === "moving-step" || isDrawingOn(mode);
+  mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "moving-piece" || mode.kind === "stretching" || mode.kind === "pulling-piece" || mode.kind === "moving-step" || isDrawingOn(mode);
 
 /** Whether a wall or a step has its start already. */
 const isDrawingOn = (mode: Mode): boolean => (mode.kind === "drawing" && mode.start !== undefined) || (mode.kind === "drawing-step" && mode.points.length > 0);
@@ -284,6 +285,7 @@ export class Editor {
   }
 
   showPlan(): void {
+    if (this.#state.mode.kind === "pulling-piece") this.cancel();
     this.#set(ON_PLAN);
   }
 
@@ -838,10 +840,24 @@ export class Editor {
     this.#set({ mode: slide(this.#floor, mode, at, reach) });
   }
 
+  /** Takes one of the arrows of the selected piece in 3D. */
+  grabArrow(axis: PullAxis): void {
+    const { plan, piece } = this.#state;
+    const mode = piece === undefined ? undefined : startPulling(plan, piece, axis);
+    if (mode) this.#set({ mode });
+  }
+
+  /** Follows the pointer along the arrow: `by` millimetres to the right, the front or the top, at so many pixels for each. `freely` suspends snapping. */
+  pull(by: number, scale: number, { freely = false } = {}): void {
+    const { mode, snap } = this.#state;
+    const within = snap && !freely ? SNAP_REACH / scale : 0;
+    if (mode.kind === "pulling-piece") this.#set({ mode: pull(this.#floor, mode, by, { within, ceiling: shownCeiling(this.#state) }) });
+  }
+
   /** Ends the drag. The whole gesture is one step to undo. */
   drop(): void {
     const { mode } = this.#state;
-    if (mode.kind !== "dragging" && mode.kind !== "sliding" && mode.kind !== "widening" && mode.kind !== "moving-piece" && mode.kind !== "stretching" && mode.kind !== "moving-step") return;
+    if (mode.kind !== "dragging" && mode.kind !== "sliding" && mode.kind !== "widening" && mode.kind !== "moving-piece" && mode.kind !== "stretching" && mode.kind !== "pulling-piece" && mode.kind !== "moving-step") return;
     this.cancel();
     if (mode.transaction) this.#floor.run(mode.transaction);
     if (mode.kind === "moving-step") this.selectStep(mode.grip.id, mode.line);

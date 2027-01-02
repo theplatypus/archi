@@ -1153,6 +1153,49 @@ input:focus-visible {
   stroke-linejoin: round;
 }
 
+.solid-marks .guide {
+  stroke-width: 1.5;
+}
+
+.arrow path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.arrow .halo {
+  fill: none;
+  stroke: var(--sheet);
+  stroke-width: 7;
+}
+
+.arrow .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.arrow .head {
+  fill: var(--ink);
+}
+
+.arrow.lit .line {
+  stroke: var(--mark);
+}
+
+.arrow.lit .head {
+  fill: var(--mark);
+}
+
+.arrow text {
+  fill: var(--mark);
+  stroke: var(--sheet);
+  stroke-width: 4;
+  font-weight: 600;
+  font-size: 13px;
+  paint-order: stroke;
+  text-anchor: middle;
+}
+
 /* On the way to another viewpoint, nothing can stay beside what is selected. */
 .workspace:has(.solid.flying) .selection-toolbar {
   visibility: hidden;

@@ -102,7 +102,7 @@ const listenForMovements = (page: Page) =>
   });
 
 /** Like `timeDrag`, between two points of the window in 3D. */
-async function timeMovements(page: Page, { from, to }: Pick<Drag, "from" | "to">) {
+async function timeMovements(page: Page, { from, to }: Pick<Drag, "from" | "to">, atEnd?: () => Promise<void>) {
   await listenForMovements(page);
   await page.mouse.move(...from);
   await page.mouse.down();
@@ -110,6 +110,7 @@ async function timeMovements(page: Page, { from, to }: Pick<Drag, "from" | "to">
   await page.evaluate(() => ((window as unknown as { times: number[] }).times.length = 0));
   await page.mouse.move(...to, { steps: 60 });
   const times = await page.evaluate(() => (window as unknown as { times: number[] }).times);
+  await atEnd?.();
   await page.mouse.up();
   return times;
 }
@@ -249,6 +250,29 @@ test("turning a full home in 3D", async ({ page }) => {
   expect(times.length).toBeGreaterThan(20);
   expect(report("turning a full home in 3D", "movements", times)).toBeLessThan(LIMIT);
 });
+
+// SC-005 of the 3D view: pulling a piece, also where there is no place for it.
+for (const [name, by] of [["across its room", [0.5, 0.5]], ["against a wall", [3, 3]]] as const) {
+  test(`pulling a piece ${name} in 3D, in a full home`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${PAGE}?levels`);
+    await expectFullPlan(page);
+    const at = await page.locator(".piece").first().boundingBox();
+    if (!at) throw new Error("There is no piece.");
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(page.locator(".piece.selected")).toHaveCount(1);
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    const places = (await page.locator('[data-arrow="depth"] .head').getAttribute("d"))?.match(/[\d.]+/g)?.map(Number) ?? [];
+    const [x = 0, y = 0] = places;
+    const line = (await page.locator('[data-arrow="depth"] .line').getAttribute("d"))?.match(/[\d.]+/g)?.map(Number) ?? [];
+    const [fromX = 0, fromY = 0] = line;
+    const times = await timeMovements(page, { from: [x, y], to: [x + (x - fromX) * by[0], y + (y - fromY) * by[1]] }, async () => {
+      await expect(page.locator("[data-arrow]")).toHaveCount(1);
+    });
+    expect(times.length).toBeGreaterThan(20);
+    expect(report(`pulling a piece ${name} in 3D`, "movements", times)).toBeLessThan(LIMIT);
+  });
+}
 
 // SC-009 of the chat. The width changes how much of the plan is drawn, and what the chat costs doesn't depend on the agent.
 for (const [size, key] of [

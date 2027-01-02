@@ -5,6 +5,7 @@ import { COLOURS, partsOfColour } from "../../editor/solid/colours";
 import { type Sight, opacityOf, wallsInTheWay } from "../../editor/solid/looking";
 import type { Part, Scene } from "../../editor/solid/scene";
 import { type Camera, type Pose, between, cameraFrom, matricesOf, poseOutside, poseOverPlan } from "../../editor/solid/viewpoint";
+import type { PullAxis } from "../../editor/pulling";
 import { type Renderer, createRenderer } from "./renderer";
 
 /** Milliseconds. */
@@ -20,6 +21,8 @@ export interface Progress {
   readonly faded: ReadonlySet<string>;
   /** On the way to another viewpoint, which no mark follows. */
   readonly isFlying: boolean;
+  /** The arrow under the pointer. */
+  readonly arrow?: PullAxis | undefined;
 }
 
 const AT_REST: Progress = { faded: new Set(), isFlying: false };
@@ -110,6 +113,11 @@ export class Picture {
     this.#tell(AT_REST);
   }
 
+  /** Lights the arrow under the pointer. */
+  point(arrow: PullAxis | undefined): void {
+    this.#tell({ ...this.#progress, arrow });
+  }
+
   /** Ends the way to another viewpoint at once, when the user takes over. */
   land(): void {
     if (!this.#flight) return;
@@ -153,7 +161,7 @@ export class Picture {
     this.#renderer.draw({ ...matricesOf(camera, scene.box, scene.ground), ...size, density: devicePixelRatio }, (each) => opacityOf(each, (wall) => this.#left.get(wall) ?? 1, false));
 
     const faded = new Set([...this.#left].filter(([, left]) => left <= 0.5).map(([wall]) => wall));
-    this.#tell({ faded: isSame(faded, this.#progress.faded) ? this.#progress.faded : faded, isFlying: this.#flight !== undefined });
+    this.#tell({ ...this.#progress, faded: isSame(faded, this.#progress.faded) ? this.#progress.faded : faded, isFlying: this.#flight !== undefined });
     this.#isMoving = isFading || this.#flight !== undefined;
     if (this.#isMoving) this.#draw();
   }
@@ -173,7 +181,7 @@ export class Picture {
   }
 
   #tell(progress: Progress): void {
-    if (progress.faded === this.#progress.faded && progress.isFlying === this.#progress.isFlying) return;
+    if (progress.faded === this.#progress.faded && progress.isFlying === this.#progress.isFlying && progress.arrow === this.#progress.arrow) return;
     this.#progress = progress;
     for (const listener of this.#listeners) listener();
   }

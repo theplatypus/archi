@@ -5,11 +5,13 @@ import { levelsOf } from "../../editor/solid/levels";
 import { type Sight, isSeen } from "../../editor/solid/looking";
 import { holeOf, topOfOpening, topOfPiece, topOfWall } from "../../editor/solid/places";
 import type { Place } from "../../editor/solid/shapes";
-import { type Camera, toScreen } from "../../editor/solid/viewpoint";
+import { toScreen } from "../../editor/solid/viewpoint";
 import { type EditorState, lockInTheWay } from "../../editor/store";
 import { CoveringSign, markedIn } from "../canvas/Coverings";
 import { Padlock } from "../canvas/Locks";
 import { useEditor, useEditorState } from "../useEditor";
+import { Arrows, PullHint } from "./Arrows";
+import { NEAREST, pathThrough } from "./paths";
 import { type Picture, sightIn } from "./picture";
 
 /** Square pixels under which a room is too small on screen for its name, and degrees under which its floor is seen from too low. */
@@ -17,8 +19,6 @@ const SMALLEST_NAMED = 6_000;
 const LOWEST_NAMED = 22;
 /** Millimetres between the top of something and its sign. */
 const OVER = { piece: 40, opening: -140 };
-/** Closer to the eye than this, in millimetres, nothing is drawn. */
-const NEAREST = 100;
 
 export function SolidMarks({ picture }: { picture: Picture }) {
   const editor = useEditor();
@@ -29,11 +29,15 @@ export function SolidMarks({ picture }: { picture: Picture }) {
   if (sight.plan.walls.size === 0 && sight.plan.pieces.size === 0) return <Nothing />;
   if (progress.isFlying) return null;
   return (
-    <svg className="solid-marks">
+    <>
+      <svg className="solid-marks">
       {(state.outside?.tilt ?? 0) >= LOWEST_NAMED && <Names sight={sight} />}
       <Chosen sight={sight} state={state} />
       <Signs sight={sight} lit={lockInTheWay(state)} />
+      <Arrows picture={picture} camera={sight.camera} />
     </svg>
+      <PullHint />
+    </>
   );
 }
 
@@ -47,12 +51,6 @@ function Nothing() {
       </button>
     </div>
   );
-}
-
-/** Around these places, or nothing when one is behind the eye. */
-function pathThrough(camera: Camera, places: readonly Place[]): string {
-  const points = places.map((place) => toScreen(camera, place));
-  return points.some(({ far }) => far < NEAREST) ? "" : `M${points.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`;
 }
 
 /** On the floor of their rooms, where nothing stands in front of them. */
