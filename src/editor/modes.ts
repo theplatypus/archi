@@ -147,10 +147,12 @@ export function asFarAs(
   return { closest, refused };
 }
 
-function settled(mode: Dragging, { position, transaction, preview }: Pick<Dragging, "position" | "preview" | "transaction">): Dragging {
+/** The same command keeps the preview, because the plan doesn't change during a drag. So what is held at its limit isn't drawn again at each movement. */
+function settled(mode: Dragging, { position, transaction, preview }: Accepted): Dragging {
   const { kind, grip, from, pointer } = mode;
   const corner = grip.kind === "corner" ? { corner: grip.id } : {};
-  return { kind, grip, from, pointer, position, preview, guides: [], ...corner, ...(transaction ? { transaction } : {}) };
+  const isSame = JSON.stringify(mode.transaction?.commands) === JSON.stringify(transaction.commands);
+  return { kind, grip, from, pointer, position, preview: isSame ? mode.preview : preview, guides: [], ...corner, transaction };
 }
 
 function land(plan: Plan, { grip, from }: Dragging, pointer: Point, reach: DragReach): ReturnType<typeof landFreeEnd> {

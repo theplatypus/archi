@@ -73,6 +73,25 @@ describe("dragging", () => {
     expect(shown(editor, "c1")).toEqual([9_920, 0]);
   });
 
+  test("at its limit, the same preview stays, so that nothing is drawn again, and the drop gives what was shown", () => {
+    const editor = open(withOpening(partitioned(), "o", TOP, 2_000));
+    editor.grab(wall(LEFT), { x: 0, y: 4_000 });
+    editor.dragTo({ x: 8_000, y: 4_000 });
+    const { preview, reason } = mode(editor);
+    expect(reason).toBeDefined();
+    for (const x of [8_010, 9_000, 7_500]) {
+      editor.dragTo({ x, y: 4_000 });
+      expect(mode(editor)).toMatchObject({ reason, pointer: { x } });
+      expect(mode(editor).preview).toBe(preview);
+    }
+    editor.dragTo({ x: 500, y: 4_000 });
+    expect(shown(editor, "c1")).toEqual([500, 0]);
+    editor.dragTo({ x: 8_000, y: 4_000 });
+    expect(mode(editor).preview).toEqual(preview);
+    editor.drop();
+    expect(editor.getState().plan).toEqual(preview);
+  });
+
   test("a locked wall holds, and nothing is added to undo", () => {
     const editor = open(withLock(rectangle, TOP));
     editor.grab(wall(LEFT), { x: 0, y: 4_000 });
