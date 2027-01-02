@@ -16,7 +16,7 @@ const FloorDescription = z.object({
   tooTall: z.array(z.object({ piece: z.string().optional(), opening: z.string().optional(), message: z.string() })),
   corners: z.array(z.object({ id: z.string(), x: z.number(), y: z.number() })),
   walls: z.array(z.object({ id: z.string(), start: z.string(), end: z.string(), thickness: z.number(), locked: z.boolean() })),
-  openings: z.array(z.object({ id: z.string(), wall: z.string(), kind: z.string(), at: z.number(), width: z.number(), before: z.number(), after: z.number(), type: z.string().optional(), hinges: z.string().optional(), opensTo: z.string().optional(), alsoTilts: z.boolean().optional() })),
+  openings: z.array(z.object({ id: z.string(), wall: z.string(), kind: z.string(), at: z.number(), width: z.number(), before: z.number(), after: z.number(), aboveFloor: z.number().optional(), standsAt: z.number().optional(), type: z.string().optional(), hinges: z.string().optional(), opensTo: z.string().optional(), alsoTilts: z.boolean().optional() })),
   freeSpaces: z.array(z.object({ wall: z.string(), from: z.number(), to: z.number() })),
   pieces: z.array(
     z.object({ id: z.string(), kind: z.string(), x: z.number(), y: z.number(), angle: z.number(), width: z.number(), depth: z.number(), height: z.number(), aboveFloor: z.number(), room: z.string().optional() }),
@@ -28,9 +28,13 @@ const FloorDescription = z.object({
       area: z.number(),
       inside: z.object({ x: z.number(), y: z.number() }),
       sizes: z.array(z.object({ wall: z.string(), side: z.string(), from: z.string(), to: z.string(), length: z.number() })),
+      levels: z.array(z.object({ inside: z.object({ x: z.number(), y: z.number() }), height: z.number(), area: z.number(), upToCeiling: z.number(), ceiling: z.number().optional() })).optional(),
     }),
   ),
   totalArea: z.number(),
+  steps: z
+    .array(z.object({ id: z.string(), points: z.array(z.object({ x: z.number(), y: z.number() })), closed: z.boolean(), lines: z.array(z.object({ length: z.number(), lowerSide: z.string().optional(), difference: z.number().optional() })) }))
+    .optional(),
 });
 const Description = z.object({
   floors: z.array(FloorDescription),
@@ -91,8 +95,8 @@ const statusOf = ({ status }: Answer) => status;
 describe("an agent, without a screen", () => {
   test("finds every command, with a description and a JSON Schema", () => {
     const list = overWire(listCommands());
-    expect(list).toHaveLength(23);
-    expect(list.map(({ name }) => name)).toEqual(expect.arrayContaining(["place-opening", "move-opening", "set-opening", "delete-openings", "place-piece", "move-piece", "set-piece", "delete-pieces", "add-floor", "set-floor", "delete-floor"]));
+    expect(list).toHaveLength(28);
+    expect(list.map(({ name }) => name)).toEqual(expect.arrayContaining(["place-opening", "move-opening", "set-opening", "delete-openings", "place-piece", "move-piece", "set-piece", "delete-pieces", "add-floor", "set-floor", "delete-floor", "add-step", "move-step-line", "move-step-point", "delete-steps", "set-level"]));
     for (const { name, title, description, capability, inputSchema } of list) {
       expect(name).toMatch(/^[a-z]+(-[a-z]+)*$/);
       expect(title).not.toBe("");
@@ -393,6 +397,79 @@ describe("an agent, without a screen", () => {
     session.undo();
     session.undo();
     expect(session.plan).toBe(before);
+  });
+
+  test("makes levels: a step, a platform, a wall across it, and what is refused", () => {
+    const session = new OneFloor();
+    const agent = agentOn(session);
+    const { change, look } = agent;
+    const [top, bottom] = [agent.across("top"), agent.across("bottom")];
+    const [before] = look().rooms;
+    expect(before).not.toHaveProperty("levels");
+    /** From the smallest. */
+    const levels = () => look().rooms.flatMap((room) => room.levels ?? []).toSorted((a, b) => a.area - b.area).map(({ height, area }) => [height, area]);
+
+    // The bottom wall goes from right to left.
+    const [made] = change(ask("add-step", { points: [{ wall: top, distance: 4_000 }, { wall: bottom, distance: 6_000 }], newStep: "edge" }));
+    expect(made).toMatchObject({ created: ["edge"] });
+    expect(levels()).toEqual([[150, 32], [0, 48]]);
+    const { levels: _levels, ...after } = look().rooms[0] ?? {};
+    expect(after).toEqual(before);
+    change(ask("set-level", { ...made?.level, height: -300 }));
+    expect(look().steps).toMatchObject([{ id: "edge", lines: [{ length: 8_000, lowerSide: "right", difference: 300 }] }]);
+
+    const [platform] = change(ask("add-step", { closed: true, points: [{ x: 6_000, y: 2_000 }, { x: 8_000, y: 2_000 }, { x: 8_000, y: 4_000 }, { x: 6_000, y: 4_000 }], newStep: "platform" }));
+    expect(levels()).toEqual([[150, 4], [-300, 32], [0, 44]]);
+    change(ask("add-wall", { from: { wall: top, distance: 7_000 }, to: { wall: bottom, distance: 3_000 }, kind: "partition", newWall: "across" }));
+    expect(look().rooms.map((room) => room.levels?.length)).toEqual([3, 2]);
+    change(ask("delete-walls", { walls: ["across"] }));
+    expect(levels()).toEqual([[150, 4], [-300, 32], [0, 44]]);
+
+    const { plan } = session;
+    for (const [command, reason, message] of [
+      [ask("add-step", { points: [{ wall: top, distance: 3_000 }, { wall: bottom, distance: 4_000 }] }), "steps-cross", "Steps can't cross."],
+      [ask("add-step", { closed: true, points: [{ x: 9_000, y: 5_000 }, { x: 11_000, y: 5_000 }, { x: 9_000, y: 6_000 }] }), "step-outside", "A step stays inside a room."],
+      [ask("split-wall", { wall: top, distance: 4_000 }), "step-in-the-way", "There is a step here."],
+      [ask("set-level", { ...platform?.level, height: 2_500 }), "reaches-ceiling", "Room at +250 cm would reach the ceiling."],
+    ] as const) {
+      expect(overWire(agent.run([command]))).toMatchObject({ status: "refused", refusal: { code: "impossible", reason, message } });
+    }
+    expect(session.plan).toBe(plan);
+
+    change(ask("set-level", { ...platform?.level, height: 2_400 }));
+    expect(overWire(agent.run([ask("set-floor", { floor: look().id, ceiling: 2_300 })]))).toMatchObject({ refusal: { message: "Room at +240 cm would reach the ceiling." } });
+
+    // The larger side stays when the step goes.
+    change(ask("move-step-line", { step: "edge", line: 1, distance: 1_000 }));
+    change(ask("move-step-point", { step: "platform", point: 1, to: { x: 6_500, y: 1_500 } }));
+    change(ask("delete-steps", { steps: ["edge", "platform"] }));
+    expect(levels()).toEqual([]);
+    for (const step of session.history.done) expect(step).toMatchObject({ origin, label: expect.stringMatching(/\S/) as string });
+    while (session.undo());
+    expect(look().rooms).toEqual([before]);
+  });
+
+  test("raises the floor beside a window, and lowers it on both sides of a door: both keep their place", () => {
+    const session = new OneFloor();
+    const agent = agentOn(session);
+    const { change, look } = agent;
+    change(...twoRooms(agent));
+    change(ask("place-opening", { wall: agent.across("top"), at: 2_000, kind: "window", newOpening: "view" }), ask("place-opening", { wall: "divider", at: 2_000, kind: "door", newOpening: "door" }));
+    const at = (id: string) => look().openings.find((opening) => opening.id === id);
+    const kitchen = { x: 1_000, y: 1_000 };
+    change(ask("set-level", { ...kitchen, height: 200 }));
+    expect(at("view")).toMatchObject({ aboveFloor: 700, standsAt: 200 });
+    change(ask("set-level", { ...kitchen, height: 0 }));
+    expect(at("view")).toMatchObject({ aboveFloor: 900 });
+    change(ask("set-level", { ...kitchen, height: -300 }), ask("set-level", { x: 9_000, y: 1_000, height: -300 }));
+    expect(at("door")).toMatchObject({ aboveFloor: 300, standsAt: -300 });
+    change(ask("set-opening", { opening: "door", aboveFloor: 0 }));
+    expect(at("door")).not.toHaveProperty("aboveFloor");
+
+    const text = writePlan(session.plan);
+    const reading = readPlan(text);
+    expect("plan" in reading && samePlan(reading.plan, session.plan)).toBe(true);
+    expect(readPlan(text.replace('"format": 6', '"format": 5').replace('"version": 6', '"version": 5'))).toHaveProperty("problem");
   });
 });
 

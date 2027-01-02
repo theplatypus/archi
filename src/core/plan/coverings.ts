@@ -3,6 +3,7 @@
 import { formatLength } from "../units";
 import { type Opening, type Piece, type Plan, cornerOf, directionOf, reach, wallOf } from "./model";
 import { boxOf, overlap, startsSentence } from "./pieces";
+import { aboveFloorOf, besideOpening, underPiece } from "./standing";
 import { type Point, add, rightOf, scale } from "./vector";
 
 /** Closer than this to the face of a wall, a piece stands against it. */
@@ -16,8 +17,8 @@ export interface Covering {
   readonly message: string;
 }
 
-const shareHeight = (piece: Piece, opening: Opening) =>
-  piece.aboveFloor + piece.height > opening.bottom + SAME && piece.aboveFloor < opening.bottom + opening.height - SAME;
+const shareHeight = (piece: Piece, bottom: number, opening: Opening) =>
+  bottom + piece.height > opening.bottom + SAME && bottom < opening.bottom + opening.height - SAME;
 
 /** In front of an opening, on both sides of its wall. */
 function zonesOf(plan: Plan, { wall: id, at, width }: Opening): readonly (readonly Point[])[] {
@@ -38,14 +39,14 @@ const known = new WeakMap<Plan, readonly Covering[]>();
 export function coveringsIn(plan: Plan): readonly Covering[] {
   let found = known.get(plan);
   if (!found) {
-    const pieces = [...plan.pieces.values()].map((piece) => ({ piece, box: boxOf(piece) }));
+    const pieces = [...plan.pieces.values()].map((piece) => ({ piece, box: boxOf(piece), stands: underPiece(plan, piece).height }));
     found = [...plan.openings.values()].flatMap((opening) => {
-      const same = pieces.filter(({ piece }) => shareHeight(piece, opening));
+      const same = pieces.filter(({ piece, stands }) => shareHeight(piece, stands + piece.aboveFloor, opening));
       if (same.length === 0) return [];
       const zones = zonesOf(plan, opening);
       return same
         .filter(({ box }) => zones.some((zone) => overlap(box, zone)))
-        .map(({ piece }) => ({ piece: piece.id, opening: opening.id, message: whyCovers(piece, opening) }));
+        .map(({ piece, stands }) => ({ piece: piece.id, opening: opening.id, message: whyCovers(piece, opening, stands - besideOpening(plan, opening).height, aboveFloorOf(plan, opening)) }));
     });
     known.set(plan, found);
   }
@@ -60,13 +61,14 @@ export function newCoverings(before: Plan, after: Plan, gone: readonly string[] 
   return coveringsIn(after).filter(({ piece, opening }) => !was.has(`${piece} ${opening}`));
 }
 
-function whyCovers(piece: Piece, opening: Opening): string {
+/** As users type heights: that of a piece from the level under it, and that of a window from the highest one beside it. */
+function whyCovers(piece: Piece, opening: Opening, higher: number, starts: number): string {
   const name = startsSentence(piece);
   if (opening.kind !== "window") return `${name} is in front of the ${opening.kind === "door" ? "door" : "opening"}`;
-  const { bottom, height } = opening;
   // A French window, where heights explain nothing.
-  if (bottom <= 0 && piece.aboveFloor === 0) return `${name} is in front of the window`;
-  if (piece.aboveFloor >= bottom) return `${name} is ${formatLength(piece.aboveFloor)} cm above the floor, the window goes up to ${formatLength(bottom + height)} cm`;
+  if (starts <= 0 && piece.aboveFloor === 0) return `${name} is in front of the window`;
+  const stands = Math.abs(higher) < SAME ? "" : ` and stands ${formatLength(Math.abs(higher))} cm ${higher > 0 ? "higher" : "lower"}`;
+  if (piece.aboveFloor > 0 && piece.aboveFloor + higher >= starts) return `${name} is ${formatLength(piece.aboveFloor)} cm above the floor${stands}, the window goes up to ${formatLength(starts + opening.height)} cm`;
   const top = `${formatLength(piece.aboveFloor + piece.height)} cm high${piece.aboveFloor > 0 ? " at its top" : ""}`;
-  return `${name} is ${top}, the window starts at ${formatLength(bottom)} cm`;
+  return `${name} is ${top}${stands}, the window starts at ${formatLength(starts)} cm`;
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { aboveFloor, alongWall, doorType, hinges, id, openingSize, opensTo, pieceHeight, pieceKind, pieceSize, position, windowType } from "./commands/command";
 import { type Corner, type FloorStep, LIMITS, type Opening, type Piece, type Plan, type Wall } from "./plan/model";
 import { FLOOR_LIMITS, type Floor, type Home, findFloor } from "./home/home";
+import { isIn, spacesIn, tooHighFor } from "./plan/levels";
 import { problemIn } from "./plan/rules";
 
 const VERSION = 6;
@@ -173,7 +174,7 @@ function parse(text: string): unknown {
 function homeIn({ floors: given, ground }: z.infer<typeof projectFile>): Home | undefined {
   const floors = given.flatMap(({ id: floor, name, ceiling, thickness, ...content }): Floor[] => {
     const plan = planOf(content);
-    return plan ? [{ id: floor, ...(name === undefined ? {} : { name }), ceiling, thickness, plan }] : [];
+    return plan && !tooHighFor(plan, ceiling) ? [{ id: floor, ...(name === undefined ? {} : { name }), ceiling, thickness, plan }] : [];
   });
   const home: Home = { floors, ground };
   const isWhole = floors.length === given.length && new Set(floors.map((floor) => floor.id)).size === floors.length && findFloor(home, ground) !== undefined;
@@ -189,8 +190,10 @@ function planOf({ corners, walls, openings, steps, pieces, rooms, levels }: Omit
     plan.pieces.size === pieces.length &&
     plan.steps.size === steps.length &&
     isConnected(plan);
-  return isWhole && !problemIn(plan) ? plan : undefined;
+  return isWhole && !problemIn(plan) && hasOneHeightEach(plan) ? plan : undefined;
 }
+
+const hasOneHeightEach = (plan: Plan) => plan.levels.length < 2 || spacesIn(plan).every((space) => plan.levels.filter((level) => isIn(space, level)).length < 2);
 
 const byId = <T extends { readonly id: string }>(items: readonly T[]): ReadonlyMap<string, T> =>
   new Map(items.map((item) => [item.id, item]));

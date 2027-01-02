@@ -1,6 +1,7 @@
 // Placing, sliding and widening doors, windows and plain openings, typing their sizes, and where these go. As in modes.ts,
 // each preview is a dry run of the session.
 import {
+  aboveFloorOf,
   type Call,
   type Face,
   LIMITS,
@@ -272,7 +273,7 @@ export const typeSetting = (session: FloorSession, opening: string, setting: Ope
 function tryHeight(session: FloorSession, id: string, setting: "height" | "aboveFloor", text: string): Typed {
   const same = { preview: session.plan };
   const opening = session.plan.openings.get(id);
-  const was = setting === "height" ? opening?.height : opening?.bottom;
+  const was = setting === "height" ? opening?.height : opening && aboveFloorOf(session.plan, opening);
   if (was === undefined) return same;
   const length = readLength(text);
   if (length === undefined) return { ...same, reason: NO_LENGTH };

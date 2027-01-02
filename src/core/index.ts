@@ -21,6 +21,9 @@ export { FURNITURE_BY_ROOM, PIECE_KINDS, type PieceKind, type PieceKindInfo, typ
 export type { Corner, Door, DoorType, FloorStep, Level, NamedRoom, Opening, Piece, Plan, Reference, Shape, Side, StepHost, Wall, WallKind, Ways, Window, WindowType } from "./plan/model";
 export { ID_PATTERN, LIMITS, THICKNESS, USUAL_SIZES, cornerOf, directionOf, distanceAlong, endsOf, isFree, otherEnd, reach, samePlan, wallOf, wallsAt, waysOf } from "./plan/model";
 export { type Space, edgesOf, faceAt, freeSpaces, insideAt, nearestPlace, spaceOf } from "./plan/openings";
+export { type PlacedLevel, besideLine, ceilingAbove, levelAt, levelsIn } from "./plan/levels";
+export { type Standing, aboveFloorOf, besideOpening, underPiece } from "./plan/standing";
+export { linesOf } from "./plan/steps";
 export { type Angle, type Joint, type Outline, angleAt, angleBeside } from "./plan/outlines";
 export { angleFacing, boxOf, calledPiece, directionsOf, distanceToWall, nearestPlaceFor, normalAngle, overlap, roomAround, wallUnder } from "./plan/pieces";
 export { DEFAULT_ROOM_NAME, type Face, type Room } from "./plan/rooms";

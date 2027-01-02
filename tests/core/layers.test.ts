@@ -18,11 +18,13 @@ test("a plan knows nothing of the home it is in", () => {
 const ONLY_SHOWN = /coverings"|too-tall"|\b(partsApart|gapTo|outsideFaces)\b/;
 
 test("no rule, and no command that changes something, asks for what only warns or shows", () => {
-  const rules = filesIn("plan").filter(({ name }) => ["rules.ts", "pieces.ts", "openings.ts", "names.ts"].includes(name));
+  const rules = filesIn("plan").filter(({ name }) => ["rules.ts", "pieces.ts", "openings.ts", "names.ts", "steps.ts"].includes(name));
   const commands = filesIn("commands").filter(({ name }) => capabilityOf(name.replace(".ts", "")) !== "read");
-  expect(rules).toHaveLength(4);
+  expect(rules).toHaveLength(5);
   expect(commands.length).toBeGreaterThan(20);
   for (const { name, text } of [...rules, ...commands]) expect(importsOf(text), name).not.toMatch(ONLY_SHOWN);
+  // What a plan allows doesn't depend on heights.
+  for (const { name, text } of rules) expect(importsOf(text), name).not.toMatch(/\/(levels|standing|keep-levels)"/);
   // Guards against a test that can't fail.
   expect(importsOf(filesIn("commands").find(({ name }) => name === "describe-plan.ts")?.text ?? "")).toMatch(ONLY_SHOWN);
 });

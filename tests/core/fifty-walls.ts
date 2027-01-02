@@ -1,6 +1,6 @@
 // A large home: 50 walls and 30 openings. A second one also has 60 pieces of furniture.
 import { type Home, type PieceKind, type Plan, type WindowType, computed, nearestPlaceFor } from "../../src/core";
-import { BOTTOM, LEFT, RIGHT, TOP, homeWith, pieceOf, rectangle, withOpening, withPiece, withWall } from "./build";
+import { BOTTOM, LEFT, RIGHT, TOP, homeWith, pieceOf, rectangle, withLevels, withOpening, withPiece, withStep, withWall } from "./build";
 
 const partition = { kind: "partition", thickness: 70 } as const;
 
@@ -65,6 +65,19 @@ function withSixtyPieces(plan: Plan): Plan {
 }
 
 export const furnished = withSixtyPieces(large);
+
+/** With ten steps, each across a room, between heights from -30 to +45 cm. */
+export function withTenSteps(plan: Plan): Plan {
+  let stepped = plan;
+  for (let i = 0; i < 10; i++) {
+    const column = i % 6;
+    const y = 1_400 + Math.floor(i / 6) * 2_000 + column * 20;
+    const [from, to] = [column === 0 ? LEFT : `v${column}`, column === 5 ? RIGHT : `v${column + 1}`];
+    stepped = withStep(stepped, `t${i + 1}`, [[column * 1_650, y], [column === 5 ? 10_000 : (column + 1) * 1_650, y]], from, to);
+  }
+  const heights = [-300, -150, 150, 300, 450];
+  return withLevels(stepped, ...[...stepped.steps.values()].map(({ points: [a, b] }, i) => [((a?.x ?? 0) + (b?.x ?? 0)) / 2, (a?.y ?? 0) + 30, heights[i % heights.length] ?? 0] as const));
+}
 
 /** Every wall, opening and piece further to the right, so that no wall of this floor lines up with another one. */
 function aside(plan: Plan, by: number): Plan {

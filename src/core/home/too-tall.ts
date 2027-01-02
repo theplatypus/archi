@@ -3,6 +3,7 @@
 import { computed } from "../plan/computed";
 import type { Opening, Plan } from "../plan/model";
 import { roomAround, startsSentence } from "../plan/pieces";
+import { type Standing, besideOpening, lowestCeiling, underPiece } from "../plan/standing";
 import { formatLength } from "../units";
 import type { Floor } from "./home";
 
@@ -17,7 +18,6 @@ export interface TooTall {
 }
 
 const CALLED = { door: "door", window: "window", plain: "opening" } as const satisfies Record<Opening["kind"], string>;
-const topOf = ({ bottom, height }: Opening) => bottom + height;
 
 /** For the last ceiling only: it changes seldom, and the plan at every step of a gesture. */
 const known = new WeakMap<Plan, { readonly ceiling: number; readonly found: readonly TooTall[] }>();
@@ -26,14 +26,18 @@ const known = new WeakMap<Plan, { readonly ceiling: number; readonly found: read
 export function tooTallIn({ plan, ceiling }: Pick<Floor, "plan" | "ceiling">): readonly TooTall[] {
   const before = known.get(plan);
   if (before?.ceiling === ceiling) return before.found;
-  const why = (what: string, top: number) => `${what} goes up to ${formatLength(top)} cm, the ceiling is at ${formatLength(ceiling)} cm`;
-  const isOver = (top: number) => top > ceiling + SAME;
-  const pieces = [...plan.pieces.values()]
-    .filter((piece) => isOver(piece.aboveFloor + piece.height) && roomAround(plan, piece))
-    .map((piece) => ({ piece: piece.id, message: why(startsSentence(piece), piece.aboveFloor + piece.height) }));
-  const high = [...plan.openings.values()].filter((opening) => isOver(topOf(opening)));
+  /** From the level under or beside it, as users type heights. */
+  const why = (what: string, top: number, stands: Standing) =>
+    `${what} goes up to ${formatLength(top - stands.height)} cm, the ceiling is at ${formatLength(lowestCeiling(stands, ceiling) - stands.height)} cm`;
+  const isOver = (top: number, stands: Standing) => top > lowestCeiling(stands, ceiling) + SAME;
+  const pieces = [...plan.pieces.values()].flatMap((piece) => {
+    const stands = underPiece(plan, piece);
+    const top = stands.height + piece.aboveFloor + piece.height;
+    return isOver(top, stands) && roomAround(plan, piece) ? [{ piece: piece.id, message: why(startsSentence(piece), top, stands) }] : [];
+  });
+  const high = [...plan.openings.values()].filter((opening) => isOver(opening.bottom + opening.height, besideOpening(plan, opening)));
   const ofRooms = high.length === 0 ? undefined : new Set(computed(plan).rooms.flatMap(({ faces }) => faces.map(({ wall }) => wall)));
-  const openings = high.filter(({ wall }) => ofRooms?.has(wall)).map((opening) => ({ opening: opening.id, message: why(`The ${CALLED[opening.kind]}`, topOf(opening)) }));
+  const openings = high.filter(({ wall }) => ofRooms?.has(wall)).map((opening) => ({ opening: opening.id, message: why(`The ${CALLED[opening.kind]}`, opening.bottom + opening.height, besideOpening(plan, opening)) }));
   const found = [...pieces, ...openings];
   known.set(plan, { ceiling, found });
   return found;

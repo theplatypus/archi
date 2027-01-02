@@ -280,7 +280,7 @@ test("every tool that changes the plan works on screen, can be undone, and refus
   const { tools } = await assistant.client.listTools();
   const together = ["change-plan", "undo-change"];
   const writing = tools.filter(({ name, annotations }) => !annotations?.readOnlyHint && !together.includes(name)).map(({ name }) => name);
-  expect(writing.toSorted()).toEqual([...Object.keys(CALLS), ...Object.keys(FLOOR_CALLS)].toSorted());
+  expect(writing.toSorted()).toEqual([...Object.keys(CALLS), ...Object.keys(FLOOR_CALLS), ...Object.keys(STEP_CALLS)].toSorted());
 
   const { failed, text } = await change("Prepare", [
     { name: "add-wall", input: { from: { wall: "w1", distance: 4_000 }, to: { x: 4_000, y: 5_000, newCorner: "end" }, kind: "partition", newWall: "p" } },
@@ -310,17 +310,32 @@ const FLOOR_CALLS: Record<string, [possible: object, impossible: object]> = {
   "delete-floor": [{ floor: "s2" }, { floor: "s9" }],
 };
 
-test("every tool that changes the floors works, can be undone, and refuses what isn't possible", async ({ page, start }) => {
+/** The same for steps and levels, which aren't drawn yet. */
+const STEP_CALLS: typeof FLOOR_CALLS = {
+  "add-step": [
+    { points: [{ wall: "w1", distance: 7_000 }, { wall: "w3", distance: 3_000 }] },
+    { points: [{ wall: "w1", distance: 7_000 }, { wall: "w4", distance: 4_000 }] },
+  ],
+  "move-step-line": [{ step: "t", line: 1, distance: 500 }, { step: "t", line: 2, distance: 500 }],
+  "move-step-point": [{ step: "t", point: 1, to: { x: 4_000, y: 0 } }, { step: "t", point: 1, to: { x: -500, y: 0 } }],
+  "delete-steps": [{ steps: ["t"] }, { steps: ["t9"] }],
+  "set-level": [{ x: 1_000, y: 1_000, height: -300 }, { x: 1_000, y: 1_000, height: 2_500 }],
+};
+
+const UPPER_FLOOR: Command = { name: "add-floor", input: { where: "above", walls: "same", newFloor: "s2" } };
+const STEP: Command = { name: "add-step", input: { points: [{ wall: "w1", distance: 3_000 }, { wall: "w3", distance: 7_000 }], newStep: "t" } };
+for (const [what, first, calls] of [["the floors", UPPER_FLOOR, FLOOR_CALLS], ["steps and levels", STEP, STEP_CALLS]] as const)
+test(`every tool that changes ${what} works, can be undone, and refuses what isn't possible`, async ({ page, start }) => {
   const { assistant, change, undo } = await begin(page, start);
   const look = async () => {
     // The user goes where their undo changes something.
     const { version, shown: _, ...home } = JSON.parse((await assistant.ask("describe-plan")).text) as { version: string; shown: string };
     return { version, home };
   };
-  const { failed, text } = await change("Prepare", [{ name: "add-floor", input: { where: "above", walls: "same", newFloor: "s2" } }]);
+  const { failed, text } = await change("Prepare", [first]);
   expect(failed, text).toBe(false);
   const { home: before } = await look();
-  for (const [name, [possible, impossible]] of Object.entries(FLOOR_CALLS)) {
+  for (const [name, [possible, impossible]] of Object.entries(calls)) {
     const refused = await assistant.ask(name, { ...impossible, version: (await look()).version });
     expect(refused, name).toMatchObject({ failed: true, text: expect.stringContaining(`${name} was refused, and nothing has changed: `) });
     expect((await look()).home, `${name}, refused`).toEqual(before);

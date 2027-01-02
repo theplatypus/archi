@@ -2,27 +2,35 @@
 import { z } from "zod";
 import { type Home, findFloor, floorName, sameHome, withPlan } from "../home/home";
 import { type Plan, samePlan } from "../plan/model";
+import { keepLevels } from "../plan/keep-levels";
 import { keepNames } from "../plan/names";
 import { followWalls } from "../plan/openings";
 import { followPieces } from "../plan/pieces";
 import { lockBroken, turnedOver, wallProblem } from "../plan/rules";
-import { type Capability, type Command, type HomeCommand, type Refusal, id as idInput, refusedFor, unknownFloor } from "./command";
+import { followSteps, stepProblem } from "../plan/steps";
+import type { Point } from "../plan/vector";
+import { type Capability, type Command, type FloorGiven, type HomeCommand, type Refusal, id as idInput, refusedFor, unknownFloor } from "./command";
 import { addFloor } from "./add-floor";
+import { addStep } from "./add-step";
 import { addWall } from "./add-wall";
 import { attachEnd } from "./attach-end";
 import { deleteFloor } from "./delete-floor";
 import { deleteOpenings } from "./delete-openings";
 import { deletePieces } from "./delete-pieces";
+import { deleteSteps } from "./delete-steps";
 import { deleteWalls } from "./delete-walls";
 import { describePlan } from "./describe-plan";
 import { moveCorner } from "./move-corner";
 import { moveOpening } from "./move-opening";
 import { movePiece } from "./move-piece";
+import { moveStepLine } from "./move-step-line";
+import { moveStepPoint } from "./move-step-point";
 import { moveWall } from "./move-wall";
 import { nameRoom } from "./name-room";
 import { placeOpening } from "./place-opening";
 import { placePiece } from "./place-piece";
 import { setFloor } from "./set-floor";
+import { setLevel } from "./set-level";
 import { setLocked } from "./set-locked";
 import { setOpening } from "./set-opening";
 import { setPiece } from "./set-piece";
@@ -53,6 +61,11 @@ const COMMANDS = [
   setPiece,
   deletePieces,
   nameRoom,
+  addStep,
+  moveStepLine,
+  moveStepPoint,
+  deleteSteps,
+  setLevel,
   addFloor,
   setFloor,
   deleteFloor,
@@ -111,6 +124,8 @@ export interface CommandResult {
   /** On that floor. */
   readonly created: readonly string[];
   readonly removed: readonly string[];
+  /** A point in the level that got a height with a new step. */
+  readonly level?: Point;
   /** Set when the floor itself is new or gone. */
   readonly floorCreated?: true;
   readonly floorRemoved?: true;
@@ -151,7 +166,7 @@ function runOnFloor(before: Home, command: Command<string, unknown>, input: unkn
   if (id === undefined) return whichFloor(before);
   const floor = findFloor(before, id);
   if (!floor) return unknownFloor(id);
-  const ran = runOnPlan(floor.plan, command, parsed.data);
+  const ran = runOnPlan(floor.plan, command, parsed.data, floor);
   if (!("refusal" in ran)) return { home: withPlan(before, id, ran.plan), result: { floor: id, ...ran.result } };
   const { refusal } = ran;
   return { refusal: refusal.code === "impossible" || refusal.code === "unknown-element" ? { ...refusal, floor: id } : refusal };
@@ -168,29 +183,31 @@ function wrongInput(name: string, { issues }: z.ZodError, within?: string): { re
   return { refusal: { code: "invalid-input", message: `Invalid inputs for ${name}.`, issues: found } };
 }
 
-type RanOnPlan = { readonly plan: Plan; readonly result: Pick<CommandResult, "created" | "removed" | "data"> } | { readonly refusal: Refusal };
+type RanOnPlan = { readonly plan: Plan; readonly result: Pick<CommandResult, "created" | "removed" | "level" | "data"> } | { readonly refusal: Refusal };
 
-function runOnPlan(before: Plan, command: Command<string, unknown>, input: unknown): RanOnPlan {
-  const outcome = command.run(before, input);
+function runOnPlan(before: Plan, command: Command<string, unknown>, input: unknown, floor: FloorGiven): RanOnPlan {
+  const outcome = command.run(before, input, floor);
   if ("refusal" in outcome) return outcome;
-  const after = followWalls(before, settle(before, outcome.plan, outcome.placed));
+  const after = followSteps(before, followWalls(before, settle(before, outcome.plan, outcome.placed)));
   if (after === before || samePlan(before, after)) {
     return { plan: before, result: { created: [], removed: [], ...(outcome.data === undefined ? {} : { data: outcome.data }) } };
   }
   const problem =
     (command.capability === "replace" ? undefined : lockBroken(before, after)) ??
     wallProblem(after) ??
+    stepProblem(after) ??
     (command.moves ? turnedOver(before, after) : undefined);
   if (problem) return refusedFor(problem, after);
   // Deleting walls opens rooms, so what was in them may end up outside.
   const followed = followPieces(before, after, { opensRooms: command.capability === "delete" || command.capability === "replace" });
   if ("problem" in followed) return refusedFor(followed.problem, after);
-  return { plan: keepNames(before, followed.plan), result: changes(before, followed.plan) };
+  const plan = keepLevels(before, keepNames(before, followed.plan));
+  return { plan, result: { ...changes(before, plan), ...(outcome.level === undefined ? {} : { level: outcome.level }) } };
 }
 
 /** Without a plan before or after, everything is new or gone. */
 function changes(before: Plan | undefined, after: Plan | undefined): Pick<CommandResult, "created" | "removed"> {
   const onlyIn = (a: Plan | undefined, b: Plan | undefined) =>
-    (["corners", "walls", "openings", "pieces"] as const).flatMap((list) => (a ? [...a[list].keys()].filter((id) => !b?.[list].has(id)) : []));
+    (["corners", "walls", "openings", "steps", "pieces"] as const).flatMap((list) => (a ? [...a[list].keys()].filter((id) => !b?.[list].has(id)) : []));
   return { created: onlyIn(after, before), removed: onlyIn(before, after) };
 }

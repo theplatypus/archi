@@ -79,3 +79,55 @@ Time to show each movement, in milliseconds. The limit is 50 for 95% of them:
 | A wall held at its limit, while an assistant works | 31 | 42 | 47 |
 
 The two drags beside the chat couldn't be measured.
+
+## Phase 3 (T110 to T127, 2027-01-02)
+
+Levels in the core: steps, heights, the five commands and what an assistant reads. Nothing of them is drawn yet. Archi Chat 0.5.0 was still in use on this computer.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` and `npm run build` | Passed |
+| `npm test` | 1,986 tests in 83 files, all passed, twice in a row |
+| 20 mistakes made on purpose | Each one made a test fail. One did so only once its test was made harder |
+| Random edits with steps and heights | 75,000 sequences with about 430,000 changes, none wrong. Before that, they had found two mistakes, which now have tests of their own: a step through two rooms mixed up their heights, and a wall that stands free across the edge of a platform divided the room wrongly |
+| Browser tests without those of the chat and of speed | 843 passed, 15 skipped and 4 failed, and then 73 passed and 4 failed for connections in Edge. One of the 4 had an old list of tools. It was corrected, a test of the five new tools was added, and that file passed in both browsers. The other 3 are those of phase 2, where Archi Chat answers in place of the test |
+| Browser tests of the chat | Not run, for the same reason |
+
+Between walls at a very small angle, where they overlap, a room has no space to divide. It stays one level.
+
+Levels in the core alone (T127), in the home with 50 walls, 30 openings and 60 pieces, with 10 steps at five heights. In milliseconds for one movement of a wall, with all that follows from it. Levels may take 1:
+
+| Wall | Half within, without steps | With steps | 95% within, without steps | With steps |
+| --- | --- | --- | --- | --- |
+| Top, the slowest | 3.20 | 3.50 | 5.10 | 4.78 |
+| Left | 1.50 | 1.90 | 2.17 | 2.75 |
+| Right | 1.52 | 1.92 | 2.21 | 2.70 |
+| A partition from top to bottom | 1.52 | 1.96 | 2.22 | 2.71 |
+| The one beside it | 1.47 | 1.93 | 2.17 | 2.82 |
+| A short partition | 1.60 | 1.94 | 2.35 | 2.70 |
+
+On screen, without steps, in milliseconds. The limit is 50 for 95% of them:
+
+| Drag | Half within | 95% within | All within |
+| --- | --- | --- | --- |
+| An outer wall that five partitions follow | 16 | 33 | 34 |
+| A partition that others follow | 16 | 31 | 33 |
+| A wall held at its limit | 18 | 33 | 44 |
+| A window along the outer wall, past others | 16 | 33 | 34 |
+| A door from wall to wall | 16 | 31 | 42 |
+| An outer wall that five partitions follow, in a furnished home | 16 | 31 | 41 |
+| A partition that others follow, in a furnished home | 16 | 32 | 41 |
+| A wall held at its limit, in a furnished home | 32 | 41 | 50 |
+| A window along the outer wall, past others, in a furnished home | 16 | 31 | 33 |
+| A door from wall to wall, in a furnished home | 16 | 29 | 48 |
+| The outer wall at the bottom, up to furniture in six rooms, in a furnished home | 17 | 30 | 35 |
+| A piece through many rooms, in a furnished home | 16 | 29 | 33 |
+| A piece held where there is no place for it, in a furnished home | 16 | 28 | 34 |
+| An outer wall that five partitions follow, with five floors | 16 | 29 | 34 |
+| A partition that others follow, with five floors | 17 | 31 | 36 |
+| A wall held at its limit, with five floors | 32 | 44 | 50 |
+| Showing another floor, with five floors | 14 | 29 | 36 |
+| An outer wall that five partitions follow, while an assistant works | 16 | 31 | 45 |
+| A wall held at its limit, while an assistant works | 32 | 37 | 46 |
+
+The two drags beside the chat couldn't be measured.

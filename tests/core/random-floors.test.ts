@@ -61,6 +61,7 @@ test("random edits on several floors keep every plan possible, leave the other f
             if (!plan) throw new Error("The new floor is missing.");
             if (plan.walls.size > 0) seen.copied += 1;
             expect(problemIn(plan)).toBeUndefined();
+            expect([plan.steps.size, plan.levels.length]).toEqual([0, 0]);
             expect([...plan.walls.values()].some(({ locked }) => locked)).toBe(false);
             expect(session.home.ground).toBe(before.ground);
           } else if (command.name === "set-floor") {
@@ -74,6 +75,7 @@ test("random edits on several floors keep every plan possible, leave the other f
           expect(floorsChanged(before, session.home)).toEqual(session.home === before ? [] : [floor]);
         }
         expect(findFloor(session.home, session.home.ground)).toBeDefined();
+        for (const { plan, ceiling } of session.home.floors) expect(plan.levels.filter((level) => level.ceiling === undefined && level.height >= ceiling)).toEqual([]);
         if (session.home.floors.some((floor) => tooTallIn(floor).length > 0)) seen.high += 1;
       }
       const last = session.home;

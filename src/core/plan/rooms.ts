@@ -35,6 +35,8 @@ export interface Room {
   readonly name?: string;
   readonly outline: readonly Point[];
   readonly faces: readonly Face[];
+  /** Outlines of the walls that stand free inside. */
+  readonly standing: readonly (readonly Point[])[];
   /** Square millimetres between the inside faces, without the walls that stand free inside. */
   readonly area: number;
   readonly labelAt: Point;
@@ -77,6 +79,7 @@ export function spacesOf(plan: Plan): Spaces {
         ...nameOf(plan.rooms, outline),
         outline,
         faces,
+        standing: standing.map((group) => group.outline),
         area,
         get labelAt() {
           return (label ??= labelPoint(outline));

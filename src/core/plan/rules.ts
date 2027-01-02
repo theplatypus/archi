@@ -3,6 +3,7 @@ import { computed } from "./computed";
 import { LIMITS, type Plan, type Wall, cornerOf, directionOf, distanceAlong, endsOf, otherEnd, wallOf } from "./model";
 import { openingProblem } from "./openings";
 import { pieceProblem } from "./pieces";
+import { stepProblem } from "./steps";
 import { type Point, cross, distance, dot, length, rightOf, subtract, unit } from "./vector";
 
 export const REASONS = {
@@ -21,23 +22,29 @@ export const REASONS = {
   "last-floor": "A home needs at least one floor",
   "no-outside-walls": "There are no outside walls to copy",
   "too-many-floors": "A home can have 20 floors at most",
+  "steps-cross": "Steps can't cross",
+  "step-outside": "A step stays inside a room",
+  "step-in-the-way": "There is a step here",
+  "reaches-ceiling": "A level would reach the ceiling",
 } as const;
 
 export interface Problem {
   readonly reason: keyof typeof REASONS;
-  /** Always there, except when a wall leaves no space for a piece, or when it is about the floors. */
+  /** Always there, except when a wall leaves no space for a piece, or when it is about steps, levels or the floors. */
   readonly wall?: string;
   /** The opening that is the cause, if one is. */
   readonly opening?: string;
   /** The piece that has no space, if that is the reason. */
   readonly piece?: string;
+  /** The step that is the cause, if one is. */
+  readonly step?: string;
 }
 
 const TOUCHING = 1;
 const ON_THE_LINE = 0.05;
 const CLOSEST_ANGLE = Math.cos((5 * Math.PI) / 180);
 
-export const problemIn = (plan: Plan): Problem | undefined => wallProblem(plan) ?? pieceProblem(plan);
+export const problemIn = (plan: Plan): Problem | undefined => wallProblem(plan) ?? stepProblem(plan) ?? pieceProblem(plan);
 
 /** Only about walls and openings. Pieces move aside once these are possible. */
 export function wallProblem(plan: Plan): Problem | undefined {

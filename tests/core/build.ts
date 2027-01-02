@@ -6,7 +6,7 @@ import { readProject, writeProject } from "../../src/core/format";
 import { USUAL_FLOOR, homeOf } from "../../src/core/home/home";
 import { PIECE_KINDS } from "../../src/core/plan/kinds";
 import { Session } from "../../src/core/session/session";
-import { type Corner, type Opening, type Piece, type Plan, type Wall, startingPlan } from "../../src/core/plan/model";
+import { type Corner, type Opening, type Piece, type Plan, type StepHost, type Wall, startingPlan } from "../../src/core/plan/model";
 
 export const rectangle = startingPlan("rectangle");
 /** Walls of the starting rectangle. */
@@ -153,4 +153,17 @@ export const homeWith = (plans: readonly Plan[], given: Partial<Home> = {}): Hom
   floors: plans.map((plan, i) => ({ id: `s${i + 1}`, ...USUAL_FLOOR, plan })),
   ground: "s1",
   ...given,
+});
+
+/** With a step through these points, attached to two walls or steps at its ends, or closed without any. */
+export function withStep(plan: Plan, id: string, points: readonly (readonly [number, number])[], from?: string, to?: string): Plan {
+  const host = (name: string): StepHost => (plan.steps.has(name) ? { step: name } : { wall: name });
+  const ends = from === undefined ? { closed: true } : { closed: false, from: host(from), ...(to === undefined ? {} : { to: host(to) }) };
+  return { ...plan, steps: new Map(plan.steps).set(id, { id, points: points.map(([x, y]) => ({ x, y })), ...ends }) };
+}
+
+/** With a height for the level around each of these points. */
+export const withLevels = (plan: Plan, ...levels: readonly (readonly [x: number, y: number, height: number, ceiling?: number])[]): Plan => ({
+  ...plan,
+  levels: levels.map(([x, y, height, ceiling]) => ({ x, y, height, ...(ceiling === undefined ? {} : { ceiling }) })),
 });
