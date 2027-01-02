@@ -9,7 +9,7 @@ description: "Tasks for the 3D view"
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
 
-**Starts from**: several levels (`specs/008-several-levels/`) as it was on 2027-01-02, commit `4b103ed`, merged into this branch and not into main. Drawing steps is finished there; heights of whole rooms, assistants and the final checks aren't. T089 brings the rest in.
+**Starts from**: several levels (`specs/008-several-levels/`) finished and online since 2027-01-02, commit `62a9f91` of main, merged into this branch as `f981b34` before any 3D code was written. An unfinished state of it, `4b103ed`, was merged first.
 
 **Tests**: Included, because the constitution and the quickstart require them. Within a phase, write the tests first and see them fail. When a new test passes at once, break the code on purpose to see that it can fail.
 
@@ -43,10 +43,10 @@ goes online by itself.
 
 - [x] T006 Compare the files under "Source Code" in `specs/009-3d-view/plan.md`, the format, the version, and the names `liesAt`, `tooTallIn`, `coveringsIn`, `levelsIn`, `partsOfStep`, `underPiece`, `ceilingAbove`, `shownPlan` and `shownCeiling` with the merged code, and correct the documents and these tasks where they differ
 - [ ] T007 Run all tests on the unchanged code, on a computer that isn't busy, and record their number, the times of `tests/e2e/speed.spec.ts` and the sizes of both pages in `specs/009-3d-view/validation.md`. Keep the descriptions of all tools, to compare them in T034
-- [ ] T008 Write a test in `tests/e2e/solid.spec.ts` that draws one triangle with WebGL 2 and reads a pixel, without Three.js
+- [x] T008 Write a test in `tests/e2e/solid.spec.ts` that draws one triangle with WebGL 2 and reads a pixel, without Three.js
 - [ ] T009 (project owner) Allow this branch to be pushed as a draft pull request, so that `.github/workflows/online.yml` runs T008 on GitHub. Nothing goes online from it
 - [ ] T010 If T008 fails there, start Chrome and Edge with `--enable-unsafe-swiftshader` in `playwright.config.ts`. Write in "Testing what is drawn" in `research.md` what works. If nothing does, mark the tests that look at the picture so that they only run on the owner's computer
-- [ ] T011 Add `three` and `@types/three`, both exactly 0.188.0, to `package.json` and `package-lock.json`, with Archi version 0.7.0
+- [x] T011 Add `three` and `@types/three`, both exactly 0.188.0, to `package.json` and `package-lock.json`, with Archi version 0.7.0
 
 **Checkpoint**: The mockup is approved, and it is known where tests with a picture can run.
 
@@ -244,7 +244,7 @@ Can be put off: phase 9 then comes first, and this is merged later by itself.
 
 ## Phase 9: Polish and final checks
 
-- [ ] T089 Merge the finished several levels into this branch, correct what it changed under the 3D view, and run everything again. Its merge into main comes first, or both go together: main never gets a part of it
+- [x] T089 Merge the finished several levels into this branch, correct what it changed under the 3D view, and run everything again. Done early, on 2027-01-02, during phase 1. The names of T006 were compared again and haven't changed
 - [ ] T090 Compare the view bar, the toolbars in 3D, the dialog and the smallest windows with `design/mockup/index.html` at 1,440, 1,000 and 760 pixels in `tests/e2e/screen.spec.ts`, and correct what differs (FR-032)
 - [ ] T091 [P] Run 1,000 random edits, undos and switches in `tests/editor/solid/random-homes.test.ts`: after each, the kept scene is the same as a fresh one, and switching alone changed nothing. Count the changes of each kind, so that the test can't pass on refusals alone (SC-007)
 - [ ] T092 [P] Measure the time until a first visitor can draw in `tests/e2e/speed-online.spec.ts`, and that nothing of 3D is made before the first click (SC-009)
