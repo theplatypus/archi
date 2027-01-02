@@ -5,13 +5,13 @@ import {
   type Point,
   add,
   angleOf,
-  contains,
   cross,
   distance,
   distanceToSegment,
   dot,
   scale,
   signedArea,
+  standsIn,
   subtract,
   surrounds,
 } from "./vector";
@@ -70,7 +70,7 @@ export function spacesOf(plan: Plan): Spaces {
     rooms: rooms.map(({ outline, faces }) => {
       const own = new Set(faces.map((face) => face.wall));
       const standing = outside.filter(
-        (group) => group.faces[0] && !group.faces.some((f) => own.has(f.wall)) && contains(outline, group.faces[0].start),
+        (group) => !group.faces.some((f) => own.has(f.wall)) && standsIn(outline, group.outline),
       );
       const area = standing.reduce((left, group) => left - Math.abs(signedArea(group.outline)), signedArea(outline));
       // Only when it is asked for: a drag tries many plans that are never shown, and this takes longer than the rest.

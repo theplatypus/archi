@@ -50,6 +50,8 @@ export const sideOfLine = (step: string, line: number, side: "left" | "right"): 
 interface Edge extends Line {
   readonly right?: string | undefined;
   readonly left?: string;
+  /** Which outline of walls it belongs to: the room's own is 0. */
+  readonly outline?: number;
 }
 
 const known = new WeakMap<object, WeakMap<Plan["steps"], readonly Divided[]>>();
@@ -138,7 +140,7 @@ function divide(room: Room, lines: readonly Edge[]): Space[] {
     return found < 0 ? nodes.push(p) - 1 : found;
   };
   const leaving = new Map<number, Part[]>();
-  const taken = new Set<string>();
+  const taken = new Map<string, number>();
   const link = (from: number, to: number, name: string | undefined, isBehind = false) => {
     const [a, b] = [nodes[from], nodes[to]];
     if (!a || !b) return;
@@ -159,8 +161,14 @@ function divide(room: Room, lines: readonly Edge[]): Space[] {
       if (!isWall && !isInRoom(room, scale(add(start, end), 0.5))) continue;
       const [from, to] = [nodeAt(start), nodeAt(end)];
       const pair = `${Math.min(from, to)} ${Math.max(from, to)}`;
-      if (from === to || taken.has(pair)) continue;
-      taken.add(pair);
+      if (from === to) continue;
+      const other = taken.get(pair);
+      if (other !== undefined) {
+        // Two walls that touch, back to back: there is no floor on either side.
+        if (isWall && other === to) for (const node of [from, to]) leaving.set(node, (leaving.get(node) ?? []).filter((part) => part.to !== from && part.to !== to));
+        continue;
+      }
+      taken.set(pair, from);
       link(from, to, isWall && isCut ? undefined : edge.right);
       link(to, from, edge.left, isWall);
     }
@@ -174,12 +182,12 @@ function wallEdges(room: Room): Edge[] {
     linesOf({ points: outline, closed: true }).flatMap((line): Edge[] => {
       if (distance(line.start, line.end) <= NEAR) return [];
       const face = group === 0 ? names.find(({ start, end }) => distance(start, line.start) < NEAR && distance(end, line.end) < NEAR) : undefined;
-      return [{ ...line, right: face?.name }];
+      return [{ ...line, right: face?.name, outline: group }];
     }),
   );
 }
 
-/** Where each edge meets others, as distances from its start. Walls don't cross each other. */
+/** Where each edge meets others, as distances from its start. Walls don't cross each other's line, but one that isn't attached may touch or enter the face of another. */
 function cutsOf(edges: readonly Edge[], walls: number): number[][] {
   const sizes = edges.map(({ start, end }) => distance(start, end));
   const cuts = sizes.map((size) => [0, size]);
@@ -193,12 +201,14 @@ function cutsOf(edges: readonly Edge[], walls: number): number[][] {
       if (along > -NEAR && along < (sizes[i] ?? 0) + NEAR && Math.abs(cross(from, direction)) < NEAR) cut(i, along);
     }
   };
-  for (let j = walls; j < edges.length; j++) {
+  for (let j = 0; j < edges.length; j++) {
     for (let i = 0; i < j; i++) {
       const [a, b] = [edges[i], edges[j]];
       if (!a || !b || areApart(a, b)) continue;
       cutAtEnds(i, a, b);
       cutAtEnds(j, b, a);
+      // Between walls at a sharp angle, an outline can cross itself. It stays one.
+      if (j < walls && a.outline === b.outline) continue;
       const [t, u] = [partOfCrossing(a, b), partOfCrossing(b, a)];
       if (t === undefined || u === undefined) continue;
       cut(i, t * (sizes[i] ?? 0));
@@ -271,24 +281,51 @@ function joined(loops: readonly Loop[], faces: ReadonlySet<string>): Space[] {
   });
 }
 
-/** The middle of the widest stretch on a few lines across the space. */
-function roomiestPlace({ outline, holes }: Pick<Space, "outline" | "holes">): Point {
+/** A line across a space, and how far up and down the same edges are beside it. */
+interface Across {
+  readonly y: number;
+  readonly depth: number;
+}
+
+/**
+ * The middle of the widest stretch on a few lines across the space. Where its outline crosses itself, a part of it is inside out and holds
+ * nothing (see `surrounds`), so only stretches that are in the space count. What is left of it can be so small that all of those lines miss it.
+ */
+function roomiestPlace(space: Pick<Space, "outline" | "holes">): Point {
+  const { outline, holes } = space;
   const [, [top, bottom] = [0, 0]] = boundsOf(outline);
   const edges = [outline, ...holes].flatMap((points) => linesOf({ points, closed: true }));
-  let best: Point = outline[0] ?? { x: 0, y: 0 };
-  let most = -1;
-  for (const part of [0.5, 0.31, 0.69, 0.13, 0.87, 0.03, 0.97]) {
-    const y = top + (bottom - top) * part;
+  const usual = [0.5, 0.31, 0.69, 0.13, 0.87, 0.03, 0.97].map((part) => ({ y: top + (bottom - top) * part, depth: 1 }));
+  return roomiestOn(usual, edges, space) ?? roomiestOn(betweenTurns(edges), edges, space) ?? outline[0] ?? { x: 0, y: 0 };
+}
+
+function roomiestOn(lines: readonly Across[], edges: readonly Line[], space: Pick<Space, "outline" | "holes">): Point | undefined {
+  let best: Point | undefined;
+  let most = 0;
+  for (const { y, depth } of lines) {
     const xs = edges
       .filter(({ start, end }) => start.y > y !== end.y > y)
       .map(({ start, end }) => ((start.x - end.x) * (y - end.y)) / (start.y - end.y) + end.x)
       .sort((a, b) => a - b);
-    for (let i = 0; i + 1 < xs.length; i += 2) {
-      const [left = 0, right = 0] = [xs[i], xs[i + 1]];
-      if (right - left > most) [best, most] = [{ x: (left + right) / 2, y }, right - left];
+    for (const [i, right] of xs.entries()) {
+      const left = xs[i - 1] ?? right;
+      const middle = { x: (left + right) / 2, y };
+      if ((right - left) * depth > most && isIn(space, middle)) [best, most] = [middle, (right - left) * depth];
     }
   }
   return best;
+}
+
+/** Halfway between the heights where edges end or cross, so that at least one line goes through every part of a space. */
+function betweenTurns(edges: readonly Line[]): Across[] {
+  const crossings = edges.flatMap((a, i) =>
+    edges.slice(i + 1).flatMap((b) => {
+      const part = partOfCrossing(a, b);
+      return part === undefined ? [] : [a.start.y + (a.end.y - a.start.y) * part];
+    }),
+  );
+  const turns = [...edges.map(({ start }) => start.y), ...crossings].sort((a, b) => a - b);
+  return turns.slice(1).map((y, i) => ({ y: (y + (turns[i] ?? y)) / 2, depth: y - (turns[i] ?? y) }));
 }
 
 const placed = new WeakMap<readonly Divided[], { readonly levels: Plan["levels"]; readonly found: readonly PlacedLevel[] }>();
