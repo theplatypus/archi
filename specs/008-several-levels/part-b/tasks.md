@@ -137,7 +137,7 @@ goes online by itself.
 - [x] T145 [P] [US5] Draw the sign and the difference in doors and plain openings in `src/ui/canvas/Sills.tsx`, over the sizes of the walls (FR-027)
 - [x] T146 [P] [US5] Add the ceiling of a level to `src/ui/panel/LevelPanel.tsx`, following `data-model.md` for `Level.ceiling` (FR-025)
 - [x] T147 [P] [US5] Compare real heights in `src/editor/pieces.ts` where a piece is above or below another one (FR-035, FR-036)
-- [ ] T148 [US5] (project owner) Lower a room with doors and windows, and raise a platform under a window, beside `design/mockup/index.html`. Say in `feel-review.md` whether a door that is left above the floor is clear enough from its settings
+- [x] T148 [US5] (project owner) Lower a room with doors and windows, and raise a platform under a window, beside `design/mockup/index.html`. Say in `feel-review.md` whether a door that is left above the floor is clear enough from its settings
 
 **Checkpoint**: Everything in the mockup of levels works.
 
@@ -172,7 +172,7 @@ goes online by itself.
 - [x] T157 [P] Run 10,000 random edits on several floors with steps with `tests/core/random-edits.test.ts` and `tests/core/random-floors.test.ts`, and record the result in `validation.md` (SC-006 to SC-008)
 - [x] T158 [P] Describe levels, heights of doors and format 6 in `README.md`, and that projects saved before can't be opened. Check that the privacy notice is still right
 - [x] T159 Go through `quickstart.md`, except the parts for people, and record it in `validation.md`
-- [ ] T160 (project owner) Ask an assistant for each row of "Check with an assistant" in `quickstart.md`, and note the results in `validation.md`. Correct `src/mcp/wording.ts` where it takes a level for a floor or raises the wrong side
+- [x] T160 (project owner) Ask an assistant for each row of "Check with an assistant" in `quickstart.md`, and note the results in `validation.md`. Correct `src/mcp/wording.ts` where it takes a level for a floor or raises the wrong side
 - [ ] T161 (project owner) Try levels with five people who have never used Archi (SC-004), and note the results in `validation.md`
 - [ ] T162 (project owner) Compare the feel with the mockup, and a home without steps with Archi before this (SC-011), and note it in `feel-review.md`
 

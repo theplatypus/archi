@@ -235,3 +235,10 @@ No other drag takes more than 32 ms for 95% of its movements, and another floor 
 | 6 mistakes made on purpose in the faster code | 5 made a test fail. The last one only makes it slower |
 | Browser tests without those of the chat | 875 passed and 15 skipped, 83 in Chrome and 83 in Edge with assistants, and all 31 of speed. After that, only the place of the first field of a plain opening changed: the comparisons with the mockup, and the tests of levels and of settings, passed again |
 | Browser tests of the chat | Not run. They wait for the owner |
+
+## After phase 7 (2027-01-02)
+
+| Check | Result |
+| --- | --- |
+| Browser tests of the chat, which had waited since phase 1 | 51 passed in Chrome and 51 in Edge, at commit `02c6195` |
+| With an assistant (T160) | The owner tried it with Archi Chat, and said "Tested successfully". Results of single requests weren't noted, and the instructions needed no correction |
