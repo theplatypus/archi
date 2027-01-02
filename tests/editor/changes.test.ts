@@ -1,9 +1,9 @@
 // What is shown after a change by an assistant. See "News" in data-model.md of the MCP server.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { type Home, type Plan, Session, call } from "../../src/core";
+import { type Home, type Plan, Session, call, levelAt } from "../../src/core";
 import { changesBetween } from "../../src/editor/changes";
 import { Editor } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withOpening, withPiece, homeWith, OneFloor } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withOpening, withPiece, homeWith, OneFloor, withLevels, withStep } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 type Command = { name: string; input: object };
@@ -99,6 +99,59 @@ describe("what a change has altered", () => {
   test("nothing when something is only deleted or named", () => {
     expect(altered(partitioned(), { name: "delete-walls", input: { walls: ["p"] } })).toEqual({ walls: [], openings: [], pieces: [] });
     expect(altered(rectangle, { name: "name-room", input: { x: 5_000, y: 4_000, name: "Hall" } })).toEqual({ walls: [], openings: [], pieces: [] });
+  });
+});
+
+describe("what a change has altered in steps and levels", () => {
+  /** The left 4 metres of the room are 15 cm higher. */
+  const divided = withLevels(withStep(rectangle, "t", [[4_000, 0], [4_000, 8_000]], TOP, BOTTOM), [1_000, 1_000, 150]);
+  function altered(plan: Plan, ...commands: Command[]) {
+    const session = new OneFloor(plan);
+    expect(session.run({ commands, origin: { kind: "user" } })).toMatchObject({ status: "accepted" });
+    const { levels, ...marks } = changesBetween(plan, session.plan);
+    return { ...marks, heights: levels.map((at) => levelAt(session.plan, at)?.height) };
+  }
+  const only = (more: object) => ({ walls: [], openings: [], pieces: [], steps: [], heights: [], ...more });
+  const set = (input: object): Command => ({ name: "set-level", input: { x: 1_000, y: 1_000, ...input } });
+
+  test("a new step, and the side that got a height", () => {
+    const add = { name: "add-step", input: { points: [{ wall: TOP, distance: 4_000 }, { wall: BOTTOM, distance: 6_000 }], newStep: "t" } };
+    expect(altered(rectangle, add)).toEqual(only({ steps: ["t"], heights: [150] }));
+  });
+
+  test("a level with another height or ceiling, and not its step or the other side", () => {
+    expect(altered(divided, set({ height: -300 }))).toEqual(only({ heights: [-300] }));
+    expect(altered(divided, set({ ceiling: 2_200 }))).toEqual(only({ heights: [150] }));
+    expect(altered(divided, set({ height: 150 }))).toEqual(only({}));
+    expect(altered(rectangle, set({ height: -300 }))).toEqual(only({ heights: [-300] }));
+  });
+
+  test("not the furniture that goes up or down with its level", () => {
+    expect(altered(withPiece(divided, "f", 2_000, 4_000), set({ height: -300 }))).toEqual(only({ heights: [-300] }));
+  });
+
+  test("a step that moved, and nothing when only a strip changes its level", () => {
+    expect(altered(divided, { name: "move-step-line", input: { step: "t", line: 1, distance: 100 } })).toEqual(only({ steps: ["t"] }));
+    expect(altered(divided, { name: "move-step-point", input: { step: "t", point: 1, to: { x: 4_500, y: 0 } } })).toEqual(only({ steps: ["t"] }));
+  });
+
+  test("not a step that only got longer with its wall", () => {
+    expect(altered(divided, move(TOP, 500))).toEqual(only({ walls: [TOP] }));
+  });
+
+  test("the level that is left when a step is deleted, unless both were the same", () => {
+    const remove = { name: "delete-steps", input: { steps: ["t"] } };
+    expect(altered(divided, remove)).toEqual(only({ heights: [0] }));
+    expect(altered({ ...divided, levels: [] }, remove)).toEqual(only({}));
+  });
+
+  test("the news marks them on the shown floor only", () => {
+    const lower = (floor: string): Command => ({ name: "set-level", input: { floor, x: 1_000, y: 1_000, height: -300 } });
+    const { send, news } = connected(homeWith([divided, divided]));
+    send("Lower", lower("s2"));
+    expect(news()).toMatchObject({ message: "Claude: Lower, on Floor 1", steps: [], levels: [] });
+    send("Lower", lower("s1"));
+    expect(news()).toMatchObject({ message: "Claude: Lower", steps: [], levels: [{}] });
   });
 });
 

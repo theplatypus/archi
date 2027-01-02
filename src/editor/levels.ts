@@ -45,9 +45,12 @@ export function onlyLevel(plan: Plan, room: Room): PlacedLevel | undefined {
   return another ? undefined : level;
 }
 
+/** The wall or the step in the name of an edge. Another one can have its id. */
+const ownerOf = (edge: string): string => edge.split(/[ :]/, 1)[0] ?? "";
+
 /** The selected level after a change, if all that was around it still is. Otherwise, the point may be in another one. */
-export function stillLevel(before: Plan, after: Plan, at: Point | undefined): Point | undefined {
+export function stillLevel(before: Plan, after: Plan, at: Point | undefined, gone: readonly string[] = []): Point | undefined {
   if (!at || before === after) return at;
   const [was, now] = [levelAt(before, at), levelAt(after, at)];
-  return was && now && was.edges.size > 0 && [...was.edges].every((edge) => now.edges.has(edge)) ? at : undefined;
+  return was && now && was.edges.size > 0 && [...was.edges].every((edge) => now.edges.has(edge) && !gone.includes(ownerOf(edge))) ? at : undefined;
 }

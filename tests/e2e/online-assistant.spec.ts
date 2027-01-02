@@ -91,6 +91,26 @@ test("an assistant works on every floor through the relay, while the user stays 
   expect((await read()).floors).toHaveLength(1);
 });
 
+test("an assistant draws a step and changes heights through the relay", async ({ page, relay }) => {
+  await page.goto(relay.address);
+  const { ask } = await connect(page, await relay.assistant());
+  const call = async (name: string, input: object) => ask(name, { ...input, version: (JSON.parse((await ask("describe-plan")).text) as { version: string }).version });
+  const step = { points: [{ wall: "w1", distance: 3_000 }, { wall: "w3", distance: 7_000 }], newStep: "t" };
+  const added = await call("add-step", step);
+  expect(added.failed, added.text).toBe(false);
+  const { floors } = JSON.parse(added.text) as { floors: { raised: { x: number; y: number }[] }[] };
+  expect(floors).toMatchObject([{ floor: "s1", created: ["t"], raised: [{ step: "t" }] }]);
+  const levels = page.locator(".level");
+  await expect(levels.filter({ hasText: "+15 cm" })).toHaveCount(1);
+  const { x, y } = floors[0]?.raised[0] ?? {};
+  expect((await call("set-level", { x, y, height: -300 })).failed).toBe(false);
+  await expect(page.locator(".news")).toHaveText("Claude: Change level");
+  await expect(levels.filter({ hasText: "−30 cm" })).toHaveCount(1);
+  expect(await call("add-step", { ...step, newStep: "t2" })).toMatchObject({ failed: true, text: expect.stringContaining("Steps can't cross. The cause is step t on floor s1.") as unknown });
+  for (let i = 0; i < 2; i++) expect((await call("undo-change", {})).failed).toBe(false);
+  await expect(page.locator(".step-sign, .level")).toHaveCount(0);
+});
+
 test("the approval says where the plan goes, and the user can refuse, or only let it look", async ({ page, relay }) => {
   await page.goto(relay.address);
   const assistant = await relay.assistant();

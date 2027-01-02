@@ -11,9 +11,9 @@ They come from the [commands](commands.md), can be used in `change-plan` and `tr
 
 ## Changed results
 
-- `created` and `removed` of a floor can have steps. A change that adds a step also gives where its raised side is.
-- The cause of a refusal can be a step. It is said to be on its floor.
-- What the user has selected can be a step, or a level with a point inside it.
+- `created` and `removed` of a floor can have steps. A change that adds a step also gives `raised`: for each new step, `step` with the `x` and `y` of a point in the side that got the height.
+- The cause of a refusal can be a step. It is said to be on its floor. When two steps would cross, it is the older one.
+- What the user has selected can be a step, with its `id`, or a level, which has no id: its `kind`, and the `x` and `y` of a point inside it.
 - An opening that gets another height above the floor because a level changed is in the plan that is read next, and not in the warnings.
 - Warnings stay as they are, and count with the heights of levels. Changing a height can cause them too.
 

@@ -176,3 +176,17 @@ The owner approved the feel of steps (T139), and asked to go on without stopping
 
 On screen, all 31 measurements stay under their limits, with the two drags beside the chat, which couldn't be measured before. The slowest is a wall held at its limit in
 the home with 10 steps: 95% within 49 ms, with a limit of 50. With five floors it is 45, and a step 31.
+
+## Phase 6 (T149 to T155, 2027-01-02)
+
+The browser tests ran on phases 6 and 7 together.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` and `npm run build` | Passed |
+| `npm test` | 2,129 tests in 85 files, all passed |
+| 14 mistakes made on purpose | 12 made a test fail, and the other two once tests were added or sharpened |
+| Found by the new tests, and corrected | The settings of a level stayed open when its step had been replaced by another one with the same id. The refusal of two steps that cross named the new one, which the assistant doesn't know yet, and not the one in the way |
+| Browser tests without those of the chat and of speed | 875 passed and 15 skipped, in Chrome, Edge, WebKit and the online page |
+| Connections of assistants, with five new tests of levels | 83 passed in Chrome and 83 in Edge |
+| Browser tests of the chat, with a real or a pretended Codex | Not run. They wait for the owner |

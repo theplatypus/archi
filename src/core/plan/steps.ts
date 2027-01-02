@@ -175,12 +175,13 @@ function linesToCompare(step: FloorStep): Line[] {
   return lines;
 }
 
+/** Names the older of two steps, because the other one may be new. */
 function crossingProblem(steps: readonly FloorStep[]): Problem | undefined {
   const all = steps.map((step) => ({ step, lines: linesToCompare(step) }));
   for (const [i, a] of all.entries()) {
     if (crossesItself(a.step, a.lines)) return { reason: "steps-cross", step: a.step.id };
     for (const b of all.slice(i + 1)) {
-      if (a.lines.some((line) => b.lines.some((other) => touch(line, other)))) return { reason: "steps-cross", step: b.step.id };
+      if (a.lines.some((line) => b.lines.some((other) => touch(line, other)))) return { reason: "steps-cross", step: a.step.id };
     }
   }
   return undefined;

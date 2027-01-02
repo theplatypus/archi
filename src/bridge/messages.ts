@@ -42,14 +42,23 @@ export const request = z.discriminatedUnion("action", [
   z.strictObject({ type: z.literal("request"), id, action: z.literal("undo"), version: planVersion }),
 ]);
 
+/** For a new step: a point in the level on its side that got a height. */
+const raised = z.strictObject({ step: z.string(), x: z.number(), y: z.number() });
+
 /** One for each floor that the change is about, with the ids on it. Everything on it is there when the floor itself is new or gone. */
-const floors = z.array(z.strictObject({ floor: z.string(), created: ids, removed: ids, isNew: z.literal(true).optional(), isGone: z.literal(true).optional() }));
+const floors = z.array(z.strictObject({ floor: z.string(), created: ids, removed: ids, raised: z.array(raised).min(1).optional(), isNew: z.literal(true).optional(), isGone: z.literal(true).optional() }));
 
 /** Since the change, a piece covers an opening, or one of both is too tall for the ceiling. Never a reason to refuse it. */
 const warning = z
   .strictObject({ floor: z.string(), piece: z.string().optional(), opening: z.string().optional(), message: z.string() })
   .refine(({ piece, opening }) => piece !== undefined || opening !== undefined);
 const warnings = z.array(warning);
+
+const selected = z.union([
+  z.strictObject({ id: z.string(), kind: z.enum(["wall", "partition", "door", "window", "plain", "piece", "step"]) }),
+  /** A level has no id. This point is in it. */
+  z.strictObject({ kind: z.literal("level"), x: z.number(), y: z.number() }),
+]);
 
 export const result = z.discriminatedUnion("status", [
   z.strictObject({
@@ -58,7 +67,7 @@ export const result = z.discriminatedUnion("status", [
     project: z.string(),
     /** The floor that the user sees. What is selected is on it. */
     shown: z.string(),
-    selected: z.array(z.strictObject({ id: z.string(), kind: z.enum(["wall", "partition", "door", "window", "plain", "piece"]) })),
+    selected: z.array(selected),
     mayChange: z.boolean(),
     plan,
   }),

@@ -122,6 +122,15 @@ describe("from the code to a change", () => {
       const refusal = { code: "unknown-element", message: "The home has no floor s2.", id: "s2" };
       expect(await through(name, { ...input, version: seen }, { status: "refused", command: 0, name, refusal })).toMatchObject({ failed: true, text: expect.stringContaining("no floor s2") as string });
     }
+    const step = { points: [{ wall: "w1", distance: 3_000 }, { wall: "w3", distance: 7_000 }], newStep: "t" };
+    for (const [name, input] of [["add-step", step], ["move-step-line", { step: "t", line: 1, distance: 100 }], ["move-step-point", { step: "t", point: 1, to: { x: 1, y: 2 } }], ["set-level", { x: 1, y: 2, height: -300 }], ["delete-steps", { steps: ["t"] }]] as const) {
+      const raised: Result = { ...changed, floors: [{ floor: "s1", created: ["t"], removed: [], raised: [{ step: "t", x: 1, y: 2 }] }] };
+      const done = await through(name, { ...input, version: seen }, raised);
+      expect(done.request).toEqual({ type: "request", id, action: "change", version: seen, commands: [{ name, input }] });
+      expect(JSON.parse(done.text)).toMatchObject({ floors: [{ raised: [{ step: "t", x: 1, y: 2 }] }] });
+      const refusal = { code: "impossible", message: "Steps can't cross.", reason: "steps-cross", step: "t", floor: "s1" };
+      expect(await through(name, { ...input, version: seen }, { status: "refused", command: 0, name, refusal })).toMatchObject({ failed: true, text: expect.stringContaining("The cause is step t on floor s1.") as string });
+    }
     expect((await through("undo-change", { version: seen }, { status: "undone", version: "a-1.6", label: "Add a wall" })).request).toEqual({ type: "request", id, action: "undo", version: seen });
     expect(await through("add-wall", { ...wall, version: seen }, { status: "look-only" })).toMatchObject({ failed: true, text: expect.stringContaining("only lets you look") as string });
   });

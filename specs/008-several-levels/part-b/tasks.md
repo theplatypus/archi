@@ -151,16 +151,16 @@ goes online by itself.
 
 ### Tests
 
-- [ ] T149 [P] [US6] Extend `tests/bridge/messages.test.ts` for `contracts/tools.md`: steps in results and refusals, and a selected step or level
-- [ ] T150 [P] [US6] Extend `tests/mcp/tools.test.ts` and `tests/relay/tools.test.ts`: one accepted and one refused call for each new tool, its declaration, and undo
-- [ ] T151 [P] [US6] Extend `tests/editor/assistant.test.ts`, `tests/editor/changes.test.ts`, `tests/editor/interrupted.test.ts` and `tests/editor/two-at-work.test.ts`: messages and warnings about levels, "Look only", and an assistant that changes or deletes the step or level in hand
-- [ ] T152 [P] [US6] Add levels to the scenarios of `tests/e2e/assistant-changes.spec.ts` and `tests/e2e/online-assistant.spec.ts`, and a step drawn in the online page to `tests/e2e/online.spec.ts` (FR-043)
+- [x] T149 [P] [US6] Extend `tests/bridge/messages.test.ts` for `contracts/tools.md`: steps in results and refusals, and a selected step or level
+- [x] T150 [P] [US6] Extend `tests/mcp/tools.test.ts` and `tests/relay/tools.test.ts`: one accepted and one refused call for each new tool, its declaration, and undo
+- [x] T151 [P] [US6] Extend `tests/editor/assistant.test.ts`, `tests/editor/changes.test.ts`, `tests/editor/interrupted.test.ts` and `tests/editor/two-at-work.test.ts`: messages and warnings about levels, "Look only", and an assistant that changes or deletes the step or level in hand
+- [x] T152 [P] [US6] Add levels to the scenarios of `tests/e2e/assistant-changes.spec.ts` and `tests/e2e/online-assistant.spec.ts`, and a step drawn in the online page to `tests/e2e/online.spec.ts` (FR-043)
 
 ### Implementation
 
-- [ ] T153 [US6] Add steps and levels to the selection, results and refusals in `src/bridge/messages.ts`, with the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json`
-- [ ] T154 [US6] Answer, tell the user and highlight steps and changed levels in `src/editor/assistant.ts`, `src/editor/changes.ts` and `src/ui/canvas/Fresh.tsx` (FR-037 to FR-040)
-- [ ] T155 [US6] Write the instructions, results and causes of refusals of `contracts/tools.md` in `src/mcp/wording.ts`, doors that stay above a lowered floor included
+- [x] T153 [US6] Add steps and levels to the selection, results and refusals in `src/bridge/messages.ts`, with the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json`
+- [x] T154 [US6] Answer, tell the user and highlight steps and changed levels in `src/editor/assistant.ts`, `src/editor/changes.ts` and `src/ui/canvas/Fresh.tsx` (FR-037 to FR-040)
+- [x] T155 [US6] Write the instructions, results and causes of refusals of `contracts/tools.md` in `src/mcp/wording.ts`, doors that stay above a lowered floor included
 
 **Checkpoint**: All stories of Part B work, downloaded and online.
 

@@ -3,7 +3,7 @@
 import { type Call, type InputOf, type Opening, type FloorSession, type Home, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Step, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, findFloor, floorName, floorOf, levelAt, nearestFloor, readProject, sameHome, waysOf, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
-import type { News } from "./changes";
+import { type Marks, NO_MARKS, type News } from "./changes";
 import { type Chat, type Conversation, NO_CHAT } from "./chat";
 import { type ChosenFile, type Files, type ProjectFile, browserFiles } from "./files";
 import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from "./drawing";
@@ -323,7 +323,7 @@ export class Editor {
     }
     const { plan } = this.#floor;
     const { mode, selection, opening, piece, step, level: was, view } = this.#state;
-    const level = stillLevel(planBefore, plan, was);
+    const level = stillLevel(planBefore, plan, was, gone);
     const reach = { ...this.#reaches(false), placing: PLACE_REACH / view.scale, turning: this.#pieceReach(false).turning };
     this.#set({
       home,
@@ -456,9 +456,9 @@ export class Editor {
   }
 
   /** Points out what an assistant did, or what `undoes` can take back, for a moment. */
-  announce(message: string, { walls, openings, pieces }: Pick<News, "walls" | "openings" | "pieces"> = { walls: [], openings: [], pieces: [] }, undoes?: Step): void {
+  announce(message: string, marks: Marks = NO_MARKS, undoes?: Step): void {
     clearTimeout(this.#newsTimer);
-    this.#set({ news: { id: ++this.#told, message, walls, openings, pieces, ...(undoes && { undoes }) } });
+    this.#set({ news: { id: ++this.#told, message, ...marks, ...(undoes && { undoes }) } });
     this.#newsTimer = setTimeout(() => this.#set({ news: undefined }), undoes ? OFFER_FOR : NEWS_FOR);
   }
 

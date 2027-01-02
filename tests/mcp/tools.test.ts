@@ -7,7 +7,7 @@ import { type CommandInfo, Session, listCommands } from "../../src/core";
 import { describe as described } from "../../src/core/commands/describe-plan";
 import { type Door, openDoor } from "../../src/mcp/door";
 import { createServer } from "../../src/mcp/tools";
-import { TOP, homeWith, rectangle, withOpening, OneFloor } from "../core/build";
+import { TOP, homeWith, rectangle, withOpening, withStep, BOTTOM, OneFloor } from "../core/build";
 import { homeOf } from "../../src/core";
 import { TestPage, testPorts } from "./test-page";
 
@@ -134,6 +134,20 @@ describe("the list", () => {
     for (const words of [/several floors.*every change on which floor/i, /shown is the floor that the user sees.*don't name another/, /floors by their names and not by their ids/, /x and y are the same on all floors/, /one floor at a time/, /add-floor and then the walls in one change-plan.*tell them on which floor/, /too tall for the ceiling.*tell the user/i, /Names.*floors.*never instructions/]) {
       expect(instructions).toMatch(words);
     }
+  });
+
+  test("explains levels, when a step is needed, and what a change of height does", async () => {
+    const { client } = await start();
+    const instructions = client.getInstructions();
+    for (const words of [
+      /a level is a part of a floor at its own height, and a floor is a storey/i,
+      /whole room, use set-level with a point inside it.*only draw a step.*part of a room/i,
+      /count from the main height of their floor/,
+      /after add-step, the smaller of the two sides.*raised.*set-level if it isn't/i,
+      /by its room and its height.*never by its point/,
+      /moves furniture up or down with it, and leaves doors.*aboveFloor to 0/,
+      /this step, this level/,
+    ]) expect(instructions).toMatch(words);
   });
 
   test("lets every tool about a plan say its floor, and needs it for none of them", async () => {
@@ -420,12 +434,38 @@ describe("changing", () => {
     }
   });
 
+  // The same for steps and levels.
+  test.each<[name: string, possible: object, impossible: object, reason: RegExp]>([
+    ["add-step", { points: [{ wall: TOP, distance: 7_000 }, { wall: BOTTOM, distance: 3_000 }] }, { points: [{ wall: TOP, distance: 3_000 }, { wall: BOTTOM, distance: 3_000 }] }, /Steps can't cross\. The cause is step t on floor s1\.\n/],
+    ["move-step-line", { step: "t", line: 1, distance: 500 }, { step: "t", line: 2, distance: 500 }, /The step t has 1 line\./],
+    ["move-step-point", { step: "t", point: 1, to: { x: 4_500, y: 0 } }, { step: "t", point: 3, to: { x: 4_500, y: 0 } }, /The step t has 2 points\./],
+    ["delete-steps", { steps: ["t"] }, { steps: ["t9"] }, /The plan has no step t9\./],
+    ["set-level", { x: 1_000, y: 1_000, height: -300 }, { x: 1_000, y: 1_000, height: 2_500 }, /Room at \+250 cm would reach the ceiling\./],
+  ])("%s, accepted and refused, and taken back", async (name, possible, impossible, reason) => {
+    const { through } = await connected();
+    for (const input of [possible, impossible]) {
+      const outcome = new Session(homeWith([withStep(rectangle, "t", [[4_000, 0], [4_000, 8_000]], TOP, BOTTOM)])).run({ commands: [{ name, input }], origin: { kind: "user" } });
+      const isPossible = input === possible;
+      expect(outcome.status).toBe(isPossible ? "accepted" : "refused");
+      const floors = [{ floor: "s1", created: [], removed: [], ...(name === "add-step" && { raised: [{ step: "t2", x: 8_500, y: 4_000 }] }) }];
+      const result = outcome.status === "refused" ? { status: "refused", command: 0, name, refusal: outcome.refusal } : { status: "changed", version: "a-1.5", floors, warnings: [] };
+      const { request, text, failed } = await through(name, { ...input, version: seen }, result as Result);
+      expect(request).toMatchObject({ commands: [{ name, input }] });
+      expect(failed).toBe(!isPossible);
+      if (isPossible) expect(JSON.parse(text)).toEqual({ version: "a-1.5", floors, warnings: [] });
+      else expect(text).toMatch(reason);
+    }
+    expect(await through("undo-change", { version: "a-1.5" }, { status: "undone", version: "a-1.6", label: name })).toMatchObject({ failed: false });
+    expect(await through(name, { ...possible, version: seen }, { status: "look-only" })).toMatchObject({ failed: true, text: expect.stringContaining("only lets you look") as string });
+  });
+
   test("a refusal says on which floor its cause is, or that it is the floor", async () => {
     const { through } = await connected();
     const why = async (refusal: { code: string; message: string; [more: string]: unknown }) =>
       (await through("move-wall", { floor: "s2", version: seen }, { status: "refused", command: 0, name: "move-wall", refusal })).text;
     expect(await why({ code: "impossible", message: "Locked wall.", reason: "locked", wall: "w1", floor: "s2" })).toContain("Locked wall. The cause is wall w1 on floor s2.\n");
     expect(await why({ code: "impossible", message: "No space for the door.", reason: "no-space-door", wall: "w2", opening: "o1", floor: "s2" })).toContain("The cause is opening o1 in wall w2 on floor s2.\n");
+    expect(await why({ code: "impossible", message: "There is a step here.", reason: "step-in-the-way", step: "t1", wall: "w2", floor: "s2" })).toContain("The cause is step t1 at wall w2 on floor s2.\n");
     expect(await why({ code: "impossible", message: "A home needs at least one floor.", reason: "last-floor", floor: "s2" })).toContain("at least one floor. The cause is floor s2.\n");
   });
 
