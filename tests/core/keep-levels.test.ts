@@ -91,6 +91,27 @@ describe("moved", () => {
     expect(heightAt(after(sunken, "set-thickness", { wall: LEFT, thickness: 500 }), 1_000, 4_000)).toBe(-300);
   });
 
+  describe("between walls at a sharp angle, where the outline of a level crosses itself and a part of it is inside out", () => {
+    test("a level between a step and a wall that moves", () => {
+      const none = { ...rectangle, corners: new Map(), walls: new Map() };
+      const wedge = withWall(withWall(withWall(none, "q", [500, 3_000], [7_587, 0]), "r", "q-b", [4_000, 3_000]), "s", "r-b", "q-a");
+      const plan = withLevels(withStep(wedge, "t1", [[6_674.5, 763], [641.7, 2_940]], "r", "q"), [5_963, 942, 150]);
+      expect(heights(plan)).toEqual([0, 150]);
+      expect(heights(after(plan, "move-wall", { wall: "r", distance: 170 }))).toEqual([0, 150]);
+    });
+
+    // At 965 mm, all that is left of the room is a tip of a few centimetres.
+    test.each([849, 965])("a room beside a wall that gets %i mm thick, with a ceiling of its own", (thickness) => {
+      const corner = withWall(rectangle, "w5", [9_500, 0, TOP], [10_000, 2_960, RIGHT]);
+      const plan = withLevels(corner, [9_846, 238, 300, 2_000]);
+      const thicker = after(plan, "set-thickness", { wall: "w5", thickness });
+      expect(levelsIn(thicker).map(({ height, ceiling }) => [height, ceiling])).toEqual([[0, undefined], [300, 2_000]]);
+      // Its point is well inside that tip, not on the face of a wall.
+      expect(thicker.levels[0]?.y).toBeGreaterThan(10);
+      expect(thicker.levels[0]?.x).toBeLessThan(10_000);
+    });
+  });
+
   test("a split wall changes nothing", () => {
     const split = after(sunken, "split-wall", { wall: TOP, distance: 1_500 });
     expect(split.levels).toBe(sunken.levels);
