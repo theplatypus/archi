@@ -2,7 +2,7 @@
 // allowed or refused here, whatever its tools say. See data-model.md of the MCP server.
 import { type ByeReason, type Permission, type Request, type Result, largestMessage } from "../bridge/messages";
 import { makeCode } from "../bridge/proof";
-import { type Agent, type CommandResult, type Home, type Plan, type Step, type Transaction, call, capabilityOf, coveringsIn, findFloor, floorName, floorsChanged, newCoverings, newTooTall } from "../core";
+import { type Agent, type CommandResult, type Home, type Plan, type Point, type Step, type Transaction, call, capabilityOf, coveringsIn, findFloor, floorName, floorsChanged, levelAt, newCoverings, newTooTall } from "../core";
 import { changesBetween } from "./changes";
 import { whereChanged } from "./floors";
 import type { Line, Link, Trouble } from "./link";
@@ -297,7 +297,9 @@ export class Assistant {
   }
 
   #selected(): Selected[] {
-    const { plan, selection, opening: openingId, piece: pieceId } = this.#editor.getState();
+    const { plan, selection, opening: openingId, piece: pieceId, step, level } = this.#editor.getState();
+    if (step && plan.steps.has(step.id)) return [{ id: step.id, kind: "step" }];
+    if (level && levelAt(plan, level)) return [{ kind: "level", x: level.x, y: level.y }];
     const piece = plan.pieces.get(pieceId ?? "");
     if (piece) return [{ id: piece.id, kind: "piece" }];
     const opening = plan.openings.get(openingId ?? "");
@@ -325,8 +327,8 @@ function forbidden(request: Request, permission: Permission): Result | undefined
 
 const TOO_LARGE = "This home is too large to be sent";
 
-/** Another wall, opening or piece can take one of these ids later. */
-const idsOf = ({ walls, openings, pieces }: Plan): string[] => [...walls.keys(), ...openings.keys(), ...pieces.keys()];
+/** Another wall, opening, piece or step can take one of these ids later. */
+const idsOf = ({ walls, openings, pieces, steps }: Plan): string[] => [...walls.keys(), ...openings.keys(), ...pieces.keys(), ...steps.keys()];
 
 /** The session and revision in the version of a plan. Nothing when it isn't one that Archi has given. */
 function readVersion(text: string): { sessionId: string; baseRevision: number } | undefined {
@@ -334,11 +336,15 @@ function readVersion(text: string): { sessionId: string; baseRevision: number } 
   return sessionId === undefined ? undefined : { sessionId, baseRevision: Number(revision) };
 }
 
+type Raised = { readonly step: string } & Point;
+
 interface FloorChange {
   readonly floor: string;
   /** An id that was used again is in both. */
   readonly created: readonly string[];
   readonly removed: readonly string[];
+  /** For each new step that is still there, a point in the level that got a height with it. */
+  readonly raised: readonly Raised[];
   /** What isn't there any more, even if something else has its id now: what was removed, or everything when the plan was replaced. */
   readonly gone: readonly string[];
   /** About the floor itself. Both when another one has its id now. */
@@ -348,12 +354,18 @@ interface FloorChange {
 
 /** What several commands have created and removed in the end, on each floor. */
 function changesIn(before: Home, commands: readonly { readonly name: string }[], results: readonly CommandResult[]): FloorChange[] {
-  const floors = new Map<string, { created: Set<string>; removed: Set<string>; isReplaced: boolean; isNew: boolean; isGone: boolean }>();
+  const floors = new Map<string, { created: Set<string>; removed: Set<string>; raised: Map<string, Point>; isReplaced: boolean; isNew: boolean; isGone: boolean }>();
   for (const [index, result] of results.entries()) {
     if (result.floor === undefined) continue;
-    const change = floors.get(result.floor) ?? { created: new Set(), removed: new Set(), isReplaced: false, isNew: false, isGone: false };
-    for (const id of result.removed) if (!change.created.delete(id)) change.removed.add(id);
-    for (const id of result.created) change.created.add(id);
+    const change = floors.get(result.floor) ?? { created: new Set(), removed: new Set(), raised: new Map(), isReplaced: false, isNew: false, isGone: false };
+    for (const id of result.removed) {
+      change.raised.delete(id);
+      if (!change.created.delete(id)) change.removed.add(id);
+    }
+    for (const id of result.created) {
+      change.created.add(id);
+      if (result.level) change.raised.set(id, result.level);
+    }
     if (capabilityOf(commands[index]?.name ?? "") === "replace") change.isReplaced = true;
     // One that the same commands added is as if it had never been there.
     if (result.floorRemoved && !change.isNew) change.isGone = true;
@@ -361,17 +373,17 @@ function changesIn(before: Home, commands: readonly { readonly name: string }[],
     else if (result.floorRemoved) change.isNew = false;
     floors.set(result.floor, change);
   }
-  return [...floors].map(([floor, { created, removed, isReplaced, isNew, isGone }]) => {
+  return [...floors].map(([floor, { created, removed, raised, isReplaced, isNew, isGone }]) => {
     const was = findFloor(before, floor);
-    return { floor, created: [...created], removed: [...removed], gone: (isReplaced || isGone) && was ? idsOf(was.plan) : [...removed], isNew, isGone };
+    return { floor, created: [...created], removed: [...removed], raised: [...raised].map(([step, { x, y }]) => ({ step, x, y })), gone: (isReplaced || isGone) && was ? idsOf(was.plan) : [...removed], isNew, isGone };
   });
 }
 
 /** Only the floors that are different in the end, from the lowest. */
 const toldOf = (before: Home, after: Home, changed: readonly FloorChange[]) =>
   floorsChanged(before, after).map((floor) => {
-    const { created = [], removed = [], isNew, isGone } = changed.find((change) => change.floor === floor) ?? {};
-    return { floor, created: [...created], removed: [...removed], ...(isNew && { isNew }), ...(isGone && { isGone }) };
+    const { created = [], removed = [], raised = [], isNew, isGone } = changed.find((change) => change.floor === floor) ?? {};
+    return { floor, created: [...created], removed: [...removed], ...(raised.length > 0 && { raised: [...raised] }), ...(isNew && { isNew }), ...(isGone && { isGone }) };
   });
 
 /** What wasn't so before the change. */

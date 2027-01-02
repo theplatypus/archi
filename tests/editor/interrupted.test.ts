@@ -1,9 +1,9 @@
 // What the user is typing or aiming at stays when an assistant changes the plan. See "Typing while a change arrives" in data-model.md.
 import { describe, expect, test } from "vitest";
-import { type Home, type Plan, Session, computed } from "../../src/core";
+import { type Home, type Plan, Session, computed, levelAt } from "../../src/core";
 import { startDrawing } from "../../src/editor/drawing";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, homeWith, OneFloor } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, homeWith, OneFloor, withLevels, withStep } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 type Command = { name: string; input: object };
@@ -513,8 +513,88 @@ test("the screen changes once for one change", () => {
   expect(shown.size).toBe(1);
 });
 
+describe("a step or a level in hand", () => {
+  /** The left 4 metres of the room are 15 cm higher. */
+  const divided = withLevels(withStep(rectangle, "t", [[4_000, 0], [4_000, 8_000]], TOP, BOTTOM), [1_000, 1_000, 150]);
+  const LEFT_SIDE = { x: 1_000, y: 1_000 };
+  const shift = (distance: number): Command => ({ name: "move-step-line", input: { step: "t", line: 1, distance } });
+  const removeStep: Command = { name: "delete-steps", input: { steps: ["t"] } };
+  const anotherStep: Command = { name: "add-step", input: { points: [{ wall: TOP, distance: 6_000 }, { wall: BOTTOM, distance: 4_000 }], newStep: "t" } };
+  const set = (input: object): Command => ({ name: "set-level", input: { ...LEFT_SIDE, ...input } });
+
+  function typing(text?: string) {
+    const all = connected(divided);
+    all.editor.openLevel(LEFT_SIDE);
+    if (text !== undefined) all.editor.typeLevelSetting("height", text);
+    return { ...all, height: (at = LEFT_SIDE) => levelAt(all.plan(), at)?.height };
+  }
+
+  test("typing a height keeps the text when the level or its step changes", () => {
+    const { editor, send, mode, height } = typing("-30");
+    send(set({ height: 400 }), shift(-500));
+    expect(mode()).toMatchObject({ kind: "level-setting", text: "-30" });
+    expect(height()).toBe(400);
+    editor.applySetting();
+    expect(height()).toBe(-300);
+  });
+
+  test("typing ends with the level: when its step is deleted, also when another one has its id", () => {
+    for (const commands of [[removeStep], [removeStep, anotherStep]]) {
+      const { editor, send, mode, plan } = typing("-30");
+      send(...commands);
+      expect(mode().kind).toBe("idle");
+      expect(editor.getState().level).toBeUndefined();
+      const after = plan();
+      editor.applySetting();
+      expect(plan()).toBe(after);
+    }
+  });
+
+  test("typing ends when the room is gone", () => {
+    const { editor, send, mode } = typing("-30");
+    send(remove(RIGHT));
+    expect(mode().kind).toBe("idle");
+    expect(editor.getState().level).toBeUndefined();
+  });
+
+  test("typing a distance of a step keeps the text, and ends with the step, also when another one has its id", () => {
+    for (const commands of [[removeStep], [removeStep, anotherStep]]) {
+      const { editor, send, mode } = connected(divided);
+      editor.selectStep("t", 0);
+      editor.openStepSize({ side: "left", part: 0 });
+      editor.typeStepSize("500");
+      send(shift(200));
+      expect(mode()).toMatchObject({ kind: "step-size", text: "500" });
+      send(...commands);
+      expect(mode().kind).toBe("idle");
+      expect(editor.getState().step).toBeUndefined();
+    }
+  });
+
+  test("a change waits while a step is held, and comes when it is let go", async () => {
+    for (const commands of [[set({ height: -300 })], [removeStep], [removeStep, anotherStep]]) {
+      const { editor, ask, mode, plan } = connected(divided);
+      editor.selectStep("t", 0);
+      editor.grab({ kind: "step-line", id: "t", at: 0 }, { x: 4_000, y: 4_000 });
+      editor.dragTo({ x: 5_000, y: 4_000 });
+      const held = mode();
+      expect(isGesture(held)).toBe(true);
+      const answer = ask(...commands);
+      expect(answer()).toBeUndefined();
+      expect(mode()).toBe(held);
+      expect(plan()).toBe(divided);
+      editor.escape();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(answer()).toMatchObject({ status: "changed" });
+      expect(editor.getState().step?.id).toBe(commands.includes(removeStep) ? undefined : "t");
+    }
+  });
+});
+
 describe("an assistant on one of several floors", () => {
-  const furnished = withPiece(withOpening(partitioned(), "o", TOP, 8_000, "door"), "f1", 8_000, 4_000);
+  const level = { x: 6_000, y: 1_000 };
+  const furnished = withPiece(withOpening(withLevels(withStep(partitioned(), "t", [[7_000, 0], [7_000, 8_000]], TOP, BOTTOM), [6_000, 1_000, 150]), "o", TOP, 8_000, "door"), "f1", 8_000, 4_000);
   const two = homeWith([furnished, furnished]);
   const on = (floor: string, { name, input }: Command): Command => ({ name, input: { floor, ...input } });
   const gone: Command = { name: "delete-floor", input: { floor: "s2" } };
@@ -529,6 +609,7 @@ describe("an assistant on one of several floors", () => {
     ["the size of a piece", (editor) => { editor.selectPieceAt({ x: 8_000, y: 4_000 }); editor.openPieceSize("width"); editor.typePieceSize("200"); }],
     ["the height of a piece", (editor) => { editor.selectPieceAt({ x: 8_000, y: 4_000 }); editor.toggleSettings(); editor.typePieceSetting("height", "150"); }],
     ["the name of a room", (editor) => { editor.openName(computed(editor.getState().plan).rooms[0]?.labelAt ?? AT); editor.typeName("Studio"); }],
+    ["the height of a level", (editor) => { editor.openLevel(level); editor.typeLevelSetting("height", "-20"); }],
     ["a wall", (editor) => { editor.toggleDrawing("partition"); editor.aimWall({ x: 7_000, y: 2_000 }); }],
   ];
 

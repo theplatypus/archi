@@ -19,6 +19,7 @@ import { FloorGaps, FloorTags, OtherFloors } from "./OtherFloors";
 import { PieceHandles, PieceMarks } from "./PieceMarks";
 import { PieceNames, Pieces } from "./Pieces";
 import { RoomLabel } from "./RoomLabel";
+import { Sills } from "./Sills";
 import { Sizes } from "./Sizes";
 import { SplitPreview } from "./SplitPreview";
 import { StepMarks } from "./StepMarks";
@@ -94,6 +95,7 @@ export function Canvas() {
         except={cut?.wall ?? drawn}
         replaced={opening && replacedFace(plan, opening)}
       />
+      <Sills plan={plan} view={view} selected={opening?.id} hasSizes={(of) => allSizes || selection.includes(of)} />
       <FloorTags plan={plan} others={others} view={view} />
       {wall !== undefined && <FloorGaps plan={plan} others={others} wall={wall} view={view} />}
       <Coverings plan={plan} ceiling={ceiling} view={view} selected={piece?.id ?? opening?.id} />

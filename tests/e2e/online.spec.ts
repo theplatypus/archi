@@ -231,6 +231,41 @@ test("floors are added, drawn and saved online as in the downloaded page, and se
   expect(errors.flat()).toEqual([]);
 });
 
+test("a step is drawn and its height typed online as in the downloaded page, and sends nothing", async ({ page, context }) => {
+  const other = await context.newPage();
+  const sent: string[] = [];
+  const results: { drawing: string; file: string }[] = [];
+  const errors = [page, other].map(troubles);
+  page.on("request", (request) => {
+    if (!/^(data|blob):/.test(request.url())) sent.push(request.url());
+  });
+  for (const [one, address] of [[page, ONLINE], [other, DOWNLOADED]] as const) {
+    await one.bringToFront();
+    await withoutFileWindows(one);
+    await one.goto(address);
+    const floor = await one.locator(".floor").boundingBox();
+    if (!floor) throw new Error("There is no floor on screen.");
+    await one.getByRole("button", { name: "Build", exact: true }).click();
+    await one.getByRole("button", { name: /^Level step/ }).click();
+    for (const part of [0, 1]) {
+      const [x, y] = [floor.x + floor.width * 0.3, floor.y + floor.height * part];
+      await one.mouse.move(x, y, { steps: 8 });
+      await one.mouse.click(x, y);
+    }
+    await expect(one.getByLabel("Height in centimetres")).toBeFocused();
+    await one.keyboard.type("-30");
+    await one.keyboard.press("Enter");
+    await expect(one.locator(".step-sign")).toHaveCount(1);
+    await expect(one.locator(".level.selected")).toHaveText(/−30 cm/);
+    await one.mouse.move(2, 2);
+    results.push({ drawing: await one.locator(".canvas").innerHTML(), file: await save(one) });
+  }
+  expect(results[0]).toEqual(results[1]);
+  expect(JSON.parse(results[0]?.file ?? "")).toMatchObject({ floors: [{ steps: [{}], levels: [{ height: -300 }] }] });
+  expect(sent).toEqual([ONLINE]);
+  expect(errors.flat()).toEqual([]);
+});
+
 test("the browser asks before a plan with unsaved changes is left", async ({ page }) => {
   const room = await openRoom(page);
   await pull(room);

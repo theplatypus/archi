@@ -310,7 +310,7 @@ const FLOOR_CALLS: Record<string, [possible: object, impossible: object]> = {
   "delete-floor": [{ floor: "s2" }, { floor: "s9" }],
 };
 
-/** The same for steps and levels, which aren't drawn yet. */
+/** The same for steps and levels. */
 const STEP_CALLS: typeof FLOOR_CALLS = {
   "add-step": [
     { points: [{ wall: "w1", distance: 7_000 }, { wall: "w3", distance: 3_000 }] },
@@ -444,4 +444,86 @@ test("floors 4. the only floor can't be deleted, and the shown one can: the near
   await undo.click();
   await expect(floor).toHaveText("Floor 1");
   await expect(page.locator(".room").filter({ hasText: "Bedroom" })).toHaveCount(2);
+});
+
+/** A platform of 3 by 2 metres in the top left corner, 20 cm high, and everything drawn for steps and heights. */
+const PLATFORM: Command = { name: "add-step", input: { points: [{ wall: "w1", distance: 3_000 }, { x: 3_000, y: 2_000 }, { wall: "w4", distance: 6_000 }], height: 200, newStep: "edge" } };
+const heightsOf = (page: Page) => page.locator(".level").evaluateAll((labels) => labels.map((label) => label.getAttribute("aria-label") ?? "").sort((a, b) => a.localeCompare(b)));
+
+test("levels 1. a whole room is lowered without a step, and one undo brings it back", async ({ page, start }) => {
+  const { change, read, undo, total } = await begin(page, start);
+  const { failed, text } = await change("Lower the room", [{ name: "set-level", input: { x: 5_000, y: 4_000, height: -300 } }]);
+  expect(failed, text).toBe(false);
+  expect(JSON.parse(text)).toMatchObject({ floors: [{ floor: "s1", created: [], removed: [] }], warnings: [] });
+  await expect(page.locator(".news")).toHaveText("Claude: Lower the room");
+  // The whole level is highlighted, and no step.
+  await expect(page.locator(".fresh")).toHaveCount(1);
+  expect(await heightsOf(page)).toEqual(["Room, 30 cm lower"]);
+  await expect(page.locator(".step-sign")).toHaveCount(0);
+  await expect(total).toHaveText("80.0 m²");
+  expect(await read()).toMatchObject({ rooms: [{ levels: [{ height: -300 }] }] });
+  await undo.click();
+  await expect(page.locator(".level")).toHaveCount(0);
+});
+
+test("levels 2. a platform comes with the point of its raised side, and is highlighted with its step", async ({ page, start }) => {
+  const { change, read, undo } = await begin(page, start);
+  const { text } = await change("Add a platform", [PLATFORM]);
+  const answer = JSON.parse(text) as { floors: { created: string[]; raised: { step: string; x: number; y: number }[] }[] };
+  expect(answer).toMatchObject({ floors: [{ created: ["edge"], raised: [{ step: "edge" }] }] });
+  await expect(page.locator(".fresh")).toHaveCount(2);
+  expect(await heightsOf(page)).toEqual(["Room, 20 cm higher", "Room, at the main height"]);
+  // That point is all that is needed to change the same side.
+  const { x = 0, y = 0 } = answer.floors[0]?.raised[0] ?? {};
+  expect(x < 3_000 && y < 2_000).toBe(true);
+  await change("Higher", [{ name: "set-level", input: { x, y, height: 400 } }]);
+  expect(await heightsOf(page)).toEqual(["Room, 40 cm higher", "Room, at the main height"]);
+  expect(await read()).toMatchObject({ steps: [{ id: "edge", lines: [{ difference: 400 }, { difference: 400 }] }] });
+  await undo.click();
+  await undo.click();
+  await expect(page.locator(".step-sign")).toHaveCount(0);
+});
+
+test("levels 3. a tall wardrobe on a platform that goes up is a warning, and a door stays where it is in the wall", async ({ page, start }) => {
+  const { change, read } = await begin(page, start);
+  const wardrobe = { kind: "wardrobe", place: { x: 1_500, y: 800 }, newPiece: "closet" };
+  await change("Furnish a platform", [PLATFORM, { name: "place-piece", input: wardrobe }, { name: "set-piece", input: { piece: "closet", height: 2_150 } }]);
+  const { failed, text } = await change("Raise it", [{ name: "set-level", input: { x: 1_000, y: 1_000, height: 600 } }]);
+  expect(failed).toBe(false);
+  expect(JSON.parse(text)).toMatchObject({ warnings: [{ floor: "s1", piece: "closet", message: expect.stringContaining("the ceiling is at 190 cm") }] });
+  await expect(page.locator(".covering")).not.toHaveCount(0);
+
+  const door = { wall: "w3", at: 3_000, kind: "door", newOpening: "door" };
+  const lower = await change("Lower the rest", [{ name: "place-opening", input: door }, { name: "set-level", input: { x: 8_000, y: 6_000, height: -300 } }]);
+  expect(JSON.parse(lower.text)).toMatchObject({ warnings: [] });
+  expect(await read()).toMatchObject({ openings: [{ id: "door", aboveFloor: 300, standsAt: -300 }] });
+  await change("Put the door on the floor", [{ name: "set-opening", input: { opening: "door", aboveFloor: 0 } }]);
+  expect(((await read()) as unknown as { openings: object[] }).openings[0]).not.toHaveProperty("aboveFloor");
+});
+
+test("levels 4. “this one” is the step or the level that the user has selected", async ({ page, start }) => {
+  const { change, read } = await begin(page, start);
+  await change("Add a platform", [PLATFORM]);
+  await page.getByRole("button", { name: "Room, 20 cm higher" }).click();
+  const { selected } = (await read()) as unknown as { selected: { kind: string; x: number; y: number }[] };
+  expect(selected).toMatchObject([{ kind: "level" }]);
+  await change("Lower this one", [{ name: "set-level", input: { x: selected[0]?.x, y: selected[0]?.y, height: 100 } }]);
+  expect(await heightsOf(page)).toEqual(["Room, 10 cm higher", "Room, at the main height"]);
+  // Its settings are still open, and follow.
+  await expect(page.getByLabel("Height in centimetres")).toHaveValue("10");
+});
+
+test("levels 5. a room on a floor that isn't shown is lowered, and the message says where", async ({ page, start }) => {
+  const { change, read, news, floor, show } = await beginWithFloors(page, start);
+  await change("Add an upper floor", UPSTAIRS);
+  const { text } = await change("Lower Bedroom 1", [{ name: "set-level", input: { floor: "up", x: 2_000, y: 4_000, height: -200 } }]);
+  expect(JSON.parse(text)).toMatchObject({ floors: [{ floor: "up", created: [], removed: [] }], warnings: [] });
+  await expect(news).toHaveText("Claude: Lower Bedroom 1, on Floor 1");
+  await expect(floor).toHaveText("Ground floor");
+  await expect(page.locator(".level, .fresh")).toHaveCount(0);
+  const refused = await change("Too high", [{ name: "set-level", input: { floor: "up", x: 8_000, y: 4_000, height: 2_500 } }]);
+  expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("Bedroom 2 at +250 cm would reach the ceiling.") });
+  await show("Floor 1");
+  expect(await heightsOf(page)).toContain("Bedroom 1, 20 cm lower");
+  expect((await read("up")).shown).toBe("up");
 });

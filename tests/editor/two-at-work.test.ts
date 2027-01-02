@@ -3,7 +3,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Result } from "../../src/bridge/messages";
-import { type Call, type Home, type Plan, Session, call, cornerOf, coveringsIn, findFloor, floorName, floorsChanged, nearestFloor, samePlan, tooTallIn } from "../../src/core";
+import { type Call, type Home, type Plan, Session, call, cornerOf, coveringsIn, findFloor, floorName, floorsChanged, levelAt, nearestFloor, samePlan, tooTallIn } from "../../src/core";
 import { USUAL_FLOOR } from "../../src/core/home/home";
 import { problemIn } from "../../src/core/plan/rules";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
@@ -281,6 +281,7 @@ test("in 10,000 changes by both, nothing is lost, unseen, inexact or locked unas
 });
 
 const some = { elsewhere: 0, here: 0, gone: 0, refused: 0, kept: 0, undone: 0, warned: 0 };
+let raisedSides = 0;
 const warnedOn = (home: Home) => home.floors.flatMap((floor) => [...coveringsIn(floor.plan), ...tooTallIn(floor)].map(({ piece, opening }: { piece?: string; opening?: string }) => `${floor.id} ${piece} ${opening}`));
 const homes = fc.array(fc.constantFrom(...plans), { minLength: 2, maxLength: 4 }).map((all) => homeWith(all, { ground: "s2" }));
 type OnFloors = fc.Arbitrary<{ readonly action: typeof anyHomeAction extends fc.Arbitrary<infer T> ? T : never; readonly by: "user" | "agent"; readonly show: number; readonly isTyping: boolean }>;
@@ -335,6 +336,11 @@ test("on several floors, an assistant says what it changed where, and the user s
           for (const { floor, isNew = false, isGone = false } of answer.floors) {
             must(isNew === !findFloor(before, floor) && isGone === !findFloor(session.home, floor), "Says what is new and gone", answer);
           }
+          for (const { floor, created, raised = [] } of answer.floors) {
+            const plan = findFloor(session.home, floor)?.plan;
+            must(raised.every(({ step, x, y }) => created.includes(step) && plan?.steps.has(step) && levelAt(plan, { x, y }) !== undefined), "Says where a new step raised a level", answer);
+            raisedSides += raised.length;
+          }
           const [was, now, told] = [warnedOn(before), warnedOn(session.home), answer.warnings.map(({ floor, piece, opening }) => `${floor} ${piece} ${opening}`)];
           must(told.every((one) => now.includes(one)) && now.every((one) => was.includes(one) || told.includes(one)), "Warns of all that is new, and only of what is so", answer);
           some.warned += told.length;
@@ -350,7 +356,7 @@ test("on several floors, an assistant says what it changed where, and the user s
         else if (session.home !== before) {
           some.elsewhere += 1;
           must(state.mode === held.mode && state.plan === held.plan && state.selection.join() === held.selection.join(), "Nothing changes for the user");
-          must(state.news?.walls.length === 0 && / on /.test(state.news.message), "Says where", state.news);
+          must(state.news?.walls.length === 0 && state.news.steps.length === 0 && state.news.levels.length === 0 && / on /.test(state.news.message), "Says where", state.news);
           if (held.mode.kind === "thickness") some.kept += 1;
         }
       }
@@ -358,5 +364,6 @@ test("on several floors, an assistant says what it changed where, and the user s
     }),
     { numRuns: 300 },
   );
+  expect(raisedSides).toBeGreaterThan(10);
   for (const often of Object.values(some)) expect(often, JSON.stringify(some)).toBeGreaterThan(50);
 });

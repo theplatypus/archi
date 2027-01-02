@@ -112,7 +112,7 @@ goes online by itself.
 - [x] T136 [P] [US4] Add the tool to `src/ui/panel/BuildPanel.tsx`, the settings in `src/ui/panel/LevelPanel.tsx` and the toolbar in `src/ui/selection/StepToolbar.tsx`, and put them in `src/ui/App.tsx` (FR-025, FR-029, FR-044)
 - [x] T137 [US4] Announce levels and steps as in "Keyboard and screen readers" in `contracts/editor.md`, in `src/ui/canvas/LevelLabels.tsx` and `src/ui/canvas/Steps.tsx`
 - [x] T138 [US4] Bring T131 under 50 ms where it isn't, and record the times in `validation.md`
-- [ ] T139 [US4] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, with rules 75 to 83 of `design/README.md`. Then draw for a while in a home without steps. Write what feels different in `feel-review.md` and fix it before phase 5
+- [x] T139 [US4] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, with rules 75 to 83 of `design/README.md`. Then draw for a while in a home without steps. Write what feels different in `feel-review.md` and fix it before phase 5
 
 **Checkpoint**: 🛑 The feel is approved. Nothing is built on top before that. This is the smallest version worth trying.
 
@@ -126,18 +126,18 @@ goes online by itself.
 
 ### Tests
 
-- [ ] T140 [P] [US5] Extend `tests/editor/opening-settings.test.ts`: the height above the floor of every kind beside levels, above and below 0, typed back to 0, missing for a door in a home without levels, and an opening that is placed and dragged beside levels
-- [ ] T141 [P] [US5] Extend `tests/editor/level-settings.test.ts` with the height of a whole room, its own ceiling, ticked and not, and back to that of the floor
-- [ ] T142 [P] [US5] Add the seven acceptance scenarios to `tests/e2e/levels.spec.ts`, and marks that come and go while a height is typed to `tests/e2e/covering.spec.ts`
+- [x] T140 [P] [US5] Extend `tests/editor/opening-settings.test.ts`: the height above the floor of every kind beside levels, above and below 0, typed back to 0, missing for a door in a home without levels, and an opening that is placed and dragged beside levels
+- [x] T141 [P] [US5] Extend `tests/editor/level-settings.test.ts` with the height of a whole room, its own ceiling, ticked and not, and back to that of the floor
+- [x] T142 [P] [US5] Add the seven acceptance scenarios to `tests/e2e/levels.spec.ts`, and marks that come and go while a height is typed to `tests/e2e/covering.spec.ts`
 
 ### Implementation
 
-- [ ] T143 [US5] Add the "Height" button to `src/ui/canvas/RoomLabel.tsx`, for rooms with one level (FR-022)
-- [ ] T144 [US5] Type the height above the floor from the level beside an opening in `src/editor/openings.ts`, and show it where `contracts/editor.md` says in `src/ui/panel/OpeningPanel.tsx`, following `data-model.md` for `Opening.bottom` (FR-033)
-- [ ] T145 [P] [US5] Draw the sign and the difference in doors and plain openings in `src/ui/canvas/Openings.tsx` (FR-027)
-- [ ] T146 [P] [US5] Add the ceiling of a level to `src/ui/panel/LevelPanel.tsx`, following `data-model.md` for `Level.ceiling` (FR-025)
-- [ ] T147 [P] [US5] Compare real heights in `src/editor/pieces.ts` where a piece is above or below another one (FR-035, FR-036)
-- [ ] T148 [US5] (project owner) Lower a room with doors and windows, and raise a platform under a window, beside `design/mockup/index.html`. Say in `feel-review.md` whether a door that is left above the floor is clear enough from its settings
+- [x] T143 [US5] Add the "Height" button to `src/ui/canvas/RoomLabel.tsx`, for rooms with one level (FR-022)
+- [x] T144 [US5] Type the height above the floor from the level beside an opening in `src/editor/openings.ts`, and show it where `contracts/editor.md` says in `src/ui/panel/OpeningPanel.tsx`, following `data-model.md` for `Opening.bottom` (FR-033)
+- [x] T145 [P] [US5] Draw the sign and the difference in doors and plain openings in `src/ui/canvas/Sills.tsx`, over the sizes of the walls (FR-027)
+- [x] T146 [P] [US5] Add the ceiling of a level to `src/ui/panel/LevelPanel.tsx`, following `data-model.md` for `Level.ceiling` (FR-025)
+- [x] T147 [P] [US5] Compare real heights in `src/editor/pieces.ts` where a piece is above or below another one (FR-035, FR-036)
+- [x] T148 [US5] (project owner) Lower a room with doors and windows, and raise a platform under a window, beside `design/mockup/index.html`. Say in `feel-review.md` whether a door that is left above the floor is clear enough from its settings
 
 **Checkpoint**: Everything in the mockup of levels works.
 
@@ -151,16 +151,16 @@ goes online by itself.
 
 ### Tests
 
-- [ ] T149 [P] [US6] Extend `tests/bridge/messages.test.ts` for `contracts/tools.md`: steps in results and refusals, and a selected step or level
-- [ ] T150 [P] [US6] Extend `tests/mcp/tools.test.ts` and `tests/relay/tools.test.ts`: one accepted and one refused call for each new tool, its declaration, and undo
-- [ ] T151 [P] [US6] Extend `tests/editor/assistant.test.ts`, `tests/editor/changes.test.ts`, `tests/editor/interrupted.test.ts` and `tests/editor/two-at-work.test.ts`: messages and warnings about levels, "Look only", and an assistant that changes or deletes the step or level in hand
-- [ ] T152 [P] [US6] Add levels to the scenarios of `tests/e2e/assistant-changes.spec.ts` and `tests/e2e/online-assistant.spec.ts`, and a step drawn in the online page to `tests/e2e/online.spec.ts` (FR-043)
+- [x] T149 [P] [US6] Extend `tests/bridge/messages.test.ts` for `contracts/tools.md`: steps in results and refusals, and a selected step or level
+- [x] T150 [P] [US6] Extend `tests/mcp/tools.test.ts` and `tests/relay/tools.test.ts`: one accepted and one refused call for each new tool, its declaration, and undo
+- [x] T151 [P] [US6] Extend `tests/editor/assistant.test.ts`, `tests/editor/changes.test.ts`, `tests/editor/interrupted.test.ts` and `tests/editor/two-at-work.test.ts`: messages and warnings about levels, "Look only", and an assistant that changes or deletes the step or level in hand
+- [x] T152 [P] [US6] Add levels to the scenarios of `tests/e2e/assistant-changes.spec.ts` and `tests/e2e/online-assistant.spec.ts`, and a step drawn in the online page to `tests/e2e/online.spec.ts` (FR-043)
 
 ### Implementation
 
-- [ ] T153 [US6] Add steps and levels to the selection, results and refusals in `src/bridge/messages.ts`, with the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json`
-- [ ] T154 [US6] Answer, tell the user and highlight steps and changed levels in `src/editor/assistant.ts`, `src/editor/changes.ts` and `src/ui/canvas/Fresh.tsx` (FR-037 to FR-040)
-- [ ] T155 [US6] Write the instructions, results and causes of refusals of `contracts/tools.md` in `src/mcp/wording.ts`, doors that stay above a lowered floor included
+- [x] T153 [US6] Add steps and levels to the selection, results and refusals in `src/bridge/messages.ts`, with the new fingerprints in `tests/bridge/agreed.json` and `tests/bridge/agreed-online.json`
+- [x] T154 [US6] Answer, tell the user and highlight steps and changed levels in `src/editor/assistant.ts`, `src/editor/changes.ts` and `src/ui/canvas/Fresh.tsx` (FR-037 to FR-040)
+- [x] T155 [US6] Write the instructions, results and causes of refusals of `contracts/tools.md` in `src/mcp/wording.ts`, doors that stay above a lowered floor included
 
 **Checkpoint**: All stories of Part B work, downloaded and online.
 
@@ -168,11 +168,11 @@ goes online by itself.
 
 ## Phase 7: Polish and final checks
 
-- [ ] T156 Compare the Build panel, the settings of a level and of an opening, and the labels with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, and correct what differs
-- [ ] T157 [P] Run 10,000 random edits on several floors with steps with `tests/core/random-edits.test.ts` and `tests/core/random-floors.test.ts`, and record the result in `validation.md` (SC-006 to SC-008)
-- [ ] T158 [P] Describe levels, heights of doors and format 6 in `README.md`, and that projects saved before can't be opened. Check that the privacy notice is still right
-- [ ] T159 Go through `quickstart.md`, except the parts for people, and record it in `validation.md`
-- [ ] T160 (project owner) Ask an assistant for each row of "Check with an assistant" in `quickstart.md`, and note the results in `validation.md`. Correct `src/mcp/wording.ts` where it takes a level for a floor or raises the wrong side
+- [x] T156 Compare the Build panel, the settings of a level and of an opening, and the labels with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, and correct what differs
+- [x] T157 [P] Run 10,000 random edits on several floors with steps with `tests/core/random-edits.test.ts` and `tests/core/random-floors.test.ts`, and record the result in `validation.md` (SC-006 to SC-008)
+- [x] T158 [P] Describe levels, heights of doors and format 6 in `README.md`, and that projects saved before can't be opened. Check that the privacy notice is still right
+- [x] T159 Go through `quickstart.md`, except the parts for people, and record it in `validation.md`
+- [x] T160 (project owner) Ask an assistant for each row of "Check with an assistant" in `quickstart.md`, and note the results in `validation.md`. Correct `src/mcp/wording.ts` where it takes a level for a floor or raises the wrong side
 - [ ] T161 (project owner) Try levels with five people who have never used Archi (SC-004), and note the results in `validation.md`
 - [ ] T162 (project owner) Compare the feel with the mockup, and a home without steps with Archi before this (SC-011), and note it in `feel-review.md`
 

@@ -29,6 +29,7 @@ import {
   roomAround,
   scale,
   subtract,
+  underPiece,
   wallOf,
   wallUnder,
 } from "../core";
@@ -214,8 +215,14 @@ export function quarterTurn(plan: Plan, piece: Piece): Transaction | undefined {
 /** How many places away, on each side, a copy looks for a free one. */
 const COPY_REACH = 6;
 
+/** From the main height of the floor, with the level that it stands on. */
+const bottomOf = (plan: Plan, piece: Piece): number => underPiece(plan, piece).height + piece.aboveFloor;
+
 /** Whether neither is entirely above the other, as a wall cabinet is above a base cabinet. */
-const isLevelWith = (a: Piece, b: Piece) => a.aboveFloor < b.aboveFloor + b.height && b.aboveFloor < a.aboveFloor + a.height;
+function isLevelWith(plan: Plan, a: Piece, b: Piece): boolean {
+  const [one, other] = [bottomOf(plan, a), bottomOf(plan, b)];
+  return one < other + b.height && other < one + a.height;
+}
 
 /** The same piece on the nearest side of the original with no wall and no piece at its height, or else at the nearest possible place. */
 export function copyOf(plan: Plan, piece: Piece): Transaction | undefined {
@@ -227,7 +234,7 @@ export function copyOf(plan: Plan, piece: Piece): Transaction | undefined {
   const isFree = (at: Point) => {
     const copy = { ...piece, ...at };
     if (wallUnder(plan, copy) !== undefined || (inRoom && !roomAround(plan, at))) return false;
-    return ![...plan.pieces.values()].some((other) => isLevelWith(piece, other) && overlap(boxOf(copy), boxOf(other)));
+    return ![...plan.pieces.values()].some((other) => overlap(boxOf(copy), boxOf(other)) && isLevelWith(plan, copy, other));
   };
   const place = beside.find(isFree) ?? nearestPlaceFor(plan, piece, beside[0] ?? piece, { inRoom });
   if (!place) return undefined;
@@ -345,11 +352,11 @@ const tryName = (session: FloorSession, id: string, name: string): Typed => tryF
 /** As typed in a field, to a tenth. Almost a full turn reads as none. */
 export const toDegrees = (angle: number): string => String((Math.round(angle * 10) / 10) % 360);
 
-const byTop = (a: Piece, b: Piece) => a.aboveFloor + a.height - (b.aboveFloor + b.height);
+const byTop = (plan: Plan) => (a: Piece, b: Piece) => bottomOf(plan, a) + a.height - (bottomOf(plan, b) + b.height);
 
 /** From the lowest top to the highest, so that what is drawn last is what is seen from above. */
-export const fromLowest = (plan: Plan): Piece[] => [...plan.pieces.values()].sort(byTop);
+export const fromLowest = (plan: Plan): Piece[] => [...plan.pieces.values()].sort(byTop(plan));
 
 /** The pieces under a point, the highest one first. */
 export const piecesAt = (plan: Plan, at: Point): Piece[] =>
-  [...plan.pieces.values()].filter((piece) => contains(boxOf(piece), at)).sort(byTop).reverse();
+  [...plan.pieces.values()].filter((piece) => contains(boxOf(piece), at)).sort(byTop(plan)).reverse();

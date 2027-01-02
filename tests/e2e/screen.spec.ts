@@ -257,6 +257,89 @@ for (const width of [1_440, 1_000]) {
   });
 }
 
+/** The same for levels. Names and fields are built in another way, and the mockup has a button to try levels. */
+const LEVELS = {
+  tools: ["#panel .choice", ".panel .choice"],
+  title: ["#panel h2", ".panel h2"],
+  "close button": ["#panel header button", ".panel header button"],
+  fields: ["#panel .field", ".panel .field", ["words", "place", "borderColor", "borderRadius"]],
+  values: ["#panel input", ".panel input"],
+  "what the height counts from": ["#panel .field + p:not(.error)", ".panel .level-settings > p:not(.error)"],
+  "same ceiling": ["#panel .check", ".panel .keep"],
+  "what follows": ["#panel .lies > *", ".panel .lies > *"],
+} as const satisfies Record<string, readonly [mockup: string, archi: string, only?: readonly Look[]]>;
+
+for (const width of [1_440, 1_000]) {
+  test(`in a window of ${width} pixels, a level, its label, a door and a plain opening look as in the mockup`, async ({ page, context }) => {
+    test.slow();
+    const mockup = await context.newPage();
+    for (const each of [page, mockup]) await each.setViewportSize({ width, height: 900 });
+    const room = await openRoom(page);
+    await mockup.goto(MOCKUP);
+    const both = [mockup, page];
+    const press = async (name: RegExp) => {
+      for (const each of both) await each.getByRole("button", { name }).first().click();
+    };
+    const click = async (x: number, y: number) => {
+      await room.move(x, y);
+      await room.click(x, y);
+      const at = (await mockup.evaluate(`toS({ x: ${x / 10}, y: ${y / 10} })`)) as { x: number; y: number };
+      await mockup.mouse.move(at.x, at.y, { steps: 8 });
+      await mockup.mouse.click(at.x, at.y);
+    };
+    const compare = async (when: string, parts: readonly (keyof typeof LEVELS)[]) => {
+      for (const each of both) await each.mouse.move(2, 2);
+      for (const part of parts) {
+        const [inMockup, inArchi, only] = LEVELS[part] as readonly [string, string, (readonly Look[])?];
+        const [there, here] = await Promise.all([looksOf(mockup.locator(inMockup), only), looksOf(page.locator(inArchi), only)]);
+        expect(there.length, `${part}, ${when}, in the mockup`).toBeGreaterThan(0);
+        expect.soft(here, `${part}, ${when}`).toEqual(there);
+      }
+    };
+    /** Where a label is depends on the scale, so only its own shape and its colours are compared. */
+    const labels = (each: Page) =>
+      each.locator(".level").evaluateAll((all) =>
+        all.map((label) => {
+          const [text, box] = [label.querySelector("text"), label.querySelector("rect")];
+          if (!text || !box) throw new Error("A label has a text in a box.");
+          const [inside, around] = [text.getBoundingClientRect(), box.getBoundingClientRect()];
+          const { fontSize, fontWeight, fill } = getComputedStyle(text);
+          const back = getComputedStyle(box);
+          return [text.textContent, around.width, around.height, inside.x - around.x, inside.y - around.y].map((value) => (typeof value === "number" ? Math.round(value) : value)).concat(fontSize, fontWeight, fill, back.fill, back.stroke);
+        }),
+      );
+
+    await press(/^Build$/);
+    await compare("in Build", ["tools", "title", "close button"]);
+    await press(/^Level step/);
+    await click(3_000, 0);
+    await click(3_000, 8_000);
+    const settings = ["title", "close button", "fields", "values", "what the height counts from", "same ceiling", "what follows"] as const;
+    await compare("of a new step", settings);
+    expect(await labels(page)).toEqual(await labels(mockup));
+    for (const each of both) await each.keyboard.type("-30");
+    await compare("while typing", settings);
+    for (const each of both) await each.keyboard.press("Enter");
+    expect(await labels(page)).toEqual(await labels(mockup));
+    for (const each of both) await each.getByLabel("Same ceiling as the floor").click();
+    await compare("with its own ceiling", settings);
+
+    await press(/^Build$/);
+    await press(/^Door/);
+    await click(1_500, -150);
+    await press(/^Door settings$/);
+    await compare("of a door beside it", ["title", "close button", "fields", "values"]);
+
+    for (const each of both) await each.keyboard.press("Escape");
+    await press(/^Build$/);
+    await press(/^Opening/);
+    await click(7_000, -150);
+    await press(/^Opening settings$/);
+    await compare("of a plain opening", ["title", "close button", "fields", "values"]);
+    room.expectNoSurprise();
+  });
+}
+
 /** The parts of the sign of the selected window, in centimetres from the middle of its wall, with their lines. And its toolbar, in pixels from there. */
 const signOf = (page: Page, sign: string, toolbar: string) =>
   page.locator(sign).evaluate((group, selector) => {
@@ -359,6 +442,31 @@ test("the top bar fits beside the chat in the smallest window, whatever the name
   await fits("with a long name");
   room.expectNoSurprise();
 });
+
+// Linux and Windows have other fonts. Verdana is as wide as that of GitHub's computers.
+for (const font of ["", "Verdana"]) {
+  test(`the top bar fits at every width with ${font || "the usual font"}, and only the names get shorter`, async ({ page }) => {
+    test.skip(isOnline(), "There, Archi asks for a larger window.");
+    await page.setViewportSize({ width: 1_440, height: 600 });
+    const room = await open(page);
+    if (font) await page.addStyleTag({ content: `:root { --font: ${font} }` });
+    const names = page.locator(".top-bar .name");
+    for (const text of ["", "The house of our grandparents by the sea"]) {
+      if (text) await names.evaluateAll((all, long) => { for (const name of all) name.textContent = long; }, text);
+      for (const width of [480, 540, 541, 640, 641, 740, 741, 760, 800, 960, 1_440]) {
+        await page.setViewportSize({ width, height: 600 });
+        const bar = await page.locator(".top-bar").boundingBox();
+        expect(bar?.x, `${width}, ${text}`).toBeGreaterThanOrEqual(0);
+        expect((bar?.x ?? 0) + (bar?.width ?? NaN), `${width}, ${text}`).toBeLessThanOrEqual(width);
+        // Nothing is over its neighbour, and each name can still be recognised.
+        const places = await page.locator(".top-bar").locator("button, .total").evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect()).map(({ left, right }) => [left, right]));
+        for (const [i, [left = NaN]] of places.entries()) expect(left, `part ${i + 1}, ${width}, ${text}`).toBeGreaterThanOrEqual(places[i - 1]?.[1] ?? 0);
+        for (const name of await names.all()) expect((await name.boundingBox())?.width, `${width}, ${text}`).toBeGreaterThan(40);
+      }
+    }
+    room.expectNoSurprise();
+  });
+}
 
 test.describe("in the smallest window", () => {
   test.use({ viewport: SMALLEST });

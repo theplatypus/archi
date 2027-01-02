@@ -3,7 +3,7 @@ import { type Piece, type Plan, boxOf, call, overlap, roomAround, wallUnder } fr
 import { press } from "../../src/editor/shortcuts";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { partitioned, pieceOf, rectangle, withPiece, withWall, OneFloor } from "../core/build";
+import { partitioned, pieceOf, rectangle, withLevels, withPiece, withStep, withWall, OneFloor } from "../core/build";
 
 /** At this scale, a piece turns to a wall 140 mm behind its back, and sides attract within 80 mm. */
 function open(plan: Plan, selected = "f1") {
@@ -322,6 +322,29 @@ describe("a copy", () => {
     };
     expect(copied(1_000)).toBe(4_500);
     expect(copied(999)).toBe(1_500);
+  });
+
+  test("compares real heights where the floor isn't level", () => {
+    // A shelf that hangs 100 cm above the floor, and a piece of 120 cm on its left, in the part of the room on the left.
+    const shelf = { kind: "wall-cabinet", width: 1_500, height: 300, aboveFloor: 1_000 } as const;
+    const plan = withPiece(withPiece(withStep(rectangle, "t1", [[3_750, 0], [3_750, 8_000]], "w1", "w3"), "f1", 3_000, 4_000, { height: 1_200 }), "f2", 4_500, 4_000, shelf);
+    const copied = (right: number) => {
+      const editor = open(withLevels(plan, [8_000, 1_000, right]));
+      editor.copyPiece();
+      return copyIn(editor).x;
+    };
+    // On the right, both would stand on the same level, wherever it is.
+    expect(copied(0)).toBe(1_500);
+    expect(copied(500)).toBe(1_500);
+    // A shelf on the left of the edge as well stands on the higher level. The copy doesn't touch that one, and fits under it.
+    const over = (left: number) => {
+      const edge = withPiece(withPiece(withStep(rectangle, "t1", [[5_500, 0], [5_500, 8_000]], "w1", "w3"), "f1", 2_500, 4_000, { height: 1_200 }), "f2", 4_500, 4_000, { ...shelf, width: 2_500 });
+      const editor = open(withLevels(edge, [8_000, 1_000, left]));
+      editor.copyPiece();
+      return copyIn(editor).x;
+    };
+    expect(over(0)).toBe(1_000);
+    expect(over(200)).toBe(4_000);
   });
 
   test("covers no piece and no wall, and stays in a room, for twelve in a row", () => {

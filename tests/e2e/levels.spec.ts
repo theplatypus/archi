@@ -1,6 +1,8 @@
-// The acceptance scenarios of story 4 of several levels: a platform or a sunken part in a room, with real pointer gestures.
+// The acceptance scenarios of stories 4 and 5 of several levels: a platform or a sunken part in a room, and what follows a height, with real pointer gestures.
 import { type Page, expect, test } from "@playwright/test";
-import { openRoom } from "./plan-on-screen";
+import { type Plan } from "../../src/core";
+import { BOTTOM, TOP, partitioned, rectangle, withLevels, withOpening, withPiece, withStep, writePlan } from "../core/build";
+import { openFile, openRoom } from "./plan-on-screen";
 import { expectNames, outOfReach } from "./whole-screen";
 
 async function open(page: Page) {
@@ -297,5 +299,232 @@ for (const size of [{ width: 1_280, height: 800 }, { width: 1_024, height: 640 }
     await page.locator("[data-step-size]").first().click();
     expect(await outOfReach(page)).toEqual([]);
     await expectNames(page, ".size-field");
+  });
+}
+
+// Story 5.
+
+/** Opens a plan of 10 by 8 metres. */
+async function openPlan(page: Page, plan: Plan) {
+  const room = await openFile(page, writePlan(plan));
+  const field = (name: string) => page.getByRole("textbox", { name: `${name} in centimetres` });
+  const panel = page.locator(".panel");
+  return {
+    ...room,
+    panel,
+    height: field("Height"),
+    above: field("Height above the floor"),
+    ceiling: field("Ceiling height"),
+    upTo: panel.locator(".lies").filter({ hasText: "Up to the ceiling" }).locator("b"),
+    sills: page.locator(".sill"),
+    marked: page.locator(".covering"),
+    /** The names of the rooms, from left to right. */
+    name: (i: number) => page.locator(".room").nth(i),
+    button: page.getByRole("button", { name: "Height", exact: true }),
+    settings: (kind: string) => page.getByRole("toolbar", { name: `Selected ${kind}` }).getByRole("button", { name: /ettings/ }).click(),
+    openLevel: (name: RegExp) => page.getByRole("button", { name }).click(),
+  };
+}
+
+/** Cut in two at 5 m, with a height on the left. */
+const halves = (plan: Plan, left: number) => withLevels(withStep(plan, "t1", [[5_000, 0], [5_000, 8_000]], TOP, BOTTOM), [1_000, 1_000, left]);
+/** Two rooms, with an opening between them. */
+const between = (kind: "door" | "plain" | "window") => withOpening(partitioned(), "o", "p", 2_500, kind);
+
+test("5.1 and 5.2. a whole room gets a height without drawing, and the door to the next one shows the step", async ({ page, browserName }) => {
+  const room = await openPlan(page, between("door"));
+  await expect(room.sills).toHaveCount(0);
+  await room.name(0).click();
+  await page.keyboard.type("Living room");
+  await expect(room.button).toBeVisible();
+  // Safari doesn't go to buttons with Tab.
+  if (browserName === "webkit") await room.button.click();
+  else {
+    await page.keyboard.press("Tab");
+    await expect(room.button).toBeFocused();
+    await page.keyboard.press("Enter");
+  }
+  await expect(room.panel).toContainText("Level in Living room");
+  await expect(room.height).toBeFocused();
+  await expect(room.height).toHaveValue("0");
+  await page.keyboard.type("-15");
+  await expect(room.sills).toHaveText("15 cm");
+  await expect(room.sills).toHaveAttribute("aria-label", "Step of 15 cm in the door");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".level")).toHaveText(/−15 cm/);
+  await expect(page.locator(".step-sign")).toHaveCount(0);
+  // Towards the left, which is lower.
+  const [, from, to] = /^M(\S+) \S+L(\S+) /.exec((await room.sills.locator(".mark").getAttribute("d")) ?? "") ?? [];
+  expect(Number(to)).toBeLessThan(Number(from));
+  await room.undo.click();
+  await expect(room.sills).toHaveCount(0);
+  await expect(room.name(0)).toContainText("Living room");
+  room.expectNoSurprise();
+});
+
+test("a click on Height keeps the name, and a room that a step divides has no such button", async ({ page }) => {
+  const room = await openPlan(page, rectangle);
+  await room.name(0).click();
+  await page.keyboard.type("Studio");
+  await room.button.click();
+  await expect(room.panel).toContainText("Level in Studio");
+  await page.keyboard.press("Escape");
+  await expect(room.name(0)).toContainText("Studio");
+  await page.getByRole("button", { name: "Build", exact: true }).click();
+  await page.getByRole("button", { name: /^Level step/ }).click();
+  for (const [x, y] of ACROSS) await room.click(x, y);
+  await expect(page.locator(".step-sign")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await room.name(0).click();
+  await expect(page.getByRole("textbox", { name: "Room name" })).toBeVisible();
+  await expect(room.button).toHaveCount(0);
+});
+
+for (const kind of ["door", "plain"] as const) {
+  test(`the difference in a ${kind === "plain" ? "plain opening" : kind} keeps off the size of its wall, also when it is selected`, async ({ page }) => {
+    const plan = withOpening(partitioned(), "o", "p", 4_000, kind);
+    const room = await openPlan(page, withLevels(plan, [1_000, 1_000, -300]));
+    const label = room.sills.locator("rect");
+    const isClear = async (others: string) => {
+      const box = await label.boundingBox();
+      if (!box) throw new Error("It has no difference.");
+      for (const other of await page.locator(others).all()) {
+        const on = await other.boundingBox();
+        if (!on) continue;
+        const isApart = on.x >= box.x + box.width || on.x + on.width <= box.x || on.y >= box.y + box.height || on.y + on.height <= box.y;
+        expect(isApart, others).toBe(true);
+      }
+    };
+    await expect(room.sills).toHaveText("30 cm");
+    await isClear(".size text, .room text, .level");
+    await room.click(4_000, 4_000);
+    await expect(page.locator(".selection-toolbar")).toBeVisible();
+    await isClear(".size text, .opening-size text, .selection-toolbar");
+    await page.getByRole("button", { name: "Sizes", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await isClear(".size text, .room text, .level");
+  });
+}
+
+test("a window between two heights has no sign, and neither has a door without a difference", async ({ page }) => {
+  const plan = withOpening(between("window"), "d", "p", 6_000, "door");
+  const room = await openPlan(page, withLevels(plan, [1_000, 1_000, -300], [8_000, 1_000, -300]));
+  await expect(page.locator(".level")).toHaveCount(2);
+  await expect(room.sills).toHaveCount(0);
+});
+
+test("5.3. a window keeps its place when the level beside it goes up, and the chest in front of it is marked", async ({ page }) => {
+  const furnished = withPiece(withOpening(rectangle, "o", TOP, 2_500), "f1", 2_500, 300, { kind: "base-cabinet", height: 800 });
+  const room = await openPlan(page, halves(furnished, 50));
+  await expect(room.marked).toHaveCount(0);
+  await room.openLevel(/5 cm higher/);
+  const before = await room.signs();
+  await room.height.fill("20");
+  await expect(room.marked).toHaveCount(2);
+  await room.height.press("Enter");
+  expect(await room.signs()).toEqual(before);
+  await room.click(2_500, -150);
+  await room.settings("window");
+  await expect(room.above).toHaveValue("70");
+  await room.openLevel(/20 cm higher/);
+  await room.height.fill("0");
+  await expect(room.marked).toHaveCount(0);
+  await room.height.press("Enter");
+  await room.click(2_500, -150);
+  await room.settings("window");
+  await expect(room.above).toHaveValue("90");
+  room.expectNoSurprise();
+});
+
+test("5.4. a piece that fits under a window is marked with it once it is on a platform", async ({ page }) => {
+  const furnished = withPiece(withOpening(withOpening(rectangle, "o", TOP, 2_500), "o2", TOP, 7_500), "f1", 7_500, 300, { kind: "base-cabinet", height: 800 });
+  const room = await openPlan(page, halves(furnished, 200));
+  await expect(room.marked).toHaveCount(0);
+  await room.grab(7_500, 300);
+  await room.move(2_500, 300);
+  await expect(room.marked).toHaveCount(2);
+  await expect(page.locator(".hint.care")).toHaveText("The base cabinet is 80 cm high, the window starts at 70 cm");
+  await room.drop();
+  await expect(room.marked).toHaveCount(2);
+  room.expectNoSurprise();
+});
+
+test("5.5. a level with its own ceiling has that much space, and nothing else moves", async ({ page }) => {
+  const room = await openPlan(page, withPiece(halves(rectangle, 1_350), "f1", 7_000, 4_000));
+  await room.openLevel(/135 cm higher/);
+  await expect(room.upTo).toHaveText("115 cm");
+  const same = page.getByRole("checkbox", { name: "Same ceiling as the floor" });
+  await expect(same).toBeChecked();
+  await expect(room.ceiling).toHaveCount(0);
+  const drawn = () => page.locator(".wall-grip, .piece, .step-sign path, .level").evaluateAll((all) => all.map((one) => `${one.getAttribute("d")} ${one.getAttribute("transform")}`).join());
+  const before = await drawn();
+  await same.click();
+  await expect(room.ceiling).toHaveValue("115");
+  await room.ceiling.fill("250");
+  await expect(room.upTo).toHaveText("250 cm");
+  await room.ceiling.press("Enter");
+  expect(await drawn()).toBe(before);
+  await room.ceiling.fill("99");
+  await expect(room.panel.getByRole("alert")).toHaveText("From 100 to 1\u202f000 cm.");
+  await same.click();
+  await expect(room.upTo).toHaveText("115 cm");
+  await expect(room.ceiling).toHaveCount(0);
+  await expect(same).toBeFocused();
+  room.expectNoSurprise();
+});
+
+test("5.6. a wardrobe that is too tall on its platform is marked while the height is typed", async ({ page }) => {
+  const room = await openPlan(page, halves(withPiece(rectangle, "f1", 2_500, 300, { height: 2_150 }), 100));
+  await room.openLevel(/10 cm higher/);
+  await room.height.fill("60");
+  await expect(room.marked).toHaveCount(1);
+  await expect(room.panel.getByRole("alert")).toHaveCount(0);
+  await room.height.press("Enter");
+  await room.click(2_500, 300);
+  await room.settings("wardrobe");
+  await expect(room.panel.locator(".reasons")).toHaveText("The wardrobe goes up to 215 cm, the ceiling is at 190 cm.");
+  // Its sizes are over the label while it is selected.
+  await room.click(8_000, 6_000);
+  await room.openLevel(/60 cm higher/);
+  await room.height.fill("30");
+  await expect(room.marked).toHaveCount(0);
+  room.expectNoSurprise();
+});
+
+test("5.7. a door whose two rooms go down stays where it is, and 0 puts it on the floor", async ({ page }) => {
+  const room = await openPlan(page, between("door"));
+  await room.click(4_000, 2_500);
+  await room.settings("door");
+  await expect(room.above).toHaveCount(0);
+  for (const i of [0, 1]) {
+    await room.name(i).click();
+    await room.button.click();
+    await page.keyboard.type("-30");
+    await page.keyboard.press("Enter");
+    await expect(room.sills).toHaveCount(1 - i);
+  }
+  await page.keyboard.press("Escape");
+  await room.click(4_000, 2_500);
+  await room.settings("door");
+  await expect(room.above).toHaveValue("30");
+  await room.above.fill("0");
+  await room.above.press("Enter");
+  await expect(room.above).toHaveValue("0");
+  await room.undo.click();
+  await expect(room.above).toHaveValue("30");
+  room.expectNoSurprise();
+});
+
+for (const size of [{ width: 1_280, height: 800 }, { width: 1_024, height: 640 }]) {
+  test(`the Height button and the settings of a ceiling can be reached and have names at ${size.width} by ${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const room = await openPlan(page, rectangle);
+    await room.name(0).click();
+    expect(await outOfReach(page)).toEqual([]);
+    await room.button.click();
+    await page.getByRole("checkbox", { name: "Same ceiling as the floor" }).click();
+    await expect(room.ceiling).toBeVisible();
+    expect(await outOfReach(page)).toEqual([]);
+    await expectNames(page, ".panel");
   });
 }

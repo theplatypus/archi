@@ -1,11 +1,11 @@
 // What an assistant may do, whatever its tools send. The link is played by the test.
 import { describe, expect, test } from "vitest";
 import { type Result, largestMessage } from "../../src/bridge/messages";
-import { type Home, type Plan, Session, call, listCommands } from "../../src/core";
+import { type Home, type Plan, Session, call, levelAt, listCommands } from "../../src/core";
 import { Assistant } from "../../src/editor/assistant";
 import type { Files } from "../../src/editor/files";
 import { Editor } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, homeWith, withPiece, OneFloor, writePlan } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, homeWith, withPiece, OneFloor, writePlan, withLevels, withStep } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 function start(plan: Plan | Home = rectangle) {
@@ -579,6 +579,121 @@ describe("undoing", () => {
     editor.session.run({ commands: [call("move-wall", { wall: RIGHT, distance: -500 })], origin: { kind: "user" } });
     expect(link.ask({ action: "undo", version: version() })).toEqual({ status: "nothing-to-undo" });
     expect(editor.session.history.done).toHaveLength(1);
+  });
+});
+
+describe("steps and levels", () => {
+  /** The left 4 metres of the room are 15 cm higher. */
+  const divided = withLevels(withStep(rectangle, "t", [[4_000, 0], [4_000, 8_000]], TOP, BOTTOM), [1_000, 1_000, 150]);
+  const LEFT_SIDE = { x: 1_000, y: 6_000 };
+  const set = (input: object) => ({ name: "set-level", input: { ...LEFT_SIDE, ...input } });
+  const remove = { name: "delete-steps", input: { steps: ["t"] } };
+  const add = (x: number, newStep: string) => ({ name: "add-step", input: { points: [{ x, y: 0 }, { x, y: 8_000 }].map(({ x: at }, i) => (i === 0 ? { wall: TOP, distance: at } : { wall: BOTTOM, distance: 10_000 - at })), newStep } });
+
+  function open(plan: Plan | Home = divided, permission: "change" | "look" = "change") {
+    const all = connected(plan, permission);
+    const { editor, link, version } = all;
+    const change = (...commands: { name: string; input: object }[]) => link.ask({ action: "change", version: version(), label: "By Claude", commands });
+    return { ...all, state: editor.getState, change, height: (at = LEFT_SIDE) => levelAt(editor.getState().plan, at)?.height };
+  }
+
+  test("reading says which step or level is selected", () => {
+    const { editor, link } = open();
+    editor.selectStep("t", 0);
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: [{ id: "t", kind: "step" }] });
+    editor.openLevel(LEFT_SIDE);
+    const answer = link.ask({ action: "read" });
+    const [selected] = answer?.status === "read" ? answer.selected : [];
+    expect(selected).toEqual({ kind: "level", x: expect.any(Number) as number, y: expect.any(Number) as number });
+    // That point is what set-level needs.
+    expect(selected?.kind === "level" && levelAt(editor.getState().plan, selected)?.height).toBe(150);
+    editor.select([TOP]);
+    expect(link.ask({ action: "read" })).toMatchObject({ selected: [{ id: TOP }] });
+  });
+
+  test("a new step is answered with a point in the side that got a height, also when trying", () => {
+    const { link, version, change, height } = open(rectangle);
+    const commands = [add(3_000, "t")];
+    const floors = [{ floor: "s1", created: ["t"], removed: [], raised: [{ step: "t", x: expect.any(Number) as number, y: expect.any(Number) as number }] }];
+    expect(link.ask({ action: "try", version: version(), commands })).toMatchObject({ status: "tried", floors });
+    expect(height()).toBe(0);
+    const answer = change(...commands);
+    expect(answer).toMatchObject({ status: "changed", floors });
+    const [raised] = answer?.status === "changed" ? (answer.floors[0]?.raised ?? []) : [];
+    expect(raised?.x).toBeLessThan(3_000);
+    expect(height()).toBe(150);
+  });
+
+  test("several new steps are answered one by one, and one that is deleted again not at all", () => {
+    const { change } = open(rectangle);
+    expect(change(add(3_000, "a"), add(8_000, "b"), add(5_000, "c"), { name: "delete-steps", input: { steps: ["c"] } })).toMatchObject({
+      floors: [{ created: ["a", "b"], removed: [], raised: [{ step: "a" }, { step: "b" }] }],
+    });
+  });
+
+  test("a deleted step is gone, and nothing was raised", () => {
+    const answer = open().change(remove);
+    expect(answer).toMatchObject({ status: "changed", floors: [{ floor: "s1", created: [], removed: ["t"] }] });
+    expect(answer?.status === "changed" && answer.floors[0]).not.toHaveProperty("raised");
+  });
+
+  test("a refusal names the step, or says what reaches the ceiling", () => {
+    const { change, state } = open();
+    expect(change(add(4_000, "t2"))).toMatchObject({ status: "refused", refusal: { code: "impossible", step: "t" } });
+    expect(change(set({ height: 2_500 }))).toMatchObject({ status: "refused", refusal: { reason: "reaches-ceiling", message: "Room at +250 cm would reach the ceiling." } });
+    expect(change({ name: "delete-steps", input: { steps: ["t9"] } })).toMatchObject({ status: "refused", refusal: { code: "unknown-element", id: "t9" } });
+    expect(state().plan).toBe(divided);
+  });
+
+  test("warnings come from a height too, and not that an opening is now at another height above the floor", () => {
+    const tall = withPiece(withOpening(divided, "o", TOP, 2_000), "f1", 2_000, 5_000, { height: 2_300 });
+    const { change } = open(tall);
+    expect(change(set({ height: 100 }))).toMatchObject({ status: "changed", warnings: [] });
+    expect(change(set({ height: 300 }))).toMatchObject({ status: "changed", warnings: [{ floor: "s1", piece: "f1", message: expect.stringContaining("the ceiling") as string }] });
+  });
+
+  test("with “Look only”, no step or level can be changed, but it can be tried", () => {
+    const { link, version, state } = open(divided, "look");
+    const all = [add(8_000, "t2"), { name: "move-step-line", input: { step: "t", line: 1, distance: 100 } }, { name: "move-step-point", input: { step: "t", point: 1, to: { x: 4_500, y: 0 } } }, set({ height: 0 }), remove];
+    for (const command of all) {
+      expect(link.ask({ action: "change", version: version(), commands: [command] }), command.name).toEqual({ status: "look-only" });
+      expect(link.ask({ action: "try", version: version(), commands: [command] }), command.name).toMatchObject({ status: "tried" });
+    }
+    expect(state().plan).toBe(divided);
+  });
+
+  test("the selected step stays when it is moved, and not when another one has its id", () => {
+    const { editor, state, change } = open();
+    editor.selectStep("t", 0);
+    change({ name: "move-step-line", input: { step: "t", line: 1, distance: 100 } });
+    expect(state().step).toEqual({ id: "t", line: 0 });
+    change(remove, add(6_000, "t"));
+    expect(state().step).toBeUndefined();
+  });
+
+  test("after a new plan, a step with the id of an earlier one isn't selected", () => {
+    const { editor, state, change } = open();
+    editor.selectStep("t", 0);
+    expect(change({ name: "start-plan", input: { shape: "rectangle" } }, add(4_000, "t"))).toMatchObject({ status: "changed" });
+    expect(state().plan.steps.has("t")).toBe(true);
+    expect(state().step).toBeUndefined();
+  });
+
+  test("a floor that is deleted takes its steps along, and a copy of its walls has none", () => {
+    const { change } = open(homeWith([rectangle, divided]));
+    const remove_ = { name: "delete-floor", input: { floor: "s2" } };
+    const again = { name: "add-floor", input: { where: "above", walls: "same", newFloor: "s2" } };
+    const answer = change(remove_, again);
+    expect(answer).toMatchObject({ floors: [{ floor: "s2", removed: expect.arrayContaining(["t", TOP]) as unknown, isNew: true, isGone: true }] });
+    expect(answer?.status === "changed" && answer.floors[0]?.created).not.toContain("t");
+  });
+
+  test("its own change is taken back, with the heights", () => {
+    const { link, version, change, state, height } = open();
+    change(set({ height: -300 }), { name: "move-step-line", input: { step: "t", line: 1, distance: 100 } });
+    expect(height()).toBe(-300);
+    expect(link.ask({ action: "undo", version: version() })).toMatchObject({ status: "undone", label: "By Claude" });
+    expect(state().plan).toBe(divided);
   });
 });
 

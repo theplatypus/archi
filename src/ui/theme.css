@@ -118,10 +118,26 @@ input:focus-visible {
   left: 50%;
   display: flex;
   align-items: center;
+  width: max-content;
+  max-width: 100%;
   height: 48px;
   padding: 0 6px;
   white-space: nowrap;
   transform: translateX(-50%);
+}
+
+.top-bar > * {
+  flex: none;
+}
+
+/* Only the two names get shorter when there is no space for all of it. */
+.top-bar > :is(.project-name, .floor-name) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.project-name .unsaved {
+  flex: none;
 }
 
 .top-bar > * + * {
@@ -692,6 +708,11 @@ input:focus-visible {
   margin-top: 16px;
 }
 
+/* A plain opening has nothing above its width. A wall has a single setting, which is nearer to its title. */
+.panel header + .setting:has(+ .setting) {
+  margin-top: 16px;
+}
+
 .panel .sides {
   margin: 0;
 }
@@ -797,6 +818,19 @@ input:focus-visible {
   color: var(--ink);
   font-weight: 600;
   text-align: right;
+}
+
+.panel .level-settings ~ .lies {
+  margin-bottom: 6px;
+}
+
+.panel .lies + .lies {
+  margin: 0;
+}
+
+.panel .level-settings > p:not(.error) {
+  margin-top: 6px;
+  font-size: 13px;
 }
 
 .panel .why {
@@ -1075,7 +1109,8 @@ input:focus-visible {
 
 /* Flat and pale, so that they aren't taken for those of the shown floor. */
 .other-floor,
-.floor-tag {
+.floor-tag,
+.sill {
   pointer-events: none;
 }
 
@@ -1111,12 +1146,14 @@ input:focus-visible {
   stroke-dasharray: 4 3;
 }
 
-.floor-tag rect {
+.floor-tag rect,
+.sill rect {
   fill: #fff;
   stroke: #8b97aa;
 }
 
-.floor-tag text {
+.floor-tag text,
+.sill text {
   fill: #55617a;
   font-size: 11px;
   font-weight: 600;
@@ -1843,6 +1880,30 @@ input:focus-visible {
   transform: translate(-50%, -50%);
   user-select: text;
   -webkit-user-select: text;
+}
+
+.room-height {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sheet);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.room-height:hover {
+  border-color: var(--ink);
+}
+
+.room-height .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .room text {

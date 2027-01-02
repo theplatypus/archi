@@ -35,6 +35,11 @@ const pageMessages: PageMessage[] = [
   { type: "answer", id: 2, result: { status: "changed", version: "a-1.1", floors: [{ floor: "s2", created: [], removed: [] }], warnings: [{ floor: "s2", piece: "f2", message: "Too tall" }, { floor: "s2", opening: "o4", message: "Too tall" }] } },
   { type: "answer", id: 4, result: { status: "undone", version: "a-1.2", label: "Move" } },
   { type: "answer", id: 5, result: { status: "refused", command: 1, name: "move-wall", refusal: { code: "impossible", message: "No.", reason: "no-space", wall: "w" } } },
+  { type: "answer", id: 1, result: { status: "read", version: "a-1.0", project: "Home", shown: "s1", selected: [{ id: "t", kind: "step" }], mayChange: true, plan: {} } },
+  { type: "answer", id: 1, result: { status: "read", version: "a-1.0", project: "Home", shown: "s1", selected: [{ kind: "level", x: 1_000.5, y: -20 }], mayChange: true, plan: {} } },
+  { type: "answer", id: 2, result: { status: "changed", version: "a-1.1", floors: [{ floor: "s1", created: ["t"], removed: ["t2"], raised: [{ step: "t", x: 1, y: 2 }] }], warnings: [] } },
+  { type: "answer", id: 3, result: { status: "tried", floors: [{ floor: "s1", created: ["t"], removed: [], raised: [{ step: "t", x: 1, y: 2 }] }], warnings: [], plan: {} } },
+  { type: "answer", id: 5, result: { status: "refused", command: 1, name: "move-wall", refusal: { code: "impossible", message: "No.", reason: "step-in-the-way", step: "t", wall: "w" } } },
   { type: "answer", id: 6, result: { status: "look-only" } },
   { type: "bye", reason: "refused" },
 ];
@@ -74,6 +79,8 @@ describe("messages", () => {
     ["a warning about nothing", { warnings: [{ floor: "s1", message: "Why" }] }],
     ["what was created and removed without a floor", { warnings: [], created: ["a"], removed: [] }],
     ["a floor that isn't new", { warnings: [], floors: [{ floor: "s1", created: [], removed: [], isNew: false }] }],
+    ["a raised side without its step", { warnings: [], floors: [{ floor: "s1", created: ["t"], removed: [], raised: [{ x: 1, y: 2 }] }] }],
+    ["raised sides, and none of them", { warnings: [], floors: [{ floor: "s1", created: ["t"], removed: [], raised: [] }] }],
     ["a warning with something else", { warnings: [{ ...warning, wall: "w1" }] }],
   ])("a result with %s is refused", (_name, more) => {
     for (const result of [{ status: "changed", version: "a-1.1", floors: [] }, { status: "tried", floors: [], plan: {} }]) {
@@ -85,6 +92,16 @@ describe("messages", () => {
     const plan = { status: "read", version: "a-1.0", project: "Home", selected: [], mayChange: true, plan: {} };
     expect(read(fromPage, { type: "answer", id: 1, result: { ...plan, shown: "s1" } })).toBeDefined();
     expect(read(fromPage, { type: "answer", id: 1, result: plan })).toBeUndefined();
+  });
+
+  test.each<[string, object]>([
+    ["a level without its point", { kind: "level" }],
+    ["a level with an id", { kind: "level", x: 1, y: 2, id: "l1" }],
+    ["a step without its id", { kind: "step" }],
+    ["a step with a point", { kind: "step", id: "t", x: 1, y: 2 }],
+  ])("%s isn't something selected", (_name, selected) => {
+    const plan = { status: "read", version: "a-1.0", project: "Home", shown: "s1", mayChange: true, plan: {} };
+    expect(read(fromPage, { type: "answer", id: 1, result: { ...plan, selected: [selected] } })).toBeUndefined();
   });
 
   test("what isn't JSON, or is too large, is refused", () => {

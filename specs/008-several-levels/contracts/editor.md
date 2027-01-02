@@ -75,4 +75,4 @@ What an assistant changed is only highlighted on the shown floor. When a gesture
 
 ## Width of the top bar
 
-Snap and Sizes lose their words when the workspace is 740 pixels wide or less, and the assistant button at 640. At 540, the two names lose their arrows. The bar then still fits in the smallest window, 760 pixels, with the chat open.
+Snap and Sizes lose their words when the workspace is 740 pixels wide or less, and the assistant button at 640. At 540, the two names lose their arrows. The bar then still fits in the smallest window, 760 pixels, with the chat open. When there is still no space for all of it, as with long names or a wider font, the two names get shorter, and nothing else.
