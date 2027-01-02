@@ -17,7 +17,7 @@ const CABINET = { id: "f1", kind: "base-cabinet", x: 5_000, y: 4_000, angle: 0, 
 const WHY = "The base cabinet is 90 cm high, the window starts at 70 cm";
 
 /** Opens a plan of one room of 10 by 8 metres, as a file. */
-async function open(page: Page, openings: readonly object[], pieces: readonly object[]) {
+async function open(page: Page, openings: readonly object[], pieces: readonly object[], levels: readonly object[] = []) {
   const plan = {
     ...example,
     corners: example.corners.slice(0, 4),
@@ -26,7 +26,7 @@ async function open(page: Page, openings: readonly object[], pieces: readonly ob
     pieces,
     rooms: [],
     steps: [],
-    levels: [],
+    levels,
   };
   await page.addInitScript((text) => {
     const file = { kind: "file", name: "House.archi", getFile: () => Promise.resolve(new File([text], "House.archi")) };
@@ -156,6 +156,22 @@ test("4, by typing. lowering or raising the cabinet in its settings removes and 
   await room.undo.click();
   await room.undo.click();
   await room.expectMarked("f1", "o1");
+  room.expectNoSurprise();
+});
+
+test("a height that is typed for the room brings marks and takes them away at once, and Escape brings the plan back", async ({ page }) => {
+  const room = await open(page, [{ ...WINDOW, bottom: 900 }], [{ ...CABINET, y: 300, height: 800 }], [{ x: 1_000, y: 1_000, height: 50 }]);
+  await room.expectMarked();
+  await page.getByRole("button", { name: /5 cm higher/ }).click();
+  const height = page.getByRole("textbox", { name: "Height in centimetres" });
+  for (const [text, ids] of [["11", ["f1", "o1"]], ["10", []], ["15", ["f1", "o1"]], ["-30", []], ["20", ["f1", "o1"]]] as const) {
+    await height.fill(text);
+    await room.expectMarked(...ids);
+  }
+  await height.press("Escape");
+  await room.expectMarked();
+  await expect(height).toHaveValue("5");
+  await expect(room.undo).toBeDisabled();
   room.expectNoSurprise();
 });
 

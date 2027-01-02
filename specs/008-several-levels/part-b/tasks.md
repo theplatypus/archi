@@ -112,7 +112,7 @@ goes online by itself.
 - [x] T136 [P] [US4] Add the tool to `src/ui/panel/BuildPanel.tsx`, the settings in `src/ui/panel/LevelPanel.tsx` and the toolbar in `src/ui/selection/StepToolbar.tsx`, and put them in `src/ui/App.tsx` (FR-025, FR-029, FR-044)
 - [x] T137 [US4] Announce levels and steps as in "Keyboard and screen readers" in `contracts/editor.md`, in `src/ui/canvas/LevelLabels.tsx` and `src/ui/canvas/Steps.tsx`
 - [x] T138 [US4] Bring T131 under 50 ms where it isn't, and record the times in `validation.md`
-- [ ] T139 [US4] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, with rules 75 to 83 of `design/README.md`. Then draw for a while in a home without steps. Write what feels different in `feel-review.md` and fix it before phase 5
+- [x] T139 [US4] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, with rules 75 to 83 of `design/README.md`. Then draw for a while in a home without steps. Write what feels different in `feel-review.md` and fix it before phase 5
 
 **Checkpoint**: 🛑 The feel is approved. Nothing is built on top before that. This is the smallest version worth trying.
 
@@ -126,17 +126,17 @@ goes online by itself.
 
 ### Tests
 
-- [ ] T140 [P] [US5] Extend `tests/editor/opening-settings.test.ts`: the height above the floor of every kind beside levels, above and below 0, typed back to 0, missing for a door in a home without levels, and an opening that is placed and dragged beside levels
-- [ ] T141 [P] [US5] Extend `tests/editor/level-settings.test.ts` with the height of a whole room, its own ceiling, ticked and not, and back to that of the floor
-- [ ] T142 [P] [US5] Add the seven acceptance scenarios to `tests/e2e/levels.spec.ts`, and marks that come and go while a height is typed to `tests/e2e/covering.spec.ts`
+- [x] T140 [P] [US5] Extend `tests/editor/opening-settings.test.ts`: the height above the floor of every kind beside levels, above and below 0, typed back to 0, missing for a door in a home without levels, and an opening that is placed and dragged beside levels
+- [x] T141 [P] [US5] Extend `tests/editor/level-settings.test.ts` with the height of a whole room, its own ceiling, ticked and not, and back to that of the floor
+- [x] T142 [P] [US5] Add the seven acceptance scenarios to `tests/e2e/levels.spec.ts`, and marks that come and go while a height is typed to `tests/e2e/covering.spec.ts`
 
 ### Implementation
 
-- [ ] T143 [US5] Add the "Height" button to `src/ui/canvas/RoomLabel.tsx`, for rooms with one level (FR-022)
-- [ ] T144 [US5] Type the height above the floor from the level beside an opening in `src/editor/openings.ts`, and show it where `contracts/editor.md` says in `src/ui/panel/OpeningPanel.tsx`, following `data-model.md` for `Opening.bottom` (FR-033)
-- [ ] T145 [P] [US5] Draw the sign and the difference in doors and plain openings in `src/ui/canvas/Openings.tsx` (FR-027)
-- [ ] T146 [P] [US5] Add the ceiling of a level to `src/ui/panel/LevelPanel.tsx`, following `data-model.md` for `Level.ceiling` (FR-025)
-- [ ] T147 [P] [US5] Compare real heights in `src/editor/pieces.ts` where a piece is above or below another one (FR-035, FR-036)
+- [x] T143 [US5] Add the "Height" button to `src/ui/canvas/RoomLabel.tsx`, for rooms with one level (FR-022)
+- [x] T144 [US5] Type the height above the floor from the level beside an opening in `src/editor/openings.ts`, and show it where `contracts/editor.md` says in `src/ui/panel/OpeningPanel.tsx`, following `data-model.md` for `Opening.bottom` (FR-033)
+- [x] T145 [P] [US5] Draw the sign and the difference in doors and plain openings in `src/ui/canvas/Sills.tsx`, over the sizes of the walls (FR-027)
+- [x] T146 [P] [US5] Add the ceiling of a level to `src/ui/panel/LevelPanel.tsx`, following `data-model.md` for `Level.ceiling` (FR-025)
+- [x] T147 [P] [US5] Compare real heights in `src/editor/pieces.ts` where a piece is above or below another one (FR-035, FR-036)
 - [ ] T148 [US5] (project owner) Lower a room with doors and windows, and raise a platform under a window, beside `design/mockup/index.html`. Say in `feel-review.md` whether a door that is left above the floor is clear enough from its settings
 
 **Checkpoint**: Everything in the mockup of levels works.

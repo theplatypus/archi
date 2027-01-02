@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import { type Piece, type PieceKind, type PieceSize, type Plan, Session, call, wallUnder } from "../../src/core";
 import { isAgainstWall } from "../../src/core/plan/pieces";
 import { landPiece } from "../../src/editor/piece-snapping";
-import { piecesAt } from "../../src/editor/pieces";
+import { fromLowest, piecesAt } from "../../src/editor/pieces";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, withWall, OneFloor } from "../core/build";
+import { TOP, partitioned, pieceOf, rectangle, withLevels, withOpening, withPiece, withStep, withWall, OneFloor } from "../core/build";
 
 /** At this scale, a piece turns to a wall 140 mm behind its back, and sides attract within 80 mm. */
 function open(plan: Plan = rectangle, kind: PieceKind = "wardrobe", size?: PieceSize) {
@@ -284,6 +284,16 @@ describe("the selected piece", () => {
     expect(piecesAt(stacked, at).map(({ id }) => id)).toEqual(["high", "low"]);
     expect(piecesAt(stacked, { x: 3_000, y: 500 }).map(({ id }) => id)).toEqual(["low"]);
     expect(piecesAt(stacked, { x: 5_000, y: 5_000 })).toEqual([]);
+  });
+
+  test("the highest one on a platform comes first, by real heights", () => {
+    // The chair touches the platform on its right, so it stands on it. The table doesn't.
+    const plan = withPiece(withPiece(withStep(rectangle, "t1", [[5_000, 0], [5_000, 8_000]], TOP, "w3"), "table", 4_300, 4_000, { width: 1_000, height: 800 }), "chair", 4_900, 4_000, { width: 600, height: 600 });
+    const between = { x: 4_700, y: 4_000 };
+    expect(piecesAt(plan, between).map(({ id }) => id)).toEqual(["table", "chair"]);
+    const raised = withLevels(plan, [8_000, 1_000, 300]);
+    expect(piecesAt(raised, between).map(({ id }) => id)).toEqual(["chair", "table"]);
+    expect(fromLowest(raised).map(({ id }) => id)).toEqual(["table", "chair"]);
   });
 
   test("pressing keeps the selected one if it is there, and the next click goes one below", () => {

@@ -8,7 +8,7 @@ import { gripAttributes } from "./useGestures";
 import { pathOf } from "./Walls";
 
 /** Pixels between two marks, and their length. */
-const MARK = { apart: 11, long: 6 };
+export const MARK = { apart: 11, long: 6 };
 /** Millimetres. Less than this reads as the same height. */
 const SAME = 0.5;
 /** The darkest shade, and how dark it is just below the main height and for each metre more. */

@@ -1,9 +1,9 @@
 // What the user is typing or aiming at, after an assistant has changed the plan: the same, checked on the new plan.
 // See "Typing while a change arrives" in data-model.md of the MCP server.
-import { type Plan, type Point, type FloorSession, type Session, computed, distance, surrounds } from "../core";
+import { type Plan, type Point, type FloorSession, type Session, computed, distance, levelAt, surrounds } from "../core";
 import { aimWall, startDrawing } from "./drawing";
 import { typeFloorSetting } from "./floors";
-import { typeHeight } from "./levels";
+import { typeLevelSetting } from "./levels";
 import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, typeSize, typeThickness } from "./modes";
 import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
 import { type PieceSizing, aimPiece, openPieceSize, startFurnishing, typePieceSetting, typePieceSize } from "./pieces";
@@ -51,7 +51,8 @@ export function carryOn(mode: Mode, change: Change): Mode {
     case "step-size":
       return resizeStep(mode, change) ?? IDLE;
     case "level-setting":
-      return change.level ? typeHeight(session, change.level, mode.text) : IDLE;
+      // A ceiling that follows that of the floor again has no field any more.
+      return change.level && (mode.setting === "height" || levelAt(session.plan, change.level)?.ceiling !== undefined) ? typeLevelSetting(session, change.level, mode.setting, mode.text) : IDLE;
     // Its floor is still there: otherwise, another one is shown now, and nothing is being typed any more.
     case "floor-setting":
       return typeFloorSetting(change.home, mode.floor, mode.setting, mode.text);

@@ -2,6 +2,7 @@
 // each preview is a dry run of the session.
 import {
   aboveFloorOf,
+  besideOpening,
   type Call,
   type Face,
   LIMITS,
@@ -21,7 +22,9 @@ import {
   faceAt,
   formatLength,
   insideAt,
+  levelAt,
   reach,
+  readHeight,
   readLength,
   rightOf,
   scale,
@@ -247,6 +250,26 @@ function trySize(session: FloorSession, id: string, part: OpeningPart, text: str
   return tryTyped(session, command);
 }
 
+/** Whether its height above the floor is worth a setting. Nearly all doors and plain openings stand on a floor at the main height. */
+export const hasHeightAbove = (plan: Plan, opening: Opening): boolean =>
+  opening.kind === "window" || opening.bottom !== 0 || besideOpening(plan, opening).levels.some(({ height }) => height !== 0);
+
+/** Where along the width of an opening the levels on both sides are compared, the middle first. */
+const COMPARED = [0, -0.25, 0.25, -0.45, 0.45];
+
+/** By how much the floor is lower on one side of a door or a plain opening. Missing without a difference, and in windows. */
+export function stepIn(plan: Plan, opening: Opening): { readonly lower: Side; readonly by: number } | undefined {
+  if (opening.kind === "window" || plan.levels.length === 0) return undefined;
+  const { on, faces } = placesOn(plan, opening.wall);
+  for (const part of COMPARED) {
+    const along = opening.at + part * opening.width;
+    const [left, right] = [levelAt(plan, on(along, faces.left - 1)), levelAt(plan, on(along, faces.right + 1))];
+    const higher = left && right ? left.height - right.height : 0;
+    if (Math.abs(higher) >= 0.5) return { lower: higher > 0 ? "right" : "left", by: Math.abs(higher) };
+  }
+  return undefined;
+}
+
 /** A size in the settings of an opening. */
 export type OpeningSetting = "width" | "height" | "aboveFloor";
 
@@ -275,7 +298,8 @@ function tryHeight(session: FloorSession, id: string, setting: "height" | "above
   const opening = session.plan.openings.get(id);
   const was = setting === "height" ? opening?.height : opening && aboveFloorOf(session.plan, opening);
   if (was === undefined) return same;
-  const length = readLength(text);
+  // Below 0 when a level was raised past its lower edge.
+  const length = setting === "height" ? readLength(text) : readHeight(text);
   if (length === undefined) return { ...same, reason: NO_LENGTH };
   if (length === Math.round(was)) return same;
   const reason = outside(setting === "height" ? LIMITS.opening : LIMITS.aboveFloor, length);

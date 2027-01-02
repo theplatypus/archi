@@ -160,3 +160,19 @@ On screen, in milliseconds, in the home with 50 walls, 30 openings, 60 pieces an
 | A step | 16 | 32 | 41 |
 
 The other 20 measurements, without steps, stay under their limits too. The slowest is a wall held at its limit with five floors: 95% within 49, which leaves almost nothing. Another program was using the computer again by then, and phase 3 measured 44. Measure it again in phase 7.
+
+## Phase 5 (T139 to T147, 2027-01-02)
+
+The owner approved the feel of steps (T139), and asked to go on without stopping for T148.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` and `npm run build` | Passed |
+| `npm test` | All 2,086 tests in 85 files passed, in two runs. In the first one, 5 tests of the chat failed because tests of another project used its ports. The second one was in a copy without git, where the 4 that build the pages couldn't run |
+| 14 mistakes made on purpose | 12 made a test fail, and one more once a test was added. The last one showed a comparison that wasn't needed, which is gone |
+| Browser tests without those of the chat and of speed | 863 passed and 15 skipped, in Chrome, Edge, WebKit and the online page |
+| Connections of assistants | 78 passed in Chrome and 78 in Edge |
+| Browser tests of the chat | Not run. They wait for the owner |
+
+On screen, all 31 measurements stay under their limits, with the two drags beside the chat, which couldn't be measured before. The slowest is a wall held at its limit in
+the home with 10 steps: 95% within 49 ms, with a limit of 50. With five floors it is 45, and a step 31.

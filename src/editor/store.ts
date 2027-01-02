@@ -10,7 +10,7 @@ import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from
 import { type FloorSetting, type SettingFloor, floorAfter, placesElsewhere, planToFit, typeFloorSetting } from "./floors";
 import { type Link, noLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
-import { type SettingLevel, stillLevel, typeHeight } from "./levels";
+import { type LevelSetting, type SettingLevel, onlyLevel, ownCeiling, stillLevel, typeLevelSetting } from "./levels";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
 import { type Furnishing, type MovingPiece, type PieceGrip, type PiecePart, type PieceSetting, type PieceSizing, type SettingPiece, type Stretching, aimPiece, copyOf, dragPiece, grabPiece, openPieceSize, piecesAt, quarterTurn, resizePiece, startFurnishing, stretch, typePieceSetting, typePieceSize } from "./pieces";
 import type { Places } from "./snapping";
@@ -64,6 +64,9 @@ const isDrawingOn = (mode: Mode): boolean => (mode.kind === "drawing" && mode.st
 /** Typing in the settings of what is selected, of a level or of the floor. Leaving the field keeps what is possible. */
 const isSetting = (mode: Mode): mode is Thickening | SettingOpening | SettingPiece | SettingFloor | SettingLevel =>
   mode.kind === "thickness" || mode.kind === "opening-setting" || mode.kind === "piece-setting" || mode.kind === "floor-setting" || mode.kind === "level-setting";
+
+/** The room whose name is at this place. */
+export const roomNamedAt = (plan: Plan, at: Point) => computed(plan).rooms.find(({ labelAt }) => labelAt.x === at.x && labelAt.y === at.y);
 
 /** A dialog about the project. Never opens during a gesture. */
 export type Notice =
@@ -371,10 +374,26 @@ export class Editor {
     if (this.#state.panel === "level") this.#set({ panel: undefined });
   }
 
-  /** Shows the selected level at a typed height. */
-  typeHeight(text: string): void {
+  /** Opens the settings of a whole room from the field of its name, which keeps what was typed. */
+  openRoomLevel(): void {
+    const { mode, plan } = this.#state;
+    const room = mode.kind === "naming" ? roomNamedAt(plan, mode.at) : undefined;
+    const level = room && onlyLevel(plan, room);
+    if (level) this.openLevel(level.inside);
+  }
+
+  /** Shows the selected level with a typed setting. */
+  typeLevelSetting(setting: LevelSetting, text: string): void {
     const { level } = this.#state;
-    if (level) this.#set({ mode: typeHeight(this.#floor, level, text) });
+    if (level) this.#set({ mode: typeLevelSetting(this.#floor, level, setting, text) });
+  }
+
+  /** Gives the selected level a ceiling of its own, as high as the one that it has, or lets it follow that of the floor again. */
+  setOwnCeiling(isOwn: boolean): void {
+    this.finishTyping();
+    const { level: at, plan, home, floor } = this.#state;
+    const level = at && levelAt(plan, at);
+    if (level) this.#ask(call("set-level", { x: at.x, y: at.y, ceiling: isOwn ? ownCeiling(level, floorOf(home, floor).ceiling) : "floor" }));
   }
 
   toggleSnap(): void {
@@ -698,7 +717,7 @@ export class Editor {
 
   /** Opens the name of the room around a point of the plan. */
   openName(at: Point): void {
-    const room = computed(this.#state.plan).rooms.find(({ labelAt }) => labelAt.x === at.x && labelAt.y === at.y);
+    const room = roomNamedAt(this.#state.plan, at);
     if (room) this.#set({ mode: { kind: "naming", at, text: room.name ?? "" }, selection: [] });
   }
 

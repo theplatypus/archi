@@ -1,7 +1,7 @@
 // Settings of the selected door, window or plain opening.
 import { ToggleGroup } from "radix-ui";
 import { type Window, aboveFloorOf, waysOf } from "../../core";
-import type { OpeningSetting } from "../../editor/openings";
+import { type OpeningSetting, hasHeightAbove } from "../../editor/openings";
 import { useEditor, useEditorState } from "../useEditor";
 import { Panel } from "./Panel";
 import { Reasons } from "./Reasons";
@@ -32,8 +32,8 @@ export function OpeningPanel() {
   const mode = useEditorState((state) => state.mode);
   if (!isOpen || !opening) return null;
   const aboveFloor = aboveFloorOf(plan, opening);
-  // Doors nearly always stand on the floor. Only one that doesn't shows its height, and keeps the field while it is typed.
-  const hasHeight = opening.kind === "window" || opening.bottom !== 0 || aboveFloor !== 0 || (mode.kind === "opening-setting" && mode.setting === "aboveFloor");
+  // Kept while it is typed.
+  const hasHeight = hasHeightAbove(plan, opening) || (mode.kind === "opening-setting" && mode.setting === "aboveFloor");
   const field = (setting: OpeningSetting, name: string, value: number) => (
     <SettingField
       key={`${opening.id} ${setting}`}

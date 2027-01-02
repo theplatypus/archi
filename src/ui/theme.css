@@ -1075,7 +1075,8 @@ input:focus-visible {
 
 /* Flat and pale, so that they aren't taken for those of the shown floor. */
 .other-floor,
-.floor-tag {
+.floor-tag,
+.sill {
   pointer-events: none;
 }
 
@@ -1111,12 +1112,14 @@ input:focus-visible {
   stroke-dasharray: 4 3;
 }
 
-.floor-tag rect {
+.floor-tag rect,
+.sill rect {
   fill: #fff;
   stroke: #8b97aa;
 }
 
-.floor-tag text {
+.floor-tag text,
+.sill text {
   fill: #55617a;
   font-size: 11px;
   font-weight: 600;
@@ -1843,6 +1846,30 @@ input:focus-visible {
   transform: translate(-50%, -50%);
   user-select: text;
   -webkit-user-select: text;
+}
+
+.room-height {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sheet);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.room-height:hover {
+  border-color: var(--ink);
+}
+
+.room-height .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .room text {
