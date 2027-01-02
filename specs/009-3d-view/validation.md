@@ -55,7 +55,7 @@ Both phases were built together, and are in one commit.
 | Dragging on its plan | As before the feature: 95% within 26 to 33 ms |
 
 **The downloaded page is larger than planned**: 401 kB when compressed, where the plan allowed 400. Before the feature it had 248. Three.js takes most of the difference. The page for the web has 384 kB. Its limit stays at 400 kB, because visitors wait for it.
-The downloaded one is opened from disk, and its limit in `build.spec.ts` is 420 kB now. **The project owner hasn't agreed to this yet.**
+The downloaded one is opened from disk, and its limit in `build.spec.ts` is 420 kB now. The project owner agreed to this on 2027-01-02.
 
 ### A rare failure in the plan, not from this feature
 
@@ -69,7 +69,7 @@ So the test is right, and there is a defect in the levels of `src/core/`, in abo
 | `move-wall` by 17 cm | 15 cm | 0 | `seed: -1366563024, path: "134908:3:1:1:9:25:26:27:31:27:51:51:50:50:53:50:50:50:53:53:50:55:57:53:54:54:58:57:60:57:56:56:63:65:60:59:60:60:59:59:59:60:59:63:60:59:61:59:61:59:60:59:60:59:60:61:62:62:62:59:59:59:59:72:61:60:62:59:63:61:60:61:59:60:60:65:60:59:62:62:62:63:62:64:64:62:64:62:62:70:62:62:62:67:67:64:65:65:65:65"` |
 | `set-thickness` to 84.9 cm | 30 cm, with a ceiling of its own | 0 | `seed: -572819562, path: "33938:3:1:3:12:12:23:19:13:13:13:13:25:23:23:23:23:39:47:49:45:45:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40"` |
 
-Both are replayed by giving seed and path to `fc.assert` in `tests/core/random-edits.test.ts`, as long as its actions don't change. It is left for a change of its own, because this feature doesn't touch `src/core/`.
+Both are replayed by giving seed and path to `fc.assert` in `tests/core/random-edits.test.ts`, as long as its actions don't change. This feature doesn't touch `src/core/`, so it was fixed by [a change of its own](https://github.com/theplatypus/archi/pull/3), which is merged into this branch since 2027-01-02.
 
 ## Pulling furniture (phase 5, 2027-01-02)
 
