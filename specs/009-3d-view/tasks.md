@@ -245,11 +245,11 @@ Can be put off: phase 9 then comes first, and this is merged later by itself.
 ## Phase 9: Polish and final checks
 
 - [x] T089 Merge the finished several levels into this branch, correct what it changed under the 3D view, and run everything again. Done early, on 2027-01-02, during phase 1. The names of T006 were compared again and haven't changed
-- [ ] T090 Compare the view bar, the toolbars in 3D, the dialog and the smallest windows with `design/mockup/index.html` at 1,440, 1,000 and 760 pixels in `tests/e2e/screen.spec.ts`, and correct what differs (FR-032)
-- [ ] T091 [P] Run 1,000 random edits, undos and switches in `tests/editor/solid/random-homes.test.ts`: after each, the kept scene is the same as a fresh one, and switching alone changed nothing. Count the changes of each kind, so that the test can't pass on refusals alone (SC-007). The random homes of T025 already compare the last kept scene with a fresh one
-- [ ] T092 [P] Measure the time until a first visitor can draw in `tests/e2e/speed-online.spec.ts`, and that nothing of 3D is made before the first click (SC-009)
-- [ ] T093 [P] Describe the 3D view, what it needs from the browser and the setting in `README.md`, and check in `PRIVACY.md` that what is kept in the browser is still described rightly
-- [ ] T094 Go through `specs/009-3d-view/quickstart.md`, except the parts for people, with the internet disconnected where it says so, and record it in `specs/009-3d-view/validation.md` (SC-008)
+- [x] T090 Compare the view bar, the toolbars in 3D, the dialog and the smallest windows with `design/mockup/index.html` at 1,440, 1,000 and 760 pixels in `tests/e2e/screen.spec.ts`, and correct what differs (FR-032)
+- [x] T091 [P] Run 1,000 random edits, undos and switches in `tests/editor/solid/random-switches.test.ts`: after each, the kept scene is the same as a fresh one, and switching alone changed nothing. Count the changes of each kind, so that the test can't pass on refusals alone (SC-007). The random homes of T025 already compare the last kept scene with a fresh one
+- [x] T092 [P] Measure the time until a first visitor can draw in `tests/e2e/speed-online.spec.ts`, and that nothing of 3D is made before the first click (SC-009)
+- [x] T093 [P] Describe the 3D view, what it needs from the browser and the setting in `README.md`, and check in `PRIVACY.md` that what is kept in the browser is still described rightly
+- [x] T094 Go through `specs/009-3d-view/quickstart.md`, except the parts for people, with the internet disconnected where it says so, and record it in `specs/009-3d-view/validation.md` (SC-008)
 - [ ] T095 (project owner) Go through "Check with an assistant" in `specs/009-3d-view/quickstart.md`, and note the results in `specs/009-3d-view/validation.md`
 - [ ] T096 (project owner) Try it with five people who have never used Archi (SC-001, SC-002, SC-004, SC-011), and note the results in `specs/009-3d-view/validation.md`
 - [ ] T097 (project owner) Compare the feel with the mockup (SC-012), note it in `specs/009-3d-view/feel-review.md`, and decide on merging

@@ -5,10 +5,9 @@ import { type Floor, type Home, type Point, Session, computed, directionsOf, dis
 import { placesOn } from "../../../src/editor/openings";
 import { levelsOf } from "../../../src/editor/solid/levels";
 import { type Scene, sceneOf } from "../../../src/editor/solid/scene";
-import type { Place } from "../../../src/editor/solid/shapes";
 import { act, anyHomeAction, nothingSeen, plans } from "../../core/random-actions";
 import { homeWith } from "../../core/build";
-import { areaOf, hits, looking, partOf, partsOf, placesIn, shownOf, trianglesOf } from "./reading";
+import { areaOf, expectSame, hits, isNear, looking, partOf, partsOf, placesIn, shownOf, trianglesOf } from "./reading";
 
 const user = { kind: "user" } as const;
 const homes = fc.array(fc.constantFrom(...plans), { minLength: 1, maxLength: 3 }).chain((some) =>
@@ -19,7 +18,6 @@ const homes = fc.array(fc.constantFrom(...plans), { minLength: 1, maxLength: 3 }
   }),
 );
 
-const isNear = (a: Place, b: Place) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 1;
 const areaIn = (points: readonly Point[]) => points.reduce((sum, a, i) => { const b = points[(i + 1) % points.length] ?? a; return sum + (a.x * b.y - a.y * b.x) / 2; }, 0);
 
 /** How often an outline goes round a point, to the right. */
@@ -137,21 +135,6 @@ function expectBelow(scene: Scene, home: Home, shown: string): number {
   expect(scene.box.from[1]).toBeLessThanOrEqual(lowest + 1);
   expect(scene.ground).toBeLessThan(lowest);
   return wanted.length;
-}
-
-/** A part that is used again has to be what it would be if it were made now. */
-function expectSame(kept: Scene, fresh: Scene) {
-  expect(kept.parts.map(({ key }) => key)).toEqual(fresh.parts.map(({ key }) => key));
-  expect([kept.box, kept.ground]).toEqual([fresh.box, fresh.ground]);
-  for (const [i, part] of kept.parts.entries()) {
-    const other = fresh.parts[i];
-    if (!other || part === other) continue;
-    expect([part.selects, part.walls, part.is]).toEqual([other.selects, other.walls, other.is]);
-    for (const of of ["faces", "glass", "lines"] as const) {
-      const [a, b] = [placesIn(part[of], part.origin), placesIn(other[of], other.origin)];
-      if (a.length !== b.length || !a.every((place, k) => isNear(place, b[k] ?? [NaN, NaN, NaN])) || !part[of].colours.every((value, k) => value === other[of].colours[k])) throw new Error(`${part.key} was kept, but its ${of} changed.`);
-    }
-  }
 }
 
 test("1,000 random homes are drawn as they are, also when parts are used again", { timeout: 120_000 }, async () => {

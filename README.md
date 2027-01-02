@@ -1,13 +1,11 @@
 # Archi
 
-Draw a home in 2D, reshape it by dragging its walls, and furnish it. Archi is one HTML file that runs in the browser: no
+Draw a home in 2D, reshape it by dragging its walls, furnish it, and see it in 3D. Archi is one HTML file that runs in the browser: no
 account, no server, no internet connection. Projects are files on your own computer.
 
 An AI assistant can also look at your plan and change it, if you want: Codex
 [in a chat beside the plan](#talk-to-codex-beside-your-plan), or ChatGPT, Claude and others
 [from their own app](#use-archi-with-an-assistant). Archi works without one.
-
-3D is planned, and not there yet.
 
 ## What it does
 
@@ -31,6 +29,8 @@ An AI assistant can also look at your plan and change it, if you want: Codex
 - Turns the back of a piece to the wall and lines it up with its neighbours. When a wall reaches a piece, it moves aside
 - Keeps doors and windows where they are in the wall when a floor beside them goes up or down. Their settings say how high they are above it
 - Knows heights. Furniture stands on its level. What is too high for a window or for the ceiling, or stands in front of a door, is marked, never refused
+- Shows the home in 3D, with its floors, levels, openings and furniture at their real heights. Turn it, tilt it and zoom. Walls in the way fade. In 3D,
+  select things and change their settings, and move a piece with the three arrows on it. Go inside to stand in a room and walk through the doors
 - Undoes and redoes everything, and saves to an `.archi` file
 
 ## Online, or on your own computer
@@ -69,6 +69,9 @@ Safari, download a new copy each time.
 
 The project file is now in format 6, which has steps, the heights of levels, and the height of every opening in its wall. Projects saved before, in
 format 1 to 5, can't be opened any more: until version 1.0, Archi doesn't convert older files.
+
+3D needs a browser that can use the graphics of your computer (WebGL 2), as Chrome, Edge, Firefox and Safari do. When it can't, Archi says so and everything
+else works. Which way the home turns when you drag it is in **Settings…**, in the menu of the project.
 
 ## Talk to Codex beside your plan
 

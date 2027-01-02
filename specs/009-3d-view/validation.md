@@ -121,3 +121,45 @@ After a pull, an assistant that had read the home before it is told to read it a
 The tests found one defect, which was corrected: the edge of a door or the end of a wall held the user, instead of letting them slide past.
 
 Two things differ from the code of the mockup, not from how it feels. Corners are round for the one who walks, so that they slide around them, and a door narrower than a person still lets them through, as the mockup does.
+
+## Finishing (phase 9, 2027-01-02)
+
+| Check | Result |
+| --- | --- |
+| The view bar, the dialog and the toolbar in 3D beside the mockup, at 1,440, 1,000 and 760 pixels, in Chrome and Edge | The same. The dialog was a few pixels off before |
+| 1,000 random edits, undos and switches in random homes, with more than 300 of each | The kept scene is the same as a fresh one, and switching alone changed nothing |
+| Time until a first visitor can draw, with 5 Mbit/s and a processor slowed down 4 times | 1.53 s at most. The limit is 3 s. Nothing of 3D is made before the first click |
+| 3D beside the open chat | The home stays in sight in the space that is left |
+
+### The quickstart, from disk and without the internet
+
+`dist/archi.html` was opened as a file in Chrome with the connection cut. The 39 tests of the 3D view that use the page of Archi passed there, in the same way as from a server, and so did one walk through a furnished home with a
+basement, a ground floor and an upper floor. Its pictures were looked at too. The four tests of the renderer alone need their own page from a server, and were left out.
+
+| Rows | Checked by |
+| --- | --- |
+| 1 to 4 | `solid.spec.ts`, "the home in 3D" |
+| 5 | `screen.spec.ts` for the controls, and pictures of the home beside the mockup. The owner compares the look and the feel (T097) |
+| 6, 7 | `solid.spec.ts`, "changing something in 3D", and the walk |
+| 8 to 11 | `solid-furniture.spec.ts` |
+| 12 | `solid.spec.ts`, "a tool shows the plan, ready to place something" |
+| 13, 14 | `solid.spec.ts`, "a home with several floors", and the walk |
+| 15 | `solid-inside.spec.ts`, and the walk |
+| 16 | `solid.spec.ts`, "turns the other way when the user prefers that, also after reloading" |
+| 17 | `solid-furniture.spec.ts`, "a project that was changed by pulling opens again as it was" |
+| 18 | `solid.spec.ts`, "an empty floor says so, and leads back" |
+| 19 | `screen.spec.ts`, in the smallest window and at 760 pixels |
+| `--disable-3d-apis` | Chrome was started with it: one sentence, the plan, and a wall could be selected |
+
+### All tests
+
+| Check | Result |
+| --- | --- |
+| `npm run check`, `npm run build` | Passed |
+| `npx vitest run` | 2,394 tests in 101 files, all passed |
+| `npx playwright test` in Chrome, Edge, the online page and WebKit, with assistants and the chat | 1,306 tests passed and 19 skipped. In the first run, three tests failed, in seven places, because they didn't know "Settings…" in the menu, and those of Edge with assistants didn't start because of that. The tests were corrected, not Archi, and were run again with those that hadn't started |
+| `npx playwright test --project=speed`, alone on the computer | 43 tests passed |
+| Dragging on the plan | 95% within 18 to 34 ms, as before the feature. All within 45 ms, before 46 ms |
+| 3D for the first time, and later | 85 ms, then within 18 ms in 95% |
+| Turning and pulling in 3D, also with five floors | 95% within 19 ms, all within 32 ms |
+| Walking | Each image within 17 ms |

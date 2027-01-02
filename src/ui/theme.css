@@ -395,8 +395,12 @@ input:focus-visible {
   margin: 6px 0;
 }
 
+.preferences h2 {
+  margin-bottom: 14px;
+}
+
 .preferences fieldset {
-  margin: 14px 0 12px;
+  margin: 0 0 12px;
   padding: 0;
   border: 0;
 }
@@ -418,8 +422,24 @@ input:focus-visible {
   accent-color: var(--ink);
 }
 
-.preferences small {
+.preferences b {
   display: block;
+  font-weight: 500;
+}
+
+.preferences p {
+  margin-bottom: 10px;
+}
+
+.preferences .actions {
+  margin-top: 0;
+}
+
+.preferences .tool {
+  padding: 0 14px;
+}
+
+.preferences small {
   color: var(--muted);
   font-size: 13px;
 }

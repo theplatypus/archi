@@ -254,6 +254,8 @@ test("the keyboard is enough, and Escape refuses", async ({ page, start }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitem", { name: "New" })).toBeFocused();
   await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Settings…" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("menuitem", { name: "Connect an assistant" })).toBeFocused();
   await page.keyboard.press("Enter");
   const refused = assistant.ask("connect", { code: await archi.code() });

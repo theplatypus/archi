@@ -31,7 +31,7 @@ export function Settings({ isOpen, onClose, onClosed }: { isOpen: boolean; onClo
               <label key={value}>
                 <input type="radio" name="turning" value={value} checked={turning === value} onChange={() => editor.prefer({ turning: value })} />
                 <span>
-                  {name}
+                  <b>{name}</b>
                   <small>{help}</small>
                 </span>
               </label>

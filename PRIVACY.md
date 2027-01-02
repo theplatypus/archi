@@ -1,7 +1,7 @@
 # Privacy
 
 This is about Archi as you install it on your own computer. The page on the web has its own part: [Archi online](#archi-online).
-Last changed on 1 January 2027.
+Last changed on 2 January 2027.
 
 **In short**: whoever makes Archi gets nothing from you. Without an assistant, nothing leaves your computer. With the chat, what you
 write, the files you add and your whole plan go to OpenAI.
@@ -9,6 +9,8 @@ write, the files you add and your whole plan go to OpenAI.
 ## Archi without an assistant
 
 Your plans are files on your computer. Archi has no account, no server, no statistics and no advertising. It doesn't use the internet.
+
+If you change which way the 3D view turns, your browser keeps that one setting. Delete the data of the Archi page in your browser to remove it.
 
 ## The chat with Codex
 
@@ -53,7 +55,7 @@ the company behind it. Its own privacy policy applies. Archi keeps nothing about
 
 ## Archi online
 
-This is about Archi as a page on the web, which you use without installing anything. Last changed on 1 January 2027.
+This is about Archi as a page on the web, which you use without installing anything. Last changed on 2 January 2027.
 
 **In short**: your plan stays in your browser and in the files that you save. It only leaves your computer when you connect an assistant. It then goes
 through Archi's server to this assistant and the company behind it. Archi's server keeps nothing of it.
@@ -95,8 +97,10 @@ your name and your email address with each request, without being asked. Archi's
 
 ### What your browser keeps
 
-One word, once you have connected an assistant, so that the first step is folded away. It is never sent. Delete the data of the Archi page in your
-browser to remove it.
+- One word, once you have connected an assistant, so that the first step is folded away
+- Which way the 3D view turns, once you have changed it in the settings
+
+Neither is ever sent. Delete the data of the Archi page in your browser to remove both.
 
 ### How to end it
 

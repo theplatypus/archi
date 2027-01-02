@@ -48,3 +48,42 @@ test("a change through the relay is on screen within a second", async ({ page, r
   expect(times[0]).toBeGreaterThan(0);
   expect(at(0.95)).toBeLessThan(1_000);
 });
+
+// SC-009 of the 3D view, and SC-002 of the online version: on a first visit, with 5 Mbit/s and a computer that is four times slower.
+test("a first visitor can draw within 3 seconds, and nothing of 3D is made before it is shown", async ({ browser, relay }) => {
+  const times: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    const context = await browser.newContext({ viewport: { width: 1_280, height: 800 } });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const made: string[] = [];
+      Object.assign(window, { made });
+      const canvas = HTMLCanvasElement.prototype as unknown as { getContext: (this: unknown, kind: string, ...rest: unknown[]) => unknown };
+      const { getContext } = canvas;
+      canvas.getContext = function (kind, ...rest) {
+        made.push(kind);
+        return Reflect.apply(getContext, this, [kind, ...rest]);
+      };
+    });
+    const devtools = await context.newCDPSession(page);
+    await devtools.send("Network.enable");
+    await devtools.send("Network.emulateNetworkConditions", { offline: false, latency: 40, downloadThroughput: 5_000_000 / 8, uploadThroughput: 1_000_000 / 8 });
+    await devtools.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    const start = performance.now();
+    await page.goto(relay.address, { waitUntil: "commit" });
+    await page.getByRole("button", { name: "Build", exact: true }).click();
+    await page.getByRole("button", { name: /^Wall/ }).click();
+    times.push(performance.now() - start);
+    const graphics = () => page.evaluate(() => (window as unknown as { made: string[] }).made.filter((kind) => kind.startsWith("webgl")).length);
+    expect(await graphics()).toBe(0);
+    if (i === 0) {
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "3D", exact: true }).click();
+      await expect.poll(graphics).toBeGreaterThan(0);
+    }
+    await context.close();
+  }
+  times.sort((a, b) => a - b);
+  console.log(`a first visitor can draw. ${times.length} visits: half within ${Math.round(times[3] ?? NaN)} ms, all within ${Math.round(times.at(-1) ?? NaN)} ms`);
+  expect(times.at(-1)).toBeLessThan(3_000);
+});

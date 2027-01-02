@@ -1,4 +1,5 @@
 // Reads shapes back: their triangles and lines in the home, and what a straight line through them meets.
+import { expect } from "vitest";
 import { type Home, floorOf } from "../../../src/core";
 import { type Part, type PartKind, type Scene, type Shown, sceneOf } from "../../../src/editor/solid/scene";
 import type { Corners, Place, Shape } from "../../../src/editor/solid/shapes";
@@ -56,3 +57,21 @@ export const sceneOfPlan = (home: Home, more: Partial<Shown> = {}): Scene => sce
 
 /** The names of all parts that aren't the same object as before, or are new. */
 export const changedIn = (before: Scene, after: Scene): string[] => after.parts.filter((part) => !before.parts.includes(part)).map(({ key }) => key).toSorted();
+
+/** Within a millimetre. */
+export const isNear = (a: Place, b: Place) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 1;
+
+/** A part that is used again has to be what it would be if it were made now. */
+export function expectSame(kept: Scene, fresh: Scene) {
+  expect(kept.parts.map(({ key }) => key)).toEqual(fresh.parts.map(({ key }) => key));
+  expect([kept.box, kept.ground]).toEqual([fresh.box, fresh.ground]);
+  for (const [i, part] of kept.parts.entries()) {
+    const other = fresh.parts[i];
+    if (!other || part === other) continue;
+    expect([part.selects, part.walls, part.is]).toEqual([other.selects, other.walls, other.is]);
+    for (const of of ["faces", "glass", "lines"] as const) {
+      const [a, b] = [placesIn(part[of], part.origin), placesIn(other[of], other.origin)];
+      if (a.length !== b.length || !a.every((place, k) => isNear(place, b[k] ?? [NaN, NaN, NaN])) || !part[of].colours.every((value, k) => value === other[of].colours[k])) throw new Error(`${part.key} was kept, but its ${of} changed.`);
+    }
+  }
+}
