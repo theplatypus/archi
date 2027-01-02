@@ -10,6 +10,7 @@ What each thing looks like in 3D. The [approved mockup](../../../design/mockup/i
 | Wall in the way | An outline, with its dark foot on the floor |
 | Plain opening | A hole |
 | Platform, sunken part | The floor of the room at its height, with an upright side in the colour of floors, a little darker, and a thin edge |
+| Under the main height | Where a level is lower: white down to the lowest level beside the wall, then plain grey like a slab. It stays when the wall is in the way |
 | Door with one or two leaves | Open as on the plan: hinges and side are right. A handle |
 | Sliding door | Its panel beside the hole, on its side of the wall |
 | Window | Closed, with a frame, glass and a sill |

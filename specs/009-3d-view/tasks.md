@@ -36,8 +36,8 @@ goes online by itself.
 - [x] T001 (project owner) Decide when to merge several levels of `specs/008-several-levels/`. Decided on 2027-01-02: in its current state
 - [x] T002 Merge several levels into the branch of this feature, with the documents of `specs/009-3d-view/` and the changes to `design/`
 - [x] T003 Join both versions of `design/mockup/index.html` and `design/README.md`. Keep every rule, give those for 3D the numbers 87 to 99, after those for levels, and correct every reference to them, those in `specs/009-3d-view/contracts/editor.md` included
-- [ ] T004 Show levels within a floor in the 3D view of `design/mockup/index.html`, as in "Rules" under `Scene` in `data-model.md` and "Walls and openings" in `contracts/shapes.md`: a platform, a sunken part, furniture on both, walls that go down, a level with a ceiling of its own, and walking over a step. Add the rule to `design/README.md` (FR-032, FR-036)
-- [ ] T005 (project owner) Approve levels in the 3D view of `design/mockup/index.html`. The date goes into `design/README.md`
+- [x] T004 Show levels within a floor in the 3D view of `design/mockup/index.html`, as in "Rules" under `Scene` in `data-model.md` and "Walls and openings" in `contracts/shapes.md`: a platform, a sunken part, furniture on both, walls that go down, a level with a ceiling of its own, and walking over a step. Add the rule to `design/README.md` (FR-032, FR-036)
+- [x] T005 (project owner) Approve levels in the 3D view of `design/mockup/index.html`. The date goes into `design/README.md`
 
 **🛑 Gate**: No 3D code is written before T005, as the constitution requires (IX).
 

@@ -8,7 +8,7 @@ Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows)
 [How windows open](#how-windows-open) was approved on 2027-01-01.
 [Floors of the building](#floors-of-the-building) was approved on 2027-01-01.
 [Levels within a floor](#levels-within-a-floor) was approved on 2027-01-02.
-[The 3D view](#the-3d-view) was approved on 2027-01-02.
+[The 3D view](#the-3d-view) was approved on 2027-01-02. Levels in it were approved the same day.
 
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
@@ -245,6 +245,11 @@ For [spec 009](../specs/009-3d-view/spec.md), approved on 2027-01-02. No zone ch
 98. A change by an assistant is outlined in 3D too, and the view stays where it is.
 99. "Settings…" in the project menu opens a small window with what each user prefers. Its first choice is how the 3D view turns: "The home follows the pointer", the usual one, or "The viewpoint follows the pointer". It applies at once, inside too,
     and is kept in the browser, not in the project.
+100. Levels within a floor are at their height, with an upright side in a darker floor colour where two of them meet. Furniture, doors and the names of rooms are on their level. A wall goes down to the lowest level beside it,
+    and up to the highest ceiling beside it. Where a wall fades, its dark foot stays at the main height, with what is below it. The ground is under the lowest part. Inside, each level has its own ceiling, and the eyes go up and down little by little
+    while walking over a step. A piece pulled over a step changes level with it. Steps and levels can't be clicked in 3D, but what was selected on the plan stays selected and outlined, and its settings work.
+
+Rule 100, levels within a floor in 3D, was added and approved on 2027-01-02. To try it, click Build, then "open a home with levels", then 3D.
 
 Feedback of 2027-01-02: fading walls and the colours are fine as they are. Turning was reversed, and the arrows of rule 93 replace dragging a piece itself.
 
@@ -256,7 +261,7 @@ In this mockup, the view follows a typed setting when the field is left, and not
 the same walls. The switch opens in the left panel like every other rail category. How it works is
 still to be designed.
 
-**Colours in 3D**: users will be able to change the colours of walls, floors and furniture. Until then they are those of rules 77 and 79.
+**Colours in 3D**: users will be able to change the colours of walls, floors and furniture. Until then they are those of rules 89 and 91.
 
 A quantities menu was considered and dropped: it isn't needed any time soon.
 
