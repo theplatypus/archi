@@ -1,8 +1,9 @@
 // What the user is typing or aiming at stays when an assistant changes the plan. See "Typing while a change arrives" in data-model.md.
 import { describe, expect, test } from "vitest";
-import { type Plan, Session, computed } from "../../src/core";
+import { type Home, type Plan, Session, computed } from "../../src/core";
+import { startDrawing } from "../../src/editor/drawing";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withOpening, withPiece } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, homeWith, OneFloor } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 type Command = { name: string; input: object };
@@ -10,9 +11,9 @@ const move = (wall: string, distance: number): Command => ({ name: "move-wall", 
 const remove = (wall: string): Command => ({ name: "delete-walls", input: { walls: [wall] } });
 const again: Command = { name: "start-plan", input: { shape: "rectangle" } };
 
-function connected(plan: Plan = rectangle) {
+function connected(plan: Plan | Home = rectangle) {
   const link = new FakeLink();
-  const editor = new Editor(new Session(plan), undefined, undefined, link);
+  const editor = new Editor("floors" in plan ? new Session(plan) : new OneFloor(plan), undefined, undefined, link);
   editor.openAssistant();
   editor.connectApp();
   link.last.on.proved("Claude");
@@ -27,7 +28,7 @@ function connected(plan: Plan = rectangle) {
     return () => link.sent.slice(sent).flatMap((message) => (message.type === "answer" ? [message.result] : []))[0];
   };
   const takeBack = () => expect(link.ask({ action: "undo", version: version() })).toMatchObject({ status: "undone" });
-  return { editor, send, ask, takeBack, mode: () => editor.getState().mode, plan: () => editor.session.plan };
+  return { editor, send, ask, takeBack, mode: () => editor.getState().mode, plan: () => editor.getState().plan };
 }
 
 /** The inside of the right wall, 8 metres long. */
@@ -124,8 +125,8 @@ describe("typing the size of an opening", () => {
     expect(mode()).toMatchObject({ kind: "opening-size", opening: "o", part: "width", text: "120", moves: "end" });
     expect(editor.getState().opening).toBe("o");
     editor.applySize();
-    expect(editor.session.plan.openings.get("o")?.width).toBe(1_200);
-    expect(editor.session.plan.corners.get("c3")?.y).toBe(7_500);
+    expect(editor.getState().plan.openings.get("o")?.width).toBe(1_200);
+    expect(editor.getState().plan.corners.get("c3")?.y).toBe(7_500);
   });
 
   test("shows the new size when nothing was typed", () => {
@@ -135,7 +136,7 @@ describe("typing the size of an opening", () => {
     send({ name: "set-opening", input: { opening: "o", width: 1_100 } });
     expect(mode()).toMatchObject({ kind: "opening-size", text: "110" });
     editor.applySize();
-    expect(editor.session.plan.openings.get("o")?.width).toBe(1_100);
+    expect(editor.getState().plan.openings.get("o")?.width).toBe(1_100);
   });
 
   test("closes when the opening is gone, also when another one has its id", () => {
@@ -174,7 +175,7 @@ describe("a window that changes meanwhile", () => {
     send({ name: "set-opening", input: { opening: "o", type: "tilting" } });
     expect(mode()).toMatchObject({ kind: "opening-setting", setting: "aboveFloor", text: "0" });
     editor.applySetting();
-    expect(plan().openings.get("o")).toMatchObject({ ...ways, type: "tilting", width: 1_400, aboveFloor: 0 });
+    expect(plan().openings.get("o")).toMatchObject({ ...ways, type: "tilting", width: 1_400, bottom: 0 });
   });
 
   test("waits while the window is dragged, and is too old once it is dropped", async () => {
@@ -246,7 +247,7 @@ describe("typing a setting", () => {
 
 describe("typing the name of a room", () => {
   const open = (editor: Editor, index = 0) => {
-    const room = computed(editor.session.plan).rooms[index];
+    const room = computed(editor.getState().plan).rooms[index];
     if (!room) throw new Error("No room");
     editor.openName(room.labelAt);
     return room.labelAt;
@@ -510,4 +511,88 @@ test("the screen changes once for one change", () => {
   });
   send(move(LEFT, -500));
   expect(shown.size).toBe(1);
+});
+
+describe("an assistant on one of several floors", () => {
+  const furnished = withPiece(withOpening(partitioned(), "o", TOP, 8_000, "door"), "f1", 8_000, 4_000);
+  const two = homeWith([furnished, furnished]);
+  const on = (floor: string, { name, input }: Command): Command => ({ name, input: { floor, ...input } });
+  const gone: Command = { name: "delete-floor", input: { floor: "s2" } };
+  const another: Command = { name: "add-floor", input: { where: "above", walls: "same", newFloor: "s2" } };
+
+  /** Everything that can be typed or aimed at, on the upper floor. */
+  const busy: [string, (editor: Editor) => void][] = [
+    ["a size", (editor) => { editor.openSize({ ...INSIDE_RIGHT, from: "c2", to: "c3" }, AT); editor.typeSize({ text: "700" }); }],
+    ["the size of an opening", (editor) => { editor.selectOpening("o"); editor.openOpeningSize("width", { x: 8_000, y: 0 }); editor.typeOpeningSize({ text: "120" }); }],
+    ["a thickness", (editor) => { editor.select([RIGHT]); editor.toggleSettings(); editor.typeThickness("20"); }],
+    ["the height of an opening", (editor) => { editor.selectOpening("o"); editor.toggleSettings(); editor.typeSetting("height", "190"); }],
+    ["the size of a piece", (editor) => { editor.selectPieceAt({ x: 8_000, y: 4_000 }); editor.openPieceSize("width"); editor.typePieceSize("200"); }],
+    ["the height of a piece", (editor) => { editor.selectPieceAt({ x: 8_000, y: 4_000 }); editor.toggleSettings(); editor.typePieceSetting("height", "150"); }],
+    ["the name of a room", (editor) => { editor.openName(computed(editor.getState().plan).rooms[0]?.labelAt ?? AT); editor.typeName("Studio"); }],
+    ["a wall", (editor) => { editor.toggleDrawing("partition"); editor.aimWall({ x: 7_000, y: 2_000 }); }],
+  ];
+
+  function at(start: (editor: Editor) => void) {
+    const all = connected(two);
+    all.editor.showFloor("s2");
+    start(all.editor);
+    expect(all.mode().kind).not.toBe("idle");
+    return all;
+  }
+
+  test.each(busy)("%s stays exactly as it was when another floor changes, even things with the same ids", (_what, start) => {
+    const { editor, send, mode, plan } = at(start);
+    const [held, before, selected] = [mode(), plan(), editor.getState().selection];
+    send(on("s1", remove(RIGHT)), on("s1", { name: "delete-openings", input: { openings: ["o"] } }), on("s1", { name: "delete-pieces", input: { pieces: ["f1"] } }));
+    expect(mode()).toBe(held);
+    expect(plan()).toBe(before);
+    expect(editor.getState()).toMatchObject({ floor: "s2", selection: selected });
+  });
+
+  test.each(busy)("%s goes on when this floor changes, on the new plan", (_what, start) => {
+    const { send, mode } = at(start);
+    const was = mode();
+    send(on("s2", move(BOTTOM, 500)));
+    expect(mode().kind).toBe(was.kind);
+    if ("text" in was) expect(mode()).toMatchObject({ text: was.text });
+  });
+
+  test.each(busy)("%s ends when the shown floor is deleted, also when another one has its id", (what, start) => {
+    for (const commands of [[gone], [gone, another]]) {
+      const { editor, send, mode, takeBack } = at(start);
+      send(...commands);
+      // The tool stays in hand, as when the user shows another floor, and aims at nothing.
+      expect(mode()).toEqual(what === "a wall" ? startDrawing("partition") : { kind: "idle" });
+      expect(editor.getState()).toMatchObject({ floor: "s1", selection: [] });
+      expect(shownPlan(editor.getState())).toBe(furnished);
+      takeBack();
+      expect(editor.getState().floor).toBe("s1");
+      expect(editor.session.home).toEqual(two);
+    }
+  });
+
+  test("what is typed on a floor is applied there, after another one has changed", () => {
+    const { editor, send } = at((one) => { one.select([RIGHT]); one.toggleSettings(); one.typeThickness("20"); });
+    send(on("s1", move(RIGHT, -500)));
+    editor.applySetting();
+    const [ground, upper] = editor.session.home.floors;
+    expect(upper?.plan.walls.get(RIGHT)?.thickness).toBe(200);
+    expect(ground?.plan.walls.get(RIGHT)?.thickness).not.toBe(200);
+    expect(ground?.plan.corners.get("c2")?.x).not.toBe(upper?.plan.corners.get("c2")?.x);
+  });
+
+  test("a change to another floor waits for the end of a gesture too, and is then too old", async () => {
+    const { editor, ask, mode } = connected(two);
+    editor.grab({ kind: "wall", id: RIGHT }, { x: 10_000, y: 4_000 });
+    editor.dragTo({ x: 10_500, y: 4_000 });
+    const held = mode();
+    const answer = ask(on("s2", move(RIGHT, -500)));
+    expect(answer()).toBeUndefined();
+    expect(mode()).toBe(held);
+    editor.drop();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(answer()).toMatchObject({ status: "outdated" });
+    expect(editor.session.home.floors[1]?.plan).toBe(furnished);
+  });
 });

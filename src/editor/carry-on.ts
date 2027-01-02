@@ -1,11 +1,14 @@
 // What the user is typing or aiming at, after an assistant has changed the plan: the same, checked on the new plan.
 // See "Typing while a change arrives" in data-model.md of the MCP server.
-import { type Plan, type Session, computed, distance, surrounds } from "../core";
+import { type Plan, type Point, type FloorSession, type Session, computed, distance, surrounds } from "../core";
 import { aimWall, startDrawing } from "./drawing";
+import { typeFloorSetting } from "./floors";
+import { typeHeight } from "./levels";
 import { type Naming, type Sizing, aimCut, faceOf, openSize, toCentimetres, typeSize, typeThickness } from "./modes";
 import { type OpeningSizing, aimOpening, openOpeningSize, startPlacing, typeOpeningSize, typeSetting } from "./openings";
 import { type PieceSizing, aimPiece, openPieceSize, startFurnishing, typePieceSetting, typePieceSize } from "./pieces";
-import { wallNear } from "./snapping";
+import { type Places, wallNear } from "./snapping";
+import { type ChosenStep, type StepSizing, aimStep, openStepSize, startStep, typeStepSize } from "./steps";
 import type { Mode } from "./store";
 
 const IDLE: Mode = { kind: "idle" };
@@ -15,12 +18,17 @@ const UNDER = 1;
 
 interface Change {
   /** Has the new plan. */
-  readonly session: Session;
+  readonly session: FloorSession;
+  /** Has all the floors. */
+  readonly home: Session;
   readonly before: Plan;
   /** Walls, openings and pieces that aren't there any more, even if others have their ids now. */
   readonly gone: readonly string[];
+  /** The selected step and level, if they are still there. */
+  readonly step: ChosenStep | undefined;
+  readonly level: Point | undefined;
   /** In millimetres: of snapping, of corners and walls when drawing, of walls when placing, and of walls behind a piece. */
-  readonly reach: { readonly within: number; readonly touching: number; readonly placing: number; readonly turning: number };
+  readonly reach: { readonly within: number; readonly touching: number; readonly placing: number; readonly turning: number; readonly elsewhere?: Places | undefined };
 }
 
 /** Changes wait for the end of gestures, so these don't come here. If one did, it would end. */
@@ -40,12 +48,21 @@ export function carryOn(mode: Mode, change: Change): Mode {
       return gone.includes(mode.piece) ? IDLE : (resizePiece(mode, change) ?? IDLE);
     case "piece-setting":
       return gone.includes(mode.piece) || !plan.pieces.has(mode.piece) ? IDLE : typePieceSetting(session, mode.piece, mode.setting, mode.text);
+    case "step-size":
+      return resizeStep(mode, change) ?? IDLE;
+    case "level-setting":
+      return change.level ? typeHeight(session, change.level, mode.text) : IDLE;
+    // Its floor is still there: otherwise, another one is shown now, and nothing is being typed any more.
+    case "floor-setting":
+      return typeFloorSetting(change.home, mode.floor, mode.setting, mode.text);
     case "naming":
       return rename(mode, change) ?? IDLE;
     case "drawing": {
       const ready = startDrawing(mode.wallKind);
       return mode.pointer && !mode.start ? aimWall(session, ready, mode.pointer, reach) : ready;
     }
+    case "drawing-step":
+      return mode.pointer && mode.points.length === 0 ? aimStep(session, startStep(), mode.pointer, reach) : startStep();
     case "placing": {
       const ready = startPlacing(mode.openingKind);
       return mode.pointer ? aimOpening(session, ready, mode.pointer, { within: reach.within, touching: reach.placing }) : ready;
@@ -59,7 +76,7 @@ export function carryOn(mode: Mode, change: Change): Mode {
   }
 }
 
-// In these four, a text that nobody has changed follows the plan. Applying it would otherwise bring the old value back.
+// In these five, a text that nobody has changed follows the plan. Applying it would otherwise bring the old value back.
 
 function resize(mode: Sizing, { session }: Change): Sizing | undefined {
   const face = faceOf(session.plan, mode.size);
@@ -80,6 +97,14 @@ function resizePiece({ piece, part, text }: PieceSizing, { session, before }: Ch
   const opened = openPieceSize(session.plan, piece, part);
   const isSame = text === openPieceSize(before, piece, part)?.text;
   return opened && typePieceSize(session, opened, isSame ? opened.text : text);
+}
+
+function resizeStep({ step, line, side, part, text }: StepSizing, { session, before, step: chosen }: Change): StepSizing | undefined {
+  // Another line may have its number now.
+  if (chosen?.id !== step || chosen.line !== line) return undefined;
+  const opened = openStepSize(session.plan, chosen, { side, part });
+  const isSame = text === openStepSize(before, chosen, { side, part })?.text;
+  return opened && typeStepSize(session, opened, isSame ? opened.text : text);
 }
 
 function rename(mode: Naming, { session, before }: Change): Naming | undefined {

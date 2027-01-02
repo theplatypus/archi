@@ -50,7 +50,7 @@ test("the way a window opens changes no mark, only its heights count", () => {
       expect(covers(cabinet(withWindow(given), { height: 900 }))).toBe(false);
       expect(covers(cabinet(withWindow(given), { height: 2_000, y: 401 }))).toBe(false);
       // A French window, which anything on the floor covers.
-      expect(covers(cabinet(withWindow({ ...given, aboveFloor: 0, height: 2_150 }), { height: 10 }))).toBe(true);
+      expect(covers(cabinet(withWindow({ ...given, bottom: 0, height: 2_150 }), { height: 10 }))).toBe(true);
     }
   }
 });
@@ -97,9 +97,9 @@ describe("places", () => {
 
 describe("sentences", () => {
   test("say why, with both heights", () => {
-    expect(sentence(cabinet(withWindow({ aboveFloor: 700 })))).toBe("The base cabinet is 90 cm high, the window starts at 70 cm");
+    expect(sentence(cabinet(withWindow({ bottom: 700 })))).toBe("The base cabinet is 90 cm high, the window starts at 70 cm");
     const cupboard = (aboveFloor: number, window: object) => sentence(cabinet(withWindow(window), { kind: "wall-cabinet", aboveFloor, height: 700, depth: 350, y: 175 }));
-    expect(cupboard(1_450, { aboveFloor: 2_000 })).toBe("The wall cabinet is 215 cm high at its top, the window starts at 200 cm");
+    expect(cupboard(1_450, { bottom: 2_000 })).toBe("The wall cabinet is 215 cm high at its top, the window starts at 200 cm");
     expect(cupboard(1_450, {})).toBe("The wall cabinet is 145 cm above the floor, the window goes up to 210 cm");
   });
 
@@ -109,7 +109,7 @@ describe("sentences", () => {
   });
 
   test("are as short for a French window and a piece on the floor", () => {
-    const french = withWindow({ aboveFloor: 0, height: 2_150 });
+    const french = withWindow({ bottom: 0, height: 2_150 });
     expect(sentence(cabinet(french))).toBe("The base cabinet is in front of the window");
     expect(sentence(cabinet(french, { kind: "wall-cabinet", aboveFloor: 1_450, height: 700, depth: 350, y: 175 }))).toBe("The wall cabinet is 145 cm above the floor, the window goes up to 215 cm");
   });

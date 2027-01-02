@@ -1,11 +1,10 @@
 // The commands of contracts/commands.md of doors-and-windows.
 import { describe, expect, test } from "vitest";
-import { Session, type Opening, type Plan, type Window } from "../../src/core";
-import { describe as describePlan } from "../../src/core/commands/describe-plan";
-import { type CommandName, type InputOf, call, runCommand } from "../../src/core/commands/registry";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall } from "./build";
+import { type Opening, type Plan, type Window } from "../../src/core";
+import { type CommandName, type InputOf, call } from "../../src/core/commands/registry";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall, OneFloor, runOn, describeOn } from "./build";
 
-const run = <Name extends CommandName>(plan: Plan, name: Name, input: InputOf<Name>) => runCommand(plan, call(name, input));
+const run = <Name extends CommandName>(plan: Plan, name: Name, input: InputOf<Name>) => runOn(plan, call(name, input));
 function after<Name extends CommandName>(plan: Plan, name: Name, input: InputOf<Name>): Plan {
   const ran = run(plan, name, input);
   if ("refusal" in ran) throw new Error(ran.refusal.message);
@@ -21,12 +20,12 @@ describe("place-opening", () => {
   test("gives each kind its usual sizes", () => {
     const at = 3_000;
     expect(one(after(rectangle, "place-opening", { wall: TOP, at, kind: "door" }))).toEqual({
-      id: "o1", wall: TOP, at, kind: "door", width: 900, height: 2_100, type: "single", hinges: "start", opensTo: "right",
+      id: "o1", wall: TOP, at, kind: "door", width: 900, height: 2_100, bottom: 0, type: "single", hinges: "start", opensTo: "right",
     });
     expect(one(after(rectangle, "place-opening", { wall: TOP, at, kind: "window" }))).toEqual({
-      id: "o1", wall: TOP, at, kind: "window", width: 1_200, height: 1_200, aboveFloor: 900, type: "double", hinges: "start", opensTo: "right", alsoTilts: false,
+      id: "o1", wall: TOP, at, kind: "window", width: 1_200, height: 1_200, bottom: 900, type: "double", hinges: "start", opensTo: "right", alsoTilts: false,
     });
-    expect(one(after(rectangle, "place-opening", { wall: TOP, at, kind: "plain" }))).toEqual({ id: "o1", wall: TOP, at, kind: "plain", width: 900, height: 2_100 });
+    expect(one(after(rectangle, "place-opening", { wall: TOP, at, kind: "plain" }))).toEqual({ id: "o1", wall: TOP, at, kind: "plain", width: 900, height: 2_100, bottom: 0 });
     expect(one(after(rectangle, "place-opening", { wall: TOP, at, kind: "door", type: "double" }))).toMatchObject({ type: "double", width: 1_400 });
   });
 
@@ -34,7 +33,7 @@ describe("place-opening", () => {
     const input = { wall: LEFT, at: 4_000, kind: "door", width: 800, height: 2_000, type: "sliding", hinges: "end", opensTo: "left" } as const;
     const ran = run(rectangle, "place-opening", { ...input, newOpening: "front" });
     if ("refusal" in ran) throw new Error(ran.refusal.message);
-    expect(ran.plan.openings.get("front")).toEqual({ id: "front", ...input });
+    expect(ran.plan.openings.get("front")).toEqual({ id: "front", bottom: 0, ...input });
     expect(ran.result).toEqual({ created: ["front"], removed: [] });
     expect(refusal(ran.plan, "place-opening", { wall: TOP, at: 3_000, kind: "door", newOpening: "front" })).toMatchObject({ code: "invalid-input" });
     expect(one(after(ran.plan, "place-opening", { wall: TOP, at: 3_000, kind: "window" }))).toBeDefined();
@@ -68,20 +67,21 @@ describe("place-opening", () => {
   test("refuses inputs that don't fit the kind or the limits", () => {
     const at = 3_000;
     for (const input of [
-      { wall: TOP, at, kind: "door", aboveFloor: 100 },
+      { wall: TOP, at, kind: "door", bottom: 100 },
+      { wall: TOP, at, kind: "door", aboveFloor: -1 },
+      { wall: TOP, at, kind: "plain", aboveFloor: 10_001 },
       { wall: TOP, at, kind: "window", type: "folding" },
       { wall: TOP, at, kind: "window", alsoTilts: "yes" },
       { wall: TOP, at, kind: "door", type: "tilting" },
       { wall: TOP, at, kind: "door", alsoTilts: false },
       { wall: TOP, at, kind: "plain", opensTo: "left" },
-      { wall: TOP, at, kind: "plain", aboveFloor: 100 },
       { wall: TOP, at, kind: "door", width: 299 },
       { wall: TOP, at, kind: "door", height: 10_001 },
       { wall: TOP, at, kind: "window", aboveFloor: -1 },
       { wall: TOP, at: -1, kind: "window" },
       { wall: TOP, at, kind: "window", locked: true },
     ]) {
-      expect(runCommand(rectangle, { name: "place-opening", input })).toMatchObject({ refusal: { code: "invalid-input" } });
+      expect(runOn(rectangle, { name: "place-opening", input })).toMatchObject({ refusal: { code: "invalid-input" } });
     }
   });
 });
@@ -93,7 +93,7 @@ describe("move-opening", () => {
     expect(after(plan, "move-opening", { opening: "d", at: 3_000 }).openings.get("d")).toMatchObject({ wall: TOP, at: 3_000, width: 900, opensTo: "right" });
     const moved = after(plan, "move-opening", { opening: "d", wall: LEFT, at: 3_000, opensTo: "left" });
     expect(moved.openings.get("d")).toMatchObject({ wall: LEFT, at: 3_000, hinges: "start", opensTo: "left" });
-    expect(after(plan, "move-opening", { opening: "a", wall: LEFT, at: 3_000 }).openings.get("a")).toMatchObject({ wall: LEFT, aboveFloor: 900 });
+    expect(after(plan, "move-opening", { opening: "a", wall: LEFT, at: 3_000 }).openings.get("a")).toMatchObject({ wall: LEFT, bottom: 900 });
   });
 
   test("is refused exactly where there is no space, and pushes nothing", () => {
@@ -122,7 +122,7 @@ describe("set-opening", () => {
 
   test("changes only what is named", () => {
     const next = after(plan, "set-opening", { opening: "a", height: 600, aboveFloor: 1_500 });
-    expect(next.openings.get("a")).toEqual({ ...plan.openings.get("a"), height: 600, aboveFloor: 1_500 });
+    expect(next.openings.get("a")).toEqual({ ...plan.openings.get("a"), height: 600, bottom: 1_500 });
     expect(next.openings.get("d")).toBe(plan.openings.get("d"));
     expect(after(plan, "set-opening", { opening: "d", width: 1_000, height: undefined, hinges: undefined }).openings.get("d")).toEqual({ ...plan.openings.get("d"), width: 1_000 });
     expect(after(plan, "move-opening", { opening: "d", at: 2_100, opensTo: undefined }).openings.get("d")).toEqual({ ...plan.openings.get("d"), at: 2_100 });
@@ -151,7 +151,7 @@ describe("set-opening", () => {
 
   test("is refused without space, or for the wrong kind", () => {
     expect(refusal(plan, "set-opening", { opening: "d", width: 5_000 })).toMatchObject({ code: "impossible", reason: "no-space-door" });
-    expect(refusal(plan, "set-opening", { opening: "d", aboveFloor: 100 })).toMatchObject({ code: "invalid-input" });
+    expect(refusal(plan, "set-opening", { opening: "d", alsoTilts: true })).toMatchObject({ code: "invalid-input" });
     expect(refusal(plan, "set-opening", { opening: "x", width: 900 })).toMatchObject({ code: "unknown-element", id: "x" });
   });
 });
@@ -163,6 +163,47 @@ const windowIn = (plan: Plan, id = "o1"): Window => {
   return opening;
 };
 
+describe("the height above the floor", () => {
+  const kinds = ["door", "window", "plain"] as const;
+
+  test.each(kinds)("of a %s is given when it is placed, and changed later", (kind) => {
+    const placed = after(rectangle, "place-opening", { wall: TOP, at: 3_000, kind, aboveFloor: 250 });
+    expect(one(placed)).toMatchObject({ kind, bottom: 250 });
+    const back = after(placed, "set-opening", { opening: "o1", aboveFloor: 0 });
+    expect(back.openings.get("o1")).toEqual({ ...one(placed), bottom: 0 });
+  });
+
+  test("stays when the opening moves, and when something else changes", () => {
+    for (const kind of kinds) {
+      const plan = after(rectangle, "place-opening", { wall: TOP, at: 3_000, kind, aboveFloor: 250 });
+      expect(one(after(plan, "move-opening", { opening: "o1", wall: LEFT, at: 4_000 }))).toMatchObject({ wall: LEFT, bottom: 250 });
+      expect(one(after(plan, "set-opening", { opening: "o1", height: 700, width: 800 }))).toMatchObject({ height: 700, bottom: 250 });
+      expect(one(after(plan, "move-wall", { wall: TOP, distance: -500 }))).toMatchObject({ bottom: 250 });
+    }
+  });
+
+  test("is described as the user sees it: always for a window, and for the others when it isn't 0", () => {
+    const heights = (aboveFloor?: number) =>
+      kinds.map((kind) => {
+        const plan = after(rectangle, "place-opening", { wall: TOP, at: 3_000, kind, ...(aboveFloor === undefined ? {} : { aboveFloor }) });
+        const [described] = describeOn(plan).openings;
+        expect(described).not.toHaveProperty("bottom");
+        return described && "aboveFloor" in described ? described.aboveFloor : undefined;
+      });
+    expect(heights()).toEqual([undefined, 900, undefined]);
+    expect(heights(0)).toEqual([undefined, 0, undefined]);
+    expect(heights(120)).toEqual([120, 120, 120]);
+  });
+
+  test("counts for what covers it and for the ceiling, for a door too", () => {
+    const door = after(rectangle, "place-opening", { wall: TOP, at: 3_000, kind: "door" });
+    const withChest = after(door, "place-piece", { kind: "chest-of-drawers", place: { wall: TOP, side: "right", at: 3_000 }, height: 800 });
+    const about = (plan: Plan) => [describeOn(plan).coverings.length, describeOn(plan).tooTall.length];
+    expect(about(withChest)).toEqual([1, 0]);
+    expect(about(after(withChest, "set-opening", { opening: "o1", aboveFloor: 800 }))).toEqual([0, 1]);
+  });
+});
+
 describe("how a window opens", () => {
   const placed = (plan: Plan, wall: string, at = 2_000, more: Partial<InputOf<"place-opening">> = {}) =>
     windowIn(after(plan, "place-opening", { wall, at, kind: "window", ...more }));
@@ -172,7 +213,7 @@ describe("how a window opens", () => {
   test("is chosen when it is placed, in every type", () => {
     for (const type of TYPES) {
       const given = { type, hinges: "end", opensTo: "left", alsoTilts: true } as const;
-      expect(placed(rectangle, TOP, 2_000, given)).toMatchObject({ ...given, width: 1_200, height: 1_200, aboveFloor: 900 });
+      expect(placed(rectangle, TOP, 2_000, given)).toMatchObject({ ...given, width: 1_200, height: 1_200, bottom: 900 });
     }
   });
 
@@ -219,7 +260,7 @@ describe("how a window opens", () => {
   });
 
   test("gives no undo step when nothing changes", () => {
-    const session = new Session(after(rectangle, "place-opening", { wall: TOP, at: 3_000, kind: "window" }));
+    const session = new OneFloor(after(rectangle, "place-opening", { wall: TOP, at: 3_000, kind: "window" }));
     session.run({ commands: [call("set-opening", { opening: "o1", type: "double", alsoTilts: false })], origin: { kind: "user" } });
     expect(session.history.done).toHaveLength(0);
   });
@@ -283,7 +324,7 @@ describe("how a window opens", () => {
 describe("delete-openings", () => {
   test("deletes them, leaves the walls alone, and one undo brings them back", () => {
     const plan = withOpening(withOpening(withLock(rectangle, TOP), "d", TOP, 2_000, "door"), "a", TOP, 6_000);
-    const session = new Session(plan);
+    const session = new OneFloor(plan);
     const answer = session.run({ commands: [call("delete-openings", { openings: ["d", "a"] })], origin: { kind: "user" } });
     expect(answer).toMatchObject({ status: "accepted", results: [{ created: [], removed: ["d", "a"] }] });
     expect(session.plan.openings.size).toBe(0);
@@ -328,10 +369,14 @@ describe("walls with openings", () => {
 
 test("describe-plan lists openings with their distances, and where there is space", () => {
   const plan = withOpening(withOpening(partitioned(), "d", TOP, 2_000, "door"), "a", TOP, 6_000);
-  const { openings, freeSpaces } = describePlan(plan);
+  const { openings, freeSpaces } = describeOn(plan);
+  const asDescribed = (id: string) => {
+    const { bottom: _bottom, ...others } = plan.openings.get(id) as Opening;
+    return others;
+  };
   expect(openings).toEqual([
-    { ...plan.openings.get("d"), before: 1_550, after: 1_515 },
-    { ...plan.openings.get("a"), before: 1_365, after: 3_400 },
+    { ...asDescribed("d"), before: 1_550, after: 1_515 },
+    { ...asDescribed("a"), aboveFloor: 900, before: 1_365, after: 3_400 },
   ]);
   expect(freeSpaces.filter(({ wall }) => wall === TOP)).toEqual([
     { wall: TOP, from: 0, to: 1_550 },

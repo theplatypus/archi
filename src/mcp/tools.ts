@@ -2,7 +2,7 @@
 import { type CallToolResult, CLIENT_INFO_META_KEY, type Implementation, type JsonSchemaValidator, McpServer, type ServerContext, fromJsonSchema, type jsonSchemaValidator } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { version } from "../bridge/messages";
-import { type Capability, type CommandInfo, listCommands } from "../core";
+import { type Capability, type CommandInfo, ID_PATTERN, listCommands } from "../core";
 import type { Ask, Door } from "./door";
 import {
   CHANGE,
@@ -105,9 +105,12 @@ export function createServer(door: Way | undefined, commands: readonly CommandIn
 
   for (const { name, title, description, capability, inputSchema } of commands) {
     if (capability === "read") {
-      server.registerTool(name, { title, description: description + READING, inputSchema: z.strictObject(key), annotations: LOOKS }, async (given) =>
-        ask(given.key, { action: "read" }),
-      );
+      const { properties = {} } = inputSchema as { readonly properties?: { readonly floor?: { readonly description?: string } } };
+      const floor = properties.floor ? { floor: z.string().regex(ID_PATTERN).describe(properties.floor.description ?? "").optional() } : {};
+      server.registerTool(name, { title, description: description + READING, inputSchema: z.strictObject({ ...floor, ...key }), annotations: LOOKS }, async (given) => {
+        const { key: theirs, floor: only } = given as { readonly key?: string; readonly floor?: string };
+        return ask(theirs, { action: "read", ...(only === undefined ? {} : { floor: only }) });
+      });
       continue;
     }
     server.registerTool(
@@ -190,8 +193,8 @@ function withVersion(schema: object, needsKey: boolean) {
 function answerFor(reply: KeyedReply, explain: typeof whyNotOnline, sent?: Sent): CallToolResult {
   switch (reply.status) {
     case "read": {
-      const { project, version: seen, selected, mayChange, plan } = reply;
-      return success(JSON.stringify({ project, version: seen, selected, mayChange, ...plan }));
+      const { project, version: seen, shown, selected, mayChange, plan } = reply;
+      return success(JSON.stringify({ project, version: seen, shown, selected, mayChange, ...plan }));
     }
     case "changed":
     case "tried":

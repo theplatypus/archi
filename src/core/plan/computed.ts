@@ -16,6 +16,12 @@ export const withOpenings = (plan: Plan, openings: ReadonlyMap<string, Opening>)
 /** The same for pieces. */
 export const withPieces = (plan: Plan, pieces: ReadonlyMap<string, Piece>): Plan => keepComputed(plan, { ...plan, pieces });
 
+/** The same for steps, which divide no room. */
+export const withSteps = (plan: Plan, steps: Plan["steps"]): Plan => keepComputed(plan, { ...plan, steps });
+
+/** The same for the heights of levels. */
+export const withLevels = (plan: Plan, levels: Plan["levels"]): Plan => keepComputed(plan, { ...plan, levels });
+
 function keepComputed(plan: Plan, next: Plan): Plan {
   const result = known.get(plan);
   if (result) known.set(next, result);

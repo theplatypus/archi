@@ -1,12 +1,12 @@
 // The conversation beside the plan. The helper and the agent are played by the test.
 import { describe, expect, test } from "vitest";
 import type { ChatFile, Outcome } from "../../src/bridge/chat";
-import { Session } from "../../src/core";
 import { Chat } from "../../src/editor/chat";
 import type { Files } from "../../src/editor/files";
 import { Editor } from "../../src/editor/store";
 import { FakeChatLink } from "./fake-chat-link";
 import { FakeLink } from "./fake-link";
+import { OneFloor } from "../core/build";
 
 const picture: ChatFile = { kind: "picture", name: "Sketch.png", type: "image/png", data: "AAAA" };
 const list: ChatFile = { kind: "text", name: "Rooms.txt", text: "Bathroom 2 x 3" };
@@ -15,7 +15,7 @@ const files: Files = { choose: () => Promise.resolve(undefined), save: () => Pro
 function start() {
   const plan = new FakeLink();
   const helper = new FakeChatLink();
-  const editor = new Editor(new Session(), { width: 1_280, height: 800 }, files, plan, (assistant, tell) => new Chat(assistant, helper, tell));
+  const editor = new Editor(new OneFloor(), { width: 1_280, height: 800 }, files, plan, (assistant, tell) => new Chat(assistant, helper, tell));
   const { chat } = editor;
   return {
     editor,

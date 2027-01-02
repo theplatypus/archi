@@ -1,6 +1,6 @@
 // User story 4 of the MCP server: the user and the assistant work at the same time.
 import { type Locator, type Page, expect } from "@playwright/test";
-import { connect, openArchi, test } from "./assistant";
+import { connect, openArchi, test, readOneFloor } from "./assistant";
 import { centreOf } from "./plan-on-screen";
 
 // One after the other: there are only ten ports, and every page finds the tools of every test.
@@ -14,7 +14,7 @@ async function begin(page: Page, start: Start) {
   const assistant = await start("Claude");
   await connect(archi, assistant);
   await archi.panel.getByRole("button", { name: "Close" }).click();
-  const read = async () => JSON.parse((await assistant.ask("describe-plan")).text) as { version: string; walls: { id: string; thickness: number }[]; rooms: { name: string }[] };
+  const read = async () => readOneFloor((await assistant.ask("describe-plan")).text) as { version: string; walls: { id: string; thickness: number }[]; rooms: { name: string }[] };
   const { version } = await read();
   /** Sends a change without waiting for the answer. */
   const send = (label: string, commands: Command[], seen = version) => assistant.ask("change-plan", { version: seen, label, commands });

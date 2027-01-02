@@ -1,6 +1,7 @@
 // The page for the web with a relay of its own for each test, and an assistant that comes over the web.
 import { type Page, expect, test as base } from "@playwright/test";
 import { RelayHere, keyIn } from "../relay/start-relay";
+import { readOneFloor } from "./assistant";
 
 export const test = base.extend<{ relay: RelayHere }>({
   // oxlint-disable-next-line no-empty-pattern -- Playwright wants to see which parts of a test are used.
@@ -35,6 +36,6 @@ export async function connect(page: Page, assistant: Assistant, name = "Claude",
   expect(answer.failed, answer.text).toBe(false);
   const key = keyIn(answer.text);
   const ask = (tool: string, input: Record<string, unknown> = {}) => assistant.ask(tool, { key, ...input });
-  const read = async () => JSON.parse((await ask("describe-plan")).text) as { version: string; mayChange: boolean; rooms: { name: string }[] };
+  const read = async () => readOneFloor((await ask("describe-plan")).text) as { version: string; mayChange: boolean; rooms: { name: string }[] };
   return { code, key, ask, read };
 }

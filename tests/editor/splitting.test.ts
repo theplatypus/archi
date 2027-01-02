@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { type Plan, Session } from "../../src/core";
+import { type Plan } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { LEFT, TOP, partitioned, rectangle, withLock, withOpening } from "../core/build";
+import { LEFT, TOP, partitioned, rectangle, withLock, withOpening, OneFloor } from "../core/build";
 
 /** At this scale, snapping reaches 80 mm. */
 function open(plan: Plan = rectangle, selected: string = TOP) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   editor.select([selected]);
   editor.startSplitting();

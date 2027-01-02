@@ -5,11 +5,11 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { WebSocket as Socket } from "ws";
-import { Session } from "../../src/core";
 import { relayLink } from "../../src/editor/relay-link";
 import { Editor } from "../../src/editor/store";
 import { large } from "../core/fifty-walls";
 import { RelayHere, keyIn } from "./start-relay";
+import { OneFloor } from "../core/build";
 
 const PLANS = 200;
 const SECONDS = Number(process.env["ARCHI_LOAD_SECONDS"] ?? 10);
@@ -31,7 +31,7 @@ const at = (times: readonly number[], share: number) => Math.round(times[Math.ce
 function page(visitor: number): Editor {
   const from = { origin: relay.address, headers: { "cf-connecting-ip": `10.0.${Math.floor(visitor / 250)}.${visitor % 250}` } };
   const open = (place: string) => new Socket(`${relay.address.replace("http", "ws")}/page/${place}`, from) as unknown as WebSocket;
-  const editor = new Editor(new Session(large), undefined, undefined, relayLink(open));
+  const editor = new Editor(new OneFloor(large), undefined, undefined, relayLink(open));
   editor.openAssistant();
   editor.connectApp();
   return editor;
@@ -95,7 +95,7 @@ test("200 plans at the same time each get their changes within a second", { time
   // Each plan has its own change, once.
   for (const [i, { editor }] of plans.entries()) {
     expect(editor.session.history.done).toHaveLength(1);
-    expect(JSON.stringify(editor.session.plan.rooms)).toContain(`"Room ${i}"`);
+    expect(JSON.stringify(editor.getState().plan.rooms)).toContain(`"Room ${i}"`);
   }
   for (const times of [shown, answered]) times.sort((a, b) => a - b);
   console.log(`${PLANS} plans, one change each in ${SECONDS} s. In the plan: half within ${at(shown, 0.5)} ms, 95% within ${at(shown, 0.95)} ms, all within ${at(shown, 1)} ms. Answered: 95% within ${at(answered, 0.95)} ms`);

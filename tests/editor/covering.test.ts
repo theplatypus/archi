@@ -1,20 +1,20 @@
 import { describe, expect, test } from "vitest";
-import { type Opening, type Plan, Session, call, coveringsIn } from "../../src/core";
+import { type Opening, type Plan, call, coveringsIn } from "../../src/core";
 import { coveringToTell } from "../../src/editor/covering";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { BOTTOM, TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, withWall } from "../core/build";
+import { BOTTOM, TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, withWall, OneFloor } from "../core/build";
 
 /** Of 120 cm at 5 m along the top wall, from 70 cm above the floor. */
-const windowed = (plan: Plan = rectangle, aboveFloor = 700): Plan => {
+const windowed = (plan: Plan = rectangle, bottom = 700): Plan => {
   const next = withOpening(plan, "o1", TOP, 5_000);
-  return { ...next, openings: new Map(next.openings).set("o1", { ...next.openings.get("o1"), aboveFloor } as Opening) };
+  return { ...next, openings: new Map(next.openings).set("o1", { ...next.openings.get("o1"), bottom } as Opening) };
 };
 const cabinet = (plan: Plan, x = 2_000, y = 4_000, height = 900) => withPiece(plan, "f1", x, y, { kind: "base-cabinet", height });
 const WHY = "The base cabinet is 90 cm high, the window starts at 70 cm";
 
 function open(plan: Plan) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   return editor;
 }
@@ -157,7 +157,7 @@ test("every edit is accepted with an opening covered as it is without", () => {
   // The same cabinet, too high and low enough.
   const edits = (height: number) => {
     const plan = withOpening(cabinet(windowed(partitioned(8_000)), 5_000, 300, height), "o2", TOP, 2_000, "door");
-    const session = new Session(plan);
+    const session = new OneFloor(plan);
     const commands = [
       call("move-piece", { piece: "f1", place: { x: 5_100, y: 300 } }),
       call("move-opening", { opening: "o1", at: 5_200 }),

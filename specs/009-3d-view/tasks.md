@@ -9,7 +9,7 @@ description: "Tasks for the 3D view"
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
 
-**⏸ Waits for**: several levels (`specs/008-several-levels/`, floors and levels within a floor together), merged into main. Nothing here can be built before, except T003 to T005, which only touch `design/`.
+**Starts from**: several levels (`specs/008-several-levels/`) as it was on 2027-01-02, commit `4b103ed`, merged into this branch and not into main. Drawing steps is finished there; heights of whole rooms, assistants and the final checks aren't. T089 brings the rest in.
 
 **Tests**: Included, because the constitution and the quickstart require them. Within a phase, write the tests first and see them fail. When a new test passes at once, break the code on purpose to see that it can fail.
 
@@ -33,15 +33,15 @@ goes online by itself.
 
 **Purpose**: Start from finished floors and levels, with one approved mockup that shows everything, and know early that 3D can be tested on GitHub.
 
-- [ ] T001 (project owner) Merge several levels of `specs/008-several-levels/` into main
-- [ ] T002 Put the branch of this feature on top of main, with the documents of `specs/009-3d-view/` and the changes to `design/`
-- [ ] T003 Join both versions of `design/mockup/index.html` and `design/README.md`. Keep every rule, give those for 3D the numbers 87 to 99, after those for levels, and correct every reference to them, those in `specs/009-3d-view/contracts/editor.md` included
+- [x] T001 (project owner) Decide when to merge several levels of `specs/008-several-levels/`. Decided on 2027-01-02: in its current state
+- [x] T002 Merge several levels into the branch of this feature, with the documents of `specs/009-3d-view/` and the changes to `design/`
+- [x] T003 Join both versions of `design/mockup/index.html` and `design/README.md`. Keep every rule, give those for 3D the numbers 87 to 99, after those for levels, and correct every reference to them, those in `specs/009-3d-view/contracts/editor.md` included
 - [ ] T004 Show levels within a floor in the 3D view of `design/mockup/index.html`, as in "Rules" under `Scene` in `data-model.md` and "Walls and openings" in `contracts/shapes.md`: a platform, a sunken part, furniture on both, walls that go down, a level with a ceiling of its own, and walking over a step. Add the rule to `design/README.md` (FR-032, FR-036)
 - [ ] T005 (project owner) Approve levels in the 3D view of `design/mockup/index.html`. The date goes into `design/README.md`
 
 **🛑 Gate**: No 3D code is written before T005, as the constitution requires (IX).
 
-- [ ] T006 Compare the files under "Source Code" in `specs/009-3d-view/plan.md`, the format, the version, and the names `liesAt`, `tooTallIn`, `coveringsIn`, `levelsIn`, `partsOfStep`, `underPiece`, `ceilingAbove`, `shownPlan` and `shownCeiling` with the merged code, and correct the documents and these tasks where they differ
+- [x] T006 Compare the files under "Source Code" in `specs/009-3d-view/plan.md`, the format, the version, and the names `liesAt`, `tooTallIn`, `coveringsIn`, `levelsIn`, `partsOfStep`, `underPiece`, `ceilingAbove`, `shownPlan` and `shownCeiling` with the merged code, and correct the documents and these tasks where they differ
 - [ ] T007 Run all tests on the unchanged code, on a computer that isn't busy, and record their number, the times of `tests/e2e/speed.spec.ts` and the sizes of both pages in `specs/009-3d-view/validation.md`. Keep the descriptions of all tools, to compare them in T034
 - [ ] T008 Write a test in `tests/e2e/solid.spec.ts` that draws one triangle with WebGL 2 and reads a pixel, without Three.js
 - [ ] T009 (project owner) Allow this branch to be pushed as a draft pull request, so that `.github/workflows/online.yml` runs T008 on GitHub. Nothing goes online from it
@@ -244,14 +244,15 @@ Can be put off: phase 9 then comes first, and this is merged later by itself.
 
 ## Phase 9: Polish and final checks
 
-- [ ] T089 Compare the view bar, the toolbars in 3D, the dialog and the smallest windows with `design/mockup/index.html` at 1,440, 1,000 and 760 pixels in `tests/e2e/screen.spec.ts`, and correct what differs (FR-032)
-- [ ] T090 [P] Run 1,000 random edits, undos and switches in `tests/editor/solid/random-homes.test.ts`: after each, the kept scene is the same as a fresh one, and switching alone changed nothing. Count the changes of each kind, so that the test can't pass on refusals alone (SC-007)
-- [ ] T091 [P] Measure the time until a first visitor can draw in `tests/e2e/speed-online.spec.ts`, and that nothing of 3D is made before the first click (SC-009)
-- [ ] T092 [P] Describe the 3D view, what it needs from the browser and the setting in `README.md`, and check in `PRIVACY.md` that what is kept in the browser is still described rightly
-- [ ] T093 Go through `specs/009-3d-view/quickstart.md`, except the parts for people, with the internet disconnected where it says so, and record it in `specs/009-3d-view/validation.md` (SC-008)
-- [ ] T094 (project owner) Go through "Check with an assistant" in `specs/009-3d-view/quickstart.md`, and note the results in `specs/009-3d-view/validation.md`
-- [ ] T095 (project owner) Try it with five people who have never used Archi (SC-001, SC-002, SC-004, SC-011), and note the results in `specs/009-3d-view/validation.md`
-- [ ] T096 (project owner) Compare the feel with the mockup (SC-012), note it in `specs/009-3d-view/feel-review.md`, and decide on merging
+- [ ] T089 Merge the finished several levels into this branch, correct what it changed under the 3D view, and run everything again. Its merge into main comes first, or both go together: main never gets a part of it
+- [ ] T090 Compare the view bar, the toolbars in 3D, the dialog and the smallest windows with `design/mockup/index.html` at 1,440, 1,000 and 760 pixels in `tests/e2e/screen.spec.ts`, and correct what differs (FR-032)
+- [ ] T091 [P] Run 1,000 random edits, undos and switches in `tests/editor/solid/random-homes.test.ts`: after each, the kept scene is the same as a fresh one, and switching alone changed nothing. Count the changes of each kind, so that the test can't pass on refusals alone (SC-007)
+- [ ] T092 [P] Measure the time until a first visitor can draw in `tests/e2e/speed-online.spec.ts`, and that nothing of 3D is made before the first click (SC-009)
+- [ ] T093 [P] Describe the 3D view, what it needs from the browser and the setting in `README.md`, and check in `PRIVACY.md` that what is kept in the browser is still described rightly
+- [ ] T094 Go through `specs/009-3d-view/quickstart.md`, except the parts for people, with the internet disconnected where it says so, and record it in `specs/009-3d-view/validation.md` (SC-008)
+- [ ] T095 (project owner) Go through "Check with an assistant" in `specs/009-3d-view/quickstart.md`, and note the results in `specs/009-3d-view/validation.md`
+- [ ] T096 (project owner) Try it with five people who have never used Archi (SC-001, SC-002, SC-004, SC-011), and note the results in `specs/009-3d-view/validation.md`
+- [ ] T097 (project owner) Compare the feel with the mockup (SC-012), note it in `specs/009-3d-view/feel-review.md`, and decide on merging
 
 ---
 
@@ -264,7 +265,7 @@ Phase 1 ─► Phase 2 ─► Story 1 ─┬─► Story 2 ─► Story 3 ─┐
                                └─► Story 6 ────────────┘
 ```
 
-- **Phase 1** waits for T001. T005 blocks all code.
+- **T005** blocks all code.
 - **Story 1** needs everything of phase 2. All other stories need story 1, because they happen in its view.
 - **Story 3** needs story 2: a piece has to be selected before it has arrows.
 - **Stories 4, 5 and 6** only need story 1. T078 also tries a change during a pull, and T082 a selected piece, which need stories 3 and 2. Their phases keep this order.
@@ -279,7 +280,7 @@ Phase 1 ─► Phase 2 ─► Story 1 ─┬─► Story 2 ─► Story 3 ─┐
 - **Story 3**: T059 and T062 together, then T060 in the file of T059. T066 beside T063 to T065.
 - **Story 4**: T071 and T073 together.
 - **Story 6**: T080 and T081 together.
-- **Phase 9**: T090 to T092 together.
+- **Phase 9**: T091 to T093 together.
 
 Measure speed alone, on a computer that isn't busy.
 

@@ -1,6 +1,6 @@
 # Implementation Plan: 3D View
 
-**Branch**: `claude/speckit-3d-view-734b34`, to be started again on top of [several levels](../008-several-levels/plan.md), with its [part B](../008-several-levels/part-b/plan.md), which isn't merged yet | **Date**: 2027-01-02 | **Spec**: [spec.md](spec.md)
+**Branch**: `claude/speckit-3d-view-734b34`, on top of [several levels](../008-several-levels/plan.md), with its [part B](../008-several-levels/part-b/plan.md), merged here as it was on 2027-01-02, unfinished | **Date**: 2027-01-02 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/009-3d-view/spec.md`, all six stories
 
@@ -18,7 +18,7 @@ It is drawn by **Three.js**, the only new dependency of the page, in a single fi
 | | Decision | |
 | --- | --- | --- |
 | D1 | Three.js draws the 3D view | Chosen by the project owner on 2027-01-02, after [a trial](research.md#trial-with-both) of it and of a renderer of our own. The larger page is accepted. Confirmed the same day, after the same trial of [Babylon Lite](research.md#babylon-lite) |
-| D2 | Floors and levels within a floor are merged together, before this feature | Decided on their branch on 2027-01-02. So 3D shows levels from the start (FR-036). When to merge them is still open |
+| D2 | Floors and levels within a floor are merged together, before this feature | Decided on their branch on 2027-01-02. So 3D shows levels from the start (FR-036). Merged into this branch in their current state, as the project owner wished the same day. Main gets them once they are finished |
 
 ## Technical Context
 

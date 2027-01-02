@@ -1,15 +1,15 @@
 import { describe, expect, test, vi } from "vitest";
-import { type Plan, Session, computed } from "../../src/core";
+import { type Plan, computed } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
 import type { Grip } from "../../src/editor/modes";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withLock, withOpening, withPiece, withWall } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withLock, withOpening, withPiece, withWall, OneFloor } from "../core/build";
 
 /** At this scale, snapping reaches 80 mm. */
 function open(plan: Plan = rectangle) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   return editor;
 }

@@ -119,26 +119,47 @@ for (const size of WINDOWS) {
 }
 
 test("the words of the bars go when the workspace is narrow, their names stay, and closing the chat brings them back", async ({ page, helper }) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.setViewportSize({ width: 1100, height: 768 });
   helper();
   const { talk, button, press, pull } = await open(page);
   const snap = page.getByRole("button", { name: "Snap", exact: true });
   const words = [snap.getByText("Snap"), page.getByRole("button", { name: "Sizes", exact: true }).getByText("Sizes"), button.locator("span")];
-  const shown = () => Promise.all(words.map((word) => word.isVisible()));
-  expect(await shown()).toEqual([true, true, true]);
+  const arrows = page.locator(".project-name .icon, .floor-name .icon");
+  const shown = () => Promise.all([...words, arrows.first(), arrows.last()].map((part) => part.isVisible()));
+  expect(await shown()).toEqual([true, true, true, true, true]);
   await talk();
-  await pull(660);
-  await expect.poll(shown).toEqual([true, true, true]);
+  await pull(760);
+  await expect.poll(shown).toEqual([true, true, true, true, true]);
+  await pull(700);
+  await expect.poll(shown).toEqual([false, false, true, true, true]);
   await pull(600);
-  await expect.poll(shown).toEqual([false, false, true]);
+  await expect.poll(shown).toEqual([false, false, false, true, true]);
   await pull(500);
-  await expect.poll(shown).toEqual([false, false, false]);
+  await expect.poll(shown).toEqual([false, false, false, false, false]);
   await expect(button).toHaveAccessibleName("Codex is connected and can look and change");
   // They still work.
   await snap.click();
   await expect(snap).toHaveAttribute("aria-pressed", "false");
   await press("Close the chat");
-  await expect.poll(shown).toEqual([true, true, true]);
+  await expect.poll(shown).toEqual([true, true, true, true, true]);
+});
+
+test("with a long name of the floor, the bar still fits beside the chat in the smallest window", async ({ page, helper }) => {
+  await page.setViewportSize({ width: 760, height: 600 });
+  helper();
+  const { talk, errors } = await open(page);
+  await page.locator(".floor-name").click();
+  await page.getByRole("button", { name: /^Settings of / }).click();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("The floor under the roof, for guests and grandparents");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await talk();
+  await expectRoom(page);
+  await page.locator(".floor-name").click();
+  const list = await page.locator(".floors").boundingBox();
+  const space = (await page.locator(".canvas").boundingBox())?.width ?? 0;
+  expect((list?.x ?? -1) >= 0 && (list?.x ?? 0) + (list?.width ?? Number.NaN) <= space).toBe(true);
+  expect(errors).toEqual([]);
 });
 
 test("a fitted plan stays fitted, and a view that the user has chosen stays as it is", async ({ page, helper }) => {

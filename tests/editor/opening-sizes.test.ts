@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
-import { type Plan, Session, edgesOf } from "../../src/core";
+import { type Plan, edgesOf } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { reachOf, sizesSide } from "../../src/editor/openings";
 import { Editor, shownPlan } from "../../src/editor/store";
-import { BOTTOM, TOP, rectangle, withLock, withOpening } from "../core/build";
+import { BOTTOM, TOP, rectangle, withLock, withOpening, OneFloor } from "../core/build";
 
 /** A window of 120 cm in the top wall, from 240 to 360 cm. */
 const plan = withOpening(rectangle, "o", TOP, 3_000);
 
 function open(part: "before" | "width" | "after", from: Plan = plan) {
-  const editor = new Editor(new Session(from));
+  const editor = new Editor(new OneFloor(from));
   editor.selectOpening("o");
   editor.openOpeningSize(part, { x: 3_000, y: 0 });
   return editor;
@@ -152,13 +152,13 @@ test("a locked wall doesn't prevent it", () => {
 });
 
 test("nothing opens without a selected opening", () => {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.openOpeningSize("width", { x: 0, y: 0 });
   expect(editor.getState().mode.kind).toBe("idle");
 });
 
 test("undo while typing drops the field", () => {
-  const editor = new Editor(new Session(withOpening(rectangle, "o", BOTTOM, 3_000)));
+  const editor = new Editor(new OneFloor(withOpening(rectangle, "o", BOTTOM, 3_000)));
   editor.selectOpening("o");
   editor.openOpeningSize("before", { x: 0, y: 0 });
   editor.typeOpeningSize({ text: "100" });

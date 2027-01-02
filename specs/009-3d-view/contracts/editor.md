@@ -1,6 +1,6 @@
 # Contract: Editor for the 3D View
 
-This adds to the earlier editor contracts. The look and the zones come from the [approved mockup](../../../design/README.md), under "The 3D view". Its rules 75 to 87 become 87 to 99 when several levels is merged, which has rules 75 to 86 of its own.
+This adds to the earlier editor contracts. The look and the zones come from the [approved mockup](../../../design/README.md), under "The 3D view", rules 87 to 99.
 
 ## Controls by zone
 

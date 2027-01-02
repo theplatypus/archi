@@ -1,6 +1,6 @@
 // User story 2 of the MCP server: ask for a change and see it happen.
 import { type Page, expect } from "@playwright/test";
-import { connect, openArchi, test } from "./assistant";
+import { connect, openArchi, test, readOneFloor } from "./assistant";
 
 // One after the other: there are only ten ports, and every page finds the tools of every test.
 test.describe.configure({ mode: "default" });
@@ -13,7 +13,7 @@ async function begin(page: Page, start: Start) {
   const assistant = await start("Claude");
   await connect(archi, assistant);
   await archi.panel.getByRole("button", { name: "Close" }).click();
-  const read = async () => JSON.parse((await assistant.ask("describe-plan")).text) as { version: string; totalArea: number; walls: { id: string; locked: boolean }[]; pieces: { id: string }[]; coverings: object[]; pieceKinds: { kind: string; sizes: number[][] }[] };
+  const read = async () => readOneFloor((await assistant.ask("describe-plan")).text) as { version: string; totalArea: number; walls: { id: string; locked: boolean }[]; pieces: { id: string }[]; coverings: object[]; pieceKinds: { kind: string; sizes: number[][] }[] };
   const change = async (label: string, commands: Command[]) => assistant.ask("change-plan", { version: (await read()).version, label, commands });
   /** Everything that is drawn, without the highlight that fades. */
   const drawn = async () => (await page.locator(".canvas").innerHTML()).replaceAll(/<path class="fresh"[^>]*><\/path>/g, "");
@@ -49,7 +49,7 @@ test("one impossible command leaves everything as it was, and is explained", asy
   const across = { name: "add-wall", input: { from: { x: 1_000, y: 1_000 }, to: { x: 5_000, y: 1_000 }, kind: "partition" } };
   const { text, failed } = await change("Add a bathroom", [...BATHROOM, across]);
   expect(failed).toBe(true);
-  expect(text).toMatch(/^Command 5 of 5, add-wall, was refused, and nothing has changed: Walls can't cross\. The cause is wall right\.\n/);
+  expect(text).toMatch(/^Command 5 of 5, add-wall, was refused, and nothing has changed: Walls can't cross\. The cause is wall right on floor s1\.\n/);
   expect(await drawn()).toBe(before);
   await expect(undo).toBeDisabled();
 });
@@ -60,7 +60,7 @@ test("trying gives the full result, and nothing changes", async ({ page, start }
   const { version } = await read();
   const { text, failed } = await assistant.ask("try-change", { version, commands: BATHROOM });
   expect(failed, text).toBe(false);
-  expect(JSON.parse(text)).toMatchObject({ created: expect.arrayContaining(["right", "below", "door"]), plan: { rooms: expect.arrayContaining([expect.objectContaining({ name: "Bathroom" })]) } });
+  expect(JSON.parse(text)).toMatchObject({ floors: [{ floor: "s1", created: expect.arrayContaining(["right", "below", "door"]) }], plan: { floors: [{ rooms: expect.arrayContaining([expect.objectContaining({ name: "Bathroom" })]) }] } });
   expect(await drawn()).toBe(before);
   await expect(undo).toBeDisabled();
   expect((await read()).version).toBe(version);
@@ -158,10 +158,10 @@ test("furniture 2. a low piece under a window is fine, a high one is placed with
   await change("Add a window", [LOW_WINDOW]);
   const marked = page.locator(".covering");
   const low = await change("A TV unit", [against("tv-unit", "tv")]);
-  expect(JSON.parse(low.text)).toMatchObject({ created: ["tv"], warnings: [] });
+  expect(JSON.parse(low.text)).toMatchObject({ floors: [{ floor: "s1", created: ["tv"], removed: [] }], warnings: [] });
   await expect(marked).toHaveCount(0);
 
-  const warnings = [{ piece: "cabinet", opening: "low", message: "The base cabinet is 90 cm high, the window starts at 70 cm" }];
+  const warnings = [{ floor: "s1", piece: "cabinet", opening: "low", message: "The base cabinet is 90 cm high, the window starts at 70 cm" }];
   const commands = [{ name: "delete-pieces", input: { pieces: ["tv"] } }, against("base-cabinet", "cabinet")];
   const tried = await assistant.ask("try-change", { version: (await read()).version, commands });
   expect(JSON.parse(tried.text)).toMatchObject({ warnings });
@@ -280,7 +280,7 @@ test("every tool that changes the plan works on screen, can be undone, and refus
   const { tools } = await assistant.client.listTools();
   const together = ["change-plan", "undo-change"];
   const writing = tools.filter(({ name, annotations }) => !annotations?.readOnlyHint && !together.includes(name)).map(({ name }) => name);
-  expect(writing.toSorted()).toEqual(Object.keys(CALLS).toSorted());
+  expect(writing.toSorted()).toEqual([...Object.keys(CALLS), ...Object.keys(FLOOR_CALLS), ...Object.keys(STEP_CALLS)].toSorted());
 
   const { failed, text } = await change("Prepare", [
     { name: "add-wall", input: { from: { wall: "w1", distance: 4_000 }, to: { x: 4_000, y: 5_000, newCorner: "end" }, kind: "partition", newWall: "p" } },
@@ -301,4 +301,147 @@ test("every tool that changes the plan works on screen, can be undone, and refus
     await undo.click();
     await expect.poll(drawn, `${name}, undone`).toBe(before);
   }
+});
+
+/** The same for the floors of a home that has two. The user stays on theirs, so the plan on screen doesn't tell. */
+const FLOOR_CALLS: Record<string, [possible: object, impossible: object]> = {
+  "add-floor": [{ where: "above", walls: "same" }, { where: "above", walls: "none", ceiling: 50 }],
+  "set-floor": [{ floor: "s2", name: "Attic", ceiling: 2_200 }, { floor: "s2", thickness: 5_000 }],
+  "delete-floor": [{ floor: "s2" }, { floor: "s9" }],
+};
+
+/** The same for steps and levels, which aren't drawn yet. */
+const STEP_CALLS: typeof FLOOR_CALLS = {
+  "add-step": [
+    { points: [{ wall: "w1", distance: 7_000 }, { wall: "w3", distance: 3_000 }] },
+    { points: [{ wall: "w1", distance: 7_000 }, { wall: "w4", distance: 4_000 }] },
+  ],
+  "move-step-line": [{ step: "t", line: 1, distance: 500 }, { step: "t", line: 2, distance: 500 }],
+  "move-step-point": [{ step: "t", point: 1, to: { x: 4_000, y: 0 } }, { step: "t", point: 1, to: { x: -500, y: 0 } }],
+  "delete-steps": [{ steps: ["t"] }, { steps: ["t9"] }],
+  "set-level": [{ x: 1_000, y: 1_000, height: -300 }, { x: 1_000, y: 1_000, height: 2_500 }],
+};
+
+const UPPER_FLOOR: Command = { name: "add-floor", input: { where: "above", walls: "same", newFloor: "s2" } };
+const STEP: Command = { name: "add-step", input: { points: [{ wall: "w1", distance: 3_000 }, { wall: "w3", distance: 7_000 }], newStep: "t" } };
+for (const [what, first, calls] of [["the floors", UPPER_FLOOR, FLOOR_CALLS], ["steps and levels", STEP, STEP_CALLS]] as const)
+test(`every tool that changes ${what} works, can be undone, and refuses what isn't possible`, async ({ page, start }) => {
+  const { assistant, change, undo } = await begin(page, start);
+  const look = async () => {
+    // The user goes where their undo changes something.
+    const { version, shown: _, ...home } = JSON.parse((await assistant.ask("describe-plan")).text) as { version: string; shown: string };
+    return { version, home };
+  };
+  const { failed, text } = await change("Prepare", [first]);
+  expect(failed, text).toBe(false);
+  const { home: before } = await look();
+  for (const [name, [possible, impossible]] of Object.entries(calls)) {
+    const refused = await assistant.ask(name, { ...impossible, version: (await look()).version });
+    expect(refused, name).toMatchObject({ failed: true, text: expect.stringContaining(`${name} was refused, and nothing has changed: `) });
+    expect((await look()).home, `${name}, refused`).toEqual(before);
+
+    const accepted = await assistant.ask(name, { ...possible, version: (await look()).version });
+    expect(accepted.failed, `${name}: ${accepted.text}`).toBe(false);
+    expect((await look()).home, `${name}, accepted`).not.toEqual(before);
+    await undo.click();
+    expect((await look()).home, `${name}, undone`).toEqual(before);
+  }
+});
+
+/** With an upper floor, and the user on the ground floor. Reads all floors. */
+async function beginWithFloors(page: Page, start: Start) {
+  const all = await begin(page, start);
+  const { assistant } = all;
+  const read = async (floor?: string) =>
+    JSON.parse((await assistant.ask("describe-plan", floor === undefined ? {} : { floor })).text) as { version: string; shown: string; floors: Record<string, unknown>[]; totalArea: number };
+  const change = async (label: string, commands: Command[]) => assistant.ask("change-plan", { version: (await read()).version, label, commands });
+  const floor = page.locator(".floor-name");
+  const show = async (name: string) => {
+    await floor.click();
+    await page.getByRole("dialog", { name: "Floors of this home" }).locator(".floor-row").filter({ hasText: name }).click();
+    await expect(floor).toHaveText(name);
+  };
+  return { ...all, read, change, floor, show, news: page.locator(".news") };
+}
+
+/** An upper floor with two bedrooms, in one change. */
+const UPSTAIRS: Command[] = [
+  { name: "add-floor", input: { where: "above", walls: "same", newFloor: "up" } },
+  { name: "add-wall", input: { floor: "up", from: { wall: "w1", distance: 5_000 }, to: { wall: "w3", distance: 5_000 }, kind: "partition", newWall: "between" } },
+  { name: "name-room", input: { floor: "up", x: 2_000, y: 4_000, name: "Bedroom 1" } },
+  { name: "name-room", input: { floor: "up", x: 8_000, y: 4_000, name: "Bedroom 2" } },
+];
+
+test("floors 1. reading gives every floor with its name, order, heights and content, and the one that the user sees", async ({ page, start }) => {
+  const { read, change, show } = await beginWithFloors(page, start);
+  const { failed, text } = await change("Three floors", [...UPSTAIRS, { name: "add-floor", input: { where: "below", walls: "none", ceiling: 2_200, newFloor: "down" } }]);
+  expect(failed, text).toBe(false);
+  const home = await read();
+  const [, , up] = home.floors as { rooms: { name: string }[] }[];
+  expect(home.shown).toBe("s1");
+  expect(home.floors).toMatchObject([
+    { id: "down", name: "Basement", liesAt: -2_400, ceiling: 2_200, walls: [] },
+    { id: "s1", name: "Ground floor", isGround: true, liesAt: 0, ceiling: 2_500, thickness: 200 },
+    { id: "up", name: "Floor 1", liesAt: 2_700 },
+  ]);
+  expect(up?.rooms.map(({ name }) => name).toSorted()).toEqual(["Bedroom 1", "Bedroom 2"]);
+  await show("Floor 1");
+  const one = await read("up");
+  expect(one.shown).toBe("up");
+  expect(one.floors.map((floor) => "walls" in floor)).toEqual([false, false, true]);
+});
+
+test("floors 2. a change on another floor leaves the user where they are, and the message says where it is", async ({ page, start }) => {
+  const { change, drawn, floor, show, news } = await beginWithFloors(page, start);
+  await change("Add an upper floor", UPSTAIRS);
+  const before = await page.locator(".wall").evaluateAll((walls) => walls.map((wall) => wall.outerHTML));
+  const { text } = await change("Add a wardrobe", [{ name: "place-piece", input: { floor: "up", kind: "wardrobe", place: { x: 2_000, y: 4_000 }, newPiece: "closet" } }]);
+  expect(JSON.parse(text)).toMatchObject({ floors: [{ floor: "up", created: ["closet"], removed: [] }], warnings: [] });
+  await expect(news).toHaveText("Claude: Add a wardrobe, on Floor 1");
+  await expect(floor).toHaveText("Ground floor");
+  await expect(page.locator(".fresh")).toHaveCount(0);
+  await expect(page.locator(".piece")).toHaveCount(0);
+  expect(await page.locator(".wall").evaluateAll((walls) => walls.map((wall) => wall.outerHTML))).toEqual(before);
+  // A low ceiling is a warning, which is marked there.
+  const low = await change("Lower the ceiling", [{ name: "set-floor", input: { floor: "up", ceiling: 1_900 } }]);
+  expect(JSON.parse(low.text)).toMatchObject({ warnings: [{ floor: "up", piece: "closet", message: expect.stringContaining("the ceiling is at 190 cm") }] });
+  await show("Floor 1");
+  await expect(page.locator(".piece")).toHaveCount(1);
+  expect(await drawn()).toContain("the ceiling is at 190 cm");
+});
+
+test("floors 3. a floor and its rooms come in one change, and go with one undo", async ({ page, start }) => {
+  const { read, change, floor, show, news, undo } = await beginWithFloors(page, start);
+  const { version, ...before } = await read();
+  const { text } = await change("Add two bedrooms", UPSTAIRS);
+  expect(JSON.parse(text)).toMatchObject({ floors: [{ floor: "up", isNew: true, removed: [], created: expect.arrayContaining(["w1", "between"]) }] });
+  await expect(news).toHaveText("Claude: Add two bedrooms, on Floor 1");
+  await expect(floor).toHaveText("Ground floor");
+  await show("Floor 1");
+  await expect(page.locator(".room").filter({ hasText: "Bedroom" })).toHaveCount(2);
+  await undo.click();
+  await expect(floor).toHaveText("Ground floor");
+  const { version: later, ...after } = await read();
+  expect(after).toEqual(before);
+  expect(later).not.toBe(version);
+  await expect(undo).toBeDisabled();
+});
+
+test("floors 4. the only floor can't be deleted, and the shown one can: the nearest one is then shown, and the message says so", async ({ page, start }) => {
+  const { assistant, read, change, drawn, floor, show, news, undo } = await beginWithFloors(page, start);
+  const before = await drawn();
+  const refused = await assistant.ask("delete-floor", { version: (await read()).version, floor: "s1" });
+  expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("delete-floor was refused, and nothing has changed: A home needs at least one floor.") });
+  expect(await drawn()).toBe(before);
+  await expect(undo).toBeDisabled();
+
+  await change("Add an upper floor", UPSTAIRS);
+  await show("Floor 1");
+  const gone = await assistant.ask("delete-floor", { version: (await read()).version, floor: "up" });
+  expect(JSON.parse(gone.text)).toMatchObject({ floors: [{ floor: "up", isGone: true }] });
+  await expect(news).toHaveText("Claude: Delete floor. Floor 1 is gone, this is Ground floor");
+  await expect(floor).toHaveText("Ground floor");
+  await undo.click();
+  await expect(floor).toHaveText("Floor 1");
+  await expect(page.locator(".room").filter({ hasText: "Bedroom" })).toHaveCount(2);
 });

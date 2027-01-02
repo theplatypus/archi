@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { type Plan, Session, call, computed, distance, endsOf } from "../../src/core";
+import { type Plan, Session, call, computed, distance, endsOf, floorOf } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withWall } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withWall, OneFloor } from "../core/build";
 
 /** At this scale, snapping reaches 80 mm, and walls and corners are joined within 100 mm. */
 function open(plan: Plan = rectangle) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   const click = (x: number, y: number, freely = false) => {
     editor.aimWall({ x, y }, { freely });
@@ -143,7 +143,8 @@ const blank = startingPlan("blank");
 const type = (editor: Editor, ...keys: string[]) => {
   for (const key of keys) press(editor, { key, metaKey: false, ctrlKey: false, shiftKey: false });
 };
-const lengths = ({ plan }: Session) => [...plan.walls.values()].map((wall) => distance(...endsOf(plan, wall)));
+const lengths = ({ home }: Session) => lengthsIn(floorOf(home, home.ground).plan);
+const lengthsIn = (plan: Plan) => [...plan.walls.values()].map((wall) => distance(...endsOf(plan, wall)));
 
 describe("drawing wall after wall", () => {
   test("a closed room of 400 × 300 cm from a blank plan, clicking and typing", () => {
@@ -168,7 +169,7 @@ describe("drawing wall after wall", () => {
     expect(lengths(editor.session)).toEqual([4_000, 3_000, 4_000, 3_000]);
     const { rooms } = computed(editor.getState().plan);
     expect(rooms.map((room) => room.area)).toEqual([3_700 * 2_700]);
-    expect(editor.session.plan.corners.size).toBe(4);
+    expect(editor.getState().plan.corners.size).toBe(4);
     expect(editor.session.history.done).toHaveLength(4);
   });
 
@@ -190,7 +191,7 @@ describe("drawing wall after wall", () => {
     click(4_000, 0);
     editor.aimWall({ x: 4_000, y: 2_000 });
     type(editor, "8", "0", "0", "Enter");
-    expect(editor.session.plan.corners.get("c6")).toMatchObject({ x: 4_000, y: 8_000, attachedTo: BOTTOM });
+    expect(editor.getState().plan.corners.get("c6")).toMatchObject({ x: 4_000, y: 8_000, attachedTo: BOTTOM });
     expect(computed(editor.getState().plan).rooms).toHaveLength(2);
   });
 
@@ -240,7 +241,7 @@ describe("drawing wall after wall", () => {
     click(4_000, 3_000);
     editor.aimWall({ x: 2_000, y: 3_000 });
     editor.undo();
-    expect(editor.session.plan.walls.size).toBe(1);
+    expect(editor.getState().plan.walls.size).toBe(1);
     expect(tool(editor).start).toBeUndefined();
   });
 
@@ -254,7 +255,7 @@ describe("drawing wall after wall", () => {
     escape(editor);
     expect(tool(editor)).toMatchObject({ typed: "" });
     expect(tool(editor).start).toBeUndefined();
-    expect(editor.session.plan.walls.size).toBe(1);
+    expect(editor.getState().plan.walls.size).toBe(1);
     escape(editor);
     expect(editor.getState().mode.kind).toBe("idle");
   });
@@ -364,7 +365,7 @@ describe("naming a room", () => {
         return Promise.resolve({ name: "House.archi" });
       },
     };
-    const editor = new Editor(new Session(rectangle), undefined, files);
+    const editor = new Editor(new OneFloor(rectangle), undefined, files);
     editor.openName(label(editor));
     editor.typeName("Studio");
     await editor.save();

@@ -144,7 +144,7 @@ else {
 
     // With the user's approval, a change arrives. Codex asks before a tool that can delete something.
     const page = await chat.approve();
-    const change = page.answer({ status: "changed", version: "a-1.1", created: ["w5"], removed: [], warnings: [] });
+    const change = page.answer({ status: "changed", version: "a-1.1", floors: [{ floor: "s1", created: ["w5"], removed: [] }], warnings: [] });
     const changed = await chat.ask("Now change it");
     expect(answers.at(-1)).toContain("a-1.1");
     expect(await change).toMatchObject({ action: "change", label: "Add a bathroom" });

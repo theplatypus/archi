@@ -159,6 +159,16 @@
   .tag { pointer-events: none; } .tag rect { fill: #fff; stroke: #8b97aa; } .tag text { fill: #55617a; font-size: 11px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
   #news button { margin: -3px -8px -3px 10px; padding: 3px 9px; border: 1px solid #ffffffa0; border-radius: 6px; background: none; color: #fff; font-weight: 600; pointer-events: auto; }
 
+  /* Steps and levels. A lower part is shaded, and the marks of a step point to it: never by colour alone. */
+  .shade { fill: #26324a; pointer-events: none; }
+  .step-line { fill: none; stroke: #4b5870; stroke-width: 1.5; stroke-linecap: round; pointer-events: none; } .step-line.tick { stroke-width: 1.2; } .step-line.open { stroke-dasharray: 7 5; stroke: #7d899d; }
+  .step-line.on { stroke: var(--mark); stroke-width: 2.5; } .step-line.tick.on { stroke-width: 1.5; } .step-line.bad { stroke: var(--mark); opacity: .45; }
+  .hit.step-hit { fill: none; stroke-width: 16; }
+  .level { cursor: pointer; } .level rect { fill: #fff; stroke: #8b97aa; } .level text { fill: var(--ink); font-size: 12px; font-weight: 600; dominant-baseline: central; } .level path { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round; }
+  .level:hover rect { stroke: var(--ink); } .level.on rect { fill: var(--mark); stroke: var(--mark); } .level.on text { fill: #fff; } .level.on path { stroke: #fff; }
+  .level-edge { fill: none; stroke: var(--mark); stroke-width: 2; stroke-opacity: .55; stroke-linejoin: round; pointer-events: none; }
+  #tall { position: absolute; z-index: 3; transform: translateX(-50%); height: 30px; padding: 0 10px 0 6px; display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); font-size: 13px; white-space: nowrap; } #tall[hidden] { display: none; } #tall:hover { border-color: var(--ink); } #tall .icon { width: 18px; height: 18px; }
+
   /* The assistant */
   #helper { width: 124px; justify-content: flex-start; }
   #helper span { overflow: hidden; text-overflow: ellipsis; }
@@ -310,6 +320,7 @@
 <div id="actions" class="card" role="toolbar" aria-label="Selected wall" hidden></div>
 <form id="size" class="card" hidden></form>
 <input id="rename" aria-label="Room name" hidden>
+<button id="tall" type="button" title="Set the height of the whole room" hidden><svg class="icon" viewBox="0 0 24 24"><path d="M3 9h8v7h10M16 12v-7M13.500 7.500 16 5l2.500 2.500"/></svg>Height</button>
 <div id="hint" role="status" hidden></div>
 <div id="news" role="status" hidden></div>
 <section id="pretend" aria-label="Mockup only: the assistant" hidden></section>
@@ -379,7 +390,7 @@
   const other = (P, w, n) => (P.walls[w].a === n ? P.walls[w].b : P.walls[w].a);
 
   function fromRing(points, t = 30) {
-    const P = { seq: 0, nodes: {}, walls: {}, names: [], openings: {}, pieces: {} };
+    const P = { seq: 0, nodes: {}, walls: {}, names: [], openings: {}, pieces: {}, steps: {}, levels: [] };
     const ids = points.map(([x, y]) => { const id = newId(P, "n"); P.nodes[id] = { x, y, on: null }; return id; });
     ids.forEach((a, i) => {
       P.walls[newId(P, "w")] = { a, b: ids[(i + 1) % ids.length], p: 0, m: t, kind: "wall", locked: false };
@@ -536,7 +547,7 @@
       const s3 = cross(sub(d, c), sub(a, c)), s4 = cross(sub(d, c), sub(b, c));
       if (s1 * s2 < -1e-3 && s3 * s4 < -1e-3) return { reason: "Walls can't cross", wall: ids[i] };
     }
-    const tight = crowded(P);
+    const tight = crowded(P) || tangled(P);
     if (tight) return tight;
     const now = faces(P);
     for (const f of now) if (f.inner) for (const s of f.sides) if (s.length < 1) return { reason: "No space left", wall: s.w };
@@ -569,7 +580,7 @@
   function collapse(P) {
     for (const w of Object.keys(P.walls)) {
       const W = P.walls[w];
-      if (dist(pos(P, W.a), pos(P, W.b)) > 0.5 || nodesOn(P, w).length || onWall(P, w).length) continue;
+      if (dist(pos(P, W.a), pos(P, W.b)) > 0.5 || nodesOn(P, w).length || onWall(P, w).length || endsOn(P, { wall: w }).length) continue;
       const { a, b } = W;
       if (P.nodes[b].on && !P.nodes[a].on) P.nodes[a].on = P.nodes[b].on;
       delete P.walls[w];
@@ -650,6 +661,7 @@
     W.b = n;
     for (const o of Object.values(P.openings)) if (o.wall === w && o.at > at) { o.wall = w2; o.at -= at; }
     for (const [id, t] of on) if (t > at) P.nodes[id].on = w2;
+    for (const { s, end, at: q } of endsOn(P0, { wall: w })) if (along(P0, w, q) > at) P.steps[s][end] = { wall: w2 };
     return { plan: P, node: n, walls: [w, w2] };
   }
   function deleteWall(P0, w) {
@@ -657,6 +669,7 @@
     delete P.walls[w];
     for (const id in P.openings) if (P.openings[id].wall === w) delete P.openings[id];
     for (const n in P.nodes) if (P.nodes[n].on === w) P.nodes[n].on = null;
+    for (const { s, end } of endsOn(P, { wall: w })) P.steps[s][end] = null;
     for (const n of [a, b]) if (!wallsAt(P, n).length) delete P.nodes[n];
     return P;
   }
@@ -747,7 +760,7 @@
       let edge = hi;
       for (const o of [...list].reverse()) { o.at = Math.min(o.at, edge - o.width / 2); edge = o.at - o.width / 2; }
     }
-    return carryPieces(P, P0);
+    return carryPieces(settleSteps(P, P0), P0);
   }
   /* ---------- furniture ----------
      A piece is a box: its middle, its turn in degrees, and its sizes. Its back is on the − side of its depth. */
@@ -804,13 +817,13 @@
   const touch = (A, B) => { const m = hull(A.flatMap(a => B.map(b => sub(a, b)))); return deep(m, { x: 0, y: 0 }) > 0.05; };
   /* Which pieces are against an opening and share some height with it. */
   const REACH = 10;
-  function covers(P) {
+  function covers(P, standing = () => 0) {
     const out = [];
     for (const opening in P.openings) {
       const o = P.openings[opening], W = P.walls[o.wall], a = pos(P, W.a), d = dirOf(P, o.wall), n = normal(d), at = (t, k) => add(add(a, mul(d, t)), mul(n, k));
       for (const [k, l] of [[W.p, W.p + REACH], [-W.m - REACH, -W.m]]) {
         const zone = [at(o.at - o.width / 2, k), at(o.at + o.width / 2, k), at(o.at + o.width / 2, l), at(o.at - o.width / 2, l)];
-        for (const piece in P.pieces) { const p = P.pieces[piece]; if (p.sill + p.height > o.sill && p.sill < o.sill + o.height && touch(box(p), zone)) out.push({ piece, opening }); }
+        for (const piece in P.pieces) { const p = P.pieces[piece]; const up = standing(P, { piece }); if (up + p.sill + p.height > o.sill && up + p.sill < o.sill + o.height && touch(box(p), zone)) out.push({ piece, opening }); }
       }
     }
     return out;
@@ -847,10 +860,136 @@
   }
   function copyOutside(P0) {
     const P = clone(P0), keep = new Set(outsides(P0).map(o => o.w));
-    Object.assign(P, { names: [], openings: {}, pieces: {} });
+    Object.assign(P, { names: [], openings: {}, pieces: {}, steps: {}, levels: [] });
     for (const w in P.walls) if (!keep.has(w)) delete P.walls[w]; else P.walls[w].locked = false;
     for (const n in P.nodes) { if (!wallsAt(P, n).length) delete P.nodes[n]; else if (!P.walls[P.nodes[n].on]) P.nodes[n].on = null; }
     return P;
+  }
+
+  /* ---------- steps and levels ----------
+     A step is a line with several points, apart from the walls: { pts, closed, from, to }. from and to say what its ends are
+     attached to: { wall } or { step, line }. Levels are what walls and steps enclose. They are worked out, and only their heights are kept. */
+  const NEAR = 0.01;
+  const linesOf = T => Array.from({ length: T.closed ? T.pts.length : T.pts.length - 1 }, (_, i) => [T.pts[i], T.pts[(i + 1) % T.pts.length]]);
+  const endsOn = (P, h) => Object.keys(P.steps).flatMap(s => ["from", "to"].filter(end => { const g = P.steps[s][end]; return g && (h.wall ? g.wall === h.wall : g.step === h.step); }).map(end => ({ s, end, at: P.steps[s].pts.at(end === "from" ? 0 : -1) })));
+  const hostLine = (P, h) => { if (h.wall) return P.walls[h.wall] && ends(P, h.wall); return P.steps[h.step] && linesOf(P.steps[h.step])[h.line]; };
+  /* Attached ends follow their wall or step, in the direction of their own line. */
+  function settleSteps(P, P0) {
+    for (let pass = 0; pass < 3; pass++) for (const s in P.steps) for (const end of ["from", "to"]) {
+      const T = P.steps[s], h = T[end], line = h && hostLine(P, h); if (!h) continue;
+      if (!line) { T[end] = null; continue; }
+      const k = end === "from" ? 0 : T.pts.length - 1, near = end === "from" ? 1 : k - 1, [a, b] = line, d = unit(sub(b, a)), q = T.pts[k];
+      if (Math.abs(cross(sub(q, a), d)) < 0.005) continue;
+      const was = P0.steps[s]?.pts || T.pts, hit = was[k] && was[near] && meet(T.pts[near], unit(sub(was[k], was[near])), a, d);
+      T.pts[k] = hit || add(a, mul(d, dot(sub(q, a), d)));
+    }
+    return P;
+  }
+  const between = (a, b, c, d) => {   // how far two lines are from each other, 0 when they cross
+    const s1 = cross(sub(b, a), sub(c, a)), s2 = cross(sub(b, a), sub(d, a)), s3 = cross(sub(d, c), sub(a, c)), s4 = cross(sub(d, c), sub(b, c));
+    return s1 * s2 < 0 && s3 * s4 < 0 ? 0 : Math.min(segDist(a, c, d), segDist(b, c, d), segDist(c, a, b), segDist(d, a, b));
+  };
+  function tangled(P) {
+    const all = Object.keys(P.steps).flatMap(s => linesOf(P.steps[s]).map(([a, b], i) => ({ s, i, a, b })));
+    for (const { s, a, b } of all) if (dist(a, b) < 8) return { reason: "Too short", step: s };
+    for (const s in P.steps) for (const end of ["from", "to"]) {
+      const T = P.steps[s], h = T[end], line = h && hostLine(P, h); if (!line) continue;
+      const q = T.pts.at(end === "from" ? 0 : -1), L = dist(...line), t = dot(sub(q, line[0]), unit(sub(line[1], line[0]))); if (t < 0.9 || t > L - 0.9) return { reason: "There is a step here", step: s };
+    }
+    const held = (x, y) => { const T = P.steps[x.s], n = linesOf(T).length - 1; return [["from", 0], ["to", n]].some(([end, i]) => T[end]?.step === y.s && T[end].line === y.i && x.i === i); };
+    for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) {
+      const x = all[i], y = all[j], n = linesOf(P.steps[x.s]).length;
+      if (held(x, y) || held(y, x)) continue;
+      if (x.s === y.s && (Math.abs(x.i - y.i) === 1 || P.steps[x.s].closed && Math.abs(x.i - y.i) === n - 1)) { const [v, w] = [sub(x.b, x.a), sub(y.b, y.a)]; if (dot(unit(v), unit(w)) < -0.996) return { reason: "Steps can't cross", step: x.s }; continue; }
+      if (between(x.a, x.b, y.a, y.b) < 1) return { reason: "Steps can't cross", step: x.s };
+    }
+    return null;
+  }
+  function addStep(P0, T) { const P = clone(P0), id = newId(P, "t"); P.steps[id] = clone(T); return { plan: P, step: id }; }
+  function deleteStep(P0, id) { const P = clone(P0); for (const { s, end } of endsOn(P, { step: id })) P.steps[s][end] = null; delete P.steps[id]; return P; }
+  /* One line moves sideways. Those beside it keep their direction, and attached ends slide. */
+  function moveLine(P0, id, i, by) {
+    const P = clone(P0), T = P.steps[id], [a, b] = linesOf(P0.steps[id])[i], d = unit(sub(b, a)), n = normal(d), from = add(a, mul(n, by)), last = T.pts.length - 1, k = (i + 1) % T.pts.length;
+    const land = (j, next, end) => {
+      const q = P0.steps[id].pts[j], h = !T.closed && (j === 0 || j === last) && T[end], line = h && hostLine(P0, h), to = h ? line : next === null ? null : [q, P0.steps[id].pts[next]];
+      const e = to && unit(sub(to[1], to[0])); return e && Math.abs(cross(d, e)) > 0.17 && meet(from, d, to[0], e) || add(q, mul(n, by));
+    };
+    T.pts[i] = land(i, T.closed ? (i + last) % (last + 1) : i ? i - 1 : null, "from"); T.pts[k] = land(k, T.closed ? (k + 1) % (last + 1) : k < last ? k + 1 : null, "to");
+    return settleSteps(P, P0);
+  }
+  /* One point moves. An attached end slides along what holds it, unless it is given something else. */
+  function movePoint(P0, id, i, to, host) {
+    const P = clone(P0), T = P.steps[id], end = T.closed ? null : i === 0 ? "from" : i === T.pts.length - 1 ? "to" : null;
+    if (end && host) T[end] = host;
+    else if (end && T[end]) { const [a, b] = hostLine(P, T[end]), d = unit(sub(b, a)); to = add(a, mul(d, Math.max(1, Math.min(dist(a, b) - 1, dot(sub(to, a), d))))); }
+    T.pts[i] = { x: to.x, y: to.y }; return settleSteps(P, P0);
+  }
+  const inLevel = (l, p) => contains(l.poly, p) && !l.holes.some(h => contains(h, p));
+  const edgesOf = l => [l.poly, ...l.holes].flatMap(poly => poly.map((a, i) => [a, poly[(i + 1) % poly.length]]));
+  /* The place in a level that is furthest from its edges, or nearly. */
+  function middleOf(l) {
+    const c = labelPoint(l.poly); if (!l.holes.length) return c;
+    const E = edgesOf(l), xs = l.poly.map(p => p.x), ys = l.poly.map(p => p.y), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; let best = l.poly[0], score = -1;
+    for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) { const p = { x: x0 + (x1 - x0) * i / 20, y: y0 + (y1 - y0) * j / 20 }; if (!inLevel(l, p)) continue; const r = Math.min(...E.map(([a, b]) => segDist(p, a, b))); if (r > score) { score = r; best = p; } }
+    return best;
+  }
+  /* The levels of a plan, and the parts of each step with the level on its left and on its right. */
+  function levels(P) {
+    const F = faces(P), list = [], parts = [];
+    const lines = Object.keys(P.steps).flatMap(s => { const T = P.steps[s], L = linesOf(T); return L.map(([a, b], i) => {
+      const d = unit(sub(b, a)); return { a: i === 0 && T.from ? sub(a, mul(d, 0.1)) : a, b: i === L.length - 1 && T.to ? add(b, mul(d, 0.1)) : b, s, i, key: `${s}:${i}` }; }); });
+    const keyed = sides => sides.map(s => ({ a: s.start, b: s.end, key: [s.w, s.fwd, s.u, s.v].join() }));
+    F.filter(f => f.inner).forEach((room, r) => {
+      const holes = F.filter(f => !f.inner && !f.sides.some(k => room.sides.some(s => s.w === k.w)) && contains(room.poly, pos(P, P.walls[f.sides[0].w].a))), xs = room.poly.map(p => p.x), ys = room.poly.map(p => p.y);
+      const close = lines.filter(({ a, b }) => Math.max(a.x, b.x) > Math.min(...xs) && Math.min(a.x, b.x) < Math.max(...xs) && Math.max(a.y, b.y) > Math.min(...ys) && Math.min(a.y, b.y) < Math.max(...ys));
+      const one = { r, room, poly: room.poly, holes: [], area: room.area, keys: new Set(keyed(room.sides).map(k => k.key)) }; if (!close.length) { list.push(one); return; }
+      const known = [room, ...holes].flatMap(f => keyed(f.sides)), E = [room, ...holes].flatMap(f => f.poly.map((a, i) => { const b = f.poly[(i + 1) % f.poly.length]; return { a, b, key: known.find(k => dist(k.a, a) < NEAR && dist(k.b, b) < NEAR)?.key || "" }; })).filter(e => dist(e.a, e.b) > NEAR);
+      const walls = E.length; E.push(...close); const cuts = E.map(e => [0, dist(e.a, e.b)]);
+      for (let j = walls; j < E.length; j++) for (let i = 0; i < j; i++) {
+        const e = E[i], f = E[j], d = unit(sub(e.b, e.a)), g = unit(sub(f.b, f.a)), ld = cuts[i][1], lg = cuts[j][1], k = cross(d, g);
+        for (const [p, q, way, l, c] of [[f.a, e.a, d, ld, i], [f.b, e.a, d, ld, i], [e.a, f.a, g, lg, j], [e.b, f.a, g, lg, j]]) { const t = dot(sub(p, q), way); if (t > -NEAR && t < l + NEAR && Math.abs(cross(sub(p, q), way)) < NEAR) cuts[c].push(Math.max(0, Math.min(l, t))); }
+        if (Math.abs(k) < 1e-9) continue;
+        const v = sub(f.a, e.a), t = cross(v, g) / k, u = cross(v, d) / k; if (t >= 0 && t <= ld && u >= 0 && u <= lg) { cuts[i].push(t); cuts[j].push(u); }
+      }
+      const nodes = [], node = p => { const i = nodes.findIndex(n => dist(n, p) < 2 * NEAR); return i < 0 ? nodes.push(p) - 1 : i; }, out = new Map(), have = new Set(), made = [];
+      const link = (u, v, key, side) => { const h = { u, v, key, side, d: sub(nodes[v], nodes[u]) }; out.set(u, [...out.get(u) || [], h]); return h; };
+      E.forEach((e, i) => {
+        const d = unit(sub(e.b, e.a)), at = [...cuts[i]].sort((a, b) => a - b), isWhole = at.every(t => t < NEAR || t > at.at(-1) - NEAR);
+        for (let c = 1; c < at.length; c++) {
+          if (at[c] - at[c - 1] < NEAR) continue;
+          const p = add(e.a, mul(d, at[c - 1])), q = add(e.a, mul(d, at[c])), m = mul(add(p, q), 0.5); if (i >= walls && (!contains(room.poly, m) || holes.some(h => contains(h.poly, m)))) continue;
+          const u = node(p), v = node(q), name = Math.min(u, v) + " " + Math.max(u, v); if (u === v || have.has(name)) continue; have.add(name);
+          const one = link(u, v, i < walls ? isWhole ? e.key : "" : e.key + " plus", 1), two = link(v, u, i < walls ? "" : e.key + " minus", -1); if (i >= walls) made.push({ s: e.s, i: e.i, a: p, b: q, one, two });
+        }
+      });
+      for (const l of out.values()) l.sort((s, t) => Math.atan2(s.d.y, s.d.x) - Math.atan2(t.d.y, t.d.x));
+      const seen = new Map(), mine = [], inner = [];
+      for (const l of out.values()) for (const first of l) {
+        if (seen.has(first)) continue; const loop = []; let h = first; const face = {};
+        while (!seen.has(h)) { seen.set(h, face); loop.push(h); const back = out.get(h.v), k = back.findIndex(x => x.v === h.u); h = back[(k - 1 + back.length) % back.length]; }
+        const poly = loop.map(h => nodes[h.u]), area = shoelace(poly), keys = loop.map(h => h.key).filter(Boolean);
+        if (area > 1) mine.push(face.level = { r, room, poly, holes: [], area, keys: new Set(keys) }); else inner.push({ face, poly, area, keys });
+      }
+      for (const { face, poly, area, keys } of inner) {
+        const host = mine.filter(m => !poly.every(p => m.poly.some(q => dist(p, q) < 1e-6)) && poly.some(p => contains(m.poly, p) && m.poly.every(q => dist(p, q) > NEAR))).sort((a, b) => a.area - b.area)[0];
+        if (!host) continue; face.level = host; if (area < -1) { host.holes.push(poly); host.area += area; } keys.forEach(k => host.keys.add(k));
+      }
+      list.push(...mine); for (const { s, i, a, b, one, two } of made) parts.push({ s, i, a, b, plus: seen.get(one).level, minus: seen.get(two).level });
+    });
+    return { list, parts };
+  }
+  /* Which level each one was before an edit. */
+  function sameLevels(was, now, isStill) {
+    const middle = new Map(), mid = l => middle.get(l) || (middle.set(l, middleOf(l)), middle.get(l));
+    return now.map(n => {
+      const shared = isStill ? [] : was.filter(w => [...n.keys].some(k => w.keys.has(k))), from = shared.length ? shared : was.filter(w => inLevel(n, mid(w)) || inLevel(w, mid(n)));
+      return [...from].sort((a, b) => b.area - a.area)[0];
+    });
+  }
+  /* The levels that a box touches: where its middle is, and those with an edge through it. */
+  function levelsUnder(list, c, pts) {
+    const small = pts.map(p => add(c, mul(sub(p, c), 0.999))), isIn = p => deep(small, p) > 0;
+    return list.filter(l => inLevel(l, c) || small.some(p => inLevel(l, p)) || edgesOf(l).some(([a, b]) => isIn(a) || isIn(b) || small.some((p, i) => between(a, b, p, small[(i + 1) % 4]) === 0)));
   }
 
   const called = { door: "door", window: "window", gap: "opening" };
@@ -864,7 +1003,7 @@
     return null;
   }
 
-  const Geo = { outsides, apart, copyOutside, axes, box, barred, isFree, roomAt, inside, nearestPlace, touch, covers, ray, carry, nearest, gapOf, onWall, add, sub, mul, dot, cross, len, dist, unit, normal, meet, clone, pos, ends, dirOf, wallsAt, nodesOn, along,
+  const Geo = { linesOf, endsOn, hostLine, addStep, deleteStep, moveLine, movePoint, inLevel, edgesOf, middleOf, levels, sameLevels, levelsUnder, outsides, apart, copyOutside, axes, box, barred, isFree, roomAt, inside, nearestPlace, touch, covers, ray, carry, nearest, gapOf, onWall, add, sub, mul, dot, cross, len, dist, unit, normal, meet, clone, pos, ends, dirOf, wallsAt, nodesOn, along,
     other, fromRing, shapes, faces, contains, segDist, labelPoint, problem, offsetWall, moveNode, setLength, findSide,
     splitWall, deleteWall, addWall, joinEnd, setThickness, spokes };
   if (typeof module !== "undefined") module.exports = Geo; else root.Geo = Geo;
@@ -880,13 +1019,14 @@ const icon = d => `<svg class="icon" viewBox="0 0 24 24">${d}</svg>`;
 let is3d = false;                                       // whether the 3D view takes the place of the plan
 let plan = G.fromRing(RECT), shown = plan;             // `shown` is the live preview during a gesture
 /* The floors of the home, from the lowest to the highest. `plan` is always the one of the current floor. */
-const BLANK = () => ({ seq: 0, nodes: {}, walls: {}, names: [], openings: {}, pieces: {} });
+const BLANK = () => ({ seq: 0, nodes: {}, walls: {}, names: [], openings: {}, pieces: {}, steps: {}, levels: [] });
 let floorSeq = 1, cur = "s1", home = { ground: "s1", list: [{ id: "s1", name: "", ceil: 250, slab: 20, plan }] };
 let ghostOn = true, offer = false;                      // whether other floors are shown, and whether the message offers to undo
 let past = [], future = [];
 let sel = [], cam = { x: 0, y: 0 }, z = 0.6;
 let mode = "select", draw = null, split = null, drag = null, size = null;
 let op = null, item = null, put = null;                            // selected opening or piece, and the one being placed
+let lvl = null, stp = null, chain = null;               // a point in the selected level, the selected step { id, i }, and the one being drawn
 let fresh = null, news = null;                         // what the assistant just changed, and the message about it
 let fitted = true;                                      // until the user zooms or moves the view
 let snapOn = true, allSizes = true, panel = null, guides = [], angleAt = null, flash = null, pointer = { x: 0, y: 0 };
@@ -925,6 +1065,7 @@ const snapping = e => snapOn && !e.altKey;
 function commit(next, label, by) {
   if (next === plan || JSON.stringify(next) === JSON.stringify(plan)) { shown = plan; return; }
   past.push({ home, at: cur, label, by }); future = []; if (offer) { offer = false; news = null; }
+  writeLevels(next, levelsOf(next)); known2.delete(next);
   const rooms = G.faces(next).filter(f => f.inner);
   next.names = next.names.map(n => {
     const f = rooms.find(r => G.contains(r.poly, n));
@@ -932,6 +1073,198 @@ function commit(next, label, by) {
   });
   plan = shown = next; home = { ...home, list: home.list.map(f => f.id === cur ? { ...f, plan } : f) };
 }
+/* ---------- steps and levels ---------- */
+const sign_ = v => v ? `${v > 0 ? "+" : "−"}${cm(Math.abs(v))}` : "0", cm = v => Number.isInteger(v = Math.round(v * 10) / 10) ? fmt(v) : String(v);
+const known2 = new WeakMap(), CEIL = () => floorAt(cur).ceil;
+/* The levels with their heights. A preview has those of the plan before it, as long as it doesn't change them itself. */
+function levelsOf(P) {
+  const old = known2.get(P); if (old?.base === plan) return old;
+  const got = G.levels(P), { list } = got, at = l => P.levels.find(a => G.inLevel(l, a)), own = JSON.stringify(P.levels) !== JSON.stringify(plan.levels);
+  if (P === plan || own) list.forEach(l => { const a = at(l); l.h = a?.h || 0; l.ceil = a?.ceil ?? null; });
+  else {
+    const was = levelsOf(plan).list, still = Object.keys(P.nodes).every(n => !plan.nodes[n] || G.dist(P.nodes[n], plan.nodes[n]) < 0.01) && Object.keys(P.steps).every(s => !plan.steps[s] || JSON.stringify(P.steps[s].pts) === JSON.stringify(plan.steps[s].pts));
+    G.sameLevels(was, list, still).forEach((w, i) => { const a = w || at(list[i]); list[i].h = a?.h || 0; list[i].ceil = a?.ceil ?? null; });
+  }
+  got.base = plan; got.lost = P.levels.filter(a => !list.some(l => G.inLevel(l, a))); known2.set(P, got); return got;   // lost: of rooms that are open
+}
+function writeLevels(P, { list, lost }) { P.levels = [...lost, ...list.filter(l => l.h || l.ceil != null).map(l => ({ ...G.middleOf(l), h: l.h, ceil: l.ceil }))]; known2.delete(P); }
+const levelAt = (P, p) => p && levelsOf(P).list.find(l => G.inLevel(l, p));
+const under_ = l => l.ceil != null ? l.h + l.ceil : CEIL();   // where the ceiling above a level is
+const nameOf = (P, l) => P.names.find(n => G.contains(l.room.poly, n))?.name || "Room";
+/* An opening keeps its place in the wall: its sill counts from the main height. People see and type it from the highest level beside it. */
+const sillOf = (P, opening) => Math.round((P.openings[opening].sill - standing(P, { opening }).base) * 10) / 10;
+function onLevel(P, opening) { P.openings[opening].sill += standing(P, { opening }).base; }   // a new one, at its usual height above that level
+/* The highest level under a piece or beside an opening, and the lowest ceiling above it. */
+function touched(P, { piece, opening }) {
+  const { list } = levelsOf(P); if (piece) return G.levelsUnder(list, P.pieces[piece], G.box(P.pieces[piece]));
+  const o = P.openings[opening], W = P.walls[o.wall], a = G.pos(P, W.a), d = G.dirOf(P, o.wall), n = G.normal(d);
+  return list.filter(l => [W.p + 1, -W.m - 1].some(k => [-0.49, -0.25, 0, 0.25, 0.49].some(q => G.inLevel(l, G.add(G.add(a, G.mul(d, o.at + q * o.width)), G.mul(n, k))))));
+}
+const beside = (P, opening) => touched(P, { opening }).some(l => l.h);   // whether one of them isn't at the main height
+function standing(P, { piece, opening }) {
+  const on = touched(P, { piece, opening });
+  return on.length ? { base: Math.max(...on.map(l => l.h)), ceil: Math.min(...on.map(under_)) } : { base: 0, ceil: null };
+}
+/* Another height or ceiling for the level at a point. Returns { next } or { why }. */
+function raised(at, change) {
+  const next = G.clone(plan), got = G.levels(next), now = levelsOf(plan), list = got.list.map(l => { const w = now.list.find(w => G.inLevel(w, G.middleOf(l))); return Object.assign(l, { h: w?.h || 0, ceil: w?.ceil ?? null }); }), l = list.find(l => G.inLevel(l, at));
+  Object.assign(l, change); const top = CEIL();
+  if (!(l.h >= -300 && l.h <= 300)) return { why: "From -300 to 300 cm." };
+  if (l.ceil != null && !(l.ceil >= 100 && l.ceil <= 1000)) return { why: "From 100 to 1\u202f000 cm." };
+  if (l.ceil == null && l.h >= top) return { why: `${nameOf(next, l)} at ${sign_(l.h)} cm would reach the ceiling, at ${fmt(top)} cm.` };
+  writeLevels(next, { list, lost: now.lost }); return { next };
+}
+const drawnStep = () => chain.from || !chain.pts.length ? null : chain.pts[0];
+/* Where a point of a step lands: on a wall, on a step, or on whole centimetres. */
+function stepHost(at, skip) {
+  let best = null, least = 9 / z;
+  for (const s in plan.steps) if (s !== skip) G.linesOf(plan.steps[s]).forEach(([a, b], line) => { const k = G.segDist(at, a, b); if (k < least) { least = k; best = { host: { step: s, line }, a, b }; } });
+  if (!best) { const hit = wallNear(at, 9); if (hit) { const [a, b] = G.ends(plan, hit.w); best = { host: { wall: hit.w }, a, b }; } }
+  if (!best) return null;
+  const { host, a, b } = best, d = G.unit(G.sub(b, a)), L = G.dist(a, b); return { host, a, d, at: G.add(a, G.mul(d, Math.max(1, Math.min(L - 1, Math.round(G.dot(G.sub(at, a), d)))))) };
+}
+function lineUp(at, from, more = []) {
+  const all = [...Object.keys(plan.nodes).map(n => G.pos(plan, n)), ...Object.values(plan.steps).flatMap(T => T.pts), ...more];
+  for (const axis of ["x", "y"]) { let best = 8 / z, v = at[axis]; for (const q of all) if (Math.abs(q[axis] - v) < best && (!from || Math.abs(from[axis] - v) > 1)) { best = Math.abs(q[axis] - v); at[axis] = q[axis]; guides = guides.filter(g => g.axis !== axis).concat({ axis, p: q, d: axis === "x" ? { x: 0, y: 1 } : { x: 1, y: 0 } }); } }
+  return at;
+}
+function aimStep(e, at) {
+  const { pts } = chain, last = pts.at(-1), snap = snapping(e); guides = []; Object.assign(chain, { to: null, host: null, bad: "", ends: false, next: null });
+  const closes = drawnStep() && pts.length > 2 && G.dist(at, pts[0]) < 11 / z, hit = !closes && stepHost(at);
+  let to = closes ? pts[0] : hit ? hit.at : { x: Math.round(at.x), y: Math.round(at.y) };
+  if (last && !closes) {
+    const v = G.sub(at, last), first = chain.from && pts.length === 1 && G.hostLine(plan, chain.from), dirs = [0, 45, 90, 135].map(a => ({ x: Math.cos(a * Math.PI / 180), y: Math.sin(a * Math.PI / 180) })); if (first) dirs.unshift(G.normal(G.unit(G.sub(first[1], first[0]))));
+    const d = snap && dirs.find(d => Math.abs(G.cross(v, d)) < Math.max(5 / z, G.len(v) * 0.05));
+    if (d) {
+      if (hit) to = G.meet(last, d, hit.a, hit.d) || to;
+      else { const long = Math.round(G.dot(v, d)), raw = G.add(last, G.mul(d, long)), near = lineUp({ ...raw }, last, pts.slice(0, -1)), k = G.dot(G.sub(near, last), d); to = G.add(last, G.mul(d, G.dist(near, raw) > 0.01 ? k : long)); guides = guides.filter(g => Math.abs(G.cross(g.d, d)) > 0.1); }
+      guides.push({ p: last, d });
+    } else if (snap && !hit) lineUp(to, last, pts.slice(0, -1));
+    if (chain.typed) to = G.add(last, G.mul(G.unit(G.sub(to, last)), +chain.typed));
+  } else if (!last && snap && !hit) lineUp(to);
+  chain.to = to; chain.host = hit && !chain.typed ? hit.host : null;
+  if (!last || G.dist(last, to) < 1) return;
+  if (chain.host && drawnStep()) { chain.bad = "Go back to the start to close it"; return; }
+  chain.ends = closes || !!chain.host;
+  const T = { pts: closes ? pts : [...pts, to], closed: !!closes, from: chain.from, to: chain.host }, made = G.addStep(plan, T), lines = G.linesOf(T);
+  const probe = lines.flatMap(([a, b]) => { const L = G.dist(a, b), n = Math.max(3, Math.ceil(L / 4)); return Array.from({ length: n - 1 }, (_, i) => G.add(a, G.mul(G.sub(b, a), (i + 1) / n))); }), rooms = G.faces(plan).filter(f => f.inner), solid = G.shapes(plan).walls;
+  const isWall = q => solid.some(w => G.contains(w.pts, q)), from = probe.find(q => !isWall(q)), room = from && rooms.find(f => G.contains(f.poly, from)); let left = false;
+  // At its two ends, it goes through half the thickness of its wall.
+  probe.forEach((q, i) => { if (!room || (isWall(q) ? i > 5 && i < probe.length - 6 : !G.contains(room.poly, q))) left = true; });
+  chain.bad = left ? "A step stays inside a room" : G.problem(made.plan, plan)?.reason || ""; if (!chain.bad && chain.ends) chain.next = made;
+}
+function dropStep() {
+  if (!chain.to) return;
+  if (!chain.pts.length) { Object.assign(chain, { pts: [chain.to], from: chain.host, typed: "" }); return; }
+  if (chain.bad || G.dist(chain.pts.at(-1), chain.to) < 8 && !chain.ends) return;
+  if (!chain.ends) { chain.pts.push(chain.to); chain.typed = ""; return; }
+  if (!chain.next) return;
+  const { plan: next, step } = chain.next, got = levelsOf(next), q = got.parts.find(q => q.s === step && q.plus && q.minus && q.plus !== q.minus); let at = null;
+  if (q) { const small = q.plus.area < q.minus.area - 0.5 ? q.plus : q.minus, h = small.h + 15; at = G.middleOf(small); if (h <= 300 && (small.ceil != null || h < CEIL())) { small.h = h; writeLevels(next, got); } }
+  commit(next, "Draw a step"); mode = "select"; chain = null; guides = []; sel = []; op = item = null; stp = at ? null : { id: step, i: 0 }; if (at) openLevel(at);
+}
+function openLevel(at) { sel = []; op = item = stp = null; lvl = at; panel = "level"; render(); const f = () => { const f = $("panel").querySelector("[data-level=h]"); if (f && document.activeElement !== f) { f.focus(); f.select(); } }; f(); requestAnimationFrame(f); }   // again once the click has ended
+function removeStep() { const next = G.deleteStep(plan, stp.id); stp = null; commit(next, "Delete a step"); render(); }
+function dragStep(e, at) {
+  const { base, step, i } = drag, by = G.sub(at, drag.start); guides = [];
+  if (drag.kind === "stepline") {
+    const [a, b] = G.linesOf(base.steps[step])[i], d = G.unit(G.sub(b, a)), n = G.normal(d), raw = G.dot(by, n); let s = Math.round(raw);
+    if (snapping(e)) { let best = 8 / z; for (const q of [...Object.keys(base.nodes).map(k => G.pos(base, k)), ...Object.entries(base.steps).flatMap(([id, T]) => T.pts.filter((_, k) => id !== step || G.segDist(T.pts[k], a, b) > 1))]) { const k = G.dot(G.sub(q, a), n); if (Math.abs(k - raw) < best) { best = Math.abs(k - raw); s = k; guides = [{ p: q, d }]; } } }
+    follow(s, k => G.moveLine(base, step, i, k), (a, b) => (a + b) / 2); return;
+  }
+  const T = base.steps[step], isEnd = !T.closed && (i === 0 || i === T.pts.length - 1), tied = isEnd && T[i ? "to" : "from"]; let to = G.add(T.pts[i], by); to = { x: Math.round(to.x), y: Math.round(to.y) };
+  const hit = isEnd && stepHost(to, step); if (hit && (!tied || JSON.stringify(hit.host) !== JSON.stringify(tied))) { const near = T.pts[i ? i - 1 : 1], d = [0, 90].map(k => ({ x: k ? 0 : 1, y: k ? 1 : 0 })).find(d => snapping(e) && Math.abs(G.cross(G.sub(hit.at, near), d)) < 6 / z); to = d && G.meet(near, d, hit.a, hit.d) || hit.at; if (d) guides = [{ p: near, d }]; }
+  else if (snapping(e) && !tied) lineUp(to, null, []);
+  const goal = to, host = hit && (!tied || G.dist(to, G.add(T.pts[i], by)) < 12 / z) ? hit.host : null;
+  follow(goal, q => G.movePoint(base, step, i, q, q === goal ? host : null), (a, b) => G.mul(G.add(a, b), 0.5));
+}
+/* Lower parts are shaded, and every step has marks towards its lower side. */
+function drawLevels(P) {
+  const { list, parts } = levelsOf(P), out = [], seen = new Set(), line = (a, b, more) => { const p = toS(a), q = toS(b); return `<line class="step-line ${more}" x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}"/>`; };
+  for (const l of list) if (l.h < 0) out.push(`<path class="shade" fill-rule="evenodd" fill-opacity="${Math.min(0.15, 0.04 - l.h / 1000).toFixed(3)}" d="${path(l.poly)}${l.holes.map(path).join("")}"/>`);
+  for (const q of parts) {
+    const on = stp?.id === q.s ? "on" : ""; seen.add(`${q.s}:${q.i}`);
+    if (q.plus === q.minus) { out.push(line(q.a, q.b, "open " + on)); continue; }
+    out.push(line(q.a, q.b, on)); if (!q.plus || !q.minus || Math.abs(q.plus.h - q.minus.h) < 0.05) continue;
+    const a = toS(q.a), b = toS(q.b), L = G.dist(a, b), d = G.unit(G.sub(b, a)), n = G.mul(G.normal(d), q.plus.h < q.minus.h ? 1 : -1), many = Math.max(1, Math.round(L / 11));
+    out.push(`<path class="step-line tick ${on}" d="${Array.from({ length: many }, (_, i) => { const c = G.add(a, G.mul(d, L * (i + 0.5) / many)), e = G.add(c, G.mul(n, 6)); return `M${c.x.toFixed(1)} ${c.y.toFixed(1)}L${e.x.toFixed(1)} ${e.y.toFixed(1)}`; }).join("")}"/>`);
+  }
+  for (const s in P.steps) G.linesOf(P.steps[s]).forEach(([a, b], i) => { if (!seen.has(`${s}:${i}`)) out.push(line(a, b, "open " + (stp?.id === s ? "on" : ""))); });
+  return out.join("");
+}
+/* The label of a level avoids the edges, the name of the room and the furniture. Without space, it waits for the user to zoom in. */
+function labelLevels(P, rooms, busy) {
+  const { list } = levelsOf(P), out = [], names = rooms.filter(f => f.area * z * z >= 3500).map(f => toS(G.labelPoint(f.poly))), boxes = Object.values(P.pieces).map(p => G.box(p)), chosen = levelAt(P, lvl), rays = stp && P.steps[stp.id] ? stepRays(P) : [];
+  list.forEach((l, i) => {
+    if (!l.h && list.filter(m => m.r === l.r).length < 2) return;
+    const text = `${sign_(l.h)} cm`, wide = text.length * 6.8 + 26, E = G.edgesOf(l).map(([a, b]) => [toS(a), toS(b)]), xs = l.poly.map(p => p.x), ys = l.poly.map(p => p.y), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], mid = toS(G.middleOf(l)); let best = null, most = -Infinity;
+    for (let j = 1; j < 24; j++) for (let k = 1; k < 24; k++) {
+      const q = { x: x0 + (x1 - x0) * j / 24, y: y0 + (y1 - y0) * k / 24 }; if (!G.inLevel(l, q)) continue;
+      const s = toS(q), corners = [[-1, 0], [1, 0], [0, 0]].map(([m]) => ({ x: s.x + m * (wide / 2 - 8), y: s.y })), room = Math.min(...E.map(([a, b]) => Math.min(...corners.map(c => G.segDist(c, a, b))))); if (room < 13) continue;
+      if (names.some(c => Math.abs(c.x - s.x) < 46 + wide / 2 && Math.abs(c.y - s.y) < 36)) continue;
+      if (rays.some(r => G.segDist(s, toS(r.from), toS(G.add(r.from, G.mul(r.v, r.far)))) < (Math.abs(r.v.x) > 0.7 ? 22 : wide / 2 + 12))) continue;
+      const score = Math.min(room, 36) - G.dist(s, mid) / 25 - (boxes.some(b => G.touch(b, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([m, n]) => toW({ x: s.x + m * (wide / 2 + 5), y: s.y + n * 15 })))) ? 30 : 0); if (score > most) { most = score; best = s; }
+    }
+    if (chosen === l) out.push(`<path class="level-edge" fill-rule="evenodd" d="${path(l.poly)}${l.holes.map(path).join("")}"/>`);
+    if (!best) return;
+    out.push(`<g class="level ${chosen === l ? "on" : ""}" ${mode === "select" && !busy ? `data-hit="level:${i}"` : 'pointer-events="none"'} role="button" aria-label="${esc(nameOf(P, l))}, ${l.h ? `${cm(Math.abs(l.h))} cm ${l.h > 0 ? "higher" : "lower"}` : "at the main height"}" transform="translate(${best.x.toFixed(1)} ${best.y.toFixed(1)})"><title>${esc(nameOf(P, l))}: click to change this height</title><rect x="${-wide / 2}" y="-11" width="${wide}" height="22" rx="6"/><path d="M${-wide / 2 + 7} -3h9l-4.500 6z"/><text x="${-wide / 2 + 20}" y="0">${text}</text></g>`);
+  });
+  if (chosen && !chosen.h && list.filter(m => m.r === chosen.r).length < 2) out.push(`<path class="level-edge" d="${path(chosen.poly)}"/>`);
+  return out.join("");
+}
+/* A door or plain opening between two heights. */
+function drawSills(P) {
+  const { list } = levelsOf(P); if (list.every(l => !l.h)) return "";
+  return Object.keys(P.openings).filter(id => P.openings[id].kind !== "window").map(id => {
+    const o = P.openings[id], W = P.walls[o.wall], a = G.pos(P, W.a), d = G.dirOf(P, o.wall), n = G.normal(d), at = (t, k) => G.add(G.add(a, G.mul(d, t)), G.mul(n, k)), one = list.find(l => G.inLevel(l, at(o.at, W.p + 1))), two = list.find(l => G.inLevel(l, at(o.at, -W.m - 1))); if (!one || !two || Math.abs(one.h - two.h) < 0.05) return "";
+    const low = one.h < two.h ? 1 : -1, face = low > 0 ? W.p : -W.m, l = o.at - o.width / 2, r = o.at + o.width / 2, p = toS(at(l, face)), q = toS(at(r, face)), v = G.mul(n, low), many = Math.max(2, Math.round(G.dist(p, q) / 11)), text = `${cm(Math.abs(one.h - two.h))} cm`, wide = text.length * 6.3 + 10, upright = Math.abs(d.y) > Math.abs(d.x);
+    const away = reachOf(o) ? -o.side : low, s = toS(at(o.at, away > 0 ? W.p : -W.m)), c = G.add(s, G.mul(n, away * ((upright ? wide / 2 : 9) + (away === low ? 12 : 6))));
+    return `<g pointer-events="none"><line class="step-line" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/><path class="step-line tick" d="${Array.from({ length: many }, (_, i) => { const m = G.add(p, G.mul(G.sub(q, p), (i + 0.5) / many)), k = G.add(m, G.mul(v, 6)); return `M${m.x} ${m.y}L${k.x} ${k.y}`; }).join("")}"/>${o.width * z > 22 ? `<g class="tag" transform="translate(${c.x} ${c.y})"><rect x="${-wide / 2}" y="-9" width="${wide}" height="18" rx="4"/><text>${text}</text></g>` : ""}</g>`;
+  }).join("");
+}
+/* Where the distances of the selected step are measured: in its middle, or beside the name of a room. */
+function stepRays(P) {
+  const T = P.steps[stp.id], lines = G.linesOf(T), [a, b] = lines[stp.i = Math.min(stp.i, lines.length - 1)], d = G.unit(G.sub(b, a)), names = G.faces(P).filter(f => f.inner).map(f => toS(G.labelPoint(f.poly)));
+  const make = k => { const from = G.add(a, G.mul(G.sub(b, a), k)); return [1, -1].map(way => { const v = G.mul(G.normal(d), way), far = G.ray(P, from, v); return { way, v, from, far, label: toS(G.add(from, G.mul(v, far / 2))) }; }).filter(r => r.far > 0.5 && r.far < 5000); };
+  const clear = R => R.every(r => names.every(c => Math.abs(c.x - r.label.x) > 60 || Math.abs(c.y - r.label.y) > 40)), all = [0.5, 0.35, 0.65, 0.2, 0.8].map(make); return all.find(clear) || all[0];
+}
+/* The selected step: how far the walls are on both sides of the chosen line, its lengths, and its points. */
+function drawStepSizes(P, busy) {
+  const T = P.steps[stp.id]; if (!T) return ""; const lines = G.linesOf(T), out = [], hit = () => mode === "select" && !busy ? dims.length - 1 : null;
+  if (!size) lines.forEach(([p, q]) => out.push(dimension(p, q, 16, G.dist(p, q), { chip: true })));
+  for (const { way, v, from, far } of stepRays(P)) {
+    const s = { step: stp.id, i: stp.i, part: "far", way, length: far }; dims.push(s); out.push(dimension(from, G.add(from, G.mul(v, far)), 0, far, { on: true, side: s, hit: hit() }));
+  }
+  if (mode === "select" && !size) T.pts.forEach((p, i) => { const s = toS(p); out.push(`<circle class="handle" data-hit="steppt:${stp.id}:${i}" cx="${s.x}" cy="${s.y}" r="6.500"/>`); });
+  return out.join("");
+}
+function levelPanel(P) {
+  const l = levelAt(P, lvl); if (!l) return "";
+  return `<h3 style="margin-top:0">Height</h3><div class="field"><input data-level="h" inputmode="text" aria-label="Height in centimetres" autocomplete="off"><span>cm</span></div><p style="margin-top:6px;font-size:13px">From the main height of this floor. Type -30 for 30 cm lower.</p>
+    <label class="check"><input type="checkbox" id="same" ${l.ceil == null ? "checked" : ""}> Same ceiling as the floor</label>${l.ceil == null ? "" : '<h3>Ceiling height</h3><div class="field"><input data-level="ceil" inputmode="numeric" aria-label="Ceiling height in centimetres" autocomplete="off"><span>cm</span></div>'}
+    <p class="error" role="alert"></p><p class="lies" style="margin:14px 0 6px"><span>Up to the ceiling</span><b id="up"></b></p><p class="lies" style="margin:0"><span>Area</span><b id="level-area"></b></p>`;
+}
+function fillLevel(P) {
+  const box = $("panel"), l = levelAt(P, lvl); if (!l) return; $("up").textContent = `${cm(under_(l) - l.h)} cm`; $("level-area").textContent = `${m2(l.area)} m²`;
+  const read = f => parseFloat(f.value.replace("−", "-").replace(",", ".").replace(/\s/g, "")), tell = why => { const e = box.querySelector(".error"); if (e) e.textContent = why || ""; };
+  box.querySelectorAll("[data-level]").forEach(f => {
+    const key = f.dataset.level, change = () => { const v = Math.round(read(f) * 10) / 10; return Number.isFinite(v) ? raised(lvl, { [key]: v }) : { why: "Enter a height in centimetres." }; };
+    if (document.activeElement !== f) f.value = String(l[key]);
+    f.onkeydown = e => { if (e.key === "Enter") f.blur(); if (e.key === "Escape") { e.stopPropagation(); shown = plan; f.onchange = null; f.blur(); tell(""); render(); } };
+    f.oninput = () => { const { next, why } = change(); shown = next || plan; tell(why); render(); };
+    f.onchange = () => { const { next, why } = change(); shown = plan; if (next) commit(next, key === "h" ? "Change a height" : "Change a ceiling"); render(); tell(why); };
+  });
+  $("same").onchange = e => { const { next, why } = raised(lvl, { ceil: e.target.checked ? null : Math.max(100, Math.min(1000, under_(l) - l.h)) }); if (next) commit(next, "Change a ceiling"); render(); tell(why); $("same")?.focus(); };
+}
+/* Mockup only: a sunken part, a platform under the bed, and a door between two heights. The wardrobe is too tall once the platform is higher than 35 cm. */
+function levelsHome() {
+  let P = example(); const wall = Object.keys(P.walls).at(-1), step = (pts, more) => { P = G.addStep(P, { pts: pts.map(([x, y]) => ({ x, y })), closed: false, from: null, to: null, ...more }).plan; };
+  step([[0, 440], [560, 440]], { from: { wall: "w8" }, to: { wall } }); step([[640, 0], [640, 290], [930, 290], [930, 0]], { from: { wall: "w5" }, to: { wall: "w5" } });
+  P.levels = [{ x: 280, y: 700, h: -30, ceil: null }, { x: 900, y: 150, h: 20, ceil: null }]; P.names[0].y = 380; P.pieces["f" + (++P.seq)] = { ...newPiece("wardrobe", [80, 60]), height: 215, x: 885, y: 250, turn: 180 };
+  for (const o in P.openings) if (P.openings[o].kind !== "window") onLevel(P, o);   // the doors stand on their floor
+  return P;
+}
+
 /* ---------- floors ---------- */
 const floorAt = (id, H = home) => H.list.find(f => f.id === id), rank = (id, H = home) => H.list.findIndex(f => f.id === id) - H.list.findIndex(f => f.id === H.ground);
 const usualName = r => r === 0 ? "Ground floor" : r > 0 ? `Floor ${r}` : r === -1 ? "Basement" : `Basement ${-r}`;
@@ -945,7 +1278,7 @@ function lies(id) {
 /* Shows a floor. Not an edit. */
 function show(id) {
   const isOther = id !== cur; cur = id; plan = shown = floorAt(id).plan;
-  if (isOther) { sel = []; op = item = null; fresh = null; if (panel === "wall") panel = null; }
+  if (isOther) { sel = []; op = item = lvl = stp = null; fresh = null; if (panel === "wall") panel = null; }
 }
 function survivor(old, H) {
   if (floorAt(cur, H)) return cur;
@@ -1044,10 +1377,10 @@ function overFar(g, t) {
 }
 /* Pieces in front of an opening, and what is too tall for the ceiling. */
 function warnings(P) {
-  const ceil = floorAt(cur).ceil, rooms = G.faces(P).filter(f => f.inner);
-  return [...G.covers(P),
-    ...Object.keys(P.pieces).filter(id => top_(P.pieces[id]) > ceil && rooms.some(f => G.contains(f.poly, P.pieces[id]))).map(piece => ({ piece, tall: true })),
-    ...Object.keys(P.openings).filter(id => top_(P.openings[id]) > ceil && rooms.some(f => f.sides.some(s => s.w === P.openings[id].wall))).map(opening => ({ opening, tall: true }))];
+  const tall = (k, s, base = s.base) => s.ceil !== null && base + top_(k) > s.ceil + 0.01;
+  return [...G.covers(P, (_, what) => standing(P, what).base),
+    ...Object.keys(P.pieces).filter(piece => tall(P.pieces[piece], standing(P, { piece }))).map(piece => ({ piece, tall: true })),
+    ...Object.keys(P.openings).filter(opening => tall(P.openings[opening], standing(P, { opening }), 0)).map(opening => ({ opening, tall: true }))];
 }
 function drawFloors() {
   const b = $("storey"), name = floorName(cur); if (b.firstElementChild.textContent !== name) b.firstElementChild.textContent = name;
@@ -1074,7 +1407,8 @@ function fillFloor() {
     field.onkeydown = e => { if (e.key === "Enter") field.blur(); };
     field.onchange = () => {
       const [least, most] = { ceil: [100, 1000], slab: [0, 100] }[key] || [], v = key === "name" ? field.value.trim() : Math.round(parseFloat(field.value)), fine = key === "name" || v >= least && v <= most;
-      if (fine) changeFloor({ [key]: v }); field.value = floorAt(cur)[key]; render(); const error = $("panel").querySelector(".error"); if (error) error.textContent = fine ? "" : `From ${least} to ${fmt(most)} cm.`;
+      const high = key === "ceil" && fine && levelsOf(plan).list.filter(l => l.ceil == null && l.h >= v).sort((a, b) => b.h - a.h)[0], why = high ? `${nameOf(plan, high)} at ${sign_(high.h)} cm would reach the ceiling.` : "";
+      if (fine && !why) changeFloor({ [key]: v }); field.value = floorAt(cur)[key]; render(); const error = $("panel").querySelector(".error"); if (error) error.textContent = fine ? why : `From ${least} to ${fmt(most)} cm.`;
     };
   });
 }
@@ -1102,20 +1436,21 @@ function addUpstairs() {
 }
 function travel(from, to) {
   if (!from.length) return;
-  while (size || drag || draw?.from || !$("rename").hidden) cancel();
+  while (size || drag || draw?.from || chain?.pts.length || !$("rename").hidden) cancel();
   if (draw) draw.to = null;
   split = null;
   const step = from.pop(), old = home; to.push({ ...step, home }); home = step.home; fresh = news = null; offer = false;
   show(floorAt(step.at) ? step.at : survivor(old, home));   // the floor it is about, so that the user sees what happened
-  sel = sel.filter(w => plan.walls[w]); if (!plan.openings[op]) op = null; if (!plan.pieces[item]) item = null; render();
+  sel = sel.filter(w => plan.walls[w]); if (!plan.openings[op]) op = null; if (!plan.pieces[item]) item = null; if (!plan.steps[stp?.id]) stp = null; if (lvl && !levelAt(plan, lvl)) lvl = null; render();
 }
 /* Escape works outwards: field, then gesture, then tool, then selection. */
 function cancel() {
-  if (!$("rename").hidden) { $("rename").hidden = true; return true; }
+  if (!$("rename").hidden) { $("rename").hidden = $("tall").hidden = true; return true; }
   if (size) { size = null; shown = plan; return true; }
   if (drag) { drag = null; shown = plan; guides = []; angleAt = null; return true; }
+  if (chain?.pts.length) { Object.assign(chain, { pts: [], from: null, typed: "", bad: "", next: null }); guides = []; return true; }
   if (draw?.from) { Object.assign(draw, { from: null, next: null, bad: null, typed: "" }); guides = []; return true; }
-  if (mode !== "select") { mode = "select"; draw = split = put = null; guides = []; return true; }
+  if (mode !== "select") { mode = "select"; draw = split = put = chain = null; guides = []; return true; }
   return false;
 }
 
@@ -1286,7 +1621,7 @@ function aimPut(e, at) {
   // Hinged on the side of the nearest corner, and opening towards the pointer.
   next.openings[id] = { wall: hit.w, at: where, kind: put.kind, type: k.type, width: k.width, height: k.height, sill: k.sill, side: hit.side, hinge: where - x <= y - where ? "a" : "b" };
   if (put.kind === "window") next.openings[id].side = G.inside(plan, hit.w, where) || hit.side;   // into the room, or towards the pointer
-  put.plan = next; put.id = id;
+  onLevel(next, id); put.plan = next; put.id = id;
 }
 function dragOp(e, at) {
   const { base, id } = drag, o = base.openings[id], next = G.clone(base), n = next.openings[id];
@@ -1313,7 +1648,7 @@ function changeOp(id, change) {
   if (!p) commit(next, "Change " + opName(plan, id));
   return p;
 }
-function removeOp() { const next = G.clone(plan), label = "Delete " + opName(plan, op); delete next.openings[op]; op = item = null; commit(next, label); render(); }
+function removeOp() { const next = G.clone(plan), label = "Delete " + opName(plan, op); delete next.openings[op]; op = item = lvl = stp = null; commit(next, label); render(); }
 
 /* ---------- furniture ---------- */
 const sizes = (depth, ...widths) => widths.map(w => [w, depth]), pairs = text => text.split(" ").map(s => s.split("x").map(Number));
@@ -1342,9 +1677,12 @@ let furnishing = null, warned = [];                     // the type of room that
 const called = p => p.name || KINDS[p.kind].name.toLowerCase();
 const newPiece = (kind, [width, depth] = KINDS[kind].first) => ({ kind, name: "", label: KINDS[kind].name.toLowerCase(), x: 0, y: 0, turn: 0, width, depth, height: KINDS[kind].height, sill: KINDS[kind].sill });
 function whyCovers(P, { piece, opening, tall }) {
-  if (tall) { const k = piece ? P.pieces[piece] : P.openings[opening]; return `The ${piece ? called(k) : OPS[k.kind].name.toLowerCase()} ${k.sill ? "goes up to" : "is"} ${fmt(top_(k))} cm${k.sill ? "" : " high"}, the ceiling is at ${fmt(floorAt(cur).ceil)} cm`; }
-  const p = P.pieces[piece], o = P.openings[opening], name = called(p), what = OPS[o.kind].name.toLowerCase();
-  if (o.kind !== "window") return `The ${name} is in front of the ${what}`;
+  const o = opening && { ...P.openings[opening], sill: sillOf(P, opening) };   // from the level beside it, as people read it
+  if (tall) { const k = piece ? P.pieces[piece] : o; return `The ${piece ? called(k) : OPS[k.kind].name.toLowerCase()} ${k.sill ? "goes up to" : "is"} ${fmt(top_(k))} cm${k.sill ? "" : " high"}, the ceiling is at ${cm(standing(P, { piece, opening }).ceil - standing(P, { piece, opening }).base)} cm`; }
+  const p = P.pieces[piece], name = called(p), what = OPS[o.kind].name.toLowerCase();
+  if (o.kind !== "window" || (o.sill <= 0 && p.sill === 0 && o.sill !== P.openings[opening].sill)) return `The ${name} is in front of the ${what}`;
+  const up = standing(P, { piece }).base - standing(P, { opening }).base, more = Math.abs(up) < 0.05 ? "" : ` and stands ${cm(Math.abs(up))} cm ${up > 0 ? "higher" : "lower"}`;
+  if (more) return up + p.sill < o.sill ? `The ${name} is ${fmt(top_(p))} cm high${more}, the window starts at ${fmt(o.sill)} cm` : `The ${name} is ${fmt(p.sill)} cm above the floor${more}, the window goes up to ${fmt(top_(o))} cm`;
   return p.sill < o.sill ? `The ${name} is ${fmt(p.sill + p.height)} cm high${p.sill ? " at its top" : ""}, the window starts at ${fmt(o.sill)} cm` : `The ${name} is ${fmt(p.sill)} cm above the floor, the window goes up to ${fmt(o.sill + o.height)} cm`;
 }
 /* The usual sign of a piece on a floor plan, in cm around its middle. Its back is at the top. */
@@ -1478,13 +1816,16 @@ function drawPieceSizes(P, id, busy) {
   return out.join("");
 }
 function openPieceSize(s) {
-  size = { piece: s.piece, part: s.part, way: s.way, value: String(Math.round(s.length)), was: s.length, at: { x: s.label.x, y: s.label.y } };
+  size = { piece: s.piece, step: s.step, i: s.i, part: s.part, way: s.way, value: String(Math.round(s.length)), was: s.length, at: { x: s.label.x, y: s.label.y } };
   $("size").innerHTML = `
     <div class="field"><input id="len" inputmode="numeric" aria-label="${{ far: "Distance to the wall", width: "Width", depth: "Depth" }[s.part]} in centimetres" autocomplete="off" value="${size.value}"><span>cm</span></div>
     <p class="error" role="alert"></p>
     <div class="row"><button type="button" class="tool" id="no">Cancel</button><button class="tool primary" id="ok">Apply</button></div>`;
   $("size").hidden = false; $("len").oninput = e => { size.value = e.target.value; preview(); }; $("no").onclick = () => { cancel(); render(); };
   preview(); requestAnimationFrame(() => { $("len")?.focus(); $("len")?.select(); });
+}
+function previewStep(v) {
+  const next = G.carry(G.moveLine(plan, size.step, size.i, size.way * (size.was - v)), plan), why = G.problem(next, plan); if (why) size.error = why.reason + "."; else shown = next;
 }
 function previewPiece(v) {
   if (size.part !== "far") { if (v < 10 || v > 1000) { size.error = "From 10 to 1\u202f000 cm."; return; } const next = resized(plan, size.piece, { [size.part]: v }); if (next) shown = next; else size.error = "No space: a wall is in the way."; return; }
@@ -1548,9 +1889,10 @@ svg.addEventListener("pointerdown", e => {
   const screen = { x: e.clientX, y: e.clientY };
   if (e.button === 1) { drag = { kind: "pan", screen, cam: { ...cam } }; return; }
   if (mode === "draw") { aim(e, at); drop(); aim(e, at); render(); return; }
+  if (mode === "step") { aimStep(e, at); dropStep(); if (mode === "step") aimStep(e, at); render(); return; }
   if (mode === "put" && put.furn) {
     aimPiece(e, at);
-    if (put.plan) { const id = put.piece; commit(put.plan, "Add " + called(put.plan.pieces[id])); mode = "select"; put = null; guides = []; item = id; op = null; sel = []; }
+    if (put.plan) { const id = put.piece; commit(put.plan, "Add " + called(put.plan.pieces[id])); mode = "select"; put = null; guides = []; item = id; op = lvl = stp = null; sel = []; }
     render(); return;
   }
   if (mode === "put") {
@@ -1566,14 +1908,16 @@ svg.addEventListener("pointerdown", e => {
   const base = plan, common = { screen, start: at, base, live: false };
   if (hit[0] === "node") drag = { ...common, kind: "node", node: hit[1], good: G.pos(plan, hit[1]) };
   else if (hit[0] === "piece") {   // the highest one, or the one that is selected already
-    const under = piecesAt(at), was = item; item = under.includes(item) ? item : under[0] || hit[1]; op = null; sel = [];
+    const under = piecesAt(at), was = item; item = under.includes(item) ? item : under[0] || hit[1]; op = lvl = stp = null; sel = [];
     drag = { ...common, kind: "piece", piece: item, grip: G.sub(at, plan.pieces[item]), next: was === item && under[(under.indexOf(item) + 1) % under.length] };
   }
   else if (hit[0] === "side") drag = { ...common, kind: "side", piece: item, end: hit[1] };
   else if (hit[0] === "turn") drag = { ...common, kind: "turn", piece: item };
-  else if (hit[0] === "op") { op = hit[1]; item = null; sel = []; drag = { ...common, kind: "op", id: op, grip: G.along(plan, plan.openings[op].wall, at) - plan.openings[op].at }; }
+  else if (hit[0] === "op") { op = hit[1]; item = lvl = stp = null; sel = []; drag = { ...common, kind: "op", id: op, grip: G.along(plan, plan.openings[op].wall, at) - plan.openings[op].at }; }
   else if (hit[0] === "jamb") drag = { ...common, kind: "jamb", id: op, end: hit[1] };
-  else if (hit[0] === "wall") { op = item = null; drag = { ...common, kind: "wall", wall: hit[1], good: 0 }; if (!sel.includes(hit[1])) sel = [hit[1]]; if (panel === "wall") sel = [hit[1]]; }
+  else if (hit[0] === "wall") { op = item = lvl = stp = null; drag = { ...common, kind: "wall", wall: hit[1], good: 0 }; if (!sel.includes(hit[1])) sel = [hit[1]]; if (panel === "wall") sel = [hit[1]]; }
+  else if (hit[0] === "level") { drag = null; e.preventDefault(); openLevel(G.middleOf(levelsOf(plan).list[+hit[1]])); }
+  else if (hit[0] === "stepline" || hit[0] === "steppt") { sel = []; op = item = lvl = null; stp = { id: hit[1], i: hit[0] === "stepline" ? +hit[2] : stp?.i || 0 }; drag = { ...common, kind: hit[0], step: hit[1], i: +hit[2], good: hit[0] === "stepline" ? 0 : plan.steps[hit[1]].pts[+hit[2]] }; }
   else if (hit[0] === "dim") { drag = null; openSize(+hit[1]); }
   else if (hit[0] === "room") { drag = null; openRename(+hit[1]); }
   else drag = { kind: "pan", screen, cam: { ...cam }, clear: true };
@@ -1587,19 +1931,20 @@ svg.addEventListener("pointermove", e => {
     drag.live = true;
     if (drag.kind === "pan") fitted = false, cam = { x: drag.cam.x - (pointer.x - drag.screen.x) / z, y: drag.cam.y - (pointer.y - drag.screen.y) / z };
     else {
-      if (drag.kind === "wall") { sel = [drag.wall]; dragWall(e, at); } else if (drag.kind === "op") dragOp(e, at); else if (drag.kind === "jamb") dragJamb(e, at); else if (drag.kind === "piece") dragPiece(e, at); else if (drag.kind === "side") stretchPiece(e, at); else if (drag.kind === "turn") turnPiece(e, at); else dragNode(e, at);
+      if (drag.step) dragStep(e, at); else if (drag.kind === "wall") { sel = [drag.wall]; dragWall(e, at); } else if (drag.kind === "op") dragOp(e, at); else if (drag.kind === "jamb") dragJamb(e, at); else if (drag.kind === "piece") dragPiece(e, at); else if (drag.kind === "side") stretchPiece(e, at); else if (drag.kind === "turn") turnPiece(e, at); else dragNode(e, at);
       flash = drag.blocked?.reason === "Locked wall" ? drag.blocked.wall : null;
     }
     render();
   } else if (mode === "draw") { aim(e, at); render(); }
+  else if (mode === "step") { aimStep(e, at); render(); }
   else if (mode === "split") { aimSplit(e, at); render(); }
   else if (mode === "put") { put.furn ? aimPiece(e, at) : aimPut(e, at); render(); }
 });
 function release() {
   if (!drag) return;
   const d = drag; drag = null; guides = []; angleAt = null; flash = null;
-  if (d.kind === "pan") { if (d.clear && !d.live) { sel = []; op = item = null; if (panel === "wall") panel = null; } }
-  else if (d.live) { commit(shown, d.piece ? `${{ piece: "Move", side: "Resize", turn: "Turn" }[d.kind]} ${called(d.base.pieces[d.piece])}` : d.id ? `${d.kind === "op" ? "Move" : "Resize"} ${opName(d.base, d.id)}` : d.kind === "wall" ? "Move wall" : "Move corner"); sel = sel.filter(w => plan.walls[w]); }
+  if (d.kind === "pan") { if (d.clear && !d.live) { sel = []; op = item = lvl = stp = null; if (panel === "wall" || panel === "level") panel = null; } }
+  else if (d.live) { commit(shown, d.piece ? `${{ piece: "Move", side: "Resize", turn: "Turn" }[d.kind]} ${called(d.base.pieces[d.piece])}` : d.id ? `${d.kind === "op" ? "Move" : "Resize"} ${opName(d.base, d.id)}` : d.step ? "Move a step" : d.kind === "wall" ? "Move wall" : "Move corner"); sel = sel.filter(w => plan.walls[w]); }
   else if (d.next) item = d.next;
   render();
 }
@@ -1612,12 +1957,17 @@ svg.addEventListener("wheel", e => {
 }, { passive: false });
 addEventListener("keydown", e => {
   const typing = e.target.matches("input:not([type=range]):not([type=checkbox])");
-  if (e.key === "Escape") { if (!cancel()) { if (panel) panel = null; else { sel = []; op = item = null; } } render(); return; }
+  if (e.key === "Escape") { if (!cancel()) { if (panel) panel = null; else { sel = []; op = item = lvl = stp = null; } } render(); return; }
   if (typing) return;
   const cmd = e.metaKey || e.ctrlKey;
   if (cmd && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? travel(future, past) : travel(past, future); return; }
   if (cmd && e.key.toLowerCase() === "y") { e.preventDefault(); travel(future, past); return; }
   if (cmd) return;
+  if (mode === "step" && chain.pts.length) {
+    if (/^\d$/.test(e.key)) chain.typed = (chain.typed + e.key).slice(0, 5); else if (e.key === "Backspace") chain.typed = chain.typed.slice(0, -1); else if (e.key === "Enter") { aimStep(e, toW(pointer)); dropStep(); } else return;
+    e.preventDefault(); if (mode === "step") aimStep(e, toW(pointer)); render(); return;
+  }
+  if ((e.key === "Delete" || e.key === "Backspace") && stp && mode === "select" && !drag) { removeStep(); return; }
   if (mode === "draw" && draw.from) {
     if (/^\d$/.test(e.key)) draw.typed = (draw.typed + e.key).slice(0, 5);
     else if (e.key === "Backspace") draw.typed = draw.typed.slice(0, -1);
@@ -1636,7 +1986,7 @@ function removeWalls() {
   commit(sel.reduce(G.deleteWall, plan), sel.length > 1 ? "Delete walls" : "Delete wall"); sel = []; if (panel === "wall") panel = null; render();
 }
 function blink(w) { flash = w; render(); setTimeout(() => { flash = null; render(); }, 900); }
-function setMode(next, kind) { cancelAll(); Solid.toPlan(); mode = next; if (next === "draw") { draw = { kind, from: null, to: null, typed: "" }; sel = []; op = item = null; } if (next === "put") { put = typeof kind === "string" ? { kind } : kind; sel = []; op = item = null; } render(); }
+function setMode(next, kind) { cancelAll(); Solid.toPlan(); mode = next; if (next === "draw") { draw = { kind, from: null, to: null, typed: "" }; sel = []; op = item = lvl = stp = null; } if (next === "step") { chain = { pts: [], from: null, to: null, host: null, typed: "", bad: "" }; sel = []; op = item = lvl = stp = null; } if (next === "put") { put = typeof kind === "string" ? { kind } : kind; sel = []; op = item = lvl = stp = null; } render(); }
 function cancelAll() { while (cancel()); }
 function zoomTo(next, about = { x: space.clientWidth / 2, y: space.clientHeight / 2 }) {
   fitted = false; const w = toW(about); z = Math.min(4, Math.max(0.05, next));
@@ -1658,13 +2008,13 @@ let dims = [];
 function openSize(i) {
   const s = dims[i];
   if (!s) return;
-  if (s.piece) return openPieceSize(s);
+  if (s.piece || s.step) return openPieceSize(s);
   if (s.part) return openOpSize(s);
   const flat = Math.abs(s.d.x) >= Math.abs(s.d.y), forward = flat ? s.d.x > 0 : s.d.y > 0;
   size = { side: s, value: String(Math.round(s.length)), toward: "end", square: true, at: { x: s.label.x, y: s.label.y },
     names: flat ? ["Left", "Both", "Right"] : ["Up", "Both", "Down"], keys: forward ? ["start", "both", "end"] : ["end", "both", "start"] };
   size.toward = size.keys[2];
-  sel = [s.w]; item = null;
+  sel = [s.w]; item = lvl = stp = null;
   $("size").innerHTML = `
     <div class="field"><input id="len" inputmode="numeric" aria-label="Length in centimetres" autocomplete="off" value="${size.value}"><span>cm</span></div>
     <div class="seg" role="group" aria-label="Side that moves">${size.names.map((n, k) => `<button type="button" data-k="${size.keys[k]}">${n}</button>`).join("")}</div>
@@ -1709,7 +2059,7 @@ function previewOp(v) {
 function preview() {
   const v = parseFloat(size.value.replace(",", ".").replace(/\s/g, ""));
   size.error = ""; shown = plan; flash = null;
-  if (size.part && v >= 0) { if (Math.abs(v - size.was) >= 0.5) (size.piece ? previewPiece : previewOp)(v); }
+  if (size.part && v >= 0) { if (Math.abs(v - size.was) >= 0.5) (size.step ? previewStep : size.piece ? previewPiece : previewOp)(v); }
   else if (!(v > 0)) size.error = "Enter a length in centimetres.";
   else if (v > 10000) size.error = "The longest wall is 10\u202f000 cm.";
   else if (Math.abs(v - size.side.length) >= 0.5) {
@@ -1722,22 +2072,24 @@ function preview() {
   $("size").querySelectorAll("[data-k]").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === size.toward));
   render();
 }
-$("size").onsubmit = e => { e.preventDefault(); if (size && !size.error) { const next = shown, label = size.part === "width" || size.part === "depth" ? "Resize" : size.part ? "Move" : "Set size"; size = null; commit(next, op ? `${label} ${opName(next, op)}` : item ? `${label} ${called(next.pieces[item])}` : label); sel = sel.filter(w => plan.walls[w]); render(); } };
+$("size").onsubmit = e => { e.preventDefault(); if (size && !size.error) { const next = shown, label = size.part === "width" || size.part === "depth" ? "Resize" : size.part ? "Move" : "Set size"; size = null; commit(next, op ? `${label} ${opName(next, op)}` : item ? `${label} ${called(next.pieces[item])}` : stp ? "Move a step" : label); sel = sel.filter(w => plan.walls[w]); render(); } };
 
 /* ---------- room names ---------- */
 function openRename(i) {
   const f = G.faces(plan).filter(f => f.inner)[i], at = G.labelPoint(f.poly), box = $("rename"), s = toS(at);
   const old = plan.names.find(n => G.contains(f.poly, n));
   box.hidden = false; box.style.left = s.x + "px"; box.style.top = s.y + "px"; box.value = old?.name || ""; box.placeholder = "Room name";
+  const tall = $("tall"), only = levelsOf(plan).list.filter(l => l.room.poly.length && G.contains(l.room.poly, at)).length === 1; tall.hidden = !only; tall.style.left = s.x + "px"; tall.style.top = s.y + 22 + "px";
+  tall.onpointerdown = e => e.preventDefault(); tall.onclick = () => { save(); openLevel(at); render(); }; tall.onkeydown = e => { if (e.key === "Escape") { box.hidden = tall.hidden = true; e.stopPropagation(); } }; tall.onblur = () => save();
   const save = () => {
     if (box.hidden) return;
-    box.hidden = true;
+    box.hidden = tall.hidden = true;
     const next = G.clone(plan), name = box.value.trim();
     next.names = next.names.filter(n => !G.contains(f.poly, n));
     if (name) next.names.push({ ...at, name });
     commit(next, "Name room"); render();
   };
-  box.onblur = save; box.onkeydown = e => { if (e.key === "Enter") save(); };
+  box.onblur = e => { if (e.relatedTarget !== tall) save(); }; box.onkeydown = e => { if (e.key === "Enter") save(); };
   requestAnimationFrame(() => box.focus());
 }
 
@@ -1850,7 +2202,7 @@ function drawPretend() {
   box.hidden = !helper.seen || !$("chat").hidden;
   if (box.hidden) return;
   const list = { off: [], choose: [], start: [], lost: [["window", "Put a window in this wall"]], ended: [], away: [], full: [], old: [], code: [["code", "Say the sentence with the code"]], asks: [],
-    on: [["bath", "Add a bathroom with a door"], ["window", "Put a window in this wall"], ["move", "Move this wall by 50 cm"], ["cabinet", "Put a cabinet under this window"], ["upstairs", "Add a floor above with two bedrooms"], ["back", "Take back your last change"]] }[state];
+    on: [["bath", "Add a bathroom with a door"], ["window", "Put a window in this wall"], ["move", "Move this wall by 50 cm"], ["cabinet", "Put a cabinet under this window"], ["upstairs", "Add a floor above with two bedrooms"], ["lower", "Make this room 30 cm lower"], ["back", "Take back your last change"]] }[state];
   const text = { off: "Not connected.", choose: "Choose in Archi, on the left, where you want to talk.", code: "Do what you would do in the assistant's window:", asks: "Waiting for your answer in Archi, on the left.", on: "Ask it to:", start: "Add Archi to it, then show the code, both on the left.", lost: "Ask it to:", ended: "Not connected any more.", away: "Not connected.", full: "Not connected.", old: "Not connected." }[state];
   box.innerHTML = `<h2>Mockup only: the assistant</h2><p>${text}</p>` + list.map(([k, t]) => `<button data-ask="${k}">${t}</button>`).join("")
     + (state === "on" ? `<label><input type="checkbox" id="later" ${helper.later ? "checked" : ""}> Wait 3 seconds, to try while dragging</label>` : "")
@@ -1886,7 +2238,7 @@ function request(ask, since = performance.now()) {
   if (helper.state === "lost") { answer("Archi can’t be reached for a moment. Nothing was sent. Try again shortly."); return; }
   if (helper.state !== "on") { answer("No plan is connected."); return; }
   if (helper.may === "look") { answer("Refused: Archi only lets it look."); return; }
-  if (drag?.live || draw?.from) {
+  if (drag?.live || draw?.from || chain?.pts.length) {
     if (performance.now() - since > 10000) { answer("Not done: you were busy for more than 10 seconds."); return; }
     answer("Waits until you let go…"); setTimeout(() => request(ask, since), 100); return;
   }
@@ -1895,7 +2247,7 @@ function request(ask, since = performance.now()) {
     if (!last?.by) { answer(last ? "Refused: the last change is yours." : "Refused: nothing to take back."); return; }
     travel(past, future); answer("Done."); return;
   }
-  const made = { bath: addBathroom, window: addWindow, move: moveIt, door: resizeDoor, cabinet: addCabinet, upstairs: addUpstairs }[ask]();
+  const made = { bath: addBathroom, window: addWindow, move: moveIt, door: resizeDoor, cabinet: addCabinet, upstairs: addUpstairs, lower: lowerRoom }[ask]();
   if (made.home) { commitHome(made.home, made.label, made.id, helper.name); say(`${helper.name}: ${made.label}`); answer("Done."); return; }
   if (!made.plan) { answer(made.why); return; }
   const before = plan, typed = size;
@@ -1903,6 +2255,7 @@ function request(ask, since = performance.now()) {
   const line = (P, w) => { const d = G.dirOf(P, w), n = G.normal(d); return [d.x, d.y, G.dot(G.pos(P, P.walls[w].a), n)]; };
   const moved = w => !before.walls[w] || line(before, w).some((v, i) => Math.abs(v - line(plan, w)[i]) > 0.01);
   const mine = fresh = { since: performance.now(), walls: Object.keys(plan.walls).filter(moved), openings: Object.keys(plan.openings).filter(id => before.openings[id]?.width !== plan.openings[id].width), pieces: Object.keys(plan.pieces).filter(id => JSON.stringify(before.pieces[id]) !== JSON.stringify(plan.pieces[id])) };
+  if (made.levels !== undefined) mine.levels = levelsOf(plan).list.filter(l => l.r === made.levels).map(l => l.poly);
   news = `${helper.name}: ${made.label}`;
   setTimeout(() => { if (fresh === mine) { fresh = news = null; render(); } }, 4000);
   if (typed) preview(); else if (mode === "put") put.plan = null;
@@ -1922,7 +2275,7 @@ function addBathroom() {
     if (G.problem(G.carry(next, plan), plan)) continue;
     const spot = G.nearest(next, A.wall, 80, 150); if (!spot) continue;
     const middle = G.add(G.add(C, G.mul(u, x / 2)), G.mul(v, y / 2)), n = G.normal(G.dirOf(next, A.wall));
-    next.openings["o" + (++next.seq)] = { wall: A.wall, at: spot.at, kind: "door", type: "single", width: 80, height: 210, sill: 0, side: G.dot(n, u) > 0 ? 1 : -1, hinge: "a" };
+    next.openings["o" + (++next.seq)] = { wall: A.wall, at: spot.at, kind: "door", type: "single", width: 80, height: 210, sill: 0, side: G.dot(n, u) > 0 ? 1 : -1, hinge: "a" }; onLevel(next, "o" + next.seq);
     if (G.problem(next, plan) || next.names.some(k => G.contains(G.faces(next).find(g => g.inner && G.contains(g.poly, middle))?.poly || [], k))) continue;
     next.names.push({ ...middle, name: "Bathroom" });
     return { plan: next, label: "Add a bathroom with a door" };
@@ -1932,7 +2285,7 @@ function addBathroom() {
 function addWindow() {
   const w = sel[0]; if (!w) return { why: "It asks: which wall? Select one in the plan." };
   const spot = G.nearest(plan, w, 120, G.dist(...G.ends(plan, w)) / 2); if (!spot) return { why: "Refused: no space for the window." };
-  const next = G.clone(plan); next.openings["o" + (++next.seq)] = { wall: w, at: (spot.gap[0] + spot.gap[1]) / 2, kind: "window", width: 120, height: 120, sill: 90, type: "double", side: G.inside(plan, w, (spot.gap[0] + spot.gap[1]) / 2) || 1, hinge: "a" };
+  const next = G.clone(plan); next.openings["o" + (++next.seq)] = { wall: w, at: (spot.gap[0] + spot.gap[1]) / 2, kind: "window", width: 120, height: 120, sill: 90, type: "double", side: G.inside(plan, w, (spot.gap[0] + spot.gap[1]) / 2) || 1, hinge: "a" }; onLevel(next, "o" + next.seq);
   return { plan: next, label: "Add a window" };
 }
 function moveIt() {
@@ -1943,6 +2296,11 @@ function moveIt() {
   return { why: reasonFor(p) };
 }
 
+function lowerRoom() {
+  const { list, lost } = levelsOf(plan), one = levelAt(plan, lvl) || [...list].sort((a, b) => b.room.area - a.room.area)[0]; if (!one) return { why: "Refused: there is no room here." };
+  const next = G.clone(plan), got = G.levels(next); got.list.forEach((l, i) => Object.assign(l, { h: list[i].h - (l.r === one.r ? 30 : 0), ceil: list[i].ceil })); if (got.list.some(l => l.h < -300)) return { why: "Refused: from -300 to 300 cm." };
+  writeLevels(next, { ...got, lost }); return { plan: next, label: `Make ${nameOf(plan, one)} 30 cm lower`, levels: one.r };
+}
 function addCabinet() {
   const o = plan.openings[op]; if (o?.kind !== "window") return { why: "It asks: which window? Select one in the plan." };
   const next = G.clone(plan), id = "f" + (++next.seq), W = plan.walls[o.wall], k = G.inside(plan, o.wall, o.at) || o.side, n = G.mul(G.normal(G.dirOf(plan, o.wall)), k), p = next.pieces[id] = newPiece("base", [80, 60]);
@@ -2143,6 +2501,12 @@ function angleMark(P, n) {
   const t0 = Math.atan2(a.d.y, a.d.x), p = at(t0, r), q = at(t0 + g, r), m = at(t0 + g / 2, r + 4);
   return `<g class="angle" pointer-events="none"><path d="M${p.x} ${p.y}A${r} ${r} 0 0 1 ${q.x} ${q.y}"/><circle cx="${m.x}" cy="${m.y}" r="18"/><text x="${m.x}" y="${m.y}">${Math.round(g * 180 / Math.PI)}°</text></g>`;
 }
+function drawChain() {
+  const { pts, to, bad, ends } = chain, all = pts.length ? [...pts, to] : [to], S = all.map(toS), out = [];
+  if (pts.length) out.push(`<polyline class="step-line ${bad ? "bad" : "on"}" points="${S.map(s => `${s.x} ${s.y}`).join(" ")}"/>`, dimension(pts.at(-1), to, 18, G.dist(pts.at(-1), to), { chip: true }));
+  S.slice(0, -1).forEach(s => out.push(`<circle class="handle" cx="${s.x}" cy="${s.y}" r="5" pointer-events="none"/>`)); const s = S.at(-1);
+  out.push(`<circle class="handle" cx="${s.x}" cy="${s.y}" r="${ends || chain.host ? 9 : 6}" pointer-events="none"/>`); return out.join("");
+}
 /* An opening: a hole in the wall, and the usual signs of a floor plan. */
 function drawOp(P, id, on) {
   const o = P.openings[id], W = P.walls[o.wall], d = G.dirOf(P, o.wall), n = G.normal(d), a = G.pos(P, W.a);
@@ -2197,6 +2561,7 @@ function render() {
   if (is3d) { Solid.draw(); return; }
   const P = mode === "split" && split ? plan : mode === "put" ? put.plan || plan : shown;
   const lit = mode === "put" ? put.id : op, side = lit && sizesSide(P, lit);
+  if (sel.length || op || item) lvl = stp = null;
   const Q = mode === "draw" && draw.next && !draw.bad ? draw.next.plan : P, near = mode === "put" ? put.furn && put.plan ? put.piece : null : item;   // pieces, moved aside by a wall that is being drawn
   warned = warnings(Q);
   const S = G.shapes(P), F = G.faces(P), rooms = F.filter(f => f.inner), busy = !!drag?.live;
@@ -2205,12 +2570,14 @@ function render() {
   out.push(`<defs><pattern id="g" width="${step}" height="${step}" patternUnits="userSpaceOnUse" x="${o.x}" y="${o.y}"><path d="M0 0H${step}M0 0V${step}" stroke="#f3f6f9" stroke-width="3"/></pattern><pattern id="stripes" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(1)"><path d="M0 0V8" stroke="#a86a00" stroke-width="3" stroke-opacity=".5"/></pattern></defs><rect width="100%" height="100%" fill="url(#g)"/>`);
   for (const f of rooms) out.push(`<path class="floor" d="${path(f.poly)}"/>`);
 
+  out.push(drawLevels(mode === "step" && chain.next && !chain.bad ? chain.next.plan : P));
   const far = drawOthers(P); out.push(far.under);
   for (const id of byTop(Q)) out.push(drawPiece(Q, id, id === near, warned.some(c => c.piece === id)));
 
   const order = S.walls.sort((a, b) => sel.includes(a.w) - sel.includes(b.w));
   for (const w of order) out.push(`<path class="wall ${sel.includes(w.w) ? "on" : ""}" d="${path(w.pts)}"/>`);
   for (const j of S.joints) if (j.pts.length > 4 || !G.wallsAt(P, j.n).some(w => sel.includes(w))) out.push(`<path class="wall" pointer-events="none" d="${path(j.pts)}"/>`);
+  if (mode === "select") for (const s in P.steps) G.linesOf(P.steps[s]).forEach(([a, b], i) => { const p = toS(a), q = toS(b), d = G.unit(G.sub(q, p)); out.push(`<line class="hit step-hit ${Math.abs(d.y) > 0.92 ? "move-x" : Math.abs(d.x) > 0.92 ? "move-y" : "move"}" data-hit="stepline:${s}:${i}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`); });
   if (mode === "select") for (const w of order) {
     const d = G.dirOf(P, w.w), free = P.walls[w.w].locked ? "" : Math.abs(d.y) > 0.92 ? "move-x" : Math.abs(d.x) > 0.92 ? "move-y" : "move";
     out.push(`<path class="hit ${free}" data-hit="wall:${w.w}" d="${path(w.pts)}"/>`);
@@ -2226,6 +2593,7 @@ function render() {
   if (fresh) {
     const style = `style="animation-delay:${fresh.since - performance.now()}ms"`;   // drawing again doesn't start it again
     for (const w of S.walls) if (fresh.walls.includes(w.w)) out.push(`<path class="fresh" ${style} d="${path(w.pts)}"/>`);
+    for (const poly of fresh.levels || []) out.push(`<path class="fresh" ${style} d="${path(poly)}"/>`);
     for (const id of fresh.pieces) if (P.pieces[id]) out.push(`<path class="fresh" ${style} d="${path(G.box(P.pieces[id]))}"/>`);
     for (const id of fresh.openings) if (P.openings[id]) {
       const o = P.openings[id], W = P.walls[o.wall], d = G.dirOf(P, o.wall), n = G.normal(d), a = G.pos(P, W.a);
@@ -2240,6 +2608,8 @@ function render() {
     out.push(`<g class="room" ${mode === "select" && !busy && !Object.values(P.pieces).some(p => G.contains(G.box(p), toW(s))) ? `data-hit="room:${i}"` : 'pointer-events="none"'}><rect x="${s.x - 50}" y="${s.y - 22}" width="100" height="42"/>
       <text x="${s.x}" y="${s.y - 3}" font-weight="600">${esc(name)}</text><text class="area" x="${s.x}" y="${s.y + 15}">${m2(f.area)} m²</text></g>`);
   });
+
+  out.push(labelLevels(P, rooms, busy));
 
   /* Every wall side has its size. Equal opposite inside sizes are shown once unless selected. */
   dims = [];
@@ -2266,7 +2636,9 @@ function render() {
       out.push(`<circle class="handle" style="cursor:${Math.abs(d.x) > Math.abs(d.y) ? "ew" : "ns"}-resize" data-hit="jamb:${end}" cx="${c.x}" cy="${c.y}" r="6"/>`);
     }
   }
-  out.push(drawGaps(P));
+  out.push(drawSills(P), drawGaps(P));
+  if (stp) out.push(drawStepSizes(P, busy));
+  if (mode === "step" && chain.to) out.push(drawChain());
   if (near) out.push(drawPieceSizes(P, near, busy));
   if (mode === "split" && split) {
     const Q = split.plan, [a, b] = split.walls, c = toS(G.shapes(Q).centre[split.node]);
@@ -2295,7 +2667,7 @@ function render() {
     out.push(`<circle class="handle" data-hit="node:${n}" cx="${c.x}" cy="${c.y}" r="7"/>`);
   }
   svg.innerHTML = out.join("");
-  svg.style.cursor = mode === "draw" || mode === "split" || mode === "put" ? "crosshair" : drag?.kind === "pan" && drag.live ? "grabbing" : "default";
+  svg.style.cursor = ["draw", "split", "put", "step"].includes(mode) ? "crosshair" : drag?.kind === "pan" && drag.live ? "grabbing" : "default";
   controls(P, rooms);
 }
 function controls(P, rooms) {
@@ -2311,12 +2683,17 @@ function controls(P, rooms) {
   drawPanel(P);
 
   const edge = Math.min(panel ? 344 : 106, space.clientWidth - 180);   // what follows the selection never covers the panel
-  const bar = $("actions"), forItem = item && mode === "select" && !drag?.live && !size, forOp = op && mode === "select" && !drag?.live && !size, show = sel.length && mode === "select" && !drag?.live && !size;
-  bar.hidden = !show && !forOp && !forItem;
+  const bar = $("actions"), forItem = item && mode === "select" && !drag?.live && !size, forOp = op && mode === "select" && !drag?.live && !size, show = sel.length && mode === "select" && !drag?.live && !size, forStep = stp && mode === "select" && !drag?.live && !size;
+  bar.hidden = !show && !forOp && !forItem && !forStep;
   bar.setAttribute("aria-label", forOp ? "Selected " + OPS[P.openings[op].kind].name.toLowerCase() : "Selected wall");
   const btn = (id, title, body, extra = "") => `<button class="tool ${extra}" data-act="${id}" title="${title}" aria-label="${title}">${icon(body)}</button>`;
   const SETTINGS = '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', BIN = '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>';
-  if (forItem) {
+  if (forStep) {
+    const q = levelsOf(P).parts.find(q => q.s === stp.id && q.i === stp.i), by = q?.plus && q?.minus && Math.abs(q.plus.h - q.minus.h); bar.setAttribute("aria-label", "Selected step" + (by ? `, ${cm(by)} cm` : ""));
+    const html = btn("delete", "Delete this step", BIN, "danger"); if (bar.dataset.html !== html) bar.innerHTML = bar.dataset.html = html;
+    const [a, b] = G.linesOf(P.steps[stp.id])[stp.i].map(toS), c = G.add(a, G.mul(G.sub(b, a), 0.25)), upright = Math.abs(b.y - a.y) > Math.abs(b.x - a.x);
+    bar.style.left = Math.max(edge, Math.min(space.clientWidth - 56, upright ? c.x + 16 : c.x - 22)) + "px"; bar.style.top = Math.max(70, Math.min(space.clientHeight - 116, upright ? c.y - 22 : c.y + 16)) + "px";
+  } else if (forItem) {
     bar.setAttribute("aria-label", "Selected " + called(P.pieces[item]));
     const html = btn("settings", "Settings", SETTINGS) + btn("turn", "Turn by a quarter", '<path d="M19 12a7 7 0 1 1-2.500-5.400M17 2.500v4.500h-4.500"/>') + btn("copy", "Copy", '<path d="M9 9h11v11H9zM5 15H4V4h11v1"/>') + btn("delete", "Delete", BIN, "danger");
     if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
@@ -2369,6 +2746,7 @@ function controls(P, rooms) {
     : old && warned.find(c => same(c.piece, drag.piece) || same(c.opening, drag.id) || !old.some(k => k.piece === c.piece && k.opening === c.opening));
   if (drag?.live && drag.blocked) { text = drag.blocked.reason; bad = true; }
   else if (mode === "draw") { text = draw.bad || (!draw.from ? "Click to start" : draw.typed ? `${draw.typed} cm, press Enter` : "Click, or type a length. Esc to stop"); bad = !!draw.bad; }
+  else if (mode === "step") { const n = chain.pts.length; text = chain.bad || (!n ? chain.host ? "Click to start here" : "Click on a wall, or here for a platform" : chain.typed ? `${chain.typed} cm, press Enter` : chain.ends ? "Click to finish" : chain.from ? "End it on a wall or a step. Esc to cancel" : "Come back to the start. Esc to cancel"); bad = !!chain.bad; }
   else if (mode === "put") { text = put.bad || (put.plan ? "Click to place. Esc to cancel" : put.furn ? "Point where it goes" : "Point at a wall"); bad = !!put.bad; }
   else if (mode === "split") text = split ? "Click to split. Esc to cancel" : "Point at a wall to split it";
   if (told && !bad) { text = whyCovers(P, told); care = true; }
@@ -2379,14 +2757,16 @@ function controls(P, rooms) {
 function drawPanel(P) {
   const box = $("panel"), w = sel[0];
   if (panel !== "helper" && ["choose", "code", "asks", "start", ...Object.keys(TROUBLE)].includes(helper.state) && !(helper.way === "here" && !$("chat").hidden)) helper.state = "off";   // a code only works while it is shown
-  if (panel === "wall" && !w && !op && !item) panel = null;
-  box.hidden = !panel || ((mode === "draw" || mode === "put") && space.clientWidth <= 1100);   // out of the way while drawing in a small window
+  if (panel === "wall" && !w && !op && !item || panel === "level" && !levelAt(P, lvl)) panel = null;
+  box.hidden = !panel || ((mode === "draw" || mode === "put" || mode === "step") && space.clientWidth <= 1100);   // out of the way while drawing in a small window
   const head = t => `<header><h2>${t}</h2><button class="tool" data-act="close" aria-label="Close">${icon('<path d="m7 7 10 10M17 7 7 17"/>')}</button></header>`;
   let html = "";
   if (panel === "build") html = head("Build")
     + ["wall", "partition"].map(k => `<button class="choice" data-draw="${k}" aria-pressed="${mode === "draw" && draw.kind === k}">${icon(k === "wall" ? '<path d="M3 6h18v12H3zM3 12h18M9 6v6M15 12v6"/>' : '<path d="M3 10h18v4H3z"/>')}${k === "wall" ? "Wall" : "Partition"}<small>${thick[k]} cm</small></button>`).join("")
+    + `<button class="choice" data-step="x" aria-pressed="${mode === "step"}" title="Divide a room into parts at different heights">${icon('<path d="M3 8h8v8h10"/><path d="M14 16v-2M17.500 16v-2M21 16v-2" stroke-width="1.200"/>')}Level step<small>15 cm</small></button>`
     + Object.entries(OPS).map(([k, o]) => `<button class="choice" data-put="${k}" aria-pressed="${mode === "put" && put.kind === k}">${icon(o.icon)}${o.name}<small>${o.width} cm</small></button>`).join("")
-    + `<h3>Start again from</h3><div class="starts"><button data-start="rect">${icon('<path d="M4 6h16v12H4z"/>')}Rectangle</button><button data-start="ell">${icon('<path d="M5 4h7v8h7v8H5z"/>')}L-shape</button><button data-start="blank">${icon('<path d="M4 6h16v12H4z" stroke-dasharray="2 3"/>')}Blank</button></div>`;
+    + `<h3>Start again from</h3><div class="starts"><button data-start="rect">${icon('<path d="M4 6h16v12H4z"/>')}Rectangle</button><button data-start="ell">${icon('<path d="M5 4h7v8h7v8H5z"/>')}L-shape</button><button data-start="blank">${icon('<path d="M4 6h16v12H4z" stroke-dasharray="2 3"/>')}Blank</button></div><button class="mock" data-levels="x">Mockup only: open a home with levels</button>`;
+  else if (panel === "level") { const l = levelAt(P, lvl); html = head(`Level in ${esc(nameOf(P, l))}`) + levelPanel(P); }
   else if (panel === "furnish") html = head(furnishing || "Furnish") + furnishPanel();
   else if (panel === "wall" && item) html = head(KINDS[P.pieces[item].kind].name) + piecePanel(P.pieces[item]);
   else if (panel === "wall" && op) {
@@ -2394,26 +2774,26 @@ function drawPanel(P) {
     html = head(OPS[o.kind].name)
       + (o.kind === "door" ? `<div class="seg" role="group" aria-label="Type of door">${["single", "double", "sliding"].map(k => `<button data-type="${k}" aria-pressed="${o.type === k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>` : "")
       + (o.kind === "window" ? `<div class="starts ways" role="group" aria-label="How it opens">${Object.entries(WAYS).map(([k, way]) => `<button data-way="${k}" aria-pressed="${o.type === k}">${icon(way.icon)}${way.name}</button>`).join("")}</div>` + (WAYS[o.type].tilts ? `<label class="check"><input type="checkbox" id="tilts" ${o.tilts ? "checked" : ""}> Also tilts</label>` : "") : "")
-      + number("width", "Width") + number("height", "Height") + (o.kind === "window" ? number("sill", "Height above the floor") : "") + '<p class="error" role="alert"></p><div class="covers" role="status" style="margin-top:12px"></div>';
+      + number("width", "Width") + number("height", "Height") + (o.kind === "window" || o.sill || beside(P, op) ? number("sill", "Height above the floor") : "") + '<p class="error" role="alert"></p><div class="covers" role="status" style="margin-top:12px"></div>';
   }
   else if (panel === "wall") html = head(P.walls[w].kind === "wall" ? "Wall" : "Partition") + `<h3 style="margin-top:0">Thickness</h3><div class="field"><input id="thick" inputmode="numeric" aria-label="Thickness in centimetres"><span>cm</span></div>`;
   else if (panel === "floor") html = head("Floor") + floorPanel();
   else if (panel === "helper") html = head("Assistant") + helperPanel();
   else if (panel) html = head(panel[0].toUpperCase() + panel.slice(1)) + `<p>${panel === "networks" ? "Switch the plan to electricity or plumbing. Planned for later." : "Not in this mockup. Its content will open in this same panel."}</p>`;
-  if (box.dataset.html !== html + w + op + item + cur) {
-    box.dataset.html = html + w + op + item + cur; box.innerHTML = html;
+  if (box.dataset.html !== html + w + op + item + cur + (lvl ? lvl.x + "," + lvl.y : "")) {
+    box.dataset.html = html + w + op + item + cur + (lvl ? lvl.x + "," + lvl.y : ""); box.innerHTML = html;
   }
   box.querySelectorAll("[data-size]").forEach(field => {
     const key = field.dataset.size;
-    if (document.activeElement !== field) field.value = Math.round(P.openings[op][key]);
+    if (document.activeElement !== field) field.value = key === "sill" ? sillOf(P, op) : Math.round(P.openings[op][key]);
     field.onchange = () => {
       const v = Math.round(parseFloat(field.value)), least = { width: NARROWEST, height: 30, sill: 0 }[key], error = box.querySelector(".error");
-      const p = v >= least && v <= 1000 ? changeOp(op, { [key]: v }) : { reason: `From ${least} to 1 000 cm` };
+      const p = v >= least && v <= 1000 ? changeOp(op, { [key]: key === "sill" ? v + standing(plan, { opening: op }).base : v }) : { reason: `From ${least} to 1 000 cm` };
       render(); if (error) error.textContent = p ? p.reason + "." : "";
     };
     field.onkeydown = e => { if (e.key === "Enter") field.blur(); };
   });
-  fillPanel(P); if (panel === "floor") fillFloor();
+  fillPanel(P); if (panel === "floor") fillFloor(); if (panel === "level") fillLevel(P);
   if ($("tilts")) $("tilts").onchange = e => { changeOp(op, { tilts: e.target.checked }); render(); $("tilts")?.focus(); };
   const t = $("thick");
   if (t && document.activeElement !== t) t.value = P.walls[w].p + P.walls[w].m;
@@ -2430,10 +2810,12 @@ $("panel").onclick = e => {
   if (b.dataset.whom) { web.whom = web.whom === b.dataset.whom ? "" : b.dataset.whom; render(); $("panel").querySelector(`[data-whom="${b.dataset.whom}"]`)?.focus(); }
   if (b.dataset.act === "nofloor") { cancelAll(); removeFloor(); return; }
   if (b.dataset.act === "close") { cancelAll(); panel = null; render(); }
+  if (b.dataset.step) mode === "step" ? (cancelAll(), render()) : setMode("step");
+  if (b.dataset.levels) { cancelAll(); sel = []; op = item = lvl = stp = null; commit(levelsHome(), "Open the home with levels"); fit(); }
   if (b.dataset.draw) draw?.kind === b.dataset.draw ? (cancelAll(), render()) : setMode("draw", b.dataset.draw);
   if (b.dataset.put) put?.kind === b.dataset.put ? (cancelAll(), render()) : setMode("put", b.dataset.put);
   if (b.dataset.room !== undefined) { cancelAll(); furnishing = b.dataset.room || null; render(); $("panel").scrollTop = 0; }
-  if (b.dataset.example) { cancelAll(); sel = []; op = item = null; commit(example(), "Open the example"); fit(); }
+  if (b.dataset.example) { cancelAll(); sel = []; op = item = lvl = stp = null; commit(example(), "Open the example"); fit(); }
   if (b.dataset.furn) { const dims = b.dataset.dims.split(",").map(Number); mode === "put" && put.furn === b.dataset.furn && String(put.size) === b.dataset.dims ? (cancelAll(), render()) : setMode("put", { furn: b.dataset.furn, size: dims }); }
   if (b.dataset.usual) { const [width, depth] = b.dataset.usual.split(",").map(Number), why = changePiece(item, { width, depth }); render(); $("panel").querySelector(".error").textContent = why ? why.reason + "." : ""; }
   if (b.dataset.way) { changeOp(op, { type: b.dataset.way }); render(); $("panel").querySelector(`[data-way="${b.dataset.way}"]`)?.focus(); }
@@ -2444,12 +2826,13 @@ $("panel").onclick = e => {
     if (changeOp(op, change)) changeOp(op, { type: change.type });
     render();
   }
-  if (b.dataset.start) { cancelAll(); sel = []; op = item = null; commit(b.dataset.start === "blank" ? BLANK() : G.fromRing(b.dataset.start === "rect" ? RECT : ELL), "Start again"); Solid.refit(); fit(); }
+  if (b.dataset.start) { cancelAll(); sel = []; op = item = lvl = stp = null; commit(b.dataset.start === "blank" ? BLANK() : G.fromRing(b.dataset.start === "rect" ? RECT : ELL), "Start again"); Solid.refit(); fit(); }
 };
 $("rail").onclick = e => { const c = e.target.closest("button")?.dataset.cat; if (c) { cancelAll(); panel = panel === c ? null : c; render(); } };
 $("actions").onclick = e => {
   const act = e.target.closest("button")?.dataset.act;
   if (act === "settings") { panel = panel === "wall" ? null : "wall"; render(); }
+  if (stp) { if (act === "delete") removeStep(); return; }
   if (item) { if (act === "turn") quarter(); if (act === "copy") copyPiece(); if (act === "delete") removePiece(); return; }
   if (op) {
     const o = plan.openings[op];
@@ -2835,7 +3218,7 @@ const Solid = (() => {
     const a = stand.yaw * rad, by = { x: Math.sin(a) * ahead + Math.cos(a) * aside, y: -Math.cos(a) * ahead + Math.sin(a) * aside }, n = Math.ceil(G.len(by) / 5) || 1;
     for (let i = 0; i < n; i++) for (const k of ["x", "y"]) { const to = { ...stand, [k]: clampTo(stand[k] + by[k] / n, bounds[k + 0] - 400, bounds[k + 1] + 400) }; if (clear(to)) stand = to; }
   }
-  function enter(at) { aiming = null; fly(() => { sel = []; op = item = null; stand = { x: at.x, y: at.y, yaw: cam3.yaw, tilt: 4 }; }); }
+  function enter(at) { aiming = null; fly(() => { sel = []; op = item = lvl = stp = null; stand = { x: at.x, y: at.y, yaw: cam3.yaw, tilt: 4 }; }); }
   const leave = () => { aiming = null; if (stand) fly(() => { stand = null; }); else render(); };
 
   /* ---------- the three arrows of the selected piece: along its width, its depth, and up ---------- */
@@ -2931,7 +3314,7 @@ const Solid = (() => {
   });
   const end = () => {
     if (drag) { hot = null; canvas.style.cursor = "default"; if (drag.live && ["x", "y", "sill"].every(k => Math.abs(shown.pieces[drag.piece][k] - plan.pieces[drag.piece][k]) < 0.01)) cancel(), render(); else release(); return; } if (!hold) return; const h = hold; hold = null; canvas.style.cursor = "default";
-    if (!h.live && h.clicks) { const [kind, id] = h.id || []; sel = kind === "wall" ? [id] : []; op = kind === "op" ? id : null; item = kind === "piece" ? id : null; if (!sel.length && !op && !item && panel === "wall") panel = null; }
+    if (!h.live && h.clicks) { const [kind, id] = h.id || []; sel = kind === "wall" ? [id] : []; op = kind === "op" ? id : null; item = kind === "piece" ? id : null; lvl = stp = null; if (!sel.length && !op && !item && (panel === "wall" || panel === "level")) panel = null; }
     render();
   };
   canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", () => { if (drag) cancel(); hold = null; render(); });

@@ -48,7 +48,9 @@ function slideAlongOwnWall(before: Plan, plan: Plan, id: string, host: Wall) {
 const withCorner = (plan: Plan, corner: Corner): Plan => ({ ...plan, corners: new Map(plan.corners).set(corner.id, corner) });
 
 const holdsSomething = (plan: Plan, wall: string) =>
-  attachedTo(plan, wall).length > 0 || [...plan.openings.values()].some((opening) => opening.wall === wall);
+  attachedTo(plan, wall).length > 0 ||
+  [...plan.steps.values()].some(({ from, to }) => [from, to].some((host) => host && "wall" in host && host.wall === wall)) ||
+  [...plan.openings.values()].some((opening) => opening.wall === wall);
 
 /**
  * Only a wall that connects two walls in line disappears. Any other wall that gets this short is refused as too short,

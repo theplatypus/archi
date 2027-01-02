@@ -269,7 +269,7 @@ The user wants to know what they would see from the sofa. They go into the livin
 ## Assumptions
 
 - The assumptions of the earlier features about the user, the screen, the language and the units still apply.
-- **Dependency**: Several levels is delivered first, floors of the building and levels within a floor together, as decided on its branch on 2027-01-02. It isn't merged yet. Without it, there is no ceiling height to draw walls with.
+- **Dependency**: Several levels is delivered first, floors of the building and levels within a floor together, as decided on its branch on 2027-01-02. It was merged into the branch of this feature on 2027-01-02, before its last parts were done. Without it, there is no ceiling height to draw walls with.
 - **Levels within a floor** are therefore part of this feature (FR-036). The approved mockup doesn't show them in 3D yet, so they are added to it and approved before they are built.
 - The 3D view takes the place of the plan, as the 2D and 3D buttons of the approved mockup suggest. Both side by side would need room that small windows don't have.
 - Hiding the floors above the current one makes the list of floors enough to choose what is seen. Choosing the top floor shows the whole home.

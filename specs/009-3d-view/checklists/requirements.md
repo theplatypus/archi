@@ -34,5 +34,5 @@
 - 2027-01-02: the owner chose to drag furniture in 3D. Walls, windows and doors are only changed in their settings there. No question is left open.
 - 2027-01-02, after trying the mockup: furniture moves with three arrows, one for each axis, instead of freely. The direction of turning is a user setting. Choosing colours is left to a later feature. The checklist still passes.
 - 2027-01-02: the owner chose to include standing and walking inside a room, as the last story.
-- Several levels (spec 008), with levels within a floor, has to be merged before this feature is built. It is on the branch `claude/speckit-clarify-7af9c4`.
+- Several levels (spec 008), with levels within a floor, is merged into the branch of this feature as it was on 2027-01-02. Its last parts follow (T089).
 - The limits and times in FR-026, SC-001 to SC-006 and SC-011 are proposals.

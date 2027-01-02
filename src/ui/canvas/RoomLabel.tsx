@@ -17,6 +17,19 @@ export function nameAt(target: EventTarget): Point | undefined {
   return nameX && nameY ? { x: Number(nameX), y: Number(nameY) } : undefined;
 }
 
+/** Whether the name of a room is shown at this scale. */
+export const hasName = ({ area }: Room, scale: number): boolean => area * scale ** 2 >= SMALLEST_NAMED;
+
+/** What is shown of a name that is too long for its room. */
+function shortened({ outline, name = DEFAULT_ROOM_NAME }: Room, scale: number): string {
+  const xs = outline.map((point) => point.x);
+  const most = Math.max(4, Math.floor(((Math.max(...xs) - Math.min(...xs)) * scale) / LETTER) - 2);
+  return name.length > most ? `${name.slice(0, most - 1)}…` : name;
+}
+
+/** Half the width of a name, in pixels. */
+export const halfOfName = (room: Room, scale: number): number => Math.max(50, (shortened(room, scale).length * LETTER) / 2 + 8);
+
 interface RoomLabelProps {
   readonly plan: Plan;
   readonly room: Room;
@@ -27,12 +40,10 @@ interface RoomLabelProps {
 
 export function RoomLabel({ plan, room, view, naming }: RoomLabelProps) {
   const { labelAt, outline, area, name = DEFAULT_ROOM_NAME } = room;
-  if (area * view.scale ** 2 < SMALLEST_NAMED) return null;
+  if (!hasName(room, view.scale)) return null;
   const { x, y } = toScreen(view, labelAt);
-  const xs = outline.map((point) => point.x);
-  const most = Math.max(4, Math.floor(((Math.max(...xs) - Math.min(...xs)) * view.scale) / LETTER) - 2);
-  const text = name.length > most ? `${name.slice(0, most - 1)}…` : name;
-  const half = Math.max(50, (text.length * LETTER) / 2 + 8);
+  const text = shortened(room, view.scale);
+  const half = halfOfName(room, view.scale);
   const isNaming = naming !== undefined && contains(outline, naming);
   return (
     <g className={piecesAt(plan, labelAt).length > 0 ? "room over-piece" : "room"} data-name-x={labelAt.x} data-name-y={labelAt.y}>

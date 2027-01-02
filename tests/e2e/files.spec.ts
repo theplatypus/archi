@@ -4,10 +4,20 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 import { FURNITURE_BY_ROOM, PIECE_KINDS } from "../../src/core/plan/kinds";
+import { writeProject } from "../../src/core";
+import { startingPlan } from "../../src/core/plan/model";
+import { homeWith, partitioned, rectangle, withLock, withOpening, withPiece } from "../core/build";
 import { centreOf, listenForFileWindows, openRoom } from "./plan-on-screen";
 
-const EXAMPLE = resolve(import.meta.dirname, "../../specs/007-window-openings/contracts/example.archi");
+/** Every kind of opening, along three walls. */
+const everyOpening = withOpening(withOpening(withOpening(rectangle, "o1", "w1", 3_000), "o2", "w3", 3_000, "door"), "o3", "w4", 4_000, "plain");
+
+const EXAMPLE = resolve(import.meta.dirname, "../../specs/008-several-levels/part-b/contracts/example.archi");
 const example = readFileSync(EXAMPLE, "utf8");
+/** A project in format 5. */
+const floorsOnly = readFileSync(resolve(import.meta.dirname, "../../specs/008-several-levels/contracts/example.archi"), "utf8");
+/** Saved before floors. */
+const windows = readFileSync(resolve(import.meta.dirname, "../../specs/007-window-openings/contracts/example.archi"), "utf8");
 /** Saved before the ways windows open. */
 const furnished = readFileSync(resolve(import.meta.dirname, "../../specs/005-furniture/contracts/example.archi"), "utf8");
 /** Saved before furniture. */
@@ -144,7 +154,7 @@ test.describe("with file access", () => {
     await expect(room.unsaved).toHaveCount(0);
     await expect(room.name).toHaveText("House");
     const first = await room.read("House.archi");
-    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 4, unit: "mm" });
+    expect(JSON.parse(first)).toMatchObject({ format: "archi", version: 6, unit: "mm" });
 
     await room.pull(1, 2);
     await expect(room.unsaved).toHaveCount(1);
@@ -203,6 +213,35 @@ test.describe("with file access", () => {
     await expect(room.unsaved).toHaveCount(0);
   });
 
+  test("floors 6. a home with three floors reopens as it was, offline", async ({ page, context }) => {
+    const room = await open(page);
+    await context.setOffline(true);
+    const home = homeWith([withPiece(withOpening(withLock(partitioned(), "w2"), "o1", "w1", 2_000), "f1", 7_000, 4_000), everyOpening, startingPlan("blank")], { ground: "s2" });
+    const [first, second, third] = home.floors;
+    if (!first || !second || !third) throw new Error("There are three floors.");
+    const text = writeProject({ ...home, floors: [{ ...first, ceiling: 2_200 }, second, { ...third, name: "Attic", thickness: 0 }] });
+    await room.put("House.archi", text);
+    await room.pick("House.archi");
+    await page.keyboard.press("ControlOrMeta+o");
+    const floor = page.locator(".floor-name");
+    const show = async (name: string) => {
+      await floor.click();
+      await page.locator(".floor-row").filter({ hasText: name }).click();
+    };
+    await expect(floor).toHaveText("Ground floor");
+    await expect(page.locator(".opening")).toHaveCount(everyOpening.openings.size);
+    await floor.click();
+    await expect(page.locator(".floor-row span")).toHaveText(["Attic", "Ground floor", "Basement", "Settings of Ground floor"]);
+    await page.keyboard.press("Escape");
+    await show("Basement");
+    await expect(page.locator(".piece")).toHaveCount(1);
+    await room.pick("Copy.archi");
+    await page.keyboard.press("ControlOrMeta+Shift+s");
+    await expect(room.name).toHaveText("Copy");
+    expect(await room.read("Copy.archi")).toBe(text);
+    room.expectNoSurprise();
+  });
+
   test("3. opening or creating another project warns about unsaved changes first", async ({ page }) => {
     const room = await open(page);
     await room.put("Example.archi", example);
@@ -242,7 +281,7 @@ test.describe("with file access", () => {
     const before = await room.walls();
     for (const [text, reason] of [
       ["Dear diary", "This file isn't an Archi project."],
-      [example.replace('"version": 4', '"version": 99'), "This project uses format 99. This version of Archi opens format 4."],
+      [example.replace('"version": 6', '"version": 99'), "This project uses format 99. This version of Archi opens format 6."],
       [example.replace('"end": "c2"', '"end": "c9"'), "This project is damaged and can't be opened."],
     ] as const) {
       await room.put("Bad.archi", text);
@@ -277,10 +316,10 @@ test.describe("with file access", () => {
     await page.keyboard.press("ControlOrMeta+s");
     await expect(room.unsaved).toHaveCount(0);
     const text = await room.read("House.archi");
-    expect((JSON.parse(text) as { openings: object[] }).openings).toMatchObject([
+    expect((JSON.parse(text) as { floors: { openings: object[] }[] }).floors[0]?.openings).toMatchObject([
       { wall: "w1", kind: "door", width: 900, height: 2_100, type: "single", hinges: "start", opensTo: "right" },
       { wall: "w2", kind: "plain", width: 900, height: 2_100 },
-      { wall: "w1", kind: "window", width: 1_435, height: 1_200, aboveFloor: 900 },
+      { wall: "w1", kind: "window", width: 1_435, height: 1_200, bottom: 900 },
     ]);
 
     await room.choose("New");
@@ -351,9 +390,11 @@ test.describe("with file access", () => {
     for (const [text, reason] of [
       [example.replace('"wall": "w1", "at": 2000', '"wall": "w1", "at": 9500'), damaged],
       [example.replace('"wall": "w5", "at": 2000', '"wall": "w5", "at": 5500'), damaged],
-      [earlier, "This project uses format 1. This version of Archi opens format 4."],
-      [openingsOnly, "This project uses format 2. This version of Archi opens format 4."],
-      [furnished, "This project uses format 3. This version of Archi opens format 4."],
+      [earlier, "This project uses format 1. This version of Archi opens format 6."],
+      [openingsOnly, "This project uses format 2. This version of Archi opens format 6."],
+      [furnished, "This project uses format 3. This version of Archi opens format 6."],
+      [windows, "This project uses format 4. This version of Archi opens format 6."],
+      [floorsOnly, "This project uses format 5. This version of Archi opens format 6."],
       // A cabinet inside the top wall.
       [example.replace('"x": 1700, "y": 300', '"x": 1700, "y": 200'), damaged],
     ] as const) {
@@ -409,7 +450,8 @@ test.describe("with file access", () => {
     await page.keyboard.press("ControlOrMeta+s");
     await expect(room.unsaved).toHaveCount(0);
     const text = await room.read("House.archi");
-    const { pieces } = JSON.parse(text) as { pieces: { kind: string }[] };
+    const [floor] = (JSON.parse(text) as { floors: { pieces: { kind: string }[] }[] }).floors;
+    const pieces = floor?.pieces ?? [];
     expect(pieces.map(({ kind }) => kind)).toEqual(kinds);
     expect(pieces.at(-1)).toMatchObject({ name: 'Léa\'s "tower" — 棚', angle: 12.5, width: 1_234, depth: 567, height: 2_155, aboveFloor: 101 });
 
@@ -449,9 +491,11 @@ test.describe("with file access", () => {
       [example.replace('"x": 1700, "y": 300', '"x": 1700, "y": 200'), damaged],
       [example.replace('"kind": "wardrobe"', '"kind": "throne"'), damaged],
       [example.replace('"height": 2000', '"height": 200000'), damaged],
-      [earlier, "This project uses format 1. This version of Archi opens format 4."],
-      [openingsOnly, "This project uses format 2. This version of Archi opens format 4."],
-      [furnished, "This project uses format 3. This version of Archi opens format 4."],
+      [earlier, "This project uses format 1. This version of Archi opens format 6."],
+      [openingsOnly, "This project uses format 2. This version of Archi opens format 6."],
+      [furnished, "This project uses format 3. This version of Archi opens format 6."],
+      [windows, "This project uses format 4. This version of Archi opens format 6."],
+      [floorsOnly, "This project uses format 5. This version of Archi opens format 6."],
     ] as const) {
       expect(text).not.toBe(example);
       await room.put("Bad.archi", text);

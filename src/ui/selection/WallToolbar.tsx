@@ -3,6 +3,7 @@ import { Toolbar } from "radix-ui";
 import { type Plan, type Point, add, computed, directionOf, distance, endsOf, rightOf, scale, subtract, wallOf } from "../../core";
 import { type Size, type View, toScreen } from "../../editor/view";
 import { Icon } from "../Icon";
+import { FLOOR_GAPS } from "../canvas/OtherFloors";
 import { useEditor, useEditorState } from "../useEditor";
 import { HEIGHT, keepInside } from "./place";
 import { useLeftEdge } from "./useLeftEdge";
@@ -16,13 +17,13 @@ export function WallToolbar() {
   const selection = useEditorState((state) => state.selection);
   const panel = useEditorState((state) => state.panel);
   const refused = useEditorState((state) => state.refused);
-  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "thickness");
+  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "thickness" || mode.kind === "floor-setting");
   const [first] = selection;
   if (first === undefined || !isShown) return null;
   const isLocked = selection.every((wall) => plan.walls.get(wall)?.locked);
   const { x, y } = placeBy(plan, first, view, size, leftEdge);
   return (
-    <Toolbar.Root className="card selection-toolbar" aria-label="Selected wall" style={{ left: x, top: y }}>
+    <Toolbar.Root className="card selection-toolbar" aria-label="Selected wall" aria-describedby={FLOOR_GAPS} style={{ left: x, top: y }}>
       <Toolbar.Button
         className="tool"
         aria-label="Wall settings"
