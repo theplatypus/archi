@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { type Face, type Plan, Session, computed, formatLength, readLength } from "../../src/core";
+import { type Face, type Plan, computed, formatLength, readLength } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
-import { RIGHT, TOP, rectangle, withCorner, withLock } from "../core/build";
+import { RIGHT, TOP, rectangle, withCorner, withLock, OneFloor } from "../core/build";
 
 function open(plan: Plan = rectangle, pick: (face: Face) => boolean = (face) => face.wall === TOP) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   const face = computed(plan).rooms[0]?.faces.find(pick);
   if (!face) throw new Error("No such face.");
   editor.openSize(face, { x: 0, y: 0 });

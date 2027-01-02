@@ -24,7 +24,7 @@ const pageMessages: OnlinePageMessage[] = [
   { type: "hello", number, pass },
   { type: "approved", permission: "change" },
   { type: "permission", permission: "look" },
-  { type: "answer", id: 1, result: { status: "changed", version: "a-1.1", created: ["a"], removed: [], warnings: [] } },
+  { type: "answer", id: 1, result: { status: "changed", version: "a-1.1", floors: [{ floor: "s1", created: ["a"], removed: [] }], warnings: [] } },
   { type: "bye", reason: "disconnected" },
 ];
 

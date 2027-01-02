@@ -1,12 +1,12 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { type Call, type Plan, Session, call, computed } from "../../src/core";
+import { type Call, type Plan, call, computed } from "../../src/core";
 import { keepNames } from "../../src/core/plan/names";
 import { problemIn } from "../../src/core/plan/rules";
 import { contains, surrounds } from "../../src/core/plan/vector";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall, without } from "./build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall, without, OneFloor } from "./build";
 
-const run = (plan: Plan, ...commands: Call[]) => new Session(plan).run({ commands, origin: { kind: "user" } });
+const run = (plan: Plan, ...commands: Call[]) => new OneFloor(plan).run({ commands, origin: { kind: "user" } });
 
 function after(plan: Plan, ...commands: Call[]): Plan {
   const answer = run(plan, ...commands);
@@ -30,7 +30,7 @@ describe("add-wall", () => {
   test("a partition from top to bottom makes two rooms, and the outer walls stay whole", () => {
     const answer = run(rectangle, cutAt(4_000));
     if (answer.status !== "accepted") throw new Error("refused");
-    expect(answer.results).toEqual([{ created: ["c5", "c6", "w5"], removed: [] }]);
+    expect(answer.results).toEqual([{ floor: "s1", created: ["c5", "c6", "w5"], removed: [] }]);
     const { plan } = answer;
     expect(plan.walls.size).toBe(5);
     for (const wall of [TOP, RIGHT, BOTTOM, LEFT]) expect(plan.walls.get(wall)).toBe(rectangle.walls.get(wall));
@@ -90,7 +90,7 @@ describe("name-room", () => {
   });
 
   test("the same name again changes nothing", () => {
-    const session = new Session(after(rectangle, name(100, 100, "Studio")));
+    const session = new OneFloor(after(rectangle, name(100, 100, "Studio")));
     session.run({ commands: [name(200, 200, "Studio")], origin: { kind: "user" } });
     expect(session.history.done).toEqual([]);
   });
@@ -178,7 +178,7 @@ describe("a name stays with its room", () => {
       fc.property(
         fc.array(fc.record({ wall: fc.constantFrom(TOP, RIGHT, BOTTOM, LEFT, "p", "q"), distance: fc.integer({ min: -6_000, max: 6_000 }) }), { maxLength: 15 }),
         (moves) => {
-          const session = new Session(three);
+          const session = new OneFloor(three);
           for (const { wall, distance } of moves) {
             const answer = session.run({ commands: [move(wall, distance)], origin: { kind: "user" } });
             if (answer.status === "accepted") moved += 1;

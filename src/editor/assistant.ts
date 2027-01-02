@@ -1,11 +1,12 @@
 // The assistant that works on the open plan: whether it is connected, and what it may do. Everything it asks for is
 // allowed or refused here, whatever its tools say. See data-model.md of the MCP server.
-import type { ByeReason, Permission, Request, Result } from "../bridge/messages";
+import { type ByeReason, type Permission, type Request, type Result, largestMessage } from "../bridge/messages";
 import { makeCode } from "../bridge/proof";
-import { type Agent, type CommandResult, type Plan, type Step, type Transaction, call, capabilityOf, newCoverings } from "../core";
+import { type Agent, type CommandResult, type Home, type Plan, type Point, type Step, type Transaction, call, capabilityOf, coveringsIn, findFloor, floorName, floorsChanged, levelAt, newCoverings, newTooTall } from "../core";
 import { changesBetween } from "./changes";
+import { whereChanged } from "./floors";
 import type { Line, Link, Trouble } from "./link";
-import { type Editor, isGesture, projectName } from "./store";
+import { type Editor, type Gone, isGesture, projectName } from "./store";
 
 export type Connection =
   | { readonly state: "off" }
@@ -33,8 +34,8 @@ export class Assistant {
   /** Changes that wait for the end of a gesture, first come first served, and what gives up. */
   readonly #waiting = new Map<Request, ReturnType<typeof setTimeout>>();
   #stopWatching: (() => void) | undefined;
-  /** The walls, openings and pieces that each of its steps has removed, and those that it created. */
-  readonly #touched = new WeakMap<Step, readonly string[]>();
+  /** What each of its steps has changed on the floors. */
+  readonly #changed = new WeakMap<Step, readonly FloorChange[]>();
 
   /** `tell` is called after every change of the connection. `hasLeft` when the assistant ended it, and not the user. */
   constructor(editor: Editor, link: Link, tell: (connection: Connection, hasLeft: boolean) => void) {
@@ -91,7 +92,6 @@ export class Assistant {
         this.#become({ state: "trouble", trouble }, true);
         if (was.state === "on") this.#editor.announce(`${was.name} is disconnected`);
       }),
-      tooLarge: current(() => this.#editor.announce("This home is too large to be sent to an assistant")),
     });
     return code;
   }
@@ -171,8 +171,21 @@ export class Assistant {
     this.#send(request, forbidden(request, permission) ?? this.#answer(request, { kind: "agent", name }, permission));
   }
 
-  #send({ id }: Request, result: Result): void {
-    this.#line?.send({ type: "answer", id, result });
+  #send(request: Request, result: Result): void {
+    const { id } = request;
+    if (JSON.stringify({ type: "answer", id, result }).length <= largestMessage) {
+      this.#line?.send({ type: "answer", id, result });
+      return;
+    }
+    // A change was made all the same. Without an answer, the assistant is told to read the plan again.
+    if (result.status !== "read" && result.status !== "tried") return;
+    const { home } = this.#editor.session;
+    const isOneByOne = request.action === "read" && request.floor === undefined && home.floors.length > 1;
+    if (!isOneByOne) this.#editor.announce(`${TOO_LARGE} to an assistant`);
+    const instead = isOneByOne
+      ? `at once. Read one floor at a time: ${home.floors.map(({ id: floor }) => `${floor} is ${floorName(home, floor)}`).join(", ")}.`
+      : "to an assistant. The user can only go on without one.";
+    this.#line?.send({ type: "answer", id, result: { status: "refused", command: 0, name: "describe-plan", refusal: { code: "too-large", message: `${TOO_LARGE} ${instead}` } } });
   }
 
   #wait(request: Request): void {
@@ -203,15 +216,23 @@ export class Assistant {
 
   /** For what is allowed. */
   #answer(request: Request, origin: Agent, permission: Permission): Result {
-    if (request.action === "read") return this.#read(origin, permission);
+    if (request.action === "read") return this.#read(origin, permission, request.floor);
     const { session } = this.#editor;
+    const { home: before } = session;
+    const { floor: shown } = this.#editor.getState();
     const seen = readVersion(request.version);
     if (request.action === "undo") {
       const step = session.history.done.at(-1);
+      const changed = (step && this.#changed.get(step)) ?? [];
       const undo = () => (seen ? session.undoOwn({ origin, ...seen }) : undefined);
-      const answer = this.#editor.letAssistant(undo, () => (step && this.#touched.get(step)) ?? []);
+      // What was there before comes back, also where something else has its id.
+      const gone: Gone = {
+        floors: changed.flatMap(({ floor, isNew }) => (isNew ? [floor] : [])),
+        parts: changed.flatMap(({ floor, gone: parts, created }) => (floor === shown ? [...parts, ...created] : [])),
+      };
+      const answer = this.#editor.letAssistant(undo, () => gone);
       if (answer?.status === "undone") {
-        this.#editor.announce(`${origin.name}: Undo “${answer.label}”`);
+        this.#announce(`${origin.name}: Undo “${answer.label}”`, before, shown, gone);
         return { status: "undone", version: this.#version, label: answer.label };
       }
       return { status: answer?.status === "not-yours" ? "nothing-to-undo" : "outdated" };
@@ -220,21 +241,19 @@ export class Assistant {
     const { commands, action } = request;
     if (!seen) return { status: "outdated" };
 
-    const { plan: before } = session;
-    const isNew = commands.some(({ name }) => capabilityOf(name) === "replace");
-    const goneIn = (removed: readonly string[]) => (isNew ? idsOf(before) : removed);
     const transaction: Transaction = { origin, ...seen, commands };
+    let gone: Gone = { floors: [], parts: [] };
     const answer =
       action === "try"
         ? session.run({ ...transaction, commands: [...commands, call("describe-plan", {})], dryRun: true })
         : this.#editor.letAssistant(
             () => session.run(request.label === undefined ? transaction : { ...transaction, label: request.label }),
             (given) => {
-              if (given.status !== "accepted") return [];
-              const { created, removed } = together(given.results);
-              const gone = goneIn(removed);
+              if (given.status !== "accepted") return gone;
+              const changed = changesIn(before, commands, given.results);
               const step = session.history.done.at(-1);
-              if (step) this.#touched.set(step, [...gone, ...created]);
+              if (step) this.#changed.set(step, changed);
+              gone = { floors: changed.flatMap(({ floor, isGone }) => (isGone ? [floor] : [])), parts: changed.find(({ floor }) => floor === shown)?.gone ?? [] };
               return gone;
             },
           );
@@ -243,24 +262,34 @@ export class Assistant {
       const { command, refusal } = answer;
       return { status: "refused", command, name: commands[command]?.name ?? "", refusal: { ...refusal } };
     }
-    const changed = together(answer.results);
-    const warnings = newCoverings(before, answer.plan, goneIn(changed.removed)).map((covering) => ({ ...covering }));
-    const changes = { ...changed, warnings };
+    const changed = changesIn(before, commands, answer.results);
+    const changes = { floors: toldOf(before, answer.home, changed), warnings: warningsIn(before, answer.home, changed) };
     if (action === "change") {
       const step = session.history.done.at(-1);
-      if (step && session.plan !== before) this.#editor.announce(`${origin.name}: ${step.label}`, changesBetween(before, session.plan));
+      const [was, now] = [findFloor(before, shown), findFloor(session.home, shown)];
+      const marks = was && now && !gone.floors.includes(shown) ? changesBetween(was.plan, now.plan) : undefined;
+      if (step && session.home !== before) this.#announce(`${origin.name}: ${step.label}`, before, shown, gone, marks);
       return { status: "changed", version: this.#version, ...changes };
     }
     return { status: "tried", ...changes, plan: answer.results.at(-1)?.data as Record<string, unknown> };
   }
 
-  #read(origin: Agent, permission: Permission): Result {
-    const answer = this.#editor.session.run({ commands: [call("describe-plan", {})], origin });
+  /** Says where, when the user doesn't see all of it. `shown` is the floor that they saw before. */
+  #announce(what: string, before: Home, shown: string, gone: Gone, marks?: ReturnType<typeof changesBetween>): void {
+    const { home, floor } = this.#editor.getState();
+    const isGone = gone.floors.includes(shown) || !findFloor(home, shown);
+    this.#editor.announce(what + whereChanged(before, home, shown, floor, isGone), marks);
+  }
+
+  #read(origin: Agent, permission: Permission, floor?: string): Result {
+    const answer = this.#editor.session.run({ commands: [call("describe-plan", floor === undefined ? {} : { floor })], origin });
+    if (answer.status === "refused") return { status: "refused", command: 0, name: "describe-plan", refusal: { ...answer.refusal } };
     if (answer.status !== "accepted") throw new Error("The plan can't be described");
     return {
       status: "read",
       version: this.#version,
       project: projectName(this.#editor.getState()),
+      shown: this.#editor.getState().floor,
       selected: this.#selected(),
       mayChange: permission === "change",
       plan: answer.results[0]?.data as Record<string, unknown>,
@@ -268,7 +297,9 @@ export class Assistant {
   }
 
   #selected(): Selected[] {
-    const { plan, selection, opening: openingId, piece: pieceId } = this.#editor.getState();
+    const { plan, selection, opening: openingId, piece: pieceId, step, level } = this.#editor.getState();
+    if (step && plan.steps.has(step.id)) return [{ id: step.id, kind: "step" }];
+    if (level && levelAt(plan, level)) return [{ kind: "level", x: level.x, y: level.y }];
     const piece = plan.pieces.get(pieceId ?? "");
     if (piece) return [{ id: piece.id, kind: "piece" }];
     const opening = plan.openings.get(openingId ?? "");
@@ -294,8 +325,10 @@ function forbidden(request: Request, permission: Permission): Result | undefined
   return locks > 0 && locks < capabilities.length ? { status: "lock-apart" } : undefined;
 }
 
-/** Another wall, opening or piece can take one of these ids later. */
-const idsOf = ({ walls, openings, pieces }: Plan): string[] => [...walls.keys(), ...openings.keys(), ...pieces.keys()];
+const TOO_LARGE = "This home is too large to be sent";
+
+/** Another wall, opening, piece or step can take one of these ids later. */
+const idsOf = ({ walls, openings, pieces, steps }: Plan): string[] => [...walls.keys(), ...openings.keys(), ...pieces.keys(), ...steps.keys()];
 
 /** The session and revision in the version of a plan. Nothing when it isn't one that Archi has given. */
 function readVersion(text: string): { sessionId: string; baseRevision: number } | undefined {
@@ -303,13 +336,61 @@ function readVersion(text: string): { sessionId: string; baseRevision: number } 
   return sessionId === undefined ? undefined : { sessionId, baseRevision: Number(revision) };
 }
 
-/** What several commands have created and removed in the end. An id that was used again is in both. */
-function together(results: readonly CommandResult[]): { created: string[]; removed: string[] } {
-  const created = new Set<string>();
-  const removed = new Set<string>();
-  for (const result of results) {
-    for (const id of result.removed) if (!created.delete(id)) removed.add(id);
-    for (const id of result.created) created.add(id);
-  }
-  return { created: [...created], removed: [...removed] };
+type Raised = { readonly step: string } & Point;
+
+interface FloorChange {
+  readonly floor: string;
+  /** An id that was used again is in both. */
+  readonly created: readonly string[];
+  readonly removed: readonly string[];
+  /** For each new step that is still there, a point in the level that got a height with it. */
+  readonly raised: readonly Raised[];
+  /** What isn't there any more, even if something else has its id now: what was removed, or everything when the plan was replaced. */
+  readonly gone: readonly string[];
+  /** About the floor itself. Both when another one has its id now. */
+  readonly isNew: boolean;
+  readonly isGone: boolean;
 }
+
+/** What several commands have created and removed in the end, on each floor. */
+function changesIn(before: Home, commands: readonly { readonly name: string }[], results: readonly CommandResult[]): FloorChange[] {
+  const floors = new Map<string, { created: Set<string>; removed: Set<string>; raised: Map<string, Point>; isReplaced: boolean; isNew: boolean; isGone: boolean }>();
+  for (const [index, result] of results.entries()) {
+    if (result.floor === undefined) continue;
+    const change = floors.get(result.floor) ?? { created: new Set(), removed: new Set(), raised: new Map(), isReplaced: false, isNew: false, isGone: false };
+    for (const id of result.removed) {
+      change.raised.delete(id);
+      if (!change.created.delete(id)) change.removed.add(id);
+    }
+    for (const id of result.created) {
+      change.created.add(id);
+      if (result.level) change.raised.set(id, result.level);
+    }
+    if (capabilityOf(commands[index]?.name ?? "") === "replace") change.isReplaced = true;
+    // One that the same commands added is as if it had never been there.
+    if (result.floorRemoved && !change.isNew) change.isGone = true;
+    if (result.floorCreated) change.isNew = true;
+    else if (result.floorRemoved) change.isNew = false;
+    floors.set(result.floor, change);
+  }
+  return [...floors].map(([floor, { created, removed, raised, isReplaced, isNew, isGone }]) => {
+    const was = findFloor(before, floor);
+    return { floor, created: [...created], removed: [...removed], raised: [...raised].map(([step, { x, y }]) => ({ step, x, y })), gone: (isReplaced || isGone) && was ? idsOf(was.plan) : [...removed], isNew, isGone };
+  });
+}
+
+/** Only the floors that are different in the end, from the lowest. */
+const toldOf = (before: Home, after: Home, changed: readonly FloorChange[]) =>
+  floorsChanged(before, after).map((floor) => {
+    const { created = [], removed = [], raised = [], isNew, isGone } = changed.find((change) => change.floor === floor) ?? {};
+    return { floor, created: [...created], removed: [...removed], ...(raised.length > 0 && { raised: [...raised] }), ...(isNew && { isNew }), ...(isGone && { isGone }) };
+  });
+
+/** What wasn't so before the change. */
+const warningsIn = (before: Home, after: Home, changed: readonly FloorChange[]) =>
+  after.floors.flatMap((now) => {
+    const { gone, isNew } = changed.find(({ floor }) => floor === now.id) ?? {};
+    const was = isNew ? undefined : findFloor(before, now.id);
+    const coverings = was ? newCoverings(was.plan, now.plan, gone) : coveringsIn(now.plan);
+    return [...coverings, ...newTooTall(was, now, gone)].map((found) => ({ floor: now.id, ...found }));
+  });

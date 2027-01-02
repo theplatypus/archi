@@ -27,6 +27,24 @@ export const Openings = memo(function Openings({ plan, selected }: { plan: Plan;
 
 function Sign({ plan, opening, isSelected }: { plan: Plan; opening: Opening; isSelected: boolean }) {
   const { on, faces, direction } = placesOn(plan, opening.wall);
+  const { from, to } = edgesOf(opening);
+  const whole = pathOf([on(from, faces.left), on(to, faces.left), on(to, faces.right), on(from, faces.right)]);
+  return (
+    <g className={isSelected ? `opening ${opening.kind} selected` : `opening ${opening.kind}`}>
+      <Shape plan={plan} opening={opening} />
+      <path className="opening-grip" style={{ cursor: cursorAlong(direction) }} d={whole} {...gripAttributes({ kind: "opening", id: opening.id })} />
+    </g>
+  );
+}
+
+const FadedSign = ({ plan, opening }: { plan: Plan; opening: Opening }) => (
+  <g className={`faded-opening ${opening.kind}`}>
+    <Shape plan={plan} opening={opening} />
+  </g>
+);
+
+function Shape({ plan, opening }: { plan: Plan; opening: Opening }) {
+  const { on, faces } = placesOn(plan, opening.wall);
   const { left, right } = faces;
   const { from, to } = edgesOf(opening);
   const across = (first: number, last: number) => pathOf([on(from, first), on(to, first), on(to, last), on(from, last)]);
@@ -34,7 +52,7 @@ function Sign({ plan, opening, isSelected }: { plan: Plan; opening: Opening; isS
   const whole = across(left, right);
   const faceLines = line(on(from, left), on(to, left)) + line(on(from, right), on(to, right));
   return (
-    <g className={isSelected ? `opening ${opening.kind} selected` : `opening ${opening.kind}`}>
+    <>
       <path className="hole" d={whole} />
       <path className="hole-edges" d={faceLines} />
       <path d={line(on(from, left), on(from, right)) + line(on(to, left), on(to, right))} />
@@ -42,10 +60,17 @@ function Sign({ plan, opening, isSelected }: { plan: Plan; opening: Opening; isS
       {opening.kind === "plain" && <path className="dashed" d={faceLines} />}
       {opening.kind !== "plain" && <Leaves plan={plan} opening={opening} />}
       {opening.kind === "window" && (opening.type === "tilting" || (opening.alsoTilts && waysOf(opening).alsoTilts)) && <Tilted plan={plan} window={opening} />}
-      <path className="opening-grip" style={{ cursor: cursorAlong(direction) }} d={whole} {...gripAttributes({ kind: "opening", id: opening.id })} />
-    </g>
+    </>
   );
 }
+
+/** Those of another floor, without anything to catch. Drawn again only when the list changes. */
+export const FadedOpenings = memo(function FadedOpenings({ plan, ids }: { plan: Plan; /** Joined, so that the same ones are the same list. */ ids: string }) {
+  return ids.split(" ").map((id) => {
+    const opening = plan.openings.get(id);
+    return opening && <FadedSign key={id} plan={plan} opening={opening} />;
+  });
+});
 
 interface LeavesProps {
   readonly plan: Plan;

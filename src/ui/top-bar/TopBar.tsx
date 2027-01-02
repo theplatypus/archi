@@ -2,10 +2,12 @@ import { Toolbar } from "radix-ui";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { type Step, computed, formatArea } from "../../core";
 import { shownPlan } from "../../editor/store";
+import { otherFloorOf } from "../../editor/floors";
 import { Icon } from "../Icon";
 import { shortcut } from "../shortcut";
 import { useEditor, useEditorState } from "../useEditor";
 import { AssistantButton } from "./AssistantButton";
+import { FloorList } from "./FloorList";
 import { ProjectMenu } from "./ProjectMenu";
 
 const UNDO = shortcut("Z");
@@ -20,6 +22,7 @@ export function TopBar() {
   return (
     <Toolbar.Root className="card top-bar" aria-label="Project">
       <ProjectMenu />
+      <FloorList />
       <span className="separator" />
       <TimeButton name="Undo" keys={UNDO} step={done.at(-1)} onClick={() => editor.undo()}>
         <Icon name="undo" />
@@ -67,10 +70,14 @@ interface TimeButtonProps {
   readonly children: ReactNode;
 }
 
-/** Undo or redo, which says what it is about and who did it. */
+/** Undo or redo, which says what it is about, on which floor if it is another one, and who did it. */
 function TimeButton({ name, keys, step, onClick, children }: TimeButtonProps) {
+  const home = useEditorState((state) => state.home);
+  const shown = useEditorState((state) => state.floor);
+  const floor = step && otherFloorOf(step, home, shown);
+  const on = floor === undefined ? "" : `, on ${floor}`;
   const by = step?.origin.kind === "agent" ? `, by ${step.origin.name}` : "";
-  const text = step ? `${name}: ${step.label}${by} (${keys})` : `${name} (${keys})`;
+  const text = step ? `${name}: ${step.label}${on}${by} (${keys})` : `${name} (${keys})`;
   return (
     <Toolbar.Button className="tool" aria-label={text} title={text} disabled={!step} onClick={onClick}>
       {children}

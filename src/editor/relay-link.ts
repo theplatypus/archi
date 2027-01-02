@@ -1,6 +1,6 @@
 // The way from the page for the web to assistants, through Archi's relay. Nothing is sent before the user asks for a
 // code. When the way is lost, the page comes back by itself. See specs/006-online-version/contracts/relay.md.
-import { type PageMessage, type Result, largestMessage, readMessage } from "../bridge/messages";
+import { type PageMessage, readMessage } from "../bridge/messages";
 import { readCode } from "../bridge/proof";
 import { type OnlinePageMessage, type RelayByeReason, fromRelay, number, placeOf, signOfLife } from "../bridge/relay";
 import type { Link, Trouble } from "./link";
@@ -162,11 +162,7 @@ export const relayLink = (open: Open = openHere): Link => ({
         }
         if (message.type !== "answer") return;
         const { id, result } = message;
-        if (JSON.stringify(message).length <= largestMessage) return say({ type: "answer", id, result });
-        // A change was made all the same. Without an answer, the assistant is told to read the plan again.
-        if (result.status !== "read" && result.status !== "tried") return;
-        on.tooLarge?.();
-        say({ type: "answer", id, result: TOO_LARGE });
+        say({ type: "answer", id, result });
       },
       close(reason) {
         if (reason === "refused" || reason === "disconnected") say({ type: "bye", reason });
@@ -175,10 +171,3 @@ export const relayLink = (open: Open = openHere): Link => ({
     };
   },
 });
-
-const TOO_LARGE: Result = {
-  status: "refused",
-  command: 0,
-  name: "describe-plan",
-  refusal: { code: "too-large", message: "This home is too large to be sent to an assistant. The user can only go on without one." },
-};

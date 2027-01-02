@@ -9,7 +9,7 @@ import {
   type PieceSize,
   type Plan,
   type Point,
-  type Session,
+  type FloorSession,
   type Transaction,
   add,
   angleFacing,
@@ -29,6 +29,7 @@ import {
   roomAround,
   scale,
   subtract,
+  underPiece,
   wallOf,
   wallUnder,
 } from "../core";
@@ -91,7 +92,7 @@ const FIRST_ANGLE = 0;
 export const startFurnishing = (pieceKind: PieceKind, size: PieceSize): Furnishing => ({ kind: "furnishing", pieceKind, size, angle: FIRST_ANGLE, guides: [] });
 
 /** Shows what a click would add. */
-export function aimPiece(session: Session, { pieceKind, size, angle }: Furnishing, pointer: Point, reach: PieceReach): Furnishing {
+export function aimPiece(session: FloorSession, { pieceKind, size, angle }: Furnishing, pointer: Point, reach: PieceReach): Furnishing {
   const aiming: Furnishing = { ...startFurnishing(pieceKind, size), angle, pointer };
   const [width, depth] = size;
   const { height, aboveFloor } = PIECE_KINDS[pieceKind];
@@ -116,7 +117,7 @@ export function grabPiece(plan: Plan, { kind, id }: PieceGrip, at: Point): Movin
 }
 
 /** Follows the pointer. When that isn't possible, the piece stays as it was and a reason says why. */
-export function dragPiece(session: Session, mode: MovingPiece, pointer: Point, reach: PieceReach): MovingPiece {
+export function dragPiece(session: FloorSession, mode: MovingPiece, pointer: Point, reach: PieceReach): MovingPiece {
   const { grip, from, preview, transaction } = mode;
   const { plan } = session;
   const [piece, shown] = [plan.pieces.get(grip.id), preview.pieces.get(grip.id)];
@@ -153,7 +154,7 @@ export function wallAhead(plan: Plan, piece: Piece, side: PieceSide): number | u
 const PRECISION = 0.1;
 
 /** Moves one side to whole centimetres of size, or right up to the wall that is in the way. */
-export function stretch(session: Session, { piece: id, side, from }: Stretching, pointer: Point): Stretching | undefined {
+export function stretch(session: FloorSession, { piece: id, side, from }: Stretching, pointer: Point): Stretching | undefined {
   const { plan } = session;
   const piece = plan.pieces.get(id);
   if (!piece) return undefined;
@@ -214,8 +215,14 @@ export function quarterTurn(plan: Plan, piece: Piece): Transaction | undefined {
 /** How many places away, on each side, a copy looks for a free one. */
 const COPY_REACH = 6;
 
+/** From the main height of the floor, with the level that it stands on. */
+const bottomOf = (plan: Plan, piece: Piece): number => underPiece(plan, piece).height + piece.aboveFloor;
+
 /** Whether neither is entirely above the other, as a wall cabinet is above a base cabinet. */
-const isLevelWith = (a: Piece, b: Piece) => a.aboveFloor < b.aboveFloor + b.height && b.aboveFloor < a.aboveFloor + a.height;
+function isLevelWith(plan: Plan, a: Piece, b: Piece): boolean {
+  const [one, other] = [bottomOf(plan, a), bottomOf(plan, b)];
+  return one < other + b.height && other < one + a.height;
+}
 
 /** The same piece on the nearest side of the original with no wall and no piece at its height, or else at the nearest possible place. */
 export function copyOf(plan: Plan, piece: Piece): Transaction | undefined {
@@ -227,7 +234,7 @@ export function copyOf(plan: Plan, piece: Piece): Transaction | undefined {
   const isFree = (at: Point) => {
     const copy = { ...piece, ...at };
     if (wallUnder(plan, copy) !== undefined || (inRoom && !roomAround(plan, at))) return false;
-    return ![...plan.pieces.values()].some((other) => isLevelWith(piece, other) && overlap(boxOf(copy), boxOf(other)));
+    return ![...plan.pieces.values()].some((other) => overlap(boxOf(copy), boxOf(other)) && isLevelWith(plan, copy, other));
   };
   const place = beside.find(isFree) ?? nearestPlaceFor(plan, piece, beside[0] ?? piece, { inRoom });
   if (!place) return undefined;
@@ -259,7 +266,7 @@ export function openPieceSize(plan: Plan, piece: string, part: PiecePart): Piece
   return length === undefined ? undefined : { kind: "piece-size", piece, part, text: toCentimetres(length), preview: plan };
 }
 
-export const typePieceSize = (session: Session, { piece, part }: PieceSizing, text: string): PieceSizing => ({
+export const typePieceSize = (session: FloorSession, { piece, part }: PieceSizing, text: string): PieceSizing => ({
   kind: "piece-size",
   piece,
   part,
@@ -280,7 +287,7 @@ export interface SettingPiece extends Partial<Refused> {
   readonly transaction?: Transaction;
 }
 
-export const typePieceSetting = (session: Session, piece: string, setting: PieceSetting, text: string): SettingPiece => ({
+export const typePieceSetting = (session: FloorSession, piece: string, setting: PieceSetting, text: string): SettingPiece => ({
   kind: "piece-setting",
   piece,
   setting,
@@ -289,21 +296,21 @@ export const typePieceSetting = (session: Session, piece: string, setting: Piece
 });
 
 /** The width and depth together, as one of the usual sizes. */
-export const resizePiece = (session: Session, piece: string, [width, depth]: PieceSize): Typed => tryFit(session, call("set-piece", { piece, width, depth }));
+export const resizePiece = (session: FloorSession, piece: string, [width, depth]: PieceSize): Typed => tryFit(session, call("set-piece", { piece, width, depth }));
 
 const NO_ANGLE = "Enter an angle in degrees";
 const ANGLES = "From 0 to 359.9°";
 const NO_FIT = "No space: a wall is in the way";
 
 /** Only a wall can be in the way of a piece. */
-function tryFit(session: Session, command: Call, label?: string): Typed {
+function tryFit(session: FloorSession, command: Call, label?: string): Typed {
   const tried = tryOut(session, command);
   return tried.ok ? { preview: tried.preview, transaction: labelled(tried.transaction, label) } : { preview: session.plan, reason: NO_FIT };
 }
 
 const RANGES = { width: LIMITS.piece, depth: LIMITS.piece, height: LIMITS.pieceHeight, aboveFloor: LIMITS.aboveFloor } as const;
 
-function tryLength(session: Session, id: string, size: keyof typeof RANGES, text: string): Typed {
+function tryLength(session: FloorSession, id: string, size: keyof typeof RANGES, text: string): Typed {
   const same = { preview: session.plan };
   const length = readLength(text);
   if (length === undefined) return { ...same, reason: NO_LENGTH };
@@ -313,7 +320,7 @@ function tryLength(session: Session, id: string, size: keyof typeof RANGES, text
   return reason ? { ...same, reason } : tryFit(session, call("set-piece", { piece: id, [size]: length }));
 }
 
-function tryDistance(session: Session, id: string, side: PieceSide, text: string): Typed {
+function tryDistance(session: FloorSession, id: string, side: PieceSide, text: string): Typed {
   const { plan } = session;
   const same = { preview: plan };
   const piece = plan.pieces.get(id);
@@ -329,7 +336,7 @@ function tryDistance(session: Session, id: string, side: PieceSide, text: string
   return typed.reason === undefined && Math.abs(is - length) > 1 ? { ...same, reason: NO_FIT } : typed;
 }
 
-function tryAngle(session: Session, id: string, text: string): Typed {
+function tryAngle(session: FloorSession, id: string, text: string): Typed {
   const same = { preview: session.plan };
   const piece = session.plan.pieces.get(id);
   if (!piece) return same;
@@ -340,16 +347,16 @@ function tryAngle(session: Session, id: string, text: string): Typed {
   return tryFit(session, call("move-piece", { piece: id, place: { x: piece.x, y: piece.y, angle } }), TURN);
 }
 
-const tryName = (session: Session, id: string, name: string): Typed => tryFit(session, call("set-piece", { piece: id, name }));
+const tryName = (session: FloorSession, id: string, name: string): Typed => tryFit(session, call("set-piece", { piece: id, name }));
 
 /** As typed in a field, to a tenth. Almost a full turn reads as none. */
 export const toDegrees = (angle: number): string => String((Math.round(angle * 10) / 10) % 360);
 
-const byTop = (a: Piece, b: Piece) => a.aboveFloor + a.height - (b.aboveFloor + b.height);
+const byTop = (plan: Plan) => (a: Piece, b: Piece) => bottomOf(plan, a) + a.height - (bottomOf(plan, b) + b.height);
 
 /** From the lowest top to the highest, so that what is drawn last is what is seen from above. */
-export const fromLowest = (plan: Plan): Piece[] => [...plan.pieces.values()].sort(byTop);
+export const fromLowest = (plan: Plan): Piece[] => [...plan.pieces.values()].sort(byTop(plan));
 
 /** The pieces under a point, the highest one first. */
 export const piecesAt = (plan: Plan, at: Point): Piece[] =>
-  [...plan.pieces.values()].filter((piece) => contains(boxOf(piece), at)).sort(byTop).reverse();
+  [...plan.pieces.values()].filter((piece) => contains(boxOf(piece), at)).sort(byTop(plan)).reverse();

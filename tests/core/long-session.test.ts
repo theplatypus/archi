@@ -1,16 +1,15 @@
 // SC-006: 10,000 random edits that change the plan, one after the other.
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { Session } from "../../src/core";
 import { act, anyAction, expectAllUndone, nothingSeen } from "./random-actions";
-import { partitioned } from "./build";
+import { partitioned, OneFloor } from "./build";
 
 test("10,000 edits in a row, on one plan and in one session", { timeout: 30_000 }, async () => {
   const seen = nothingSeen();
   const start = partitioned();
   await fc.assert(
     fc.property(fc.array(fc.noBias(anyAction), { minLength: 1_000, maxLength: 1_000, size: "max" }), (some) => {
-      const session = new Session(start);
+      const session = new OneFloor(start);
       while (seen.changed < 10_000) for (const action of some) act(session, action, seen);
       expectAllUndone(session, start);
     }),

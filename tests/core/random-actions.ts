@@ -3,13 +3,13 @@ import * as fc from "fast-check";
 import { expect } from "vitest";
 import {
   type Call,
+  type Home,
   type Opening,
   type Piece,
   type PieceKind,
   type Plan,
   LIMITS,
   PIECE_KINDS,
-  Session,
   add,
   boxOf,
   call,
@@ -23,27 +23,30 @@ import {
   edgesOf,
   endsOf,
   isFree,
+  levelAt,
+  levelsIn,
+  linesOf,
   nearestPlace,
   nearestPlaceFor,
   otherEnd,
   reach,
-  readProject,
-  rightOf,
+    rightOf,
   roomAround,
   samePlan,
   scale,
   spaceOf,
   subtract,
+  underPiece,
   unit,
   wallOf,
   wallUnder,
   wallsAt,
-  writeProject,
-} from "../../src/core";
+  } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
 import { contains, surrounds } from "../../src/core/plan/vector";
 import { problemIn } from "../../src/core/plan/rules";
-import { LEFT, TOP, partitioned, withOpening, withPiece, withWall } from "./build";
+import { type PlacedLevel, isIn, spacesIn } from "../../src/core/plan/levels";
+import { BOTTOM, LEFT, TOP, partitioned, withLevels, withOpening, withPiece, withStep, withWall, writePlan, readPlan, type OneFloor } from "./build";
 
 export const plans: Plan[] = [
   startingPlan("rectangle"),
@@ -56,10 +59,18 @@ export const plans: Plan[] = [
   withOpening(withOpening(withOpening(partitioned(), "o1", TOP, 2_000), "o2", TOP, 7_000, "door"), "o3", "p", 4_000, "plain"),
   // Furnished, with a piece at an angle, one in front of a window and one outside.
   withPiece(withPiece(withPiece(withPiece(withOpening(partitioned(), "o1", TOP, 2_000), "f1", 2_000, 300), "f2", 7_000, 4_000, { angle: 35, name: "Old one" }), "f3", 9_700, 1_000, { angle: 90 }), "f4", 12_000, 4_000),
+  // With levels: a step in each room, one of them on the partition, and a platform.
+  withPiece(withOpening(stepped(), "o1", TOP, 2_000), "f1", 2_000, 300),
+  withLevels(partitioned(), [1_000, 1_000, -300], [8_000, 1_000, 300, 2_000]),
 ];
 
+function stepped(): Plan {
+  const steps = withStep(withStep(partitioned(), "t1", [[0, 3_000], [4_000, 3_000]], LEFT, "p"), "t2", [[4_000, 5_000], [7_000, 5_000], [7_000, 8_000]], "p", BOTTOM);
+  return withLevels(withStep(steps, "t3", [[7_000, 1_000], [9_000, 1_000], [9_000, 3_000], [7_000, 3_000]]), [1_000, 1_000, -300], [5_000, 7_000, 150], [8_000, 2_000, 450, 2_000]);
+}
+
 const reopened = (plan: Plan) => {
-  const reading = readProject(writeProject(plan));
+  const reading = readPlan(writePlan(plan));
   return "plan" in reading && samePlan(reading.plan, plan);
 };
 
@@ -200,10 +211,11 @@ const setAny = fc
     type: fc.constantFrom("single" as const, "double" as const, "sliding" as const),
     ways: anyWays,
     keeps: fc.constantFrom("middle" as const, "start" as const, "end" as const),
+    aboveFloor: fc.constantFrom(undefined, 0, 200, 1_000),
   })
   .map(({ pick, type, ways, ...rest }) => (plan: Plan) => {
     const opening = openingOf(plan, pick);
-    const own = opening?.kind === "door" ? { type } : opening?.kind === "window" ? { aboveFloor: 1_000, ...ways } : {};
+    const own = opening?.kind === "door" ? { type } : opening?.kind === "window" ? ways : {};
     return call("set-opening", { opening: opening?.id ?? "none", ...rest, ...own });
   });
 const deleteOpeningAny = fc.nat().map((pick) => (plan: Plan) => call("delete-openings", { openings: [openingOf(plan, pick)?.id ?? "none"] }));
@@ -250,13 +262,88 @@ const setPieceAny = fc
   .map(({ pick, ...rest }) => (plan: Plan) => call("set-piece", { piece: inOrder(plan, pick)?.id ?? "none", ...rest }));
 const deletePieceAny = fc.nat().map((pick) => (plan: Plan) => call("delete-pieces", { pieces: [inOrder(plan, pick)?.id ?? "none"] }));
 
-const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 5, arbitrary: attachAny }, { weight: 3, arbitrary: thicknessAny }, { weight: 1, arbitrary: lockAny }, { weight: 2, arbitrary: deleteAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny }, { weight: 9, arbitrary: placeAny }, { weight: 4, arbitrary: slideAny }, { weight: 3, arbitrary: setAny }, { weight: 1, arbitrary: deleteOpeningAny }, { weight: 6, arbitrary: furnishAny }, { weight: 4, arbitrary: movePieceAny }, { weight: 3, arbitrary: setPieceAny }, { weight: 1, arbitrary: deletePieceAny });
+const stepAt = (plan: Plan, pick: number) => [...plan.steps.values()][pick % (plan.steps.size || 1)];
+const inRoomPoint = fc.record({ x: fc.integer({ min: 100, max: 9_900 }), y: fc.integer({ min: 100, max: 7_900 }) });
+const alongAny = fc.record({ onto: fc.noBias(fc.nat()), part: fc.noBias(fc.double({ min: 0.02, max: 0.98, noNaN: true })) });
+function placeAlong(plan: Plan, { onto, part }: { onto: number; part: number }) {
+  const hosts = [...plan.walls.values(), ...plan.steps.values()];
+  const host = hosts[onto % (hosts.length || 1)];
+  if (!host) return { wall: "none", distance: 1 };
+  if ("thickness" in host) return { wall: host.id, distance: distanceBetween(...endsOf(plan, host)) * part };
+  const line = linesOf(host)[0];
+  return { step: host.id, ...(line ? add(line.start, scale(subtract(line.end, line.start), part)) : { x: 0, y: 0 }) };
+}
+const anyHeight = fc.constantFrom(-300, -150, 0, 150, 200, 450, 1_000, 2_600);
+const addStepAny = fc
+  .record({
+    ends: fc.tuple(alongAny, alongAny),
+    middle: fc.option(inRoomPoint, { freq: 1 }),
+    platform: fc.option(fc.record({ width: fc.integer({ min: 100, max: 3_000 }), depth: fc.integer({ min: 100, max: 3_000 }) }), { freq: 1 }),
+    corner: inRoomPoint,
+    height: fc.option(anyHeight, { nil: undefined }),
+  })
+  .map(({ ends, middle, platform, corner: { x, y }, height }) => (plan: Plan) => {
+    // As for furniture: a plan stays small enough to check after every edit.
+    if (plan.steps.size >= 6) return call("delete-steps", { steps: [stepAt(plan, x)?.id ?? "none"] });
+    if (platform) {
+      const [right, low] = [x + platform.width, y + platform.depth];
+      return call("add-step", { closed: true, points: [{ x, y }, { x: right, y }, { x: right, y: low }, { x, y: low }], height });
+    }
+    const [from, to] = ends.map((end) => placeAlong(plan, end));
+    if (!from || !to) throw new Error("Two ends are missing.");
+    return call("add-step", { points: [from, ...(middle ? [middle] : []), to], height });
+  });
+const moveStepAny = fc
+  .record({ pick: fc.nat(), line: fc.nat(), distance: fc.integer({ min: -2_500, max: 2_500 }) })
+  .map(({ pick, line, distance }) => (plan: Plan) => {
+    const step = stepAt(plan, pick);
+    return call("move-step-line", { step: step?.id ?? "none", line: step ? (line % linesOf(step).length) + 1 : 1, distance });
+  });
+const moveStepPointAny = fc
+  .record({ pick: fc.nat(), point: fc.nat(), by: fc.record({ x: fc.integer({ min: -1_500, max: 1_500 }), y: fc.integer({ min: -1_500, max: 1_500 }) }), onto: fc.option(alongAny, { freq: 2 }) })
+  .map(({ pick, point, by, onto }) => (plan: Plan) => {
+    const step = stepAt(plan, pick);
+    const at = point % (step?.points.length ?? 1);
+    return call("move-step-point", { step: step?.id ?? "none", point: at + 1, to: onto ? placeAlong(plan, onto) : add(step?.points[at] ?? { x: 0, y: 0 }, by) });
+  });
+const deleteStepAny = fc.nat().map((pick) => (plan: Plan) => call("delete-steps", { steps: [stepAt(plan, pick)?.id ?? "none"] }));
+const setLevelAny = fc
+  .record({ pick: fc.nat(), height: fc.option(anyHeight, { nil: undefined }), ceiling: fc.option(fc.constantFrom(2_000, 2_400, "floor" as const), { nil: undefined }) })
+  .map(({ pick, height, ceiling }) => (plan: Plan) => {
+    const levels = levelsIn(plan);
+    const { x, y } = levels[pick % (levels.length || 1)]?.inside ?? { x: 0, y: 0 };
+    return call("set-level", { x, y, ...(height === undefined && ceiling === undefined ? { height: 0 } : { height, ceiling }) });
+  });
+
+const anyCall = fc.oneof({ weight: 6, arbitrary: moveAny }, { weight: 6, arbitrary: moveAnyCorner }, { weight: 6, arbitrary: sizeAny }, { weight: 3, arbitrary: splitAny }, { weight: 4, arbitrary: addAny }, { weight: 9, arbitrary: attachAny }, { weight: 3, arbitrary: thicknessAny }, { weight: 1, arbitrary: lockAny }, { weight: 2, arbitrary: deleteAny }, { weight: 3, arbitrary: nameAny }, { weight: 1, arbitrary: startAny }, { weight: 9, arbitrary: placeAny }, { weight: 4, arbitrary: slideAny }, { weight: 3, arbitrary: setAny }, { weight: 1, arbitrary: deleteOpeningAny }, { weight: 6, arbitrary: furnishAny }, { weight: 4, arbitrary: movePieceAny }, { weight: 3, arbitrary: setPieceAny }, { weight: 1, arbitrary: deletePieceAny }, { weight: 5, arbitrary: addStepAny }, { weight: 4, arbitrary: moveStepAny }, { weight: 3, arbitrary: moveStepPointAny }, { weight: 1, arbitrary: deleteStepAny }, { weight: 5, arbitrary: setLevelAny });
+const floorIn = ({ floors }: Home, pick: number): string => floors[pick % floors.length]?.id ?? "none";
+const addFloorAny = fc
+  .record({ where: fc.constantFrom("above" as const, "below" as const), walls: fc.constantFrom("same" as const, "same" as const, "none" as const) })
+  .map((input) => () => call("add-floor", input));
+const setFloorAny = fc
+  .record({
+    pick: fc.nat(),
+    name: fc.option(fc.constantFrom("Attic", ""), { nil: undefined }),
+    ceiling: fc.option(fc.integer({ min: 900, max: 4_000 }), { nil: undefined }),
+    thickness: fc.option(fc.integer({ min: 0, max: 500 }), { nil: undefined }),
+  })
+  .map(({ pick, ...rest }) => (home: Home) => call("set-floor", { floor: floorIn(home, pick), ...rest }));
+const deleteFloorAny = fc.nat().map((pick) => (home: Home) => call("delete-floor", { floor: floorIn(home, pick) }));
+/** About the floors themselves, or about the plan of one of them. */
+export const anyHomeAction = fc.oneof(
+  { weight: 12, arbitrary: fc.record({ on: fc.nat(), edit: anyCall }) },
+  { weight: 2, arbitrary: addFloorAny.map((floors) => ({ floors })) },
+  { weight: 2, arbitrary: setFloorAny.map((floors) => ({ floors })) },
+  { weight: 1, arbitrary: deleteFloorAny.map((floors) => ({ floors })) },
+  { weight: 2, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
+);
+
 export const anyAction: fc.Arbitrary<Action> = fc.oneof(
   { weight: 8, arbitrary: anyCall },
   { weight: 1, arbitrary: fc.constantFrom("undo" as const, "redo" as const) },
 );
 
-export const nothingSeen = () => ({ asked: 0, changed: 0, refused: 0, joined: 0, deleted: 0, stuck: 0, placed: 0, slid: 0, resized: 0, kept: 0, pushed: 0, furnished: 0, carried: 0, changedPieces: 0, stayed: 0, aside: 0, covering: 0, turned: 0, moved: 0, stayedInOrOut: 0 });
+export const nothingSeen = () => ({ asked: 0, changed: 0, refused: 0, joined: 0, deleted: 0, stuck: 0, placed: 0, slid: 0, resized: 0, kept: 0, pushed: 0, furnished: 0, carried: 0, changedPieces: 0, stayed: 0, aside: 0, covering: 0, turned: 0, moved: 0, stayedInOrOut: 0, stepped: 0, stepsMoved: 0, leveled: 0, heightsKept: 0, heightsJoined: 0, standing: 0, filled: 0 });
 
 const OPENING_COMMANDS = ["place-opening", "move-opening", "set-opening", "delete-openings"];
 /**
@@ -421,11 +508,12 @@ function expectOutOfWalls(plan: Plan, piece: Piece) {
 /** FR-010, from points in front of each opening instead of the shapes that the core compares. */
 function expectCoverings(plan: Plan) {
   const found = new Set(coveringsIn(plan).map(({ piece, opening }) => `${piece} ${opening}`));
+  const stands = new Map([...plan.pieces.values()].map((piece) => [piece.id, underPiece(plan, piece).height]));
   for (const opening of plan.openings.values()) {
     const wall = wallOf(plan, opening.wall);
     const direction = directionOf(plan, wall);
     const { left, right } = reach(wall);
-    const bottom = opening.kind === "window" ? opening.aboveFloor : 0;
+    const { bottom } = opening;
     // A little inside the zones, which are 100 deep.
     const points = [right + 2, right + 50, right + 98, -left - 2, -left - 50, -left - 98].flatMap((away) =>
       [-0.5, -0.25, 0, 0.25, 0.5].map((part) =>
@@ -434,7 +522,8 @@ function expectCoverings(plan: Plan) {
     );
     for (const piece of plan.pieces.values()) {
       const isMarked = found.has(`${piece.id} ${opening.id}`);
-      const isSameHeight = piece.aboveFloor + piece.height > bottom + 0.01 && piece.aboveFloor < bottom + opening.height - 0.01;
+      const low = (stands.get(piece.id) ?? 0) + piece.aboveFloor;
+      const isSameHeight = low + piece.height > bottom + 0.01 && low < bottom + opening.height - 0.01;
       if (isMarked) must(isSameHeight, "Marked pieces are at the same height", piece, opening);
       else must(!isSameHeight || !points.some((point) => contains(boxOf(piece), point)), "A piece in front is marked", piece, opening);
     }
@@ -470,10 +559,96 @@ function expectPiecesFollow(before: Plan, after: Plan, { name, input }: Call, se
   }
 }
 
+const STEP_COMMANDS = ["add-step", "move-step-line", "move-step-point", "delete-steps", "set-level"];
+const heightsOf = ({ height, ceiling }: PlacedLevel) => `${height} ${ceiling ?? "floor"}`;
+/** Without an edge of its own, a level can't be told apart from its neighbours once something has moved. */
+const edgesIn = ({ edges, around }: PlacedLevel) => [...edges, "in", ...around].toSorted().join();
+
+/** Levels fill their rooms, each has one height, attached ends are on what they are attached to, and furniture stands on the highest level below it. */
+function expectLevels(plan: Plan, seen: ReturnType<typeof nothingSeen>) {
+  if (plan.steps.size === 0 && plan.levels.length === 0) return;
+  const spaces = spacesIn(plan);
+  const inRooms = computed(plan).rooms.reduce((sum, { area }) => sum + area, 0);
+  const sum = spaces.reduce((all, { area }) => all + area, 0);
+  // Between walls at a small angle there may be less than nothing.
+  const isPlain = ![...plan.corners.keys()].some((id) => isSharp(plan, id));
+  if (isPlain) seen.filled += spaces.length;
+  if (isPlain) must(Math.abs(sum - inRooms) < 200 + inRooms * 1e-5, "Levels fill their rooms", sum, inRooms, [...plan.steps.values()]);
+  for (const space of spaces) {
+    must(!isPlain || isIn(space, space.inside), "The point of a level is in it", space.inside);
+    must(plan.levels.filter((level) => isIn(space, level)).length < 2, "A level has one height", plan.levels);
+  }
+  for (const level of plan.levels) must(level.height !== 0 || level.ceiling !== undefined, "The main height isn't stored", level);
+  for (const step of plan.steps.values()) {
+    for (const [host, point] of [[step.from, step.points[0]], [step.to, step.points.at(-1)]] as const) {
+      if (!host || !point) continue;
+      const on = "wall" in host ? [endsOf(plan, wallOf(plan, host.wall))] : linesOf(plan.steps.get(host.step) ?? step).map(({ start, end }) => [start, end] as const);
+      const away = Math.min(...on.map(([start, end]) => distanceBetween(start, point) + distanceBetween(point, end) - distanceBetween(start, end)));
+      must(away < 0.01, "An attached end is on its wall or step", step, away);
+    }
+  }
+  for (const piece of plan.pieces.values()) {
+    const stands = underPiece(plan, piece).height;
+    if (stands !== 0) seen.standing += 1;
+    const [a, b, , d] = boxOf({ ...piece, width: piece.width - 3, depth: piece.depth - 3 });
+    const parts = [0, 0.5, 1];
+    for (const i of parts) for (const j of parts) {
+      const level = levelAt(plan, add(a, add(scale(subtract(b, a), i), scale(subtract(d, a), j))));
+      must(!level || level.height <= stands, "A piece stands on the highest level below it", piece, stands, level?.height);
+    }
+  }
+}
+
+/** FR-032: every height is where it was, with its level. */
+function expectLevelsFollow(before: Plan, after: Plan, { name, input }: Call, seen: ReturnType<typeof nothingSeen>) {
+  if (name === "start-plan") return;
+  if (STEP_COMMANDS.includes(name)) {
+    must(after.walls === before.walls && after.corners === before.corners && after.openings === before.openings && after.pieces === before.pieces && after.rooms === before.rooms, "Nothing else changes", name);
+    must(computed(after) === computed(before), "Rooms, areas and sizes stay", name);
+  }
+  for (const step of before.steps.values()) {
+    const isAsked = name === "delete-steps" && (input as { steps: string[] }).steps.includes(step.id);
+    must(after.steps.has(step.id) !== isAsked, "Steps only disappear when asked", name, step);
+  }
+  const [was, now] = [levelsIn(before), levelsIn(after)];
+  if (was.every(({ height, ceiling }) => height === 0 && ceiling === undefined)) return;
+  if (name === "set-level") {
+    must(now.filter((level, i) => heightsOf(level) !== heightsOf(was[i] ?? level)).length < 2, "Only one level changes", input);
+    return;
+  }
+  if (["delete-steps", "delete-walls"].includes(name)) {
+    for (const level of now) {
+      const parts = was.filter(({ inside }) => isIn(level, inside)).toSorted((a, b) => b.area - a.area);
+      const [largest, next] = parts;
+      // Of two that are about the same size, either will do.
+      if (!largest || (next && next.area > largest.area * 0.99)) continue;
+      must(heightsOf(level) === heightsOf(largest), "The height of the largest part stays", name, input, heightsOf(level), parts.map(heightsOf));
+      if (next) seen.heightsJoined += 1;
+    }
+    return;
+  }
+  const isSameShape = [...before.steps.values()].every((step) => after.steps.get(step.id)?.points.length === step.points.length);
+  if (!isSameShape || name === "add-step" || after.walls.size !== before.walls.size) return;
+  const names = was.map(edgesIn);
+  // Parts of a room that a step divides twice can have the same names.
+  const known = new Map(was.flatMap((level, i) => (names.indexOf(names[i] ?? "") === names.lastIndexOf(names[i] ?? "") ? [[names[i], level] as const] : [])));
+  for (const level of now) {
+    const same = level.edges.size > 0 ? known.get(edgesIn(level)) : undefined;
+    if (!same) continue;
+    must(heightsOf(level) === heightsOf(same), "A level with the same edges keeps its height", name, input, heightsOf(same), heightsOf(level));
+    if (level.area !== same.area && heightsOf(level) !== "0 floor") seen.heightsKept += 1;
+  }
+}
+
+/** A session about one plan, or a view of one floor among others. */
+type Edited = Pick<OneFloor, "plan" | "revision" | "run" | "undo" | "redo">;
+
 /** Does one thing, checks everything that has to stay true, and counts what happened in `seen`. */
-export function act(session: Session, action: Action, seen: ReturnType<typeof nothingSeen>) {
+export function act(session: Edited, action: Action, seen: ReturnType<typeof nothingSeen>) {
   seen.asked += 1;
   const { plan, revision } = session;
+  // As while something is on screen.
+  computed(plan);
   if (typeof action === "string") session[action]();
   else {
     const command = action(plan);
@@ -488,6 +663,10 @@ export function act(session: Session, action: Action, seen: ReturnType<typeof no
       if (command.name === "place-piece") seen.furnished += 1;
       if (command.name === "move-piece") seen.carried += 1;
       if (command.name === "set-piece") seen.changedPieces += 1;
+      if (command.name === "add-step") seen.stepped += 1;
+      if (command.name.startsWith("move-step") && session.plan !== plan) seen.stepsMoved += 1;
+      if (command.name === "set-level" && session.plan !== plan) seen.leveled += 1;
+      expectLevelsFollow(plan, session.plan, command, seen);
       expectOpeningsFollow(plan, session.plan, command, seen);
       expectPiecesFollow(plan, session.plan, command, seen);
     }
@@ -504,13 +683,14 @@ export function act(session: Session, action: Action, seen: ReturnType<typeof no
   for (const opening of session.plan.openings.values()) expectRoomFor(session.plan, opening);
   for (const piece of session.plan.pieces.values()) expectOutOfWalls(session.plan, piece);
   expectCoverings(session.plan);
+  expectLevels(session.plan, seen);
   if (coveringsIn(session.plan).length > 0) seen.covering += 1;
   for (const { outline } of computed(session.plan).rooms) {
     expect(session.plan.rooms.filter((named) => surrounds(outline, named)).length).toBeLessThanOrEqual(1);
   }
 }
 
-export function expectAllUndone(session: Session, start: Plan) {
+export function expectAllUndone(session: OneFloor, start: Plan) {
   const last = session.plan;
   expect(reopened(last)).toBe(true);
   const steps = session.history.done.length;

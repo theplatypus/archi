@@ -2,15 +2,15 @@ import { describe, expect, test } from "vitest";
 import { type Piece, type PieceKind, type PieceSize, type Plan, Session, call, wallUnder } from "../../src/core";
 import { isAgainstWall } from "../../src/core/plan/pieces";
 import { landPiece } from "../../src/editor/piece-snapping";
-import { piecesAt } from "../../src/editor/pieces";
+import { fromLowest, piecesAt } from "../../src/editor/pieces";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { TOP, partitioned, pieceOf, rectangle, withOpening, withPiece, withWall } from "../core/build";
+import { TOP, partitioned, pieceOf, rectangle, withLevels, withOpening, withPiece, withStep, withWall, OneFloor } from "../core/build";
 
 /** At this scale, a piece turns to a wall 140 mm behind its back, and sides attract within 80 mm. */
 function open(plan: Plan = rectangle, kind: PieceKind = "wardrobe", size?: PieceSize) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   editor.toggleFurnishing(kind, size);
   return editor;
@@ -53,7 +53,7 @@ describe("showing a piece before the click", () => {
 
   test("it can be placed outside, and in a plan without walls", () => {
     expect(aimed(open(), 14_000, 4_000)).toEqual({ x: 14_000, y: 4_000, angle: 0 });
-    const blank = new Session().run({ commands: [call("start-plan", { shape: "blank" })], origin: { kind: "user" } });
+    const blank = new OneFloor().run({ commands: [call("start-plan", { shape: "blank" })], origin: { kind: "user" } });
     if (blank.status !== "accepted") throw new Error("Refused.");
     expect(aimed(open(blank.plan), 1_000, 1_000)).toEqual({ x: 1_000, y: 1_000, angle: 0 });
   });
@@ -286,8 +286,18 @@ describe("the selected piece", () => {
     expect(piecesAt(stacked, { x: 5_000, y: 5_000 })).toEqual([]);
   });
 
+  test("the highest one on a platform comes first, by real heights", () => {
+    // The chair touches the platform on its right, so it stands on it. The table doesn't.
+    const plan = withPiece(withPiece(withStep(rectangle, "t1", [[5_000, 0], [5_000, 8_000]], TOP, "w3"), "table", 4_300, 4_000, { width: 1_000, height: 800 }), "chair", 4_900, 4_000, { width: 600, height: 600 });
+    const between = { x: 4_700, y: 4_000 };
+    expect(piecesAt(plan, between).map(({ id }) => id)).toEqual(["table", "chair"]);
+    const raised = withLevels(plan, [8_000, 1_000, 300]);
+    expect(piecesAt(raised, between).map(({ id }) => id)).toEqual(["chair", "table"]);
+    expect(fromLowest(raised).map(({ id }) => id)).toEqual(["table", "chair"]);
+  });
+
   test("pressing keeps the selected one if it is there, and the next click goes one below", () => {
-    const editor = new Editor(new Session(stacked));
+    const editor = new Editor(new OneFloor(stacked));
     const selected = () => editor.getState().piece;
     editor.selectPieceAt(at);
     expect(selected()).toBe("high");
@@ -304,7 +314,7 @@ describe("the selected piece", () => {
   });
 
   test("walls, an opening or a piece are selected, never two of them", () => {
-    const editor = new Editor(new Session(withOpening(stacked, "o1", TOP, 7_000)));
+    const editor = new Editor(new OneFloor(withOpening(stacked, "o1", TOP, 7_000)));
     const all = () => {
       const { selection, opening, piece } = editor.getState();
       return { selection, opening, piece };
@@ -325,7 +335,7 @@ describe("the selected piece", () => {
   });
 
   test.each(["Delete", "Backspace"])("%s deletes it, and one undo brings it back", (name) => {
-    const editor = new Editor(new Session(stacked));
+    const editor = new Editor(new OneFloor(stacked));
     expect(press(editor, key(name))).toBe(false);
     editor.selectPieceAt(at);
     expect(press(editor, key(name))).toBe(true);
@@ -343,7 +353,7 @@ describe("while an assistant changes the plan", () => {
         const { id: sessionId, revision: baseRevision } = editor.session;
         expect(editor.session.run({ commands, origin: assistant, sessionId, baseRevision }).status).toBe("accepted");
       },
-      () => gone,
+      () => ({ floors: [], parts: gone }),
     );
 
   test("the tool stays, and its place is checked again", () => {
@@ -358,7 +368,7 @@ describe("while an assistant changes the plan", () => {
   });
 
   test("the selection stays, unless the piece is gone or another one has its id", () => {
-    const editor = new Editor(new Session(withPiece(rectangle, "f1", 5_000, 4_000)));
+    const editor = new Editor(new OneFloor(withPiece(rectangle, "f1", 5_000, 4_000)));
     editor.selectPieceAt({ x: 5_000, y: 4_000 });
     change(editor, [call("place-piece", { kind: "chair", place: { x: 1_000, y: 1_000 } })]);
     expect(editor.getState().piece).toBe("f1");

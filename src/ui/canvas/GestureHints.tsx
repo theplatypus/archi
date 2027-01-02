@@ -5,7 +5,8 @@ import type { Drawing } from "../../editor/drawing";
 import type { Dragging, Splitting } from "../../editor/modes";
 import { type Placing, type Sliding, type Widening, placesOn, sizesSide } from "../../editor/openings";
 import type { Furnishing, MovingPiece, Stretching } from "../../editor/pieces";
-import type { Guide } from "../../editor/snapping";
+import { type Guide, isAttached } from "../../editor/snapping";
+import type { DrawingStep, MovingStep } from "../../editor/steps";
 import { type EditorState, shownPlan } from "../../editor/store";
 import { type View, toScreen } from "../../editor/view";
 import { useEditorState } from "../useEditor";
@@ -14,6 +15,8 @@ import { marksEnd } from "./OpeningMarks";
 
 const FAR = 10_000;
 const HINT_WIDTH = 220;
+/** Those about steps are a little longer. */
+const STEP_HINT_WIDTH = 250;
 const HINT_HEIGHT = 25;
 /** Of a sentence about a covering, which can take a few lines. As in theme.css. */
 const CARE = { width: 340, height: 44 };
@@ -69,11 +72,19 @@ export function AngleMark({ plan, corner, angle, view }: AngleMarkProps) {
   );
 }
 
-function helpFor(mode: Dragging | Splitting | Drawing | Placing | Furnishing | MovingPiece | Stretching): string | undefined {
+function helpForStep({ points: [first], aim, next, typed }: DrawingStep): string {
+  if (!first) return aim && isAttached(aim) ? "Click to start here" : "Click on a wall, or here for a platform";
+  if (next) return typed === "" ? "Click to finish" : `${typed} cm, press Enter`;
+  if (typed !== "") return `${typed} cm, press Enter`;
+  return isAttached(first) ? "End it on a wall or a step. Esc to stop" : "Come back to the start. Esc to stop";
+}
+
+function helpFor(mode: DrawingStep | MovingStep | Dragging | Splitting | Drawing | Placing | Furnishing | MovingPiece | Stretching): string | undefined {
   if (mode.kind === "splitting") return mode.cut ? "Click to split. Esc to cancel" : "Point at a wall to split it";
   if (mode.kind === "placing") return mode.place ? "Click to place. Esc to cancel" : "Point at a wall";
   if (mode.kind === "furnishing") return mode.place ? "Click to place. Esc to cancel" : undefined;
-  if (mode.kind === "dragging" || mode.kind === "moving-piece" || mode.kind === "stretching") return undefined;
+  if (mode.kind === "drawing-step") return helpForStep(mode);
+  if (mode.kind === "dragging" || mode.kind === "moving-piece" || mode.kind === "stretching" || mode.kind === "moving-step") return undefined;
   if (!mode.start) return "Click to start";
   if (mode.typed === "") return "Click, or type a length. Esc to stop";
   return mode.next ? `${mode.typed} cm, press Enter` : `${mode.typed} cm. Point where the wall goes`;
@@ -130,18 +141,18 @@ export function PointerHint() {
   if (mode.kind === "sliding" || mode.kind === "widening") {
     return care === undefined ? null : <Words text={care} look="care" place={besideOpening(plan, mode, view, width)} />;
   }
-  if (mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing" && mode.kind !== "furnishing" && mode.kind !== "moving-piece" && mode.kind !== "stretching") return null;
+  if (mode.kind !== "dragging" && mode.kind !== "splitting" && mode.kind !== "drawing" && mode.kind !== "placing" && mode.kind !== "furnishing" && mode.kind !== "moving-piece" && mode.kind !== "stretching" && mode.kind !== "drawing-step" && mode.kind !== "moving-step") return null;
   if (!mode.pointer) return null;
-  const typed = mode.kind === "drawing" && mode.typed !== "" ? `${mode.typed} cm. ` : "";
+  const typed = (mode.kind === "drawing" || mode.kind === "drawing-step") && mode.typed !== "" ? `${mode.typed} cm. ` : "";
   const important = mode.reason ?? care;
   const text = important === undefined ? helpFor(mode) : typed + important;
   if (text === undefined) return null;
   const look = mode.reason === undefined ? care && "care" : "reason";
-  const size = look === "care" ? CARE : { width: HINT_WIDTH, height: HINT_HEIGHT };
+  const size = look === "care" ? CARE : { width: mode.kind === "drawing-step" ? STEP_HINT_WIDTH : HINT_WIDTH, height: HINT_HEIGHT };
 
   const { x, y } = toScreen(view, mode.pointer);
   // Further away with a tool, to leave the lengths beside the wall readable.
-  const isHeld = mode.kind === "dragging" || mode.kind === "moving-piece" || mode.kind === "stretching";
+  const isHeld = mode.kind === "dragging" || mode.kind === "moving-step" || mode.kind === "moving-piece" || mode.kind === "stretching";
   const away = isHeld ? { x: 16, y: 20 } : { x: 44, y: 52 };
   const sizes = mode.kind === "placing" ? sizesBeside(plan, plan.openings.get(mode.place?.opening ?? ""), view) : undefined;
   // On the other side of the pointer when there is no room on its right.

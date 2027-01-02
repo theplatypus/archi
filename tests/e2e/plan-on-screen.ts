@@ -74,6 +74,18 @@ export async function openRoom(page: Page) {
   };
 }
 
+/** Opens a project file with this text in the starting page. The page may not have been opened yet. */
+export async function openFile(page: Page, text: string) {
+  await page.addInitScript((file) => {
+    const handle = { kind: "file", name: "House.archi", getFile: () => Promise.resolve(new File([file], "House.archi")) };
+    window.showOpenFilePicker = () => Promise.resolve([handle as unknown as FileSystemFileHandle]);
+  }, text);
+  const room = await openRoom(page);
+  await page.keyboard.press("ControlOrMeta+o");
+  await expect(page.locator(".project-name")).toContainText("House");
+  return room;
+}
+
 export async function centreOf(locator: Locator) {
   const box = await locator.boundingBox();
   if (!box) throw new Error("Not on screen.");

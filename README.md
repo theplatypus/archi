@@ -17,6 +17,10 @@ An AI assistant can also look at your plan and change it, if you want: Codex
 - Shows inside and outside sizes. Click one to type another
 - Splits, locks, thickens and deletes walls
 - Names rooms and gives their areas
+- Holds up to 20 floors, from basements to attics, in one project. A new one can start with the same outside walls. The next floor shows faded under
+  the one you draw, and its walls attract yours. Each floor has its own name, ceiling height and thickness
+- Divides a floor into levels: lower a whole room by typing its height, or draw a step around a platform or a sunken part. The plan says how high each
+  one is, and which side of a step or a door is lower
 - Places doors, windows and plain openings, slides them along a wall or onto another, and resizes them by dragging or
   typing. Doors are single, double or sliding
 - Shows how each window opens, and lets you choose: one leaf, two leaves, sliding, tilting or fixed, to which side, and whether its leaves
@@ -25,7 +29,8 @@ An AI assistant can also look at your plan and change it, if you want: Codex
 - Furnishes rooms with 39 kinds of furniture in their usual sizes, sorted by type of room. A kitchen cabinet, for example, is one
   click for 30 to 120 cm. Move, turn, copy and resize pieces by dragging or typing
 - Turns the back of a piece to the wall and lines it up with its neighbours. When a wall reaches a piece, it moves aside
-- Knows heights. Furniture that is too high for a window or stands in front of a door is marked, never refused
+- Keeps doors and windows where they are in the wall when a floor beside them goes up or down. Their settings say how high they are above it
+- Knows heights. Furniture stands on its level. What is too high for a window or for the ceiling, or stands in front of a door, is marked, never refused
 - Undoes and redoes everything, and saves to an `.archi` file
 
 ## Online, or on your own computer
@@ -62,8 +67,8 @@ This makes these files in the `dist` folder. The folder `online` in it is only f
 In Chrome and Edge, saving updates the same file. Other browsers, such as
 Safari, download a new copy each time.
 
-The project file is now in format 4, which holds how each window opens. Projects saved before, in format 1, 2 or 3, can't be opened any
-more: until version 1.0, Archi doesn't convert older files.
+The project file is now in format 6, which has steps, the heights of levels, and the height of every opening in its wall. Projects saved before, in
+format 1 to 5, can't be opened any more: until version 1.0, Archi doesn't convert older files.
 
 ## Talk to Codex beside your plan
 
@@ -96,7 +101,7 @@ closes by itself afterwards. If Archi was waiting, click **Try again** there.
 4. The first time, click **Continue with ChatGPT**, and sign in on OpenAI's page.
 5. Choose **Look and change** or **Look only**.
 
-From then on, just write. Click on a wall, a door, a window or a piece of furniture to talk about "this one". Undo takes back what Codex did.
+From then on, just write. Click on a wall, a door, a window, a piece of furniture, a step or the height of a level to talk about "this one". Undo takes back what Codex did.
 
 With the paper clip, you can add up to 5 pictures or text files to a message, such as a photo of a sketch. You can also drop or
 paste them on the chat. A PDF can't be read: take a picture of the page.
@@ -174,7 +179,7 @@ Any assistant that can run a local MCP server works. Give it the command `node`,
 2. Click **Copy**, and paste the sentence into your assistant.
 3. Archi asks whether it may connect. Choose **Look and change** or **Look only**, then click **Connect**.
 
-From then on, just ask. Click on a wall, a door, a window or a piece of furniture to talk about "this one". Each change shows its name and the
+From then on, just ask. Click on a wall, a door, a window, a piece of furniture, a step or the height of a level to talk about "this one". Each change shows its name and the
 assistant's, and undo takes it back. The code works once, so take a new one each time you open Archi.
 
 ### What the assistant can see
@@ -296,8 +301,10 @@ The browser tests use the Chrome and Edge installed on your computer, and WebKit
 Every change to a plan goes through one list of commands, described in
 [commands.md](specs/001-draw-and-reshape/contracts/commands.md), with those
 [for doors and windows](specs/002-doors-and-windows/contracts/commands.md),
-[for furniture](specs/005-furniture/contracts/commands.md) and
-[for how windows open](specs/007-window-openings/contracts/commands.md). The screen and the tools for assistants both
+[for furniture](specs/005-furniture/contracts/commands.md),
+[for how windows open](specs/007-window-openings/contracts/commands.md),
+[for floors](specs/008-several-levels/contracts/commands.md) and
+[for levels](specs/008-several-levels/part-b/contracts/commands.md). The screen and the tools for assistants both
 use it. To add a command, write it in `src/core/commands`, add it to `registry.ts`, and add it to
 `tests/core/random-actions.ts` and `tests/e2e/assistant-changes.spec.ts`. Its tool comes by itself.
 
@@ -311,8 +318,9 @@ Archi is specified before it is built, with [Spec Kit](https://github.com/github
 - [A chat in Archi](specs/004-assistant-chat/spec.md): the fourth one, with [what limits the agent](specs/004-assistant-chat/contracts/agent.md)
 - [Furniture](specs/005-furniture/spec.md): the fifth one
 - [Archi online](specs/006-online-version/spec.md): the sixth one, with [what page and relay say to each other](specs/006-online-version/contracts/relay.md)
-- [How windows open](specs/007-window-openings/spec.md): the seventh one, with the current
-  [project file](specs/007-window-openings/contracts/project-file.md)
+- [How windows open](specs/007-window-openings/spec.md): the seventh one
+- [Floors and levels](specs/008-several-levels/spec.md): the eighth one, with the current
+  [project file](specs/008-several-levels/part-b/contracts/project-file.md)
 
 ## Licence
 

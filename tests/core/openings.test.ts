@@ -1,10 +1,9 @@
 // Where there is space on a wall, and which openings are possible. See data-model.md of doors-and-windows.
 import { describe, expect, test } from "vitest";
-import { readProject, writeProject } from "../../src/core/format";
 import { type Plan, startingPlan, waysOf } from "../../src/core/plan/model";
 import { freeSpaces, insideAt, nearestPlace, spaceOf } from "../../src/core/plan/openings";
 import { problemIn } from "../../src/core/plan/rules";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withCorner, withOpening, withWall } from "./build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withCorner, withOpening, withWall, writePlan, readPlan } from "./build";
 
 const thin = { kind: "partition", thickness: 70 } as const;
 const spaces = (plan: Plan, wall: string) => freeSpaces(plan, wall).map(({ from, to }) => [Number(from.toFixed(2)), Number(to.toFixed(2))]);
@@ -57,7 +56,7 @@ describe("free space on a wall", () => {
         const at = nearestPlace(plan, "r", 300, wanted)?.at ?? -1;
         const placed = withOpening(plan, "o", "r", at, "door", 300);
         expect(problemIn(placed)).toBeUndefined();
-        expect(readProject(writeProject(placed))).toHaveProperty("plan");
+        expect(readPlan(writePlan(placed))).toHaveProperty("plan");
       }
       expect(problemIn(withOpening(plan, "o", "r", -200, "door", 300))).toMatchObject({ reason: "no-space-door" });
     }

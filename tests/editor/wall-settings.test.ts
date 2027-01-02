@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { type Plan, Session, computed } from "../../src/core";
+import { type Plan, computed } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, lockInTheWay, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening } from "../core/build";
+import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withOpening, OneFloor } from "../core/build";
 
-const open = (plan: Plan = rectangle) => new Editor(new Session(plan));
+const open = (plan: Plan = rectangle) => new Editor(new OneFloor(plan));
 const key = (editor: Editor, name: string) => press(editor, { key: name, metaKey: false, ctrlKey: false, shiftKey: false });
 const thicknessOf = (plan: Plan, wall: string) => plan.walls.get(wall)?.thickness;
 const steps = (editor: Editor) => editor.session.history.done.map((step) => step.label);

@@ -4,7 +4,8 @@ import {
   type Plan,
   type Point,
   REASONS,
-  type Session,
+  THICKNESS,
+  type FloorSession,
   type Transaction,
   type WallKind,
   add,
@@ -18,7 +19,7 @@ import {
   wallOf,
 } from "../core";
 import { type Refused, TOO_LONG, tryOut } from "./modes";
-import { type Guide, type Landing, type Target, endAt, landEnd } from "./snapping";
+import { type Guide, type Landing, type Places, type Target, endAt, landEnd } from "./snapping";
 
 export interface Drawing extends Partial<Refused> {
   readonly kind: "drawing";
@@ -44,14 +45,14 @@ const TYPED = /^\d{0,5}([.,]\d?)?$/;
 /** Ready to place the start of a wall. */
 export const startDrawing = (wallKind: WallKind): Drawing => ({ kind: "drawing", wallKind, typed: "", guides: [] });
 
-/** Shows what a click would do. `within` is the reach of snapping, and `touching` that of corners and walls. */
-export function aimWall(session: Session, mode: Drawing, pointer: Point, reach: { within: number; touching: number }): Drawing {
-  const landing = landEnd(session.plan, pointer, { ...reach, ...(mode.start ? { from: mode.start } : {}) });
+/** Shows what a click would do. `within` is the reach of snapping, and `touching` that of corners and walls. `elsewhere` also attracts. */
+export function aimWall(session: FloorSession, mode: Drawing, pointer: Point, reach: { within: number; touching: number; elsewhere?: Places | undefined }): Drawing {
+  const landing = landEnd(session.plan, pointer, { ...reach, thickness: THICKNESS[mode.wallKind], ...(mode.start ? { from: mode.start } : {}) });
   return lookAhead(session, { ...mode, pointer, landing });
 }
 
 /** Adds to the typed length, or corrects it. Anything that can't become a length is ignored. */
-export const typeLength = (session: Session, mode: Drawing, typed: string): Drawing =>
+export const typeLength = (session: FloorSession, mode: Drawing, typed: string): Drawing =>
   mode.start && TYPED.test(typed) ? lookAhead(session, { ...mode, typed }) : mode;
 
 /** Goes on from the end of the wall that was just added, or from nothing when it joined a corner or a wall. */
@@ -62,7 +63,7 @@ export function continueDrawing(plan: Plan, { wallKind, pointer, aim, next }: Dr
   return { ...ready, start: { end: { corner: corner.id }, at: corner } };
 }
 
-function lookAhead(session: Session, { wallKind, start, typed, pointer, landing }: Drawing): Drawing {
+function lookAhead(session: FloorSession, { wallKind, start, typed, pointer, landing }: Drawing): Drawing {
   const known: Drawing = {
     ...startDrawing(wallKind),
     typed,

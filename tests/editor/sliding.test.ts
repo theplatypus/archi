@@ -1,16 +1,16 @@
 import { describe, expect, test } from "vitest";
-import { type Plan, Session, edgesOf } from "../../src/core";
+import { type Plan, edgesOf } from "../../src/core";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, type Held, shownPlan } from "../../src/editor/store";
 import { zoomTo } from "../../src/editor/view";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall } from "../core/build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, turnedRound, withLock, withOpening, withWall, OneFloor } from "../core/build";
 
 /**
  * At this scale, the middle attracts within 80 mm. An opening leaves its wall 240 mm away from it, for another one
  * within 140 mm of the pointer.
  */
 function open(plan: Plan) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.look((view) => zoomTo(view, 0.1, { x: 0, y: 0 }));
   editor.selectOpening("o");
   return editor;
@@ -184,7 +184,7 @@ describe("another wall", () => {
     expect(shown(editor)).toMatchObject({ wall: TOP, at: 9_550 });
 
     // Two halves in line.
-    const halves = new Session(doorAt3m);
+    const halves = new OneFloor(doorAt3m);
     halves.run({ commands: [{ name: "split-wall", input: { wall: TOP, distance: 5_000, newWall: "half" } }], origin: { kind: "user" } });
     const other = open(halves.plan);
     other.grab(opening, HELD);

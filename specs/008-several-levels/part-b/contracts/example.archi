@@ -1,0 +1,145 @@
+{
+  "format": "archi",
+  "version": 6,
+  "unit": "mm",
+  "ground": "s1",
+  "floors": [
+    {
+      "id": "s2",
+      "ceiling": 2100,
+      "thickness": 250,
+      "corners": [
+        { "id": "c1", "x": 0, "y": 0 },
+        { "id": "c2", "x": 10000, "y": 0 },
+        { "id": "c3", "x": 10000, "y": 4000 },
+        { "id": "c4", "x": 0, "y": 4000 }
+      ],
+      "walls": [
+        { "id": "w1", "start": "c1", "end": "c2", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w2", "start": "c2", "end": "c3", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w3", "start": "c3", "end": "c4", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w4", "start": "c4", "end": "c1", "kind": "wall", "thickness": 300, "reference": "right", "locked": false }
+      ],
+      "openings": [],
+      "steps": [],
+      "pieces": [],
+      "rooms": [
+        { "name": "Cellar", "x": 5000, "y": 2000 }
+      ],
+      "levels": []
+    },
+    {
+      "id": "s1",
+      "ceiling": 2500,
+      "thickness": 200,
+      "corners": [
+        { "id": "c1", "x": 0, "y": 0 },
+        { "id": "c2", "x": 10000, "y": 0 },
+        { "id": "c3", "x": 10000, "y": 8000 },
+        { "id": "c4", "x": 0, "y": 8000 },
+        { "id": "c5", "x": 4000, "y": 0, "attachedTo": "w1" },
+        { "id": "c6", "x": 4000, "y": 8000, "attachedTo": "w3" }
+      ],
+      "walls": [
+        { "id": "w1", "start": "c1", "end": "c2", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w2", "start": "c2", "end": "c3", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w3", "start": "c3", "end": "c4", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w4", "start": "c4", "end": "c1", "kind": "wall", "thickness": 300, "reference": "right", "locked": true },
+        { "id": "w5", "start": "c5", "end": "c6", "kind": "partition", "thickness": 70, "reference": "middle", "locked": false }
+      ],
+      "openings": [
+        { "id": "o1", "wall": "w3", "at": 3000, "kind": "door", "width": 900, "height": 2100, "bottom": -300, "type": "single", "hinges": "start", "opensTo": "right" },
+        { "id": "o2", "wall": "w5", "at": 6000, "kind": "door", "width": 900, "height": 2100, "bottom": 0, "type": "sliding", "hinges": "start", "opensTo": "left" },
+        { "id": "o3", "wall": "w2", "at": 4000, "kind": "door", "width": 1400, "height": 2100, "bottom": 0, "type": "double", "hinges": "start", "opensTo": "left" },
+        { "id": "o4", "wall": "w1", "at": 2000, "kind": "window", "width": 1200, "height": 1200, "bottom": 700, "type": "double", "hinges": "start", "opensTo": "right", "alsoTilts": true },
+        { "id": "o5", "wall": "w4", "at": 4000, "kind": "window", "width": 1600, "height": 1350, "bottom": 800, "type": "sliding", "hinges": "end", "opensTo": "right", "alsoTilts": false },
+        { "id": "o6", "wall": "w5", "at": 2000, "kind": "plain", "width": 1500, "height": 2100, "bottom": 0 },
+        { "id": "o7", "wall": "w3", "at": 1200, "kind": "window", "width": 1400, "height": 2150, "bottom": -300, "type": "double", "hinges": "start", "opensTo": "right", "alsoTilts": false },
+        { "id": "o8", "wall": "w3", "at": 7500, "kind": "window", "width": 600, "height": 900, "bottom": 1200, "type": "single", "hinges": "end", "opensTo": "left", "alsoTilts": false },
+        { "id": "o9", "wall": "w4", "at": 1500, "kind": "window", "width": 600, "height": 500, "bottom": 1600, "type": "tilting", "hinges": "start", "opensTo": "right", "alsoTilts": false },
+        { "id": "o10", "wall": "w4", "at": 6500, "kind": "window", "width": 800, "height": 800, "bottom": 1200, "type": "fixed", "hinges": "start", "opensTo": "right", "alsoTilts": false }
+      ],
+      "steps": [
+        { "id": "t1", "points": [ { "x": 4000, "y": 5200 }, { "x": 10000, "y": 5200 } ], "closed": false, "from": { "wall": "w5" }, "to": { "wall": "w2" } },
+        { "id": "t2", "points": [ { "x": 300, "y": 6300 }, { "x": 2000, "y": 6300 }, { "x": 2000, "y": 7700 }, { "x": 300, "y": 7700 } ], "closed": true },
+        { "id": "t3", "points": [ { "x": 7000, "y": 5200 }, { "x": 7000, "y": 6400 } ], "closed": false, "from": { "step": "t1" } }
+      ],
+      "pieces": [
+        { "id": "f1", "kind": "sink-unit", "x": 1000, "y": 300, "angle": 0, "width": 800, "depth": 600, "height": 900, "aboveFloor": 0 },
+        { "id": "f2", "kind": "base-cabinet", "x": 1700, "y": 300, "angle": 0, "width": 600, "depth": 600, "height": 900, "aboveFloor": 0 },
+        { "id": "f3", "kind": "wall-cabinet", "x": 1000, "y": 175, "angle": 0, "width": 800, "depth": 350, "height": 700, "aboveFloor": 1450 },
+        { "id": "f4", "kind": "table", "name": "Grandmother's table", "x": 2000, "y": 5000, "angle": 30, "width": 1600, "depth": 900, "height": 750, "aboveFloor": 0 },
+        { "id": "f5", "kind": "chair", "x": 2300, "y": 4350, "angle": 30, "width": 450, "depth": 500, "height": 900, "aboveFloor": 0 },
+        { "id": "f6", "kind": "double-bed", "x": 7000, "y": 1000, "angle": 0, "width": 1600, "depth": 2000, "height": 500, "aboveFloor": 0 },
+        { "id": "f7", "kind": "wardrobe", "x": 9700, "y": 1000, "angle": 90, "width": 1500, "depth": 600, "height": 2000, "aboveFloor": 0 },
+        { "id": "f8", "kind": "bench", "name": "Outside", "x": 12000, "y": 4000, "angle": 270, "width": 1200, "depth": 350, "height": 450, "aboveFloor": 0 }
+      ],
+      "rooms": [
+        { "name": "Kitchen", "x": 1982.5, "y": 4000 },
+        { "name": "Bedroom", "x": 7017.5, "y": 4000 }
+      ],
+      "levels": [
+        { "x": 7000, "y": 7000, "height": -300 },
+        { "x": 1000, "y": 7000, "height": 150, "ceiling": 2200 }
+      ]
+    },
+    {
+      "id": "s3",
+      "ceiling": 2500,
+      "thickness": 200,
+      "corners": [
+        { "id": "c1", "x": 0, "y": 0 },
+        { "id": "c2", "x": 10000, "y": 0 },
+        { "id": "c3", "x": 10000, "y": 8000 },
+        { "id": "c4", "x": 0, "y": 8000 },
+        { "id": "c5", "x": 4000, "y": 0, "attachedTo": "w1" },
+        { "id": "c6", "x": 4000, "y": 8000, "attachedTo": "w3" }
+      ],
+      "walls": [
+        { "id": "w1", "start": "c1", "end": "c2", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w2", "start": "c2", "end": "c3", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w3", "start": "c3", "end": "c4", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w4", "start": "c4", "end": "c1", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w5", "start": "c5", "end": "c6", "kind": "partition", "thickness": 70, "reference": "middle", "locked": false }
+      ],
+      "openings": [
+        { "id": "o1", "wall": "w5", "at": 6000, "kind": "door", "width": 900, "height": 2100, "bottom": 0, "type": "single", "hinges": "start", "opensTo": "left" },
+        { "id": "o2", "wall": "w1", "at": 7000, "kind": "window", "width": 1200, "height": 1200, "bottom": 900, "type": "double", "hinges": "start", "opensTo": "right", "alsoTilts": true }
+      ],
+      "steps": [],
+      "pieces": [
+        { "id": "f1", "kind": "double-bed", "x": 7000, "y": 7000, "angle": 180, "width": 1600, "depth": 2000, "height": 500, "aboveFloor": 0 }
+      ],
+      "rooms": [
+        { "name": "Study", "x": 1982.5, "y": 4000 },
+        { "name": "Parents", "x": 7017.5, "y": 4000 }
+      ],
+      "levels": []
+    },
+    {
+      "id": "s4",
+      "name": "Attic",
+      "ceiling": 1900,
+      "thickness": 200,
+      "corners": [
+        { "id": "c1", "x": 0, "y": 0 },
+        { "id": "c2", "x": 6000, "y": 0 },
+        { "id": "c3", "x": 6000, "y": 8000 },
+        { "id": "c4", "x": 0, "y": 8000 }
+      ],
+      "walls": [
+        { "id": "w1", "start": "c1", "end": "c2", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w2", "start": "c2", "end": "c3", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w3", "start": "c3", "end": "c4", "kind": "wall", "thickness": 300, "reference": "right", "locked": false },
+        { "id": "w4", "start": "c4", "end": "c1", "kind": "wall", "thickness": 300, "reference": "right", "locked": false }
+      ],
+      "openings": [],
+      "steps": [],
+      "pieces": [
+        { "id": "f1", "kind": "wardrobe", "x": 3000, "y": 300, "angle": 0, "width": 1500, "depth": 600, "height": 2000, "aboveFloor": 0 }
+      ],
+      "rooms": [],
+      "levels": []
+    }
+  ]
+}

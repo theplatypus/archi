@@ -1,7 +1,8 @@
-// The open plan and its history: the only way to change a plan, whoever asks. See contracts/session.md.
+// The open home and its history: the only way to change it, whoever asks. See contracts/session.md.
 import type { Refusal } from "../commands/command";
 import { type Call, type CommandResult, capabilityOf, runCommand, titleOf } from "../commands/registry";
-import { type Plan, samePlan, startingPlan } from "../plan/model";
+import { type Home, floorOf, homeOf, sameHome } from "../home/home";
+import type { Plan } from "../plan/model";
 import { type Agent, type History, type Origin, emptyHistory, record, redo, undo } from "./history";
 
 export interface Transaction {
@@ -19,7 +20,7 @@ export interface Transaction {
 export type Answer =
   | {
       readonly status: "accepted";
-      readonly plan: Plan;
+      readonly home: Home;
       readonly revision: number;
       /** One result per command, in order. */
       readonly results: readonly CommandResult[];
@@ -39,22 +40,45 @@ export type UndoAnswer =
   | { readonly status: "not-yours" }
   | Extract<Answer, { status: "outdated" }>;
 
+/** What a gesture needs: the plan of one floor, and a way to change it. Each command is about that floor. */
+export interface FloorSession {
+  /** As it is now. */
+  readonly plan: Plan;
+  readonly run: (transaction: Transaction) => Exclude<Answer, { status: "accepted" }> | (Extract<Answer, { status: "accepted" }> & { readonly plan: Plan });
+}
+
 let opened = 0;
 
 export class Session {
   readonly id: string;
-  #plan: Plan;
+  #home: Home;
   #revision = 0;
   #history: History = emptyHistory;
   readonly #listeners = new Set<() => void>();
 
-  constructor(plan: Plan = startingPlan("rectangle")) {
+  constructor(home: Home = homeOf()) {
     this.id = `${Date.now().toString(36)}-${++opened}`;
-    this.#plan = plan;
+    this.#home = home;
   }
 
-  get plan(): Plan {
-    return this.#plan;
+  get home(): Home {
+    return this.#home;
+  }
+
+  /** Keeps nothing of its own, so it is never outdated. Not for commands about the floors themselves. */
+  on(floor: string): FloorSession {
+    const planIn = (home: Home) => floorOf(home, floor).plan;
+    const current = () => planIn(this.#home);
+    return {
+      get plan() {
+        return current();
+      },
+      run: (transaction) => {
+        const commands = transaction.commands.map(({ name, input }) => ({ name, input: { ...(input as object | undefined), floor } }));
+        const answer = this.run({ ...transaction, commands });
+        return answer.status === "accepted" ? { ...answer, plan: planIn(answer.home) } : answer;
+      },
+    };
   }
 
   get revision(): number {
@@ -67,20 +91,20 @@ export class Session {
 
   run(transaction: Transaction): Answer {
     if (this.#isOutdated(transaction)) return this.#outdated();
-    let plan = this.#plan;
+    let home = this.#home;
     const results: CommandResult[] = [];
     for (const [index, command] of transaction.commands.entries()) {
-      const ran = runCommand(plan, command);
+      const ran = runCommand(home, command);
       if ("refusal" in ran) return { status: "refused", command: index, refusal: ran.refusal };
-      plan = ran.plan;
+      home = ran.home;
       results.push(ran.result);
     }
-    if (samePlan(plan, this.#plan)) plan = this.#plan;
+    if (sameHome(home, this.#home)) home = this.#home;
     else if (!transaction.dryRun) {
       const label = transaction.label ?? titleOf(transaction.commands[0]?.name ?? "");
-      this.#change(plan, record(this.#history, { before: this.#plan, after: plan, label, origin: transaction.origin }));
+      this.#change(home, record(this.#history, { before: this.#home, after: home, label, origin: transaction.origin }));
     }
-    return { status: "accepted", plan, revision: this.#revision, results };
+    return { status: "accepted", home, revision: this.#revision, results };
   }
 
   /** Reverses the latest step, whoever made it. Returns false when there is none. */
@@ -117,13 +141,13 @@ export class Session {
     return { status: "outdated", sessionId: this.id, revision: this.#revision };
   }
 
-  #travel(to: { history: History; plan: Plan } | undefined): boolean {
-    if (to) this.#change(to.plan, to.history);
+  #travel(to: { history: History; home: Home } | undefined): boolean {
+    if (to) this.#change(to.home, to.history);
     return to !== undefined;
   }
 
-  #change(plan: Plan, history: History): void {
-    this.#plan = plan;
+  #change(home: Home, history: History): void {
+    this.#home = home;
     this.#history = history;
     this.#revision += 1;
     for (const listener of this.#listeners) listener();

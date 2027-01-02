@@ -1,7 +1,7 @@
 // Settings of the selected door, window or plain opening.
 import { ToggleGroup } from "radix-ui";
-import { type Window, waysOf } from "../../core";
-import type { OpeningSetting } from "../../editor/openings";
+import { type Window, aboveFloorOf, waysOf } from "../../core";
+import { type OpeningSetting, hasHeightAbove } from "../../editor/openings";
 import { useEditor, useEditorState } from "../useEditor";
 import { Panel } from "./Panel";
 import { Reasons } from "./Reasons";
@@ -27,9 +27,13 @@ const WAYS = [
 export function OpeningPanel() {
   const editor = useEditor();
   const isOpen = useEditorState((state) => state.panel === "settings");
+  const plan = useEditorState((state) => state.plan);
   const opening = useEditorState((state) => state.plan.openings.get(state.opening ?? ""));
   const mode = useEditorState((state) => state.mode);
   if (!isOpen || !opening) return null;
+  const aboveFloor = aboveFloorOf(plan, opening);
+  // Kept while it is typed.
+  const hasHeight = hasHeightAbove(plan, opening) || (mode.kind === "opening-setting" && mode.setting === "aboveFloor");
   const field = (setting: OpeningSetting, name: string, value: number) => (
     <SettingField
       key={`${opening.id} ${setting}`}
@@ -62,7 +66,7 @@ export function OpeningPanel() {
       {opening.kind === "window" && <HowItOpens window={opening} />}
       {field("width", "Width", opening.width)}
       {field("height", "Height", opening.height)}
-      {opening.kind === "window" && field("aboveFloor", "Height above the floor", opening.aboveFloor)}
+      {hasHeight && field("aboveFloor", "Height above the floor", aboveFloor)}
       <Reasons key={opening.id} of={opening.id} />
     </Panel>
   );

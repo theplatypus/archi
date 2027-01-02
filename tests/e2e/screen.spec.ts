@@ -174,6 +174,172 @@ for (const width of [1_440, 1_000]) {
   });
 }
 
+/** What the mockup and Archi call the same thing in the list of floors, in the settings of a floor and in the message. */
+const FLOORS = {
+  "adding a floor": ["#floors .new > *", ".floors .new-floor > *"],
+  "why there is nothing to copy": ["#floors .why", ".floors .why"],
+  floors: ["#floors .floor-row", ".floors .floor-row"],
+  "names and areas": ["#floors .floor-row > :is(span, small)", ".floors .floor-row > :is(span, small)"],
+  "the whole home": ["#floors .sum > *", ".floors .sum > *"],
+  "the switch": ["#floors label > *", ".floors .others > *"],
+  title: ["#panel h2", ".panel h2"],
+  "close button": ["#panel header button", ".panel header button"],
+  "names of settings": ["#panel h3", ".panel .floor-settings .setting", ["fontSize", "fontWeight", "color"]],
+  fields: ["#panel .field", ".panel .field", ["place", "borderColor", "borderRadius"]],
+  values: ["#panel input", ".panel input", ["words", "fontSize", "fontWeight", "color"]],
+  "where it lies": ["#panel .lies > *", ".panel .lies > *"],
+  "delete button": ["#panel [data-act=nofloor]", ".panel .wide"],
+  "why it can't be deleted": ["#panel [data-act=nofloor] + p", ".panel .why"],
+} as const satisfies Record<string, readonly [mockup: string, archi: string, only?: readonly Look[]]>;
+
+for (const width of [1_440, 1_000]) {
+  test(`in a window of ${width} pixels, the list and the settings of floors look as in the mockup`, async ({ page, context }) => {
+    const mockup = await context.newPage();
+    for (const each of [page, mockup]) await each.setViewportSize({ width, height: 900 });
+    const room = await openRoom(page);
+    await mockup.goto(MOCKUP);
+    const both = [mockup, page];
+    /** In the mockup, the bar and its list are elsewhere on purpose, as it has no menu of the project. So places in the list are from its corner. */
+    const compare = async (when: string, parts: readonly (keyof typeof FLOORS)[]) => {
+      for (const each of both) await each.mouse.move(2, 2);
+      const corners = await Promise.all([mockup.locator("#floors"), page.locator(".floors")].map(async (list) => ((await list.isVisible()) ? await list.boundingBox() : null)));
+      expect(corners[1]?.y, `the list, ${when}`).toBe(corners[0]?.y);
+      expect(corners[1]?.width, `the list, ${when}`).toBe(corners[0]?.width);
+      for (const part of parts) {
+        const [inMockup, inArchi, only] = FLOORS[part] as readonly [string, string, (readonly Look[])?];
+        const [there, here] = await Promise.all([looksOf(mockup.locator(inMockup), only), looksOf(page.locator(inArchi), only)]);
+        expect(there.length, `${part}, ${when}, in the mockup`).toBeGreaterThan(0);
+        // The lists start at parts of a pixel, so what is in them can be rounded to the next one.
+        for (const [at, look] of here.entries()) {
+          const [mine, its] = [look["place"], there[at]?.["place"]] as [number[]?, number[]?];
+          if (!corners[0] || !corners[1] || !mine || !its) continue;
+          const aside = (mine[0] ?? NaN) - corners[1].x - ((its[0] ?? NaN) - corners[0].x);
+          if (Math.abs(aside) <= 1) mine[0] = its[0] ?? NaN;
+        }
+        expect.soft(here, `${part}, ${when}`).toEqual(there);
+      }
+    };
+    const list = async () => {
+      await mockup.locator("#storey").click();
+      await page.locator(".floor-name").click();
+    };
+    const add = async (where: "above" | "below", walls: "Same outside walls" | "Blank") => {
+      await list();
+      await mockup.locator(`#floors [data-new=${where}]`).filter({ hasText: walls }).click();
+      await page.getByRole("group", { name: `Add ${where}` }).getByRole("button", { name: walls }).click();
+    };
+    const settings = async () => {
+      for (const each of both) await each.getByRole("button", { name: /^Settings of / }).click();
+    };
+    const panel = ["title", "close button", "names of settings", "fields", "values", "where it lies", "delete button"] as const;
+
+    await list();
+    await compare("with one floor", ["adding a floor", "floors", "names and areas"]);
+    await settings();
+    await compare("with one floor", [...panel, "why it can't be deleted"]);
+    await add("above", "Same outside walls");
+    await compare("of Floor 1", panel);
+    await list();
+    await compare("with two floors", ["adding a floor", "floors", "names and areas", "the whole home", "the switch"]);
+    for (const each of both) await each.keyboard.press("Escape");
+    await add("below", "Blank");
+    await compare("of the basement", panel);
+    await list();
+    await compare("with a blank floor", ["adding a floor", "why there is nothing to copy", "floors", "names and areas", "the whole home", "the switch"]);
+    for (const each of both) await each.keyboard.press("Escape");
+
+    for (const each of both) await each.getByRole("button", { name: "Delete this floor" }).click();
+    const [there, here] = await Promise.all([mockup.locator("#news"), page.locator(".news")].map((news) => looksOf(news)));
+    expect(here).toEqual(there);
+    const [undoThere, undoHere] = await Promise.all([mockup.locator("#news button"), page.locator(".news button")].map((undo) => looksOf(undo)));
+    expect(undoHere).toEqual(undoThere);
+    room.expectNoSurprise();
+  });
+}
+
+/** The same for levels. Names and fields are built in another way, and the mockup has a button to try levels. */
+const LEVELS = {
+  tools: ["#panel .choice", ".panel .choice"],
+  title: ["#panel h2", ".panel h2"],
+  "close button": ["#panel header button", ".panel header button"],
+  fields: ["#panel .field", ".panel .field", ["words", "place", "borderColor", "borderRadius"]],
+  values: ["#panel input", ".panel input"],
+  "what the height counts from": ["#panel .field + p:not(.error)", ".panel .level-settings > p:not(.error)"],
+  "same ceiling": ["#panel .check", ".panel .keep"],
+  "what follows": ["#panel .lies > *", ".panel .lies > *"],
+} as const satisfies Record<string, readonly [mockup: string, archi: string, only?: readonly Look[]]>;
+
+for (const width of [1_440, 1_000]) {
+  test(`in a window of ${width} pixels, a level, its label, a door and a plain opening look as in the mockup`, async ({ page, context }) => {
+    test.slow();
+    const mockup = await context.newPage();
+    for (const each of [page, mockup]) await each.setViewportSize({ width, height: 900 });
+    const room = await openRoom(page);
+    await mockup.goto(MOCKUP);
+    const both = [mockup, page];
+    const press = async (name: RegExp) => {
+      for (const each of both) await each.getByRole("button", { name }).first().click();
+    };
+    const click = async (x: number, y: number) => {
+      await room.move(x, y);
+      await room.click(x, y);
+      const at = (await mockup.evaluate(`toS({ x: ${x / 10}, y: ${y / 10} })`)) as { x: number; y: number };
+      await mockup.mouse.move(at.x, at.y, { steps: 8 });
+      await mockup.mouse.click(at.x, at.y);
+    };
+    const compare = async (when: string, parts: readonly (keyof typeof LEVELS)[]) => {
+      for (const each of both) await each.mouse.move(2, 2);
+      for (const part of parts) {
+        const [inMockup, inArchi, only] = LEVELS[part] as readonly [string, string, (readonly Look[])?];
+        const [there, here] = await Promise.all([looksOf(mockup.locator(inMockup), only), looksOf(page.locator(inArchi), only)]);
+        expect(there.length, `${part}, ${when}, in the mockup`).toBeGreaterThan(0);
+        expect.soft(here, `${part}, ${when}`).toEqual(there);
+      }
+    };
+    /** Where a label is depends on the scale, so only its own shape and its colours are compared. */
+    const labels = (each: Page) =>
+      each.locator(".level").evaluateAll((all) =>
+        all.map((label) => {
+          const [text, box] = [label.querySelector("text"), label.querySelector("rect")];
+          if (!text || !box) throw new Error("A label has a text in a box.");
+          const [inside, around] = [text.getBoundingClientRect(), box.getBoundingClientRect()];
+          const { fontSize, fontWeight, fill } = getComputedStyle(text);
+          const back = getComputedStyle(box);
+          return [text.textContent, around.width, around.height, inside.x - around.x, inside.y - around.y].map((value) => (typeof value === "number" ? Math.round(value) : value)).concat(fontSize, fontWeight, fill, back.fill, back.stroke);
+        }),
+      );
+
+    await press(/^Build$/);
+    await compare("in Build", ["tools", "title", "close button"]);
+    await press(/^Level step/);
+    await click(3_000, 0);
+    await click(3_000, 8_000);
+    const settings = ["title", "close button", "fields", "values", "what the height counts from", "same ceiling", "what follows"] as const;
+    await compare("of a new step", settings);
+    expect(await labels(page)).toEqual(await labels(mockup));
+    for (const each of both) await each.keyboard.type("-30");
+    await compare("while typing", settings);
+    for (const each of both) await each.keyboard.press("Enter");
+    expect(await labels(page)).toEqual(await labels(mockup));
+    for (const each of both) await each.getByLabel("Same ceiling as the floor").click();
+    await compare("with its own ceiling", settings);
+
+    await press(/^Build$/);
+    await press(/^Door/);
+    await click(1_500, -150);
+    await press(/^Door settings$/);
+    await compare("of a door beside it", ["title", "close button", "fields", "values"]);
+
+    for (const each of both) await each.keyboard.press("Escape");
+    await press(/^Build$/);
+    await press(/^Opening/);
+    await click(7_000, -150);
+    await press(/^Opening settings$/);
+    await compare("of a plain opening", ["title", "close button", "fields", "values"]);
+    room.expectNoSurprise();
+  });
+}
+
 /** The parts of the sign of the selected window, in centimetres from the middle of its wall, with their lines. And its toolbar, in pixels from there. */
 const signOf = (page: Page, sign: string, toolbar: string) =>
   page.locator(sign).evaluate((group, selector) => {
@@ -247,6 +413,56 @@ for (const width of [1_440, 1_000]) {
       for (const each of both) await each.getByLabel("Also tilts").click();
       await compare(`${way}, which also tilts`, hasTilt);
       for (const each of both) await each.getByLabel("Also tilts").click();
+    }
+    room.expectNoSurprise();
+  });
+}
+
+// The chat leaves 480 pixels in the smallest window. See tests/e2e/chat-room.spec.ts, which also opens it.
+test("the top bar fits beside the chat in the smallest window, whatever the name of the floor", async ({ page }) => {
+  test.skip(isOnline(), "There, Archi has no chat, and asks for a larger window.");
+  await page.setViewportSize({ width: 480, height: 600 });
+  const room = await open(page);
+  const fits = async (when: string) => {
+    const bar = await page.locator(".top-bar").boundingBox();
+    expect((bar?.x ?? -1) >= 0 && (bar?.x ?? 0) + (bar?.width ?? NaN) <= 480, `the bar, ${when}`).toBe(true);
+    const places = await page.locator(".top-bar").locator("button, .total").evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect()).map(({ left, right }) => [left, right]));
+    for (const [i, [left = NaN]] of places.entries()) expect(left, `part ${i + 1}, ${when}`).toBeGreaterThanOrEqual(places[i - 1]?.[1] ?? 0);
+    expect((await outOfReach(page)).filter((name) => !name.startsWith("Zoom")), when).toEqual([]);
+  };
+  await fits("with the ground floor");
+  await page.locator(".floor-name").click();
+  const list = await page.locator(".floors").boundingBox();
+  expect((list?.x ?? -1) >= 0 && (list?.x ?? 0) + (list?.width ?? NaN) <= 480).toBe(true);
+  await page.getByRole("button", { name: /^Settings of / }).click();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("The floor under the roof, for guests and grandparents");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".floor-name")).toContainText("The floor under the roof");
+  await fits("with a long name");
+  room.expectNoSurprise();
+});
+
+// Linux and Windows have other fonts. Verdana is as wide as that of GitHub's computers.
+for (const font of ["", "Verdana"]) {
+  test(`the top bar fits at every width with ${font || "the usual font"}, and only the names get shorter`, async ({ page }) => {
+    test.skip(isOnline(), "There, Archi asks for a larger window.");
+    await page.setViewportSize({ width: 1_440, height: 600 });
+    const room = await open(page);
+    if (font) await page.addStyleTag({ content: `:root { --font: ${font} }` });
+    const names = page.locator(".top-bar .name");
+    for (const text of ["", "The house of our grandparents by the sea"]) {
+      if (text) await names.evaluateAll((all, long) => { for (const name of all) name.textContent = long; }, text);
+      for (const width of [480, 540, 541, 640, 641, 740, 741, 760, 800, 960, 1_440]) {
+        await page.setViewportSize({ width, height: 600 });
+        const bar = await page.locator(".top-bar").boundingBox();
+        expect(bar?.x, `${width}, ${text}`).toBeGreaterThanOrEqual(0);
+        expect((bar?.x ?? 0) + (bar?.width ?? NaN), `${width}, ${text}`).toBeLessThanOrEqual(width);
+        // Nothing is over its neighbour, and each name can still be recognised.
+        const places = await page.locator(".top-bar").locator("button, .total").evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect()).map(({ left, right }) => [left, right]));
+        for (const [i, [left = NaN]] of places.entries()) expect(left, `part ${i + 1}, ${width}, ${text}`).toBeGreaterThanOrEqual(places[i - 1]?.[1] ?? 0);
+        for (const name of await names.all()) expect((await name.boundingBox())?.width, `${width}, ${text}`).toBeGreaterThan(40);
+      }
     }
     room.expectNoSurprise();
   });
@@ -418,6 +634,7 @@ test.describe("with the keyboard", () => {
 
     // In a bar, arrows go from one control to the next.
     await tabTo(page, "Untitled");
+    await arrowTo(page, "Floor: Ground floor");
     await arrowTo(page, /^Undo: /);
     await page.keyboard.press("Enter");
     await expect(room.total).toHaveText("80.0 m²");

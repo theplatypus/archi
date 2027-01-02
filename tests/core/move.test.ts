@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { type Call, type Plan, Session, angleAt, call, computed } from "../../src/core";
+import { type Call, type Plan, angleAt, call, computed } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
-import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall } from "./build";
+import { LEFT, RIGHT, TOP, partitioned, rectangle, withLock, withWall, OneFloor } from "./build";
 
-const run = (plan: Plan, ...commands: Call[]) => new Session(plan).run({ commands, origin: { kind: "user" } });
+const run = (plan: Plan, ...commands: Call[]) => new OneFloor(plan).run({ commands, origin: { kind: "user" } });
 
 function after(plan: Plan, ...commands: Call[]): Plan {
   const answer = run(plan, ...commands);

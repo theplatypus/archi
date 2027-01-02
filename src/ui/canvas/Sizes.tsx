@@ -92,8 +92,8 @@ interface SizeLineProps {
   /** What a click finds. Without them, it can't be clicked. */
   readonly attributes?: Readonly<Record<`data-${string}`, string>>;
   readonly length: number;
-  /** `chip` stands out on a coloured background. */
-  readonly look: "plain" | "selected" | "chip";
+  /** `chip` stands out on a coloured background, and `gap` on a white one. */
+  readonly look: "plain" | "selected" | "chip" | "gap";
   /** Pixels to move the label along the line and away from the wall. */
   readonly labelOff?: Point;
 }
@@ -106,7 +106,8 @@ export function SizeLine({ from, to, away, attributes, length, look, labelOff }:
   const text = formatLength(length);
   const half = (text.length * 7.6 + 34) / 2;
   const isTight = space <= half * 2 + 8;
-  if (space < 3 || (look === "plain" && space < half * 2 - 12)) return null;
+  // A small distance to another floor is hard to see, so it is always said.
+  if ((space < 3 && look !== "gap") || (look === "plain" && space < half * 2 - 12)) return null;
 
   const direction = unit(subtract(to, from));
   const right = rightOf(direction);

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { computed } from "../plan/computed";
 import { LIMITS } from "../plan/model";
 import { surrounds } from "../plan/vector";
-import { defineCommand, position } from "./command";
+import { defineCommand, noRoomAt, position } from "./command";
 
 export const nameRoom = defineCommand({
   name: "name-room",
@@ -14,7 +14,7 @@ export const nameRoom = defineCommand({
   input: z.strictObject({ x: position, y: position, name: z.string().trim().max(LIMITS.roomName.max) }),
   run(plan, { x, y, name }) {
     const room = computed(plan).rooms.find(({ outline }) => surrounds(outline, { x, y }));
-    if (!room) return { refusal: { code: "unknown-element", message: `There is no room at ${x}, ${y}.`, id: `${x}, ${y}` } };
+    if (!room) return noRoomAt({ x, y });
     if (name === (room.name ?? "")) return { plan };
     const others = plan.rooms.filter((named) => !surrounds(room.outline, named));
     const place = surrounds(room.outline, room.labelAt) ? room.labelAt : { x, y };

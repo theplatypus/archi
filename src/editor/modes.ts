@@ -9,7 +9,7 @@ import {
   type Plan,
   type Point,
   REASONS,
-  type Session,
+  type FloorSession,
   type Transaction,
   add,
   call,
@@ -26,7 +26,7 @@ import {
   subtract,
   wallOf,
 } from "../core";
-import { type Guide, STEP, landCorner, landCut, landFreeEnd, landWall } from "./snapping";
+import { type Guide, type Places, STEP, landCorner, landCut, landFreeEnd, landWall } from "./snapping";
 
 export interface Grip {
   readonly kind: "wall" | "corner";
@@ -64,15 +64,21 @@ export function refusedBy(answer: Answer): Refused | undefined {
 }
 
 /** Asks the session what a command would give, without changing anything. */
-export function tryOut(session: Session, command: Call) {
+export function tryOut(session: FloorSession, command: Call) {
   const transaction: Transaction = { commands: [command], origin: { kind: "user" } };
   const answer = session.run({ ...transaction, dryRun: true });
-  if (answer.status === "accepted") return { ok: true, transaction, preview: answer.plan } as const;
+  if (answer.status === "accepted") return { ok: true, transaction, preview: answer.plan, results: answer.results } as const;
   return { ok: false, refused: refusedBy(answer) ?? { reason: "Not possible" } } as const;
 }
 
 /** The search by halves stops this close to the limit, before settling on a whole centimetre. */
 const PRECISION = STEP / 4;
+
+interface DragReach {
+  readonly within: number;
+  readonly touching: number;
+  readonly elsewhere?: Places | undefined;
+}
 
 export const grab = (plan: Plan, grip: Grip, at: Point): Dragging => ({
   kind: "dragging",
@@ -87,9 +93,9 @@ export const grab = (plan: Plan, grip: Grip, at: Point): Dragging => ({
 
 /**
  * Moves what is held as close to the pointer as the plan allows. `within` is the reach of snapping, 0 for none, and
- * `touching` that of the corners and walls that a free end can join.
+ * `touching` that of the corners and walls that a free end can join. `elsewhere` also attracts.
  */
-export function drag(session: Session, mode: Dragging, pointer: Point, reach: { within: number; touching: number }): Dragging {
+export function drag(session: FloorSession, mode: Dragging, pointer: Point, reach: DragReach): Dragging {
   const wanted = land(session.plan, mode, pointer, reach);
   const attempt = (position: Point) => {
     const tried = tryOut(session, commandFor(mode.grip, position));
@@ -104,14 +110,29 @@ export function drag(session: Session, mode: Dragging, pointer: Point, reach: { 
     const corner = "corner" in join ? join.corner : mode.grip.id;
     if (tried.ok) return { ...settled(held, { ...tried, position }), corner, guides };
   }
-  const direct = attempt(wanted.position);
-  if (direct.ok) return { ...settled(held, direct), guides: wanted.guides };
+  const { closest, refused } = asFarAs(attempt, mode.position, wanted.position);
+  return { ...(closest ? settled(held, closest) : held), guides: refused ? [] : wanted.guides, ...refused };
+}
 
-  let good = mode.position;
-  let bad = wanted.position;
+interface Accepted {
+  readonly ok: true;
+  readonly position: Point;
+  readonly preview: Plan;
+  readonly transaction: Transaction;
+}
+
+/** Goes from a possible position as close to the wanted one as attempts are accepted, and says why it goes no further. */
+export function asFarAs(
+  attempt: (position: Point) => Accepted | { readonly ok: false; readonly refused: Refused },
+  from: Point,
+  wanted: Point,
+): { readonly closest: Accepted | undefined; readonly refused?: Refused } {
+  const direct = attempt(wanted);
+  if (direct.ok) return { closest: direct };
+  let [good, bad] = [from, wanted];
   // Where the drag stops, and not under a pointer that is far beyond, where the plan may be impossible in other ways.
   let { refused } = direct;
-  let closest: Extract<ReturnType<typeof attempt>, { ok: true }> | undefined;
+  let closest: Accepted | undefined;
   while (distance(good, bad) > PRECISION) {
     const middle = scale(add(good, bad), 0.5);
     const tried = attempt(middle);
@@ -121,28 +142,27 @@ export function drag(session: Session, mode: Dragging, pointer: Point, reach: { 
   // Stops on a whole centimetre when there is a possible one next to the limit.
   for (const position of closest ? wholeSteps(closest.position, bad) : []) {
     const even = attempt(position);
-    if (even.ok) {
-      closest = even;
-      break;
-    }
+    if (even.ok) return { closest: even, refused };
   }
-  return { ...(closest ? settled(held, closest) : held), guides: [], ...refused };
+  return { closest, refused };
 }
 
-function settled(mode: Dragging, { position, transaction, preview }: Pick<Dragging, "position" | "preview" | "transaction">): Dragging {
+/** The same command keeps the preview, because the plan doesn't change during a drag. So what is held at its limit isn't drawn again at each movement. */
+function settled(mode: Dragging, { position, transaction, preview }: Accepted): Dragging {
   const { kind, grip, from, pointer } = mode;
   const corner = grip.kind === "corner" ? { corner: grip.id } : {};
-  return { kind, grip, from, pointer, position, preview, guides: [], ...corner, ...(transaction ? { transaction } : {}) };
+  const isSame = JSON.stringify(mode.transaction?.commands) === JSON.stringify(transaction.commands);
+  return { kind, grip, from, pointer, position, preview: isSame ? mode.preview : preview, guides: [], ...corner, transaction };
 }
 
-function land(plan: Plan, { grip, from }: Dragging, pointer: Point, reach: { within: number; touching: number }): ReturnType<typeof landFreeEnd> {
+function land(plan: Plan, { grip, from }: Dragging, pointer: Point, reach: DragReach): ReturnType<typeof landFreeEnd> {
   const by = subtract(pointer, from);
   if (grip.kind === "corner") {
     const to = add(cornerOf(plan, grip.id), by);
-    return isFree(plan, grip.id) ? landFreeEnd(plan, grip.id, to, reach) : landCorner(plan, grip.id, to, reach.within);
+    return isFree(plan, grip.id) ? landFreeEnd(plan, grip.id, to, reach) : landCorner(plan, grip.id, to, reach.within, reach.elsewhere);
   }
   const sideways = dot(by, rightOf(directionOf(plan, wallOf(plan, grip.id))));
-  const { position, guides } = landWall(plan, grip.id, sideways, reach.within);
+  const { position, guides } = landWall(plan, grip.id, sideways, reach.within, reach.elsewhere);
   return { position: { x: position, y: 0 }, guides };
 }
 
@@ -178,7 +198,7 @@ export interface Splitting extends Partial<Refused> {
 }
 
 /** Shows what a click would cut. `wall` is the one under the pointer, if any. */
-export function aimCut(session: Session, wall: string | undefined, pointer: Point, within: number): Splitting {
+export function aimCut(session: FloorSession, wall: string | undefined, pointer: Point, within: number): Splitting {
   const aiming: Splitting = { kind: "splitting", pointer, guides: [] };
   if (wall === undefined || !session.plan.walls.has(wall)) return aiming;
   const { position, guides } = landCut(session.plan, wall, pointer, within);
@@ -256,7 +276,7 @@ export const openSize = (plan: Plan, { wall, side, from, to, length, direction }
   preview: plan,
 });
 
-export function typeSize(session: Session, mode: Sizing, choices: Partial<Choices>): Sizing {
+export function typeSize(session: FloorSession, mode: Sizing, choices: Partial<Choices>): Sizing {
   const { kind, size, length: was, direction, at, text, moves, keepAngles } = { ...mode, ...choices };
   const open = { kind, size, length: was, direction, at, text, moves, keepAngles, preview: session.plan };
   const length = readLength(text);
@@ -278,7 +298,7 @@ export interface Thickening extends Partial<Refused> {
   readonly transaction?: Transaction;
 }
 
-export function typeThickness(session: Session, wall: string, text: string): Thickening {
+export function typeThickness(session: FloorSession, wall: string, text: string): Thickening {
   const open = { kind: "thickness", wall, text, preview: session.plan } as const;
   const { min, max } = LIMITS.thickness;
   const thickness = readLength(text);

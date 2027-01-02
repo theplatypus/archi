@@ -36,26 +36,43 @@ const bye = z.strictObject({
 });
 
 export const request = z.discriminatedUnion("action", [
-  z.strictObject({ type: z.literal("request"), id, action: z.literal("read") }),
+  z.strictObject({ type: z.literal("request"), id, action: z.literal("read"), /** The one to give in full. All of them without it. */ floor: z.string().max(100).optional() }),
   z.strictObject({ type: z.literal("request"), id, action: z.literal("change"), version: planVersion, label: label.optional(), commands }),
   z.strictObject({ type: z.literal("request"), id, action: z.literal("try"), version: planVersion, commands }),
   z.strictObject({ type: z.literal("request"), id, action: z.literal("undo"), version: planVersion }),
 ]);
 
-/** An opening that a piece covers since the change. Never a reason to refuse it. */
-const warnings = z.array(z.strictObject({ piece: z.string(), opening: z.string(), message: z.string() }));
+/** For a new step: a point in the level on its side that got a height. */
+const raised = z.strictObject({ step: z.string(), x: z.number(), y: z.number() });
+
+/** One for each floor that the change is about, with the ids on it. Everything on it is there when the floor itself is new or gone. */
+const floors = z.array(z.strictObject({ floor: z.string(), created: ids, removed: ids, raised: z.array(raised).min(1).optional(), isNew: z.literal(true).optional(), isGone: z.literal(true).optional() }));
+
+/** Since the change, a piece covers an opening, or one of both is too tall for the ceiling. Never a reason to refuse it. */
+const warning = z
+  .strictObject({ floor: z.string(), piece: z.string().optional(), opening: z.string().optional(), message: z.string() })
+  .refine(({ piece, opening }) => piece !== undefined || opening !== undefined);
+const warnings = z.array(warning);
+
+const selected = z.union([
+  z.strictObject({ id: z.string(), kind: z.enum(["wall", "partition", "door", "window", "plain", "piece", "step"]) }),
+  /** A level has no id. This point is in it. */
+  z.strictObject({ kind: z.literal("level"), x: z.number(), y: z.number() }),
+]);
 
 export const result = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("read"),
     version: planVersion,
     project: z.string(),
-    selected: z.array(z.strictObject({ id: z.string(), kind: z.enum(["wall", "partition", "door", "window", "plain", "piece"]) })),
+    /** The floor that the user sees. What is selected is on it. */
+    shown: z.string(),
+    selected: z.array(selected),
     mayChange: z.boolean(),
     plan,
   }),
-  z.strictObject({ status: z.literal("changed"), version: planVersion, created: ids, removed: ids, warnings }),
-  z.strictObject({ status: z.literal("tried"), created: ids, removed: ids, warnings, plan }),
+  z.strictObject({ status: z.literal("changed"), version: planVersion, floors, warnings }),
+  z.strictObject({ status: z.literal("tried"), floors, warnings, plan }),
   z.strictObject({ status: z.literal("undone"), version: planVersion, label: z.string() }),
   z.strictObject({
     status: z.literal("refused"),

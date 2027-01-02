@@ -101,3 +101,10 @@ export const test = base.extend<{ start: (name?: string) => Promise<Assistant> }
     for (const { client } of running) await client.close();
   },
 });
+
+/** What describe-plan says of a home with one floor, with that floor in place of the list. */
+export function readOneFloor(text: string): unknown {
+  const { floors, ...home } = JSON.parse(text) as { floors: Record<string, unknown>[] };
+  if (floors.length !== 1) throw new Error(`There are ${floors.length} floors.`);
+  return { ...home, ...floors[0] };
+}

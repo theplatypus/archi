@@ -1,5 +1,5 @@
 // Where there is space on a wall, and what doors and windows do when walls change. See data-model.md of doors-and-windows.
-import { computed, withOpenings } from "./computed";
+import { type Computed, computed, withOpenings } from "./computed";
 import { type Opening, type Plan, type Side, attachedTo, cornerOf, distanceAlong, endsOf, wallOf } from "./model";
 import type { Face } from "./rooms";
 import type { Problem } from "./rules";
@@ -24,19 +24,37 @@ const fits = (inner: Space, outer: Space) => inner.from >= outer.from - TOLERANC
 const openingsOn = (plan: Plan, wall: string): Opening[] =>
   [...plan.openings.values()].filter((opening) => opening.wall === wall).sort((a, b) => a.at - b.at);
 
+/** Like what is computed, this only depends on walls and corners. Each try of a drag needs it twice. */
+const known = new WeakMap<Computed, { readonly faces: ReadonlyMap<string, readonly Face[]>; readonly parts: Map<string, readonly Space[]> }>();
+
+function partsOf(plan: Plan, wall: string): readonly Space[] {
+  const result = computed(plan);
+  let kept = known.get(result);
+  if (!kept) {
+    const faces = new Map<string, Face[]>();
+    for (const face of [...result.rooms.map((room) => room.faces), ...result.outside].flat()) {
+      const others = faces.get(face.wall);
+      if (others) others.push(face);
+      else faces.set(face.wall, [face]);
+    }
+    known.set(result, (kept = { faces, parts: new Map() }));
+  }
+  let parts = kept.parts.get(wall);
+  if (!parts) kept.parts.set(wall, (parts = partsBetween(plan, wall, kept.faces.get(wall) ?? [])));
+  return parts;
+}
+
 /**
  * Attached walls cut a wall into parts. Each one is free where the faces on both sides of the wall have it in common.
  * Faces can go past a corner where two walls are almost in line. Openings can't.
  */
-function partsOf(plan: Plan, wallId: string): Space[] {
+function partsBetween(plan: Plan, wallId: string, faces: readonly Face[]): Space[] {
   const wall = wallOf(plan, wallId);
   const along = (p: Point) => distanceAlong(plan, wall, p);
   const attached = attachedTo(plan, wallId).sort((a, b) => along(a) - along(b));
   const stops = [cornerOf(plan, wall.start), ...attached, cornerOf(plan, wall.end)];
   const length = distance(...endsOf(plan, wall));
   const order = new Map(stops.map(({ id }, i) => [id, i]));
-  const { rooms, outside } = computed(plan);
-  const faces = [...rooms.map((room) => room.faces), ...outside].flat().filter((face) => face.wall === wallId);
   return stops.slice(1).map((_, i) => {
     let [from, to] = [0, length];
     for (const face of faces) {

@@ -1,13 +1,13 @@
 // Saving, opening and unsaved changes, with files kept in memory.
 import { describe, expect, test } from "vitest";
-import { Session, call, writeProject } from "../../src/core";
+import { call } from "../../src/core";
 import type { Files, ProjectFile } from "../../src/editor/files";
 import { press } from "../../src/editor/shortcuts";
 import { Editor, hasUnsavedChanges, projectName } from "../../src/editor/store";
-import { LEFT, TOP, partitioned, rectangle, withOpening, withPiece } from "../core/build";
+import { LEFT, TOP, partitioned, rectangle, withOpening, withPiece, OneFloor, writePlan } from "../core/build";
 
 function open() {
-  const disk = new Map<string, string>([["Other.archi", writeProject(partitioned())]]);
+  const disk = new Map<string, string>([["Other.archi", writePlan(partitioned())]]);
   const asked: string[] = [];
   /** What the user picks in the next file window. Undefined closes it. */
   const next: { pick: string | undefined; failure?: Error; during?: () => void } = { pick: undefined };
@@ -26,7 +26,7 @@ function open() {
       return Promise.resolve(to);
     },
   };
-  const editor = new Editor(new Session(rectangle), { width: 1_280, height: 800 }, files);
+  const editor = new Editor(new OneFloor(rectangle), { width: 1_280, height: 800 }, files);
   const pull = (distance = -1_000) =>
     editor.session.run({ commands: [call("move-wall", { wall: LEFT, distance })], origin: { kind: "user" } });
   return { editor, disk, asked, next, pull, unsaved: () => hasUnsavedChanges(editor.getState()) };
@@ -46,7 +46,7 @@ describe("saving", () => {
     pull();
     await editor.save();
     expect(asked).toEqual(["save Untitled.archi"]);
-    expect(disk.get("House.archi")).toBe(writeProject(editor.getState().plan));
+    expect(disk.get("House.archi")).toBe(writePlan(editor.getState().plan));
     next.pick = "Copy.archi";
     await editor.saveAs();
     expect(asked).toEqual(["save Untitled.archi", "save House.archi"]);
@@ -162,7 +162,7 @@ describe("with openings", () => {
   test.each(["open", "new"] as const)("%s leaves the selected one and its open field, even when the next project has one with the same name", async (way) => {
     const { editor, disk, next } = open();
     const other = withOpening(partitioned(), "o1", TOP, 7_000);
-    disk.set("Other.archi", writeProject(other));
+    disk.set("Other.archi", writePlan(other));
     next.pick = "Other.archi";
     place(editor);
     editor.openOpeningSize("width", { x: 2_000, y: 0 });
@@ -177,7 +177,7 @@ describe("with openings", () => {
     const { editor, disk, next } = open();
     place(editor);
     const { plan } = editor.getState();
-    disk.set("Other.archi", writeProject(withOpening(rectangle, "o1", TOP, 9_800)));
+    disk.set("Other.archi", writePlan(withOpening(rectangle, "o1", TOP, 9_800)));
     next.pick = "Other.archi";
     await editor.open();
     expect(editor.getState()).toMatchObject({ plan, opening: "o1", notice: { kind: "failed", reason: "This project is damaged and can't be opened." } });
@@ -219,7 +219,7 @@ describe("with furniture", () => {
     await editor.save();
     expect(unsaved()).toBe(false);
     expect(disk.get("House.archi")).not.toBe(before);
-    expect(disk.get("House.archi")).toBe(writeProject(editor.getState().plan));
+    expect(disk.get("House.archi")).toBe(writePlan(editor.getState().plan));
     editor.undo();
     expect(unsaved()).toBe(true);
   });
@@ -227,7 +227,7 @@ describe("with furniture", () => {
   test.each(["open", "new"] as const)("%s leaves the selected one, its settings and its open field, even when the next project has one with the same name", async (way) => {
     const { editor, disk, next } = open();
     const other = withPiece(partitioned(), "f1", 7_000, 4_000);
-    disk.set("Other.archi", writeProject(other));
+    disk.set("Other.archi", writePlan(other));
     next.pick = "Other.archi";
     place(editor);
     editor.openPieceSize("width");
@@ -254,7 +254,7 @@ describe("with furniture", () => {
     const { editor, disk, next } = open();
     place(editor);
     const { plan } = editor.getState();
-    disk.set("Other.archi", writeProject(withPiece(rectangle, "f1", 5_000, 0)));
+    disk.set("Other.archi", writePlan(withPiece(rectangle, "f1", 5_000, 0)));
     next.pick = "Other.archi";
     await editor.open();
     expect(editor.getState()).toMatchObject({ plan, piece: "f1", panel: "settings", notice: { kind: "failed", reason: "This project is damaged and can't be opened." } });
@@ -294,7 +294,7 @@ describe("unsaved changes", () => {
     await editor.newProject();
     next.pick = "House.archi";
     await editor.answer("save");
-    expect(disk.get("House.archi")).toBe(writeProject(plan));
+    expect(disk.get("House.archi")).toBe(writePlan(plan));
     expect(editor.getState().plan).toEqual(rectangle);
     expect(projectName(editor.getState())).toBe("Untitled");
   });
@@ -321,7 +321,7 @@ describe("unsaved changes", () => {
     await editor.open();
     await editor.answer("save");
     expect(editor.getState().plan).toEqual(plan);
-    expect(disk.get("House.archi")).toBe(writeProject(plan));
+    expect(disk.get("House.archi")).toBe(writePlan(plan));
   });
 });
 

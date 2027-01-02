@@ -1,19 +1,18 @@
 // What furniture does when walls change. See "Following walls" in data-model.md of furniture.
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { type Call, type Plan, Session, call, readProject, roomAround, samePlan, writeProject } from "../../src/core";
+import { type Call, type Plan, call, roomAround, samePlan } from "../../src/core";
 import { startingPlan } from "../../src/core/plan/model";
-import { runCommand } from "../../src/core/commands/registry";
 import { problemIn } from "../../src/core/plan/rules";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withLock, withOpening, withPiece, withWall } from "./build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, pieceOf, rectangle, withLock, withOpening, withPiece, withWall, OneFloor, runOn, writePlan, readPlan } from "./build";
 
 function after(plan: Plan, command: Call): Plan {
-  const ran = runCommand(plan, command);
+  const ran = runOn(plan, command);
   if ("refusal" in ran) throw new Error(JSON.stringify(ran.refusal));
   return ran.plan;
 }
 function refusal(plan: Plan, command: Call) {
-  const ran = runCommand(plan, command);
+  const ran = runOn(plan, command);
   if (!("refusal" in ran)) throw new Error("It was accepted.");
   return ran.refusal;
 }
@@ -105,7 +104,7 @@ describe("a piece that a wall reaches", () => {
 
   test("goes back to exactly where it was with one undo", () => {
     const start = withPiece(rectangle, "f1", 5_000, 300);
-    const session = new Session(start);
+    const session = new OneFloor(start);
     session.run({ commands: [inwards(TOP, 1_000)], origin: { kind: "user" } });
     expect(session.plan).not.toBe(start);
     session.undo();
@@ -186,7 +185,7 @@ describe("a wall that goes exactly half a millimetre into a piece", () => {
   // As far as is accepted. Found by random edits: a rounding made the change accepted, and the saved project damaged.
   const expectWhole = (plan: Plan) => {
     expect(problemIn(plan)).toBeUndefined();
-    const read = readProject(writeProject(plan));
+    const read = readPlan(writePlan(plan));
     expect("plan" in read && samePlan(read.plan, plan)).toBe(true);
   };
 

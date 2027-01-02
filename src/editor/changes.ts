@@ -1,22 +1,33 @@
 // What a change has altered on the plan, to point it out to the user. See "News" in data-model.md of the MCP server.
-import { type Opening, type Piece, type Plan, type Point, type Wall, add, cornerOf, cross, directionOf, distance, endsOf, scale, subtract, wallOf } from "../core";
+import { type FloorStep, type Opening, type Piece, type PlacedLevel, type Plan, type Point, type Step, type Wall, add, cornerOf, cross, directionOf, distance, endsOf, levelAt, levelsIn, scale, subtract, wallOf } from "../core";
 
-/** What an assistant has just done, shown for a moment. */
+/** What an assistant has just done, or which floor the user has deleted, shown for a moment. */
 export interface News {
   /** Another one for each, so that each one is shown from its beginning. */
   readonly id: number;
   readonly message: string;
-  /** The walls, openings and pieces of furniture to highlight. */
+  /** The walls, openings, pieces of furniture and steps to highlight, and a point in each level. */
   readonly walls: readonly string[];
   readonly openings: readonly string[];
   readonly pieces: readonly string[];
+  readonly steps: readonly string[];
+  readonly levels: readonly Point[];
+  /** The step that it offers to undo. The message goes when another step is the latest one. */
+  readonly undoes?: Step;
 }
+
+export type Marks = Pick<News, "walls" | "openings" | "pieces" | "steps" | "levels">;
+
+export const NO_MARKS: Marks = { walls: [], openings: [], pieces: [], steps: [], levels: [] };
 
 /** Millimetres. */
 const SAME = 0.01;
 
-/** Walls, openings and pieces that are new or different, also those that a wall has moved aside. Not walls that only got longer or shorter, which follow others. */
-export function changesBetween(before: Plan, after: Plan): Pick<News, "walls" | "openings" | "pieces"> {
+/**
+ * What is new or different, also pieces that a wall has moved aside. Not walls and steps that only got longer or shorter, which follow others, and nothing that
+ * went up or down with its level, which says enough.
+ */
+export function changesBetween(before: Plan, after: Plan): Marks {
   const isOther = (wall: Wall) => {
     const was = before.walls.get(wall.id);
     if (!was || was.thickness !== wall.thickness || was.kind !== wall.kind || was.locked !== wall.locked) return true;
@@ -41,7 +52,32 @@ export function changesBetween(before: Plan, after: Plan): Pick<News, "walls" | 
     walls: [...after.walls.values()].filter(isOther).map(({ id }) => id),
     openings: [...after.openings.values()].filter(isOtherOpening).map(({ id }) => id),
     pieces: [...after.pieces.values()].filter(isOtherPiece).map(({ id }) => id),
+    steps: [...after.steps.values()].filter((step) => isOtherStep(before.steps.get(step.id), step)).map(({ id }) => id),
+    levels: changedLevels(before, after),
   };
+}
+
+/** An attached end that only went along its line follows its wall. */
+function isOtherStep(was: FloorStep | undefined, { points, closed }: FloorStep): boolean {
+  if (!was || was.closed !== closed || was.points.length !== points.length) return true;
+  return points.some((point, i) => {
+    const [old, next] = [was.points[i], was.points[i === 0 ? 1 : i - 1]];
+    if (!old || !next || distance(point, old) <= SAME) return false;
+    const isEnd = !closed && (i === 0 || i === points.length - 1);
+    return !isEnd || Math.abs(cross(subtract(point, old), subtract(next, old))) > SAME * distance(next, old);
+  });
+}
+
+/** Levels in which a part of the floor has another height or ceiling than before. */
+function changedLevels(before: Plan, after: Plan): Point[] {
+  if (before.levels.length === 0 && after.levels.length === 0) return [];
+  const isOther = (was: PlacedLevel | undefined, now: PlacedLevel) => Math.abs((was?.height ?? 0) - now.height) > SAME || was?.ceiling !== now.ceiling;
+  // Both ways, because a step that is gone leaves one level of two.
+  const moved = levelsIn(before).flatMap((was) => {
+    const now = levelAt(after, was.inside);
+    return now && isOther(was, now) ? [now] : [];
+  });
+  return levelsIn(after).filter((now) => moved.includes(now) || isOther(levelAt(before, now.inside), now)).map(({ inside }) => inside);
 }
 
 /** The same for the same values, in whatever order they are. */

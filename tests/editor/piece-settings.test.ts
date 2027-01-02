@@ -4,10 +4,10 @@ import { type Piece, type Plan, Session, call, coveringsIn } from "../../src/cor
 import { press } from "../../src/editor/shortcuts";
 import type { PieceSetting } from "../../src/editor/pieces";
 import { Editor, shownPlan } from "../../src/editor/store";
-import { TOP, pieceOf, rectangle, withOpening, withPiece } from "../core/build";
+import { TOP, pieceOf, rectangle, withOpening, withPiece, OneFloor } from "../core/build";
 
 function open(plan: Plan) {
-  const editor = new Editor(new Session(plan));
+  const editor = new Editor(new OneFloor(plan));
   editor.selectPieceAt(pieceOf(plan, "f1"));
   editor.toggleSettings();
   return editor;
@@ -195,7 +195,7 @@ describe("a usual size", () => {
 
 describe("while an assistant changes the plan", () => {
   const ask = (editor: Editor, commands: Parameters<Session["run"]>[0]["commands"], gone: string[] = []) =>
-    editor.letAssistant(() => editor.session.run({ commands, origin: { kind: "user" } }), () => gone);
+    editor.letAssistant(() => editor.session.run({ commands, origin: { kind: "user" } }), () => ({ floors: [], parts: gone }));
 
   test("what is typed stays, and is checked on the new plan", () => {
     const editor = open(free);

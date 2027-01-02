@@ -7,7 +7,7 @@ export const deleteWalls = defineCommand({
   title: "Delete walls",
   description:
     "Deletes walls with their openings, and the corners that are left without a wall. Walls that were attached along a deleted one stay " +
-    "where they are, with a free end. A room that loses a wall opens or becomes part of its neighbour.",
+    "where they are, with a free end, and so do steps. A room that loses a wall opens or becomes part of its neighbour.",
   capability: "delete",
   input: z.strictObject({ walls: z.array(id).min(1) }),
   run(plan, { walls: ids }) {

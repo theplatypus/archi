@@ -1,17 +1,17 @@
 // What openings do when walls change. See "Following walls" in data-model.md of doors-and-windows.
 import { describe, expect, test } from "vitest";
-import { type InputOf, type CommandName, call, runCommand } from "../../src/core/commands/registry";
+import { type InputOf, type CommandName, call } from "../../src/core/commands/registry";
 import { type Plan, cornerOf, directionOf, wallOf } from "../../src/core/plan/model";
 import { add, scale } from "../../src/core/plan/vector";
-import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withCorner, withOpening } from "./build";
+import { BOTTOM, LEFT, RIGHT, TOP, partitioned, rectangle, withCorner, withOpening, runOn } from "./build";
 
 function after<Name extends CommandName>(plan: Plan, name: Name, input: InputOf<Name>): Plan {
-  const ran = runCommand(plan, call(name, input));
+  const ran = runOn(plan, call(name, input));
   if ("refusal" in ran) throw new Error(ran.refusal.message);
   return ran.plan;
 }
 const refusal = <Name extends CommandName>(plan: Plan, name: Name, input: InputOf<Name>) => {
-  const ran = runCommand(plan, call(name, input));
+  const ran = runOn(plan, call(name, input));
   return "refusal" in ran ? ran.refusal : undefined;
 };
 const at = (plan: Plan, id = "o") => plan.openings.get(id)?.at;

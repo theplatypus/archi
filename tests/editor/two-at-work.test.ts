@@ -3,11 +3,13 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Result } from "../../src/bridge/messages";
-import { type Call, type Plan, Session, call, cornerOf, coveringsIn, samePlan } from "../../src/core";
+import { type Call, type Home, type Plan, Session, call, cornerOf, coveringsIn, findFloor, floorName, floorsChanged, levelAt, nearestFloor, samePlan, tooTallIn } from "../../src/core";
+import { USUAL_FLOOR } from "../../src/core/home/home";
 import { problemIn } from "../../src/core/plan/rules";
 import { Editor, isGesture, shownPlan } from "../../src/editor/store";
-import { anyAction, plans } from "../core/random-actions";
+import { anyAction, anyHomeAction, plans } from "../core/random-actions";
 import { FakeLink } from "./fake-link";
+import { OneFloor, homeWith } from "../core/build";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -21,6 +23,9 @@ const seen = { changes: 0, byUser: 0, byAssistant: 0, outdated: 0, refused: 0, u
 
 const locked = (plan: Plan) => new Set([...plan.walls.values()].flatMap(({ id, locked: isLocked }) => (isLocked ? [id] : [])));
 
+/** What is covered, and what is too tall for the usual ceiling. */
+const warnedIn = (plan: Plan) => [...coveringsIn(plan), ...tooTallIn({ plan, ceiling: USUAL_FLOOR.ceiling })];
+
 class TwoAtWork {
   readonly link = new FakeLink();
   readonly editor: Editor;
@@ -31,7 +36,7 @@ class TwoAtWork {
   #sent = 0;
 
   constructor(plan: Plan) {
-    this.editor = new Editor(new Session(plan), undefined, undefined, this.link);
+    this.editor = new Editor(new OneFloor(plan), undefined, undefined, this.link);
     this.editor.openAssistant();
     this.editor.connectApp();
     this.link.last.on.proved("Claude");
@@ -40,7 +45,7 @@ class TwoAtWork {
   }
 
   get plan(): Plan {
-    return this.editor.session.plan;
+    return this.editor.getState().plan;
   }
 
   read() {
@@ -83,10 +88,10 @@ class TwoAtWork {
   settle(answer: Result | undefined, before: Plan, known: { plan: Plan; version: string }, commands: readonly Call[]) {
     if (answer?.status === "changed") {
       must(before === known.plan, "Applied only to the plan the assistant had seen");
-      const pairs = (all: readonly { piece: string; opening: string }[]) => all.map(({ piece, opening }) => `${piece} ${opening}`);
-      const [was, now, told] = [pairs(coveringsIn(before)), pairs(coveringsIn(this.plan)), pairs(answer.warnings)];
-      must(told.every((pair) => now.includes(pair)), "Warned only of what is covered", answer);
-      must(now.every((pair) => was.includes(pair) || told.includes(pair)), "Warned of all that is newly covered", answer);
+      const pairs = (all: readonly { piece?: string | undefined; opening?: string | undefined }[]) => all.map(({ piece, opening }) => `${piece} ${opening}`);
+      const [was, now, told] = [pairs(warnedIn(before)), pairs(warnedIn(this.plan)), pairs(answer.warnings)];
+      must(told.every((pair) => now.includes(pair)), "Warned only of what is so", answer);
+      must(now.every((pair) => was.includes(pair) || told.includes(pair)), "Warned of all that is new", answer);
       seen.warned += told.length;
       this.note(before, "agent", commands.map(({ name }) => name));
       this.known = { plan: this.plan, version: answer.version };
@@ -273,4 +278,92 @@ test("in 10,000 changes by both, nothing is lost, unseen, inexact or locked unas
   expect(Math.min(seen.byUser, seen.byAssistant)).toBeGreaterThan(3_000);
   for (const often of [seen.outdated, seen.refused, seen.undone, seen.waited, seen.dragged, seen.pieces, seen.typed]) expect(often).toBeGreaterThan(300);
   for (const now of [seen.busy, seen.notYours, seen.tried, seen.closed, seen.warned]) expect(now).toBeGreaterThan(50);
+});
+
+const some = { elsewhere: 0, here: 0, gone: 0, refused: 0, kept: 0, undone: 0, warned: 0 };
+let raisedSides = 0;
+const warnedOn = (home: Home) => home.floors.flatMap((floor) => [...coveringsIn(floor.plan), ...tooTallIn(floor)].map(({ piece, opening }: { piece?: string; opening?: string }) => `${floor.id} ${piece} ${opening}`));
+const homes = fc.array(fc.constantFrom(...plans), { minLength: 2, maxLength: 4 }).map((all) => homeWith(all, { ground: "s2" }));
+type OnFloors = fc.Arbitrary<{ readonly action: typeof anyHomeAction extends fc.Arbitrary<infer T> ? T : never; readonly by: "user" | "agent"; readonly show: number; readonly isTyping: boolean }>;
+const onFloors: OnFloors = fc.record({ action: anyHomeAction, by: fc.constantFrom("user" as const, "agent" as const, "agent" as const), show: fc.nat(), isTyping: fc.boolean() });
+
+test("on several floors, an assistant says what it changed where, and the user stays on their floor as long as it is there", { timeout: 30_000 }, async () => {
+  await fc.assert(
+    fc.property(homes, fc.array(onFloors, { minLength: 10, maxLength: 30 }), (start, turns) => {
+      const link = new FakeLink();
+      const editor = new Editor(new Session(start), undefined, undefined, link);
+      editor.openAssistant();
+      editor.connectApp();
+      link.last.on.proved("Claude");
+      editor.assistant.approve();
+      for (const { action, by, show, isTyping } of turns) {
+        const { session } = editor;
+        const wanted = session.home.floors[show % session.home.floors.length];
+        // Applies what was typed before.
+        editor.showFloor(wanted?.id ?? "none");
+        const before = session.home;
+        const shown = editor.getState().floor;
+        const [wall] = editor.getState().plan.walls.keys();
+        if (isTyping && wall !== undefined) {
+          editor.select([wall]);
+          editor.typeThickness("21");
+        }
+        const held = editor.getState();
+        const version = `${session.id}.${session.revision}`;
+        if (typeof action === "string") {
+          const last = session.history.done.at(-1);
+          const answer = link.ask({ action: "undo", version });
+          must(answer?.status === (last?.origin.kind === "agent" ? "undone" : "nothing-to-undo"), "Only its own step", answer);
+          must(session.home === (answer?.status === "undone" ? last?.before : before), "Exactly the home before");
+          if (answer?.status === "undone") some.undone += 1;
+        } else {
+          const on = "edit" in action ? before.floors[action.on % before.floors.length] : undefined;
+          const command: Call = "edit" in action ? action.edit(on?.plan ?? held.plan) : action.floors(before);
+          const full = on ? { name: command.name, input: { ...(command.input as object), floor: on.id } } : command;
+          if (by === "user") {
+            editor.escape();
+            session.run({ commands: [full], origin: { kind: "user" } });
+            continue;
+          }
+          const answer = link.ask({ action: "change", version, commands: [full] });
+          if (answer?.status !== "changed") {
+            must(answer?.status === "refused" && session.home === before, "Refused, and nothing has changed", answer);
+            some.refused += 1;
+            continue;
+          }
+          const changed = floorsChanged(before, session.home);
+          must(answer.floors.map(({ floor }) => floor).join() === changed.join(), "Says which floors changed", answer, changed);
+          for (const { floor, isNew = false, isGone = false } of answer.floors) {
+            must(isNew === !findFloor(before, floor) && isGone === !findFloor(session.home, floor), "Says what is new and gone", answer);
+          }
+          for (const { floor, created, raised = [] } of answer.floors) {
+            const plan = findFloor(session.home, floor)?.plan;
+            must(raised.every(({ step, x, y }) => created.includes(step) && plan?.steps.has(step) && levelAt(plan, { x, y }) !== undefined), "Says where a new step raised a level", answer);
+            raisedSides += raised.length;
+          }
+          const [was, now, told] = [warnedOn(before), warnedOn(session.home), answer.warnings.map(({ floor, piece, opening }) => `${floor} ${piece} ${opening}`)];
+          must(told.every((one) => now.includes(one)) && now.every((one) => was.includes(one) || told.includes(one)), "Warns of all that is new, and only of what is so", answer);
+          some.warned += told.length;
+        }
+        const state = editor.getState();
+        must(state.home === session.home, "The screen has the home of the session");
+        must(state.floor === nearestFloor(before, session.home, shown), "The user stays, or goes to the nearest floor", shown, state.floor);
+        if (!findFloor(session.home, shown)) {
+          some.gone += 1;
+          must(state.mode.kind === "idle", "Nothing is typed on a floor that is gone", state.mode);
+          must(state.news?.message.endsWith(`is gone, this is ${floorName(session.home, state.floor)}`) ?? false, "Says so", state.news);
+        } else if (session.home !== before && floorsChanged(before, session.home).includes(shown)) some.here += 1;
+        else if (session.home !== before) {
+          some.elsewhere += 1;
+          must(state.mode === held.mode && state.plan === held.plan && state.selection.join() === held.selection.join(), "Nothing changes for the user");
+          must(state.news?.walls.length === 0 && state.news.steps.length === 0 && state.news.levels.length === 0 && / on /.test(state.news.message), "Says where", state.news);
+          if (held.mode.kind === "thickness") some.kept += 1;
+        }
+      }
+      vi.clearAllTimers();
+    }),
+    { numRuns: 300 },
+  );
+  expect(raisedSides).toBeGreaterThan(10);
+  for (const often of Object.values(some)) expect(often, JSON.stringify(some)).toBeGreaterThan(50);
 });

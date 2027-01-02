@@ -1,10 +1,12 @@
-// Archi on a plan of 50 walls and 30 openings, for speed.spec.ts. With ?furnished, also 60 pieces. Only served to the tests.
+// Archi on a plan of 50 walls and 30 openings, for speed.spec.ts. With ?furnished, also 60 pieces. With ?levels, 10 steps too. With ?floors, five such floors. Only served to the tests.
 import { createRoot } from "react-dom/client";
-import { Session } from "../../src/core";
 import { downloadedEditor } from "../../src/editor/downloaded";
 import { App } from "../../src/ui/App";
-import { furnished, large } from "../core/fifty-walls";
+import { Session } from "../../src/core";
+import { fiveFloors, furnished, large, withTenSteps } from "../core/fifty-walls";
+import { OneFloor } from "../core/build";
 
-const plan = new URLSearchParams(location.search).has("furnished") ? furnished : large;
+const wanted = new URLSearchParams(location.search);
+const session = wanted.has("floors") ? new Session(fiveFloors) : new OneFloor(wanted.has("levels") ? withTenSteps(furnished) : wanted.has("furnished") ? furnished : large);
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<App editor={downloadedEditor(new Session(plan))} />);
+if (root) createRoot(root).render(<App editor={downloadedEditor(session)} />);

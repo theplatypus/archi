@@ -6,6 +6,8 @@ Status: **approved on 2026-12-23**, with [doors and windows](#doors-and-windows)
 [Furniture](#furniture) was approved on 2026-12-27.
 [Archi online](#archi-online) was approved on 2026-12-29.
 [How windows open](#how-windows-open) was approved on 2027-01-01.
+[Floors of the building](#floors-of-the-building) was approved on 2027-01-01.
+[Levels within a floor](#levels-within-a-floor) was approved on 2027-01-02.
 
 This is the approved mockup that principle IX of the constitution
 refers to. Changing a zone starts with an approved update here.
@@ -18,7 +20,7 @@ Nothing is saved, so reloading starts again.
 
 | Zone | Holds |
 | --- | --- |
-| Top bar | Level name, undo, redo, Snap, Sizes, total area, assistant |
+| Top bar | Floor name, undo, redo, Snap, Sizes, total area, assistant |
 | Left rail | Build, Furnish, Decorate, Networks |
 | Left panel | One panel at a time: a rail category, the settings of what is selected, or the assistant |
 | Canvas | The plan |
@@ -130,7 +132,7 @@ low window and a cabinet that is too high for it.
 42. A piece less than 10 cm from the wall, in front of a window, may be too high for it. That is never refused: the piece and the
     window both get amber stripes, a thick amber line and a sign with "!", during the drag too. A label by the pointer says why, and
     the settings of both repeat it. Doors and plain openings work in the same way.
-43. The marks go away by themselves once the heights or the places fit. Amber means only this. Orange-red stays for
+43. The marks go away by themselves once the heights or the places fit. Amber means only this, and with floors also too tall for the ceiling (71). Orange-red stays for
     what is selected and what is impossible.
 44. A piece that isn't on the floor, such as a wall cabinet, has a dashed outline. Where pieces are one above the other, a click selects the highest one,
     and clicking again the next one below.
@@ -178,6 +180,45 @@ left, and a French window at the bottom.
 61. Its leaves may go over furniture, and nothing is said about it. Only heights count, as in rule 42.
 62. A French window is a window at 0 cm above the floor. The Build panel has no button of its own for it.
 
+## Floors of the building
+
+For part A of [spec 008](../specs/008-several-levels/spec.md). No zone changes. The name of the floor, already in the top bar, now opens the list of floors, and the
+settings of a floor use the left panel. The yellow button "open a house with four floors" isn't part of Archi.
+
+63. The name of the floor in the top bar opens the list of floors, in their order, with the area of each and of the whole home. A click shows another one, at the same zoom
+    and place. The top bar has the area of the floor that is shown.
+64. "Add above" is over the list and "Add below" under it, each with "Same outside walls" and "Blank". One click adds the floor and shows it. When there are no walls to copy, the list says why.
+65. A floor is named after its position, such as "Floor 1" or "Basement", until the user gives it a name.
+66. Its settings have its name, ceiling height and thickness, and say how high it lies. Deleting it asks nothing: a message names it, with "Undo" beside it for 8 seconds.
+67. Away from the ground floor, the next floor towards it is shown faded: pale, flat, and without a reaction to clicks. New walls snap onto its walls, exactly above or below, and stay free.
+68. Outside walls of two floors that line up look like one wall. Where they don't, the wall of the floor above or below is drawn faded with the name of its floor on it, also on the ground floor and during a drag. No wall is cut,
+    and nothing moves on the other floor.
+69. While an outside wall is dragged or selected, white labels give its distance to that wall on each of those floors. Dragged back, it snaps to where they line up.
+70. One switch in the list hides everything of the other floors. It also stops the snapping to them.
+71. Furniture, doors and windows that are too tall for the ceiling get the amber marks of furniture, with the two heights as the reason. Amber now means "doesn't fit in height", and still refuses nothing.
+72. Undo is the same for all floors. It says on which floor the step was, and shows that floor.
+73. An assistant can change a floor that isn't shown. The user stays where they are, and the message names the floor.
+74. The top bar has one more name in it. When the workspace gets narrow, Snap and Sizes lose their words at 740 pixels, and the assistant button at 640. At 540, the two names lose their arrows.
+
+## Levels within a floor
+
+For part B of [spec 008](../specs/008-several-levels/spec.md). No zone changes. The tool joins the Build panel, and the settings of a level use the left panel. The yellow button
+"open a home with levels" isn't part of Archi.
+
+75. "Level step", after Partition in the Build panel, draws the edge between two heights. It isn't called "Step" alone, so that nobody takes it for a stair.
+76. It goes from a wall or a step to another one, with as many corners as needed. Started away from them, it goes back to its start and makes a platform. It snaps, and takes typed lengths, as walls do.
+77. Once it is drawn, the smaller side is 15 cm higher, and its height is selected in the left panel, ready for another one. The plan follows while typing.
+78. A step is a thin line with short marks towards its lower side. Without a difference it has no marks. Where it divides nothing, it is dashed. What is below the main height is also shaded, the lower the darker.
+79. Each level has a label with its height, "0 cm" included where a room has several. A click on it opens its settings. It keeps off names, sizes and furniture, and where it doesn't fit, it appears after zooming in.
+80. The settings of a level have its height, its area and the height up to its ceiling. "Same ceiling as the floor" is ticked until the user wants another one.
+81. A whole room gets a height without drawing: a click on its name also shows a "Height" button, under the field for the name. Rooms with several levels have their labels instead.
+82. A selected step shows its lengths, and how far the walls are on both sides. A click on such a distance opens the usual field. Its lines and corners can be dragged. Its toolbar only has Delete: a step has no lock.
+83. An end stays on its wall when that wall moves. A drag that isn't possible stops, with a short reason such as "Steps can't cross".
+84. A door or plain opening between two heights shows marks towards the lower side, and the difference.
+85. Furniture goes up and down with the level it stands on. Doors and windows keep their place in the wall, and their settings show another height above the floor. Doors and plain openings only have that setting where there are levels.
+    The amber marks use the real heights, also while a height is typed. The owner asked for this with the approval.
+86. A home without steps or heights looks exactly as before. Names, areas and sizes of walls never change because of a level.
+
 ## Planned for later
 
 **Networks** (low priority) switches the plan to a technical view, electricity or plumbing, drawn over
@@ -188,5 +229,5 @@ A quantities menu was considered and dropped: it isn't needed any time soon.
 
 ## Not in the mockup
 
-3D, saving, several levels, printing. Two separate walls can still overlap by
+3D, saving, stairs, printing. Two separate walls can still overlap by
 their thickness, because only their reference lines are checked for crossing.
