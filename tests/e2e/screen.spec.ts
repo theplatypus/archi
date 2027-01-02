@@ -271,6 +271,7 @@ const LEVELS = {
 
 for (const width of [1_440, 1_000]) {
   test(`in a window of ${width} pixels, a level, its label, a door and a plain opening look as in the mockup`, async ({ page, context }) => {
+    test.slow();
     const mockup = await context.newPage();
     for (const each of [page, mockup]) await each.setViewportSize({ width, height: 900 });
     const room = await openRoom(page);
@@ -441,6 +442,31 @@ test("the top bar fits beside the chat in the smallest window, whatever the name
   await fits("with a long name");
   room.expectNoSurprise();
 });
+
+// Linux and Windows have other fonts. Verdana is as wide as that of GitHub's computers.
+for (const font of ["", "Verdana"]) {
+  test(`the top bar fits at every width with ${font || "the usual font"}, and only the names get shorter`, async ({ page }) => {
+    test.skip(isOnline(), "There, Archi asks for a larger window.");
+    await page.setViewportSize({ width: 1_440, height: 600 });
+    const room = await open(page);
+    if (font) await page.addStyleTag({ content: `:root { --font: ${font} }` });
+    const names = page.locator(".top-bar .name");
+    for (const text of ["", "The house of our grandparents by the sea"]) {
+      if (text) await names.evaluateAll((all, long) => { for (const name of all) name.textContent = long; }, text);
+      for (const width of [480, 540, 541, 640, 641, 740, 741, 760, 800, 960, 1_440]) {
+        await page.setViewportSize({ width, height: 600 });
+        const bar = await page.locator(".top-bar").boundingBox();
+        expect(bar?.x, `${width}, ${text}`).toBeGreaterThanOrEqual(0);
+        expect((bar?.x ?? 0) + (bar?.width ?? NaN), `${width}, ${text}`).toBeLessThanOrEqual(width);
+        // Nothing is over its neighbour, and each name can still be recognised.
+        const places = await page.locator(".top-bar").locator("button, .total").evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect()).map(({ left, right }) => [left, right]));
+        for (const [i, [left = NaN]] of places.entries()) expect(left, `part ${i + 1}, ${width}, ${text}`).toBeGreaterThanOrEqual(places[i - 1]?.[1] ?? 0);
+        for (const name of await names.all()) expect((await name.boundingBox())?.width, `${width}, ${text}`).toBeGreaterThan(40);
+      }
+    }
+    room.expectNoSurprise();
+  });
+}
 
 test.describe("in the smallest window", () => {
   test.use({ viewport: SMALLEST });

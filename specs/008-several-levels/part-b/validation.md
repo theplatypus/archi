@@ -242,3 +242,12 @@ No other drag takes more than 32 ms for 95% of its movements, and another floor 
 | --- | --- |
 | Browser tests of the chat, which had waited since phase 1 | 51 passed in Chrome and 51 in Edge, at commit `02c6195` |
 | With an assistant (T160) | The owner tried it with Archi Chat, and said "Tested successfully". Results of single requests weren't noted, and the instructions needed no correction |
+
+## On GitHub's computers (2027-01-02)
+
+Floors and levels ran on Linux for the first time in the pull request. Three tests failed, in each browser:
+
+- **The top bar was wider than its space** between 740 and 780 pixels, because the font there is wider. Long names did the same on a Mac, up to 960 pixels. Now the two names get shorter when there is no space. A new test checks 11 widths, with two fonts and with long names.
+- **The comparison of levels with the mockup** takes more than 30 seconds there, and has the longer time that those of furniture and windows already had.
+
+After that, on a Mac: 879 browser tests passed and 17 skipped, 30 in Chrome and 30 in Edge with assistants and beside the chat, and 2,130 unit tests passed.
