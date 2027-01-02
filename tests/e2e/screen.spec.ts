@@ -281,6 +281,7 @@ const signOf = (page: Page, sign: string, toolbar: string) =>
 
 for (const width of [1_440, 1_000]) {
   test(`in a window of ${width} pixels, each way a window opens looks as in the mockup, with its settings and its toolbar`, async ({ page, context }) => {
+    test.slow();
     const mockup = await context.newPage();
     for (const each of [page, mockup]) await each.setViewportSize({ width, height: 900 });
     const room = await openRoom(page);

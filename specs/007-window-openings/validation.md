@@ -137,4 +137,8 @@ steps, one for each change. In step 15 the wall was split and a room added on it
 The example opens with its six windows, and that of furniture is refused: "This project uses format 3. This version of Archi opens format 4." Saving and reopening offline is in
 `tests/e2e/files.spec.ts`.
 
-The requests to a real assistant and the checks with people are still to do, by the project owner: T048 to T050.
+### A real assistant (T048, SC-008)
+
+The project owner tried this version with an assistant other than Claude, and validated it on 2027-01-01. The number of successes out of 10 wasn't noted.
+
+The project owner decided on the merge on the same day (T050). The checks with people (T049), and the comparison by eye with the mockup (T050), are still to do.

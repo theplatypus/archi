@@ -28,6 +28,8 @@ interface Desk {
   pick: string | undefined;
   asked: string[];
   isFull: boolean;
+  /** How many times a file was written to its end. */
+  written: number;
 }
 declare global {
   interface Window {
@@ -36,7 +38,7 @@ declare global {
 }
 
 function replaceFileWindows() {
-  const desk: Desk = { pick: undefined, asked: [], isFull: false };
+  const desk: Desk = { pick: undefined, asked: [], isFull: false, written: 0 };
   window.desk = desk;
   const pick = async (asked: string) => {
     desk.asked.push(asked);
@@ -54,6 +56,11 @@ function replaceFileWindows() {
           throw new DOMException("The disk is full.", "QuotaExceededError");
         };
       }
+      const close = copy.close.bind(copy);
+      copy.close = async () => {
+        await close();
+        desk.written += 1;
+      };
       return copy;
     };
     return handle;
@@ -105,6 +112,7 @@ async function open(page: Page) {
     pick: (file?: string) => page.evaluate((pick) => void (window.desk.pick = pick), file),
     fill: (isFull: boolean) => page.evaluate((full) => void (window.desk.isFull = full), isFull),
     asked: () => page.evaluate(() => window.desk.asked),
+    written: () => page.evaluate(() => window.desk.written),
     read: (file: string) =>
       page.evaluate(async (wanted) => {
         const folder = await navigator.storage.getDirectory();
@@ -183,6 +191,8 @@ test.describe("with file access", () => {
     await expect(room.unsaved).toHaveCount(0);
     // Saving it again without a change gives the same file.
     await page.keyboard.press("ControlOrMeta+s");
+    // Nothing on screen tells when it is done.
+    await expect.poll(room.written).toBe(1);
     expect(await room.read("House.archi")).toBe(text);
     room.expectNoSurprise();
   });
