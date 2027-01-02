@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](spec.md) | **Research**: [research.md](research.md)
 
-**The project doesn't change**: no new field, no new command, format 5 as with [several levels](../008-several-levels/data-model.md). Everything here is either worked out from the home or belongs to the screen.
+**The project doesn't change**: no new field, no new command, format 6 as with [several levels](../008-several-levels/part-b/data-model.md). Everything here is either worked out from the home or belongs to the screen.
 
 Lengths are millimetres and angles are degrees. In 3D, `x` and `y` are those of the plan, and `up` is the height above the floor that is shown.
 
@@ -12,8 +12,9 @@ What is drawn, worked out from the home, the shown floor and what is selected. N
 
 | Part | Made from | Can be selected |
 | --- | --- | --- |
-| Floor of a room | Its outline | No. A click on it selects nothing, or chooses the place when going inside |
-| Ceiling of a room | Its outline, at the ceiling height | No. Only shown inside |
+| Floor of a room | The outline of each of its levels, at its height | No. A click on it selects nothing, or chooses the place when going inside |
+| Side of a step | Each part of its lines, between the heights of the levels beside it | No |
+| Ceiling of a room | The outline of each of its levels, at its own ceiling or that of the floor | No. Only shown inside |
 | Wall | Its outline, its openings, the ceiling height | Yes |
 | Joint of walls | Its outline, the ceiling height | No |
 | Opening | Its place, sizes, type, hinges, side | Yes |
@@ -26,9 +27,10 @@ Each part has triangles and lines with a colour, the box around them, and if it 
 
 **Rules**
 
-- Walls and joints go from 0 to the ceiling height of their floor (FR-005).
-- An opening is a hole from its height above the floor, or 0 for doors and plain openings, up to its top or the ceiling, whichever is lower (FR-006).
-- A piece fills exactly its width, depth and height, from its height above the floor, also through the ceiling (FR-007).
+- Walls and joints go from 0 to the ceiling height of their floor (FR-005). Where a level beside them is lower than 0, they start there, and where its own ceiling is higher, they end there (FR-036).
+- Levels come from `levelsIn`, the sides of steps from `partsOfStep`. A step without a difference, or one that divides nothing, has no side.
+- An opening is a hole from its height above the floor, or 0 for doors and plain openings, up to its top or that of the wall, whichever is lower (FR-006). Its `bottom` is counted from the main height of the floor, and doors and plain openings beside a level can have one too.
+- A piece fills exactly its width, depth and height, from the height of what it stands on, `underPiece`, plus its height above the floor, also through the ceiling (FR-007).
 - Floors are shown from the lowest up to the shown one. When the shown one is the ground floor or above it, floors below the ground aren't (FR-010). Each lies at `liesAt(home, id) - liesAt(home, shown)`, and its slab fills the thickness under the next floor.
 - It follows `shownPlan` and `shownCeiling`, so also what is being typed or pulled (FR-017, FR-022).
 - A part is the same object as before when nothing it is made from has changed. A scene made from scratch has equal parts (SC-007).
@@ -56,7 +58,7 @@ With a tilt of at least 6, it can't go under the lowest floor shown (FR-014).
 | `turn` | As above | Any |
 | `tilt` | As above, with a minus when looking up | -75 to 80 |
 
-The eyes are 1,600 mm above the floor, or 120 mm under a lower ceiling (FR-026).
+The eyes are 1,600 mm above the level at that place, or 120 mm under a lower ceiling (FR-026). Between two levels they change height while walking, not at once. Steps don't stop anyone, however high they are.
 
 ## Added to the state of the editor
 
@@ -100,7 +102,8 @@ A mode of the editor like the other gestures. It counts as one for assistants, w
 - Without attraction, it moves by whole centimetres on the plan grid of its sides, as on the plan. Upwards, its height is a whole centimetre.
 - A piece whose middle is in a room only gets places with its middle in a room.
 - While the pointer can't reach the line, such as beyond the horizon, nothing changes (FR-023).
-- Upwards, from 0 to the ceiling height less its own. A piece that is too tall already can only go down.
+- Upwards, from 0 to the height between what it stands on and the lowest ceiling over it, less its own. A piece that is too tall already can only go down.
+- Along the floor onto another level, it goes up or down with it, and `aboveFloor` stays.
 - Letting go is one step, "Move" with the name of the piece. Without a change there is none. Escape leaves everything as it was.
 
 ## User settings

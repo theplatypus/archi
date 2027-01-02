@@ -29,7 +29,9 @@ takes about 0.2 s longer to arrive, far within the 3 s of SC-009.
 - *A small WebGL renderer of our own*: 1 kB instead of 133 kB, and less work for each image. But about 110 lines of WebGL to look after, and everything beyond flat colours would have to be written. It can still take the place of `renderer.ts`.
 - *React Three Fiber on top of Three.js*: a second way to describe the screen, and one more dependency.
 - *SVG or CSS in 3D*: no correct order for what stands behind what, and too slow for thousands of faces.
-- *WebGPU*: not in all browsers that Archi supports, for a need we don't have.
+- *Babylon Lite*, a smaller relative of Babylon.js: smaller and faster, but it only draws in browsers with WebGPU. See [below](#babylon-lite).
+- *Babylon.js*: its basic parts alone are 216 kB when compressed, against 132 kB for Three.js. Only its size was measured.
+- *WebGPU without a library*: not in all browsers that Archi supports, for a need we don't have.
 
 ### Trial with both
 
@@ -56,6 +58,30 @@ The pictures differ visibly in less than 1% of their points, once two things wer
 
 - **Fading walls**: for a fading wall, the faces that look away have to be drawn first. Three.js does this by itself. Ours and the mockup showed the top of such a wall grey for a moment.
 - **Large homes seen from far away**: the floor of a room and the slab 3 mm under it mixed into patches, with both. The nearest distance that is drawn has to grow with the distance of the viewpoint.
+
+### Babylon Lite
+
+[Babylon Lite](https://github.com/BabylonJS/Babylon-Lite) 1.48.0 (Apache 2.0) went through the same trial on the same day, at the wish of the project owner, who then **kept Three.js**. Times are from new runs of both, so they differ a little from the table above.
+
+| | Three.js | Babylon Lite |
+| --- | --- | --- |
+| Downloaded page, compressed with gzip | 363 kB | 311 kB |
+| Online page, compressed with gzip | 349 kB | 298 kB |
+| Library and our code, with shadows, materials and export of 3D files added | 145 kB | 117 kB |
+| First 3D picture, slowed down 4 times. Varies a lot | About 0.3 s | About 0.5 s |
+| Work of the page for each image, slowed down 4 times | 8.5 ms | 5.1 ms |
+| Images per second while turning | 60 | 60 |
+| Content policy, without internet, after lost graphics | Works | Works |
+| Chrome without a graphics card | Draws slowly | Draws nothing |
+| Patches between a floor and the slab under it, seen from far away | Yes, unless the nearest distance grows | No |
+
+The pictures differ visibly in 1 to 3% of their points. What decided against it:
+
+- It needs WebGPU and has nothing to fall back on. Firefox on Linux doesn't have it switched on, and Chrome on Linux only with some graphics cards.
+- It is from June 2026, and 25 of its releases since 1.0 are marked as breaking what was there.
+- Its camera can't put the middle of the view beside the middle of the canvas, which the approved view does. The trial had to work around it.
+
+Worth another look once every browser has WebGPU. Only `renderer.ts` would change.
 
 ### Measurements of the mockup
 

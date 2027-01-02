@@ -9,6 +9,7 @@ What each thing looks like in 3D. The [approved mockup](../../../design/mockup/i
 | Wall, partition | White, with a dark top and thin edges. Joints as on the plan |
 | Wall in the way | An outline, with its dark foot on the floor |
 | Plain opening | A hole |
+| Platform, sunken part | The floor of the room at its height, with an upright side in the colour of floors, a little darker, and a thin edge |
 | Door with one or two leaves | Open as on the plan: hinges and side are right. A handle |
 | Sliding door | Its panel beside the hole, on its side of the wall |
 | Window | Closed, with a frame, glass and a sill |

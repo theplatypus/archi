@@ -1,6 +1,6 @@
 # Contract: Editor for the 3D View
 
-This adds to the earlier editor contracts. The look and the zones come from the [approved mockup](../../../design/README.md), under "The 3D view", rules 75 to 87.
+This adds to the earlier editor contracts. The look and the zones come from the [approved mockup](../../../design/README.md), under "The 3D view". Its rules 75 to 87 become 87 to 99 when several levels is merged, which has rules 75 to 86 of its own.
 
 ## Controls by zone
 
@@ -12,7 +12,7 @@ This adds to the earlier editor contracts. The look and the zones come from the 
 | View bar | Fit | Shows the whole home as at first. Leaves the inside |
 | Canvas | The 3D view | In place of the plan |
 | Canvas, on the selected piece | Three arrows: width, depth, up | Pull the piece along that line |
-| By the selection | Toolbars of walls, openings and pieces | As on the plan. Split shows the plan first |
+| By the selection | Toolbars of walls, openings and pieces | As on the plan. Split shows the plan first. The toolbar of a step isn't shown |
 | Top bar | Sizes | Greyed out in 3D |
 | Top bar, menu of the project | Settings… | Opens the settings of the user |
 | Dialog, settings of the user | Turning the 3D view: The home follows the pointer, The viewpoint follows the pointer | Applies at once. Close, Escape or a click outside closes it |

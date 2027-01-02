@@ -1,6 +1,6 @@
 # Implementation Plan: 3D View
 
-**Branch**: `claude/speckit-3d-view-734b34`, to be started again on top of [several levels](../008-several-levels/plan.md), which isn't merged yet | **Date**: 2027-01-02 | **Spec**: [spec.md](spec.md)
+**Branch**: `claude/speckit-3d-view-734b34`, to be started again on top of [several levels](../008-several-levels/plan.md), with its [part B](../008-several-levels/part-b/plan.md), which isn't merged yet | **Date**: 2027-01-02 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/009-3d-view/spec.md`, all six stories
 
@@ -17,8 +17,8 @@ It is drawn by **Three.js**, the only new dependency of the page, in a single fi
 
 | | Decision | |
 | --- | --- | --- |
-| D1 | Three.js draws the 3D view | Chosen by the project owner on 2027-01-02, after [a trial](research.md#trial-with-both) of it and of a renderer of our own. The larger page is accepted |
-| D2 | When to merge several levels | Still open. This feature needs its part A. Part B can come before or after |
+| D1 | Three.js draws the 3D view | Chosen by the project owner on 2027-01-02, after [a trial](research.md#trial-with-both) of it and of a renderer of our own. The larger page is accepted. Confirmed the same day, after the same trial of [Babylon Lite](research.md#babylon-lite) |
+| D2 | Floors and levels within a floor are merged together, before this feature | Decided on their branch on 2027-01-02. So 3D shows levels from the start (FR-036). When to merge them is still open |
 
 ## Technical Context
 
@@ -26,7 +26,7 @@ It is drawn by **Three.js**, the only new dependency of the page, in a single fi
 
 **Primary Dependencies**: New: Three.js 0.188.0, with `@types/three` for building. Unchanged: React 19.3, Radix 1.9, Zod 4, Vite 8.4
 
-**Storage**: Project files unchanged, format 5. One setting of the user in `localStorage`
+**Storage**: Project files unchanged, format 6. One setting of the user in `localStorage`
 
 **Testing**: Vitest with fast-check, Playwright, Oxlint
 
@@ -39,7 +39,7 @@ fast one, and 86 ms for the slowest changes, because it works out everything aga
 
 **Constraints**: Works offline from one file on disk, and under the strict content policy of the online page. No new zone on screen. The page grows from 230 to 363 kB when compressed, and stays quick to open: nothing is drawn or prepared in 3D before the first click on it. Main goes online by itself, so nothing is merged half done
 
-**Scale/Scope**: No new command. 1 new gesture, 1 new view, 39 shapes of furniture, 9 types of openings, 1 dialog with the first setting. 16 new source files
+**Scale/Scope**: No new command. 1 new gesture, 1 new view, 39 shapes of furniture, 9 types of openings, 1 dialog with the first setting. 17 new source files
 
 ## Constitution Check
 
@@ -92,6 +92,7 @@ src/
 │   │   ├── shapes.ts        + Blocks and faces as triangles and lines
 │   │   ├── furniture.ts     + The 39 kinds
 │   │   ├── walls.ts         + Walls with their holes, joints, feet, doors and windows
+│   │   ├── levels.ts        + Floors of rooms at their heights, sides of steps
 │   │   ├── scene.ts         + All parts of the shown home, and which ones are kept
 │   │   ├── colours.ts       + The only place with colours
 │   │   ├── viewpoint.ts     + From outside and inside, limits, Fit, from and to the screen
@@ -122,7 +123,7 @@ tests/
 └── e2e/     solid.spec.ts, solid-furniture.spec.ts, solid-inside.spec.ts, and more cases in files, screen, build, online, speed and assistant tests
 
 playwright.config.ts         ~ Only if Chrome on GitHub needs to be told to draw without a graphics card
-package.json                 ~ 0.6.0, three and @types/three
+package.json                 ~ 0.7.0, three and @types/three
 README.md                    ~ The 3D view
 ```
 
@@ -132,8 +133,8 @@ README.md                    ~ The 3D view
 
 The stories are those of the [specification](spec.md).
 
-0. **Start**: merge several levels, and put this branch on top. Try a page with WebGL 2 on GitHub's computers, because all later browser tests depend on it. Add Three.js, and check the licence in the built pages, their size and that they work offline.
-1. **Base**: shapes, walls with holes, viewpoint, scene with kept parts, renderer. Random homes compare it with the project to within 1 mm.
+0. **Start**: merge several levels, and put this branch on top. Join both mockups, show levels in 3D, and have that approved. Try a page with WebGL 2 on GitHub's computers, because all later browser tests depend on it. Add Three.js, and check the licence in the built pages, their size and that they work offline.
+1. **Base**: shapes, walls with holes, levels, viewpoint, scene with kept parts, renderer. Random homes compare it with the project to within 1 mm.
 2. **Story 1, seeing the home**: 2D and 3D, turning, moving, zoom, Fit, walls in the way, all furniture, marks, the empty floor, no WebGL. Settings with the direction of turning. Users can already work with this.
 3. **Story 2, selecting and changing**: clicks, toolbars, settings that show while typing, tools that lead back to the plan.
 4. **Story 3, pulling furniture**: the gesture first, without a screen. Then the arrows. The project owner tries it against the mockup.
@@ -148,8 +149,8 @@ Each step ends with all tests passing, a commit and a light tag. Nothing is merg
 
 | Risk | Answer |
 | --- | --- |
-| Several levels changes before it is merged | Only `Home`, `liesAt`, ceilings and `tooTallIn` are used. The structure above is checked again when tasks are written |
-| Its part B, levels within a floor, comes first | Floors of rooms, furniture, walls and the eyes then need the height of their level. All of them take a height already, so that this is one input more |
+| Several levels changes before it is merged | Only `Home`, `liesAt`, ceilings, `tooTallIn`, `levelsIn`, `partsOfStep`, `underPiece` and `ceilingAbove` are used. Checked when the tasks were written, and again after the merge |
+| Levels within a floor aren't in the approved 3D mockup | They are added to it and approved in the first phase, before anything is built. Floors of rooms, furniture, walls and the eyes take their height from `levelsIn` and `underPiece` |
 | GitHub's computers can't draw WebGL | Tried in step 0. If a switch of Chrome doesn't help, tests with a picture run on the owner's computer before each merge, and all others stay on GitHub |
 | An ordinary laptop is too slow | Measured in step 5, not at the end. First answers: fewer edges on the floors below, and drawing them at normal resolution while turning |
 | Computers without a graphics card | It works where the browser allows it, at about 6 to 11 images a second. Otherwise one sentence and the plan. The README says so |

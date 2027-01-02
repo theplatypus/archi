@@ -9,8 +9,8 @@
 **Input**: User description: "3d view"
 
 **Builds on**: [Draw and reshape](../001-draw-and-reshape/spec.md), [Doors and windows](../002-doors-and-windows/spec.md),
-[Furniture](../005-furniture/spec.md), [Window openings](../007-window-openings/spec.md) and part A of Several levels (spec 008, "the floors feature" below), which
-gives every floor its ceiling height. Their requirements still apply.
+[Furniture](../005-furniture/spec.md), [Window openings](../007-window-openings/spec.md) and Several levels (spec 008, "the floors feature" below), which
+gives every floor its ceiling height, and parts of a floor their own height. Their requirements still apply.
 
 **Words used here**: the *plan* is the 2D drawing of one floor. The *3D view* shows the same home with its heights. The *viewpoint* is the place from which the 3D view
 is seen, with its direction. The *current floor* is the one chosen in the list of floors, as in the floors feature.
@@ -24,6 +24,7 @@ is seen, with its direction. The *current floor* is the one chosen in the list o
 - Q: How is furniture dragged in 3D? → A: With three arrows that appear on the selected piece, one for each axis. Dragging the piece itself turns the view. This replaces dragging it freely over the floor.
 - Q: Which way does the view turn when dragging? → A: The home follows the pointer. Users can reverse it in their settings.
 - Q: Can users choose the colours? → A: Yes, but in a later feature. The plain colours of the mockup come first.
+- Found while writing the tasks: levels within a floor are now delivered before this feature, so 3D shows them (FR-036).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -44,6 +45,7 @@ closer, and go back to the plan.
 4. **Given** a window of 120 × 120 cm at 90 cm above the floor, **When** the user looks at it in 3D, **Then** the wall is open there at those heights, and the wall goes on below and above it.
 5. **Given** a wall cabinet above a base cabinet, **When** the user looks at them in 3D, **Then** they are at their own heights, with the space between them.
 6. **Given** a viewpoint that the user has chosen, **When** they go to 2D and back, **Then** both the plan and the 3D view are as they left them.
+7. **Given** a room with a platform of 15 cm and a sunken part, **When** the user looks at it in 3D, **Then** each part of the floor is at its height, with an upright edge between them, and furniture stands on the part it is on.
 
 ---
 
@@ -176,6 +178,7 @@ The user wants to know what they would see from the sofa. They go into the livin
 - **FR-008**: From outside, walls between the viewpoint and the rooms MUST NOT hide the rooms. Where such walls stand, and the openings in them, MUST stay recognizable. Ceilings MUST NOT be shown from outside.
 - **FR-009**: What is marked on the plan because its heights don't go together MUST be marked in 3D too, not by colour alone.
 - **FR-010**: With several floors, the 3D view MUST show the current floor and those below it at the heights where they lie, and hide those above it. When the current floor is the ground floor or above it, floors below the ground MUST be hidden too. The ground MUST NOT hide a basement that is current.
+- **FR-036**: Parts of a floor with a height of their own MUST be shown at that height, with an upright face where two of them meet. Furniture MUST stand on its part, and walls MUST go down to the lowest part beside them. Steps and levels can't be selected or changed by clicking in 3D, but what was selected on the plan stays selected, and its settings work.
 - **FR-011**: Shapes, floors, walls and glass MUST be easy to tell apart, in the plain colours of the approved mockup. Choosing them comes in a later feature.
 
 **Moving the viewpoint**
@@ -209,7 +212,7 @@ The user wants to know what they would see from the sofa. They go into the livin
 **Inside**
 
 - **FR-025**: Users MUST be able to go into a room by choosing its floor, look in every direction, walk, and leave with one action.
-- **FR-026**: Inside, the eyes MUST be 160 cm above the floor, or just below a lower ceiling. All walls and the ceiling of the room MUST be shown.
+- **FR-026**: Inside, the eyes MUST be 160 cm above the part of the floor where the user stands, or just below a lower ceiling. Steps MUST NOT stop the user. All walls and the ceiling of the room MUST be shown.
 - **FR-027**: Inside, walls and windows MUST stop the user. Doors and plain openings MUST let them through. Furniture MUST NOT stop them. Dragging inside
   MUST only look around: pieces can be selected there, but not dragged.
 
@@ -266,8 +269,8 @@ The user wants to know what they would see from the sofa. They go into the livin
 ## Assumptions
 
 - The assumptions of the earlier features about the user, the screen, the language and the units still apply.
-- **Dependency**: part A of Several levels is delivered first. It is being built on another branch and isn't merged into this one yet. Without it, there is no ceiling height to draw walls with.
-- **Levels within a floor**, part B of that specification, aren't delivered yet. Whichever of the two features comes second also shows platforms and sunken parts in 3D.
+- **Dependency**: Several levels is delivered first, floors of the building and levels within a floor together, as decided on its branch on 2027-01-02. It isn't merged yet. Without it, there is no ceiling height to draw walls with.
+- **Levels within a floor** are therefore part of this feature (FR-036). The approved mockup doesn't show them in 3D yet, so they are added to it and approved before they are built.
 - The 3D view takes the place of the plan, as the 2D and 3D buttons of the approved mockup suggest. Both side by side would need room that small windows don't have.
 - Hiding the floors above the current one makes the list of floors enough to choose what is seen. Choosing the top floor shows the whole home.
 - Doors are shown open, as on the plan, and windows closed. The mockup settles how walls in the way are shown, and the look of each shape.
