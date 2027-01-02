@@ -1,7 +1,8 @@
 // All that is drawn of a home, in parts. A part stays the same object as long as nothing that it is made from changes, so that only what is new
 // has to be worked out and sent to the graphics card. See "Scene" in data-model.md of the 3D view, and research.md, section 3.
-import { type Home, type Opening, type Piece, type Plan, type Point, boxOf, ceilingAbove, computed, contains, cornerOf, coveringsIn, endsOf, liesAt, tooTallIn, underPiece, wallOf } from "../../core";
-import { COLOURS, type Tone, inTone, partsOfColour } from "./colours";
+import { type Home, type Opening, type Plan, type Point, boxOf, ceilingAbove, computed, contains, cornerOf, coveringsIn, endsOf, liesAt, tooTallIn, underPiece, wallOf } from "../../core";
+import { COLOURS, type Tone, partsOfColour } from "./colours";
+import { buildPiece, buildPlainPiece } from "./furniture";
 import { type Reach, buildCeiling, buildFloor, buildStep, buildStepAbove, edgesAtWalls, levelsOf, reachesOf } from "./levels";
 import { type Box, type Place, type Shape, Shaper } from "./shapes";
 import { GROUND } from "./viewpoint";
@@ -230,12 +231,6 @@ function isArea(points: readonly Point[]): boolean {
   return first !== undefined && points.some((a, i) => { const b = points[i + 1]; return b !== undefined && Math.abs((a.x - first.x) * (b.y - first.y) - (a.y - first.y) * (b.x - first.x)) > LEAST_JOINT; });
 }
 
-/** As wide, deep and high as it is, without a shape of its own yet. */
-function buildPiece(into: Shaper, piece: Piece, stands: number, tone: Tone): void {
-  const { fill, ink } = inTone(tone, COLOURS.plain);
-  into.block(boxOf(piece), stands + piece.aboveFloor, stands + piece.aboveFloor + piece.height, fill, { ink });
-}
-
 /** A whole floor under the shown one, in plain colours, with the slab over it. */
 function partOfBelow({ id, plan, ceiling, thickness }: Home["floors"][number], at: number, limit: number): Part {
   const outlines = outsideOf(plan);
@@ -262,7 +257,7 @@ function partOfBelow({ id, plan, ceiling, thickness }: Home["floors"][number], a
     const beside = [...plan.walls.values()].filter(({ start, end }) => start === corner || end === corner).map((wall) => reaches.get(wall.id)?.low ?? 0);
     buildJoint({ wall: into, under: into }, points, { low: Math.min(...beside), high: ceiling }, storey);
   }
-  for (const piece of plan.pieces.values()) buildPiece(into, piece, at + underPiece(plan, piece).height, "usual");
+  for (const piece of plan.pieces.values()) buildPlainPiece(into, piece, at + underPiece(plan, piece).height);
   for (const points of outlines) {
     into.block(points, at + ceiling, at + Math.min(ceiling + thickness - SLAB.thick, limit), COLOURS.slab, { ink: COLOURS.edge });
     if (levels.lowest < 0) into.block(points, at + levels.lowest - SLAB.under - SLAB.thick, at + levels.lowest - SLAB.under, COLOURS.slab, { ink: COLOURS.edge });

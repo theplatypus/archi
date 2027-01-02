@@ -1,7 +1,7 @@
 // The scene of any home is that home, to a millimetre. See SC-003 in spec.md of the 3D view.
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { type Floor, type Home, type Point, Session, boxOf, computed, distanceToSegment, edgesOf, underPiece } from "../../../src/core";
+import { type Floor, type Home, type Point, Session, computed, directionsOf, distanceToSegment, edgesOf, underPiece } from "../../../src/core";
 import { placesOn } from "../../../src/editor/openings";
 import { levelsOf } from "../../../src/editor/solid/levels";
 import { type Scene, sceneOf } from "../../../src/editor/solid/scene";
@@ -71,8 +71,12 @@ function expectHome(scene: Scene, { plan, ceiling }: Floor, seen: { walls: numbe
     const part = partOf(scene, `piece ${piece.id}`);
     const from = underPiece(plan, piece).height + piece.aboveFloor;
     const places = placesIn(part.faces, part.origin);
-    for (const { x, y } of boxOf(piece)) for (const up of [from, from + piece.height]) expect(places.some((place) => isNear(place, [x, up, y]))).toBe(true);
-    expect(part.box.to[1] - part.box.from[1]).toBeCloseTo(piece.height, 1);
+    const { across, front } = directionsOf(piece);
+    const along = ({ x, y }: Point) => places.map(([px, , py]) => (px - piece.x) * x + (py - piece.y) * y);
+    for (const [found, least, most] of [[along(across), -piece.width / 2, piece.width / 2], [along(front), -piece.depth / 2, piece.depth / 2], [places.map(([, up]) => up), from, from + piece.height]] as const) {
+      expect(Math.abs(Math.min(...found) - least)).toBeLessThan(1);
+      expect(Math.abs(Math.max(...found) - most)).toBeLessThan(1);
+    }
   }
 
   const { all } = levelsOf(plan);

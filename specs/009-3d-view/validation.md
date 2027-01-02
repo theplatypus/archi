@@ -43,4 +43,14 @@ Where two walls meet at a very sharp angle, a room can lie inside one of them, w
 
 ### A rare failure in the plan, not from this feature
 
-"Random edits keep the plan possible…" failed once in phase 2, which changes nothing in `src/core/`. Its example was lost. 12 more runs of it, and 120,000 random plans at once, all passed, and none of its counters is near its limit. So there is a case in about 300,000 plans that breaks a rule. A longer search was started.
+"Random edits keep the plan possible…" failed once in phase 2, which changes nothing in `src/core/`. Its example was lost. 12 more runs and 120,000 random plans passed, so a longer search was started. It found two cases, after 134,909 and 33,939 plans.
+So the test is right, and there is a defect in the levels of `src/core/`, in about one of 170,000 random plans.
+
+**What happens**: a wall is moved, or its thickness is changed. A level whose edges stay exactly the same then loses its height, and lies at 0 again: "A level with the same edges keeps its height".
+
+| Edit | Height before | After | To see it again |
+| --- | --- | --- | --- |
+| `move-wall` by 17 cm | 15 cm | 0 | `seed: -1366563024, path: "134908:3:1:1:9:25:26:27:31:27:51:51:50:50:53:50:50:50:53:53:50:55:57:53:54:54:58:57:60:57:56:56:63:65:60:59:60:60:59:59:59:60:59:63:60:59:61:59:61:59:60:59:60:59:60:61:62:62:62:59:59:59:59:72:61:60:62:59:63:61:60:61:59:60:60:65:60:59:62:62:62:63:62:64:64:62:64:62:62:70:62:62:62:67:67:64:65:65:65:65"` |
+| `set-thickness` to 84.9 cm | 30 cm, with a ceiling of its own | 0 | `seed: -572819562, path: "33938:3:1:3:12:12:23:19:13:13:13:13:25:23:23:23:23:39:47:49:45:45:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40:40"` |
+
+Both are replayed by giving seed and path to `fc.assert` in `tests/core/random-edits.test.ts`, as long as its actions don't change. It is left for a change of its own, because this feature doesn't touch `src/core/`.

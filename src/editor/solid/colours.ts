@@ -26,6 +26,16 @@ export const COLOURS = {
   leaf: "#dcc7a6",
   handle: "#56637a",
 
+  /** Of furniture, besides `plain`. */
+  pale: "#f8fafc",
+  wood: "#dcc7a6",
+  soft: "#a9bdd0",
+  cloth: "#eef2f6",
+  dark: "#56637a",
+  metal: "#b6c0cd",
+  /** Mirrors and the bottom of basins too. */
+  water: "#9fc4d8",
+
   chosen: { fill: "#ffd9cb", ink: "#c8401a" },
   /** Covers an opening, or is too tall. */
   marked: { fill: "#ffe08a", ink: "#a86a00" },
