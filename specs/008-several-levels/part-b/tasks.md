@@ -168,10 +168,10 @@ goes online by itself.
 
 ## Phase 7: Polish and final checks
 
-- [ ] T156 Compare the Build panel, the settings of a level and of an opening, and the labels with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, and correct what differs
-- [ ] T157 [P] Run 10,000 random edits on several floors with steps with `tests/core/random-edits.test.ts` and `tests/core/random-floors.test.ts`, and record the result in `validation.md` (SC-006 to SC-008)
-- [ ] T158 [P] Describe levels, heights of doors and format 6 in `README.md`, and that projects saved before can't be opened. Check that the privacy notice is still right
-- [ ] T159 Go through `quickstart.md`, except the parts for people, and record it in `validation.md`
+- [x] T156 Compare the Build panel, the settings of a level and of an opening, and the labels with `design/mockup/index.html` at 1,440 and 1,000 pixels in `tests/e2e/screen.spec.ts`, and correct what differs
+- [x] T157 [P] Run 10,000 random edits on several floors with steps with `tests/core/random-edits.test.ts` and `tests/core/random-floors.test.ts`, and record the result in `validation.md` (SC-006 to SC-008)
+- [x] T158 [P] Describe levels, heights of doors and format 6 in `README.md`, and that projects saved before can't be opened. Check that the privacy notice is still right
+- [x] T159 Go through `quickstart.md`, except the parts for people, and record it in `validation.md`
 - [ ] T160 (project owner) Ask an assistant for each row of "Check with an assistant" in `quickstart.md`, and note the results in `validation.md`. Correct `src/mcp/wording.ts` where it takes a level for a floor or raises the wrong side
 - [ ] T161 (project owner) Try levels with five people who have never used Archi (SC-004), and note the results in `validation.md`
 - [ ] T162 (project owner) Compare the feel with the mockup, and a home without steps with Archi before this (SC-011), and note it in `feel-review.md`

@@ -190,3 +190,48 @@ The browser tests ran on phases 6 and 7 together.
 | Browser tests without those of the chat and of speed | 875 passed and 15 skipped, in Chrome, Edge, WebKit and the online page |
 | Connections of assistants, with five new tests of levels | 83 passed in Chrome and 83 in Edge |
 | Browser tests of the chat, with a real or a pretended Codex | Not run. They wait for the owner |
+
+## Phase 7 (T156 to T159, 2027-01-02)
+
+**Beside the mockup (T156)**: at 1,440 and 1,000 pixels, a test compares the tools of Build, the settings of a level, a door and a plain opening, and the labels. Corrected: some
+distances in the settings of a level, and the first field of a plain opening, which was 6 pixels too high.
+
+**Random edits (T157)**: with a real run of the commands, each followed by a check of all rules, and by undo.
+
+| | One floor | Several floors |
+| --- | --- | --- |
+| Edits asked for | 35,966 | 11,508 |
+| That changed something | 16,112 | 4,922 |
+| That were refused, with a reason | 15,454 | 5,935 |
+| New steps, moved steps, and heights given | 695, 302 and 1,150 | 276, 85 and 423 |
+| Edits that broke a rule, another floor, a lock or undo | 0 | 0 |
+
+**Quickstart (T159)**
+
+| Part | Result |
+| --- | --- |
+| Check the shared layer | Each row has its own tests in `tests/core`, and they pass |
+| By hand, 1 to 8 and 16 to 19 | As expected, in the built `dist/archi.html` in Chrome, by a script that moves the mouse |
+| By hand, 9 to 15 | As expected, in the tests 5.1 to 5.7 of `tests/e2e/levels.spec.ts`, in three browsers |
+| By hand, 20, and everything with an assistant or with people | Left for the owner (T160 to T162) |
+
+**Speed**: a wall held at its limit, in the home with 10 steps, took up to 50 ms for 95% of the movements, which is the limit. Phase 5 was as slow. The whole plan was drawn again at each
+movement although nothing had changed, and the free parts of walls were worked out twice. Now, in milliseconds:
+
+| A wall held at its limit | 95% before | 95% now |
+| --- | --- | --- |
+| With 50 walls and 30 openings | 33 | 32 |
+| In a furnished home | 38 | 33 |
+| In a furnished home with ten steps | 50 | 33 |
+| With five floors | 46 | 31 |
+| While an assistant works | 42 | 34 |
+
+No other drag takes more than 32 ms for 95% of its movements, and another floor is shown within 29.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` and `npm run build` | Passed |
+| `npm test` | 2,130 tests in 85 files, all passed |
+| 6 mistakes made on purpose in the faster code | 5 made a test fail. The last one only makes it slower |
+| Browser tests without those of the chat | 875 passed and 15 skipped, 83 in Chrome and 83 in Edge with assistants, and all 31 of speed. After that, only the place of the first field of a plain opening changed: the comparisons with the mockup, and the tests of levels and of settings, passed again |
+| Browser tests of the chat | Not run. They wait for the owner |

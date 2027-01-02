@@ -692,6 +692,11 @@ input:focus-visible {
   margin-top: 16px;
 }
 
+/* A plain opening has nothing above its width. A wall has a single setting, which is nearer to its title. */
+.panel header + .setting:has(+ .setting) {
+  margin-top: 16px;
+}
+
 .panel .sides {
   margin: 0;
 }
@@ -797,6 +802,19 @@ input:focus-visible {
   color: var(--ink);
   font-weight: 600;
   text-align: right;
+}
+
+.panel .level-settings ~ .lies {
+  margin-bottom: 6px;
+}
+
+.panel .lies + .lies {
+  margin: 0;
+}
+
+.panel .level-settings > p:not(.error) {
+  margin-top: 6px;
+  font-size: 13px;
 }
 
 .panel .why {
