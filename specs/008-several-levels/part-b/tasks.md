@@ -98,20 +98,20 @@ goes online by itself.
 
 ### Tests
 
-- [ ] T128 [P] [US4] Write tests in `tests/editor/steps.test.ts`: each row of "Drawing a step" in `contracts/editor.md`, typed lengths, snapping and Alt, lines, points and free ends that are dragged, drags that stop with their reason, and a typed distance on each side
-- [ ] T129 [P] [US4] Write tests in `tests/editor/level-settings.test.ts`: a height typed with commas, spaces and both minus signs, out of range, at the ceiling, leaving a field, Escape, marks that follow while typing, and only one of walls, opening, piece, step and level selected at a time
-- [ ] T130 [P] [US4] Write `tests/e2e/levels.spec.ts` with real pointer gestures for the six acceptance scenarios, a platform, an unfinished step, the keyboard, labels that appear after zooming in, no dialog, and a home without steps that takes no more actions than before
-- [ ] T131 [P] [US4] Measure in `tests/e2e/speed.spec.ts` the slowest drags and a dragged step with 50 walls, 30 openings, 60 pieces and 10 steps, in a page served by `tests/e2e/speed-page.tsx`
+- [x] T128 [P] [US4] Write tests in `tests/editor/steps.test.ts`: each row of "Drawing a step" in `contracts/editor.md`, typed lengths, snapping and Alt, lines, points and free ends that are dragged, drags that stop with their reason, and a typed distance on each side
+- [x] T129 [P] [US4] Write tests in `tests/editor/level-settings.test.ts`: a height typed with commas, spaces and both minus signs, out of range, at the ceiling, leaving a field, Escape, marks that follow while typing, and only one of walls, opening, piece, step and level selected at a time
+- [x] T130 [P] [US4] Write `tests/e2e/levels.spec.ts` with real pointer gestures for the six acceptance scenarios, a platform, an unfinished step, the keyboard, labels that appear after zooming in, no dialog, and a home without steps that takes no more actions than before
+- [x] T131 [P] [US4] Measure in `tests/e2e/speed.spec.ts` the slowest drags and a dragged step with 50 walls, 30 openings, 60 pieces and 10 steps, in a page served by `tests/e2e/speed-page.tsx`
 
 ### Implementation
 
-- [ ] T132 [US4] Draw a step, drag its lines and points and type its distance in `src/editor/steps.ts`, with the new modes in `src/editor/modes.ts`, `src/editor/store.ts` and `src/editor/carry-on.ts`, and attraction in `src/editor/snapping.ts` (FR-021, FR-029, FR-031)
-- [ ] T133 [US4] Select a level and type its settings in `src/editor/levels.ts` and `src/editor/store.ts` (FR-023 to FR-025)
-- [ ] T134 [P] [US4] Draw steps, lower sides, shades and steps that divide nothing in `src/ui/canvas/Steps.tsx`, what is being drawn in `src/ui/canvas/StepPreview.tsx`, and the labels in `src/ui/canvas/LevelLabels.tsx`, as in rules 78, 79 and 82 of `design/README.md` (FR-026)
-- [ ] T135 [US4] Add them to `src/ui/canvas/Canvas.tsx`, `src/ui/canvas/useGestures.ts` and `src/ui/theme.css`, in the order of `contracts/editor.md`, each drawn again only when it changes
-- [ ] T136 [P] [US4] Add the tool to `src/ui/panel/BuildPanel.tsx`, the settings in `src/ui/panel/LevelPanel.tsx` and the toolbar in `src/ui/selection/StepToolbar.tsx`, and put them in `src/ui/App.tsx` (FR-025, FR-029, FR-044)
-- [ ] T137 [US4] Announce levels and steps as in "Keyboard and screen readers" in `contracts/editor.md`, in `src/ui/canvas/LevelLabels.tsx` and `src/ui/canvas/Steps.tsx`
-- [ ] T138 [US4] Bring T131 under 50 ms where it isn't, and record the times in `validation.md`
+- [x] T132 [US4] Draw a step, drag its lines and points and type its distance in `src/editor/steps.ts`, with the new modes in `src/editor/modes.ts`, `src/editor/store.ts` and `src/editor/carry-on.ts`, and attraction in `src/editor/snapping.ts` (FR-021, FR-029, FR-031)
+- [x] T133 [US4] Select a level and type its settings in `src/editor/levels.ts` and `src/editor/store.ts` (FR-023 to FR-025)
+- [x] T134 [P] [US4] Draw steps, lower sides, shades and steps that divide nothing in `src/ui/canvas/Steps.tsx`, what is being drawn in `src/ui/canvas/StepPreview.tsx`, and the labels in `src/ui/canvas/LevelLabels.tsx`, as in rules 78, 79 and 82 of `design/README.md` (FR-026)
+- [x] T135 [US4] Add them to `src/ui/canvas/Canvas.tsx`, `src/ui/canvas/useGestures.ts` and `src/ui/theme.css`, in the order of `contracts/editor.md`, each drawn again only when it changes
+- [x] T136 [P] [US4] Add the tool to `src/ui/panel/BuildPanel.tsx`, the settings in `src/ui/panel/LevelPanel.tsx` and the toolbar in `src/ui/selection/StepToolbar.tsx`, and put them in `src/ui/App.tsx` (FR-025, FR-029, FR-044)
+- [x] T137 [US4] Announce levels and steps as in "Keyboard and screen readers" in `contracts/editor.md`, in `src/ui/canvas/LevelLabels.tsx` and `src/ui/canvas/Steps.tsx`
+- [x] T138 [US4] Bring T131 under 50 ms where it isn't, and record the times in `validation.md`
 - [ ] T139 [US4] (project owner) Try `dist/archi.html` beside `design/mockup/index.html`, with rules 75 to 83 of `design/README.md`. Then draw for a while in a home without steps. Write what feels different in `feel-review.md` and fix it before phase 5
 
 **Checkpoint**: 🛑 The feel is approved. Nothing is built on top before that. This is the smallest version worth trying.

@@ -1,4 +1,4 @@
-import { THICKNESS, USUAL_SIZES, formatLength } from "../../core";
+import { THICKNESS, USUAL_SIZES, USUAL_STEP, formatLength } from "../../core";
 import { Icon } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
 import { Panel } from "./Panel";
@@ -28,8 +28,9 @@ export function BuildPanel() {
   const isOpen = useEditorState((state) => state.panel === "build");
   const drawn = useEditorState((state) => (state.mode.kind === "drawing" ? state.mode.wallKind : undefined));
   const placed = useEditorState((state) => (state.mode.kind === "placing" ? state.mode.openingKind : undefined));
+  const isDrawingStep = useEditorState((state) => state.mode.kind === "drawing-step");
   const isNarrow = useEditorState((state) => state.size.width <= NARROW);
-  if (!isOpen || ((drawn ?? placed) && isNarrow)) return null;
+  if (!isOpen || ((drawn ?? placed ?? isDrawingStep) && isNarrow)) return null;
   return (
     <Panel title="Build" onClose={() => editor.toggleBuild()}>
       {TOOLS.map(({ kind, name }) => (
@@ -39,6 +40,11 @@ export function BuildPanel() {
           <small>{formatLength(THICKNESS[kind])} cm</small>
         </button>
       ))}
+      <button type="button" className="choice" title="Divide a room into parts at different heights" aria-pressed={isDrawingStep} onClick={() => editor.toggleDrawingStep()}>
+        <Icon name="step" />
+        Level step
+        <small>{formatLength(USUAL_STEP)} cm</small>
+      </button>
       {OPENINGS.map(({ kind, name }) => (
         <button key={kind} type="button" className="choice" aria-pressed={placed === kind} onClick={() => editor.togglePlacing(kind)}>
           <Icon name={kind} />

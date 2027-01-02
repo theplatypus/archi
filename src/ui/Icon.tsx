@@ -8,6 +8,7 @@ const PATHS = {
   warning: "M12 4 21.5 20H2.5zM12 10v4M12 17v.5",
   wall: "M3 6h18v12H3zM3 12h18M9 6v6M15 12v6",
   partition: "M3 10h18v4H3z",
+  step: "M3 8h8v8h10M14 16v-2M17.5 16v-2M21 16v-2",
   door: "M2 20h3M19 20h3M5 20V6a14 14 0 0 1 14 14",
   window: "M3 9h18v6H3zM3 12h18",
   plain: "M3 9h4v6H3zM17 9h4v6h-4M9 9h1.5M13.5 9H15M9 15h1.5M13.5 15H15",

@@ -347,6 +347,40 @@ export function besideLine(plan: Plan, line: Line): { readonly left: PlacedLevel
   return undefined;
 }
 
+/** A part of a line of a step that has the same levels beside it from end to end. */
+export interface StepPart extends Line {
+  /** The line that it belongs to, from 0. */
+  readonly line: number;
+  /** Missing where there is no room. */
+  readonly left: PlacedLevel | undefined;
+  readonly right: PlacedLevel | undefined;
+}
+
+/** The lines of a step, cut where walls cross them and where other steps end on them. What is inside a wall is left out. */
+export function partsOfStep(plan: Plan, step: FloorStep): readonly StepPart[] {
+  const outlines = computed(plan).rooms.flatMap(({ outline, standing }) => [outline, ...standing]);
+  const faces = outlines.flatMap((points) => linesOf({ points, closed: true }));
+  const ends = [...plan.steps.values()].flatMap(({ from, to, points }) =>
+    [{ host: from, at: points[0] }, { host: to, at: points.at(-1) }].flatMap(({ host, at }) => (at && host && "step" in host && host.step === step.id ? [at] : [])),
+  );
+  return linesOf(step).flatMap((line, i) => {
+    const size = distance(line.start, line.end);
+    const direction = directionOfLine(line);
+    const attached = ends.filter((p) => Math.abs(cross(subtract(p, line.start), direction)) < NEAR).map((p) => dot(subtract(p, line.start), direction) / size);
+    const crossed = faces.flatMap((face) => (areApart(line, face) ? [] : (partOfCrossing(line, face) ?? [])));
+    const cuts = [0, 1, ...attached, ...crossed].filter((at) => at >= 0 && at <= 1).sort((a, b) => a - b);
+    const aside = scale(rightOf(direction), FURTHER);
+    return cuts.flatMap((to, k): StepPart[] => {
+      const from = cuts[k - 1] ?? to;
+      if ((to - from) * size < FURTHER) return [];
+      const at = (part: number) => add(line.start, scale(subtract(line.end, line.start), part));
+      const middle = at((from + to) / 2);
+      const isInWall = [...computed(plan).walls.values()].some(({ points }) => contains(points, middle));
+      return isInWall ? [] : [{ start: at(from), end: at(to), line: i, left: levelAt(plan, subtract(middle, aside)), right: levelAt(plan, add(middle, aside)) }];
+    });
+  });
+}
+
 /** From the main height of the floor up to what is above a level. */
 export const ceilingAbove = ({ height, ceiling }: Pick<PlacedLevel, "height" | "ceiling">, ofFloor: number): number => (ceiling === undefined ? ofFloor : height + ceiling);
 

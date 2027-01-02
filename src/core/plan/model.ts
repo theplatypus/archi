@@ -149,6 +149,9 @@ export const LIMITS = {
   position: { max: 10_000_000 },
 } as const;
 
+/** How much higher the smaller side of a new step is, in millimetres. */
+export const USUAL_STEP = 150;
+
 export const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 
 /** Of a new wall, unless another one is asked for. */

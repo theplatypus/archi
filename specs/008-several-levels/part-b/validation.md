@@ -131,3 +131,32 @@ On screen, without steps, in milliseconds. The limit is 50 for 95% of them:
 | A wall held at its limit, while an assistant works | 32 | 37 | 46 |
 
 The two drags beside the chat couldn't be measured.
+
+## Phase 4 (T128 to T138, 2027-01-02)
+
+Before the owner's trial (T139).
+
+| Check | Result |
+| --- | --- |
+| `npm run check` and `npm run build` | Passed |
+| `npm test` | 2,060 tests in 85 files, all passed. Earlier runs, while tests of another project kept the computer busy, went past the time limit of up to four tests. The commit before this phase did so too |
+| 21 mistakes made on purpose | 12 made a test fail, and 6 more once tests were sharpened. Two change nothing that anyone could notice, because the rules of the plan refuse the result. The last one showed a comparison that wasn't needed, which is gone |
+| Browser tests without those of the chat and of speed | 821 passed, 15 skipped and 3 failed: one test, in three browsers, which was wrong itself. It was corrected, and `levels.spec.ts` then passed in all three, 54 in total |
+| Connections of assistants | 78 passed in Chrome and 78 in Edge, with the 3 that failed in phases 2 and 3 |
+| Browser tests of the chat, and the two drags beside it | Not run. The owner asked to wait with them |
+
+On screen, in milliseconds, in the home with 50 walls, 30 openings, 60 pieces and 10 steps. The limit is 50 for 95% of them:
+
+| Drag | Half within | 95% within | All within |
+| --- | --- | --- | --- |
+| An outer wall that five partitions follow | 16 | 32 | 36 |
+| A partition that others follow | 18 | 33 | 44 |
+| A wall held at its limit | 31 | 43 | 50 |
+| A window along the outer wall, past others | 15 | 32 | 35 |
+| A door from wall to wall | 16 | 23 | 32 |
+| The outer wall at the bottom, up to furniture in six rooms | 16 | 31 | 36 |
+| A piece through many rooms | 15 | 32 | 33 |
+| A piece held where there is no place for it | 16 | 32 | 39 |
+| A step | 16 | 32 | 41 |
+
+The other 20 measurements, without steps, stay under their limits too. The slowest is a wall held at its limit with five floors: 95% within 49, which leaves almost nothing. Another program was using the computer again by then, and phase 3 measured 44. Measure it again in phase 7.

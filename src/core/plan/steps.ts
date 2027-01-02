@@ -242,3 +242,11 @@ export function staysInRoom(plan: Plan, step: FloorStep): boolean {
   }
   return found.size === 1 && !found.has(undefined);
 }
+
+/** Why a step that is still being drawn can't go on from these points. Its last one isn't attached to anything yet. */
+export function drawnProblem(plan: Plan, points: readonly Point[], from: StepHost | undefined): Problem["reason"] | undefined {
+  // No id that is given can be empty.
+  const step: FloorStep = { id: "", points, closed: false, ...(from ? { from } : {}) };
+  const next = withSteps(plan, new Map(plan.steps).set(step.id, step));
+  return stepProblem(next)?.reason ?? (staysInRoom(next, step) ? undefined : "step-outside");
+}

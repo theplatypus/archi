@@ -7,6 +7,7 @@ import { AssistantPanel } from "./panel/AssistantPanel";
 import { BuildPanel } from "./panel/BuildPanel";
 import { FloorPanel } from "./panel/FloorPanel";
 import { FurnishPanel } from "./panel/FurnishPanel";
+import { LevelPanel } from "./panel/LevelPanel";
 import { OpeningPanel } from "./panel/OpeningPanel";
 import { PiecePanel } from "./panel/PiecePanel";
 import { WallPanel } from "./panel/WallPanel";
@@ -21,6 +22,8 @@ import { OpeningSizeField } from "./selection/OpeningSizeField";
 import { PieceSizeField } from "./selection/PieceSizeField";
 import { PieceToolbar } from "./selection/PieceToolbar";
 import { SizeField } from "./selection/SizeField";
+import { StepSizeField } from "./selection/StepSizeField";
+import { StepToolbar } from "./selection/StepToolbar";
 import { WallToolbar } from "./selection/WallToolbar";
 import { ProjectDialogs } from "./top-bar/ProjectDialogs";
 import { TooSmall } from "./TooSmall";
@@ -90,6 +93,7 @@ function Workspace({ editor }: { editor: Editor }) {
         <WallPanel />
         <OpeningPanel />
         <PiecePanel />
+        <LevelPanel />
         <FloorPanel />
         <AssistantPanel />
         <ViewBar />
@@ -97,9 +101,11 @@ function Workspace({ editor }: { editor: Editor }) {
         <WallToolbar />
         <OpeningToolbar />
         <PieceToolbar />
+        <StepToolbar />
         <SizeField />
         <OpeningSizeField />
         <PieceSizeField />
+        <StepSizeField />
         <NameField />
         <PointerHint />
         <News />

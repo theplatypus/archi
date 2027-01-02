@@ -2,19 +2,24 @@
 // about it reaches the plan.
 import {
   type Corner,
+  type FloorStep,
   type InputOf,
   type Plan,
   type Point,
+  type StepHost,
   add,
   computed,
   cornerOf,
   cross,
   directionOf,
+  directionOfLine,
   distance,
   distanceAlong,
+  distanceToSegment,
   dot,
   edgesOf,
   endsOf,
+  linesOf,
   meet,
   nearestPlace,
   otherEnd,
@@ -143,7 +148,7 @@ export function landCorner(plan: Plan, id: string, to: Point, within: number, el
   const own = new Set(wallsAt(plan, id).map((wall) => wall.id));
   const others = [...plan.corners.values()].filter((other) => other.id !== id && !own.has(other.attachedTo ?? ""));
   const around = { others: [...others, ...elsewhere.corners], lines: elsewhere.lines, ownAt: facesAt(plan, id) };
-  if (corner.attachedTo !== undefined) return landAlong(plan, corner.attachedTo, around, to, within);
+  if (corner.attachedTo !== undefined) return landAlong(wallEnds(plan, corner.attachedTo), around, to, within);
   return landLevel(around, to, within);
 }
 
@@ -211,14 +216,17 @@ export function landCut(plan: Plan, id: string, at: Point, within: number): Land
   return { position: along <= hole.from ? hole.from : hole.to, guides: [] };
 }
 
+/** The line that something is attached along. */
+type Ends = readonly [Point, Point];
+
+const wallEnds = (plan: Plan, host: string): Ends => endsOf(plan, wallOf(plan, host));
+
 /** The same for a corner attached along a wall, which only slides. */
-function landAlong(plan: Plan, host: string, { others, lines, ownAt }: Around, to: Point, within: number): Landing<Point> {
-  const wall = wallOf(plan, host);
-  const start = cornerOf(plan, wall.start);
-  const direction = directionOf(plan, wall);
-  const along = distanceAlong(plan, wall, to);
+function landAlong([start, end]: Ends, { others, lines, ownAt }: Around, to: Point, within: number): Landing<Point> {
+  const direction = unit(subtract(end, start));
+  const along = dot(subtract(to, start), direction);
   // Not its ends, where nothing can be attached.
-  const isOnWall = ({ value }: Candidate) => value > STEP && value < distance(...endsOf(plan, wall)) - STEP;
+  const isOnWall = ({ value }: Candidate) => value > STEP && value < distance(start, end) - STEP;
   const candidates = AXES.filter(({ axis }) => Math.abs(direction[axis]) > NEARLY_PARALLEL).flatMap(({ axis, across }) =>
     others.map((other) => ({
       value: (other[axis] - start[axis]) / direction[axis],
@@ -323,12 +331,12 @@ export function landEnd(
   const others = [...[...plan.corners.values()].filter((corner) => !corners.has(corner.id)), ...elsewhere.corners];
   // The next wall may go along any of these lines.
   const around: Around = { others, lines: elsewhere.lines, ownAt: () => ({ left: thickness / 2, right: thickness / 2 }) };
-  const direction = from && within > 0 ? angleTowards(plan, from, to, within, elsewhere.lines) : undefined;
+  const direction = from && within > 0 ? angleTowards(from.at, [...touchedBy(plan, from.end).walls].map((id) => directionOf(plan, wallOf(plan, id))), to, within, elsewhere.lines) : undefined;
   if (joined) {
-    const hit = from && direction && meetHost(plan, joined.wall, from.at, direction, to, touching);
+    const hit = from && direction && meetHost(wallEnds(plan, joined.wall), wallOf(plan, joined.wall).thickness, from.at, direction, to, touching);
     const { position: at, guides } = hit
       ? { position: hit, guides: [{ through: from.at, direction }] }
-      : landAlong(plan, joined.wall, around, to, within);
+      : landAlong(wallEnds(plan, joined.wall), around, to, within);
     return { position: alongWall(plan, joined.wall, at), guides };
   }
   const { position: at, guides } = from && direction ? landOnLine(from.at, direction, around, to, within) : landLevel(around, to, within);
@@ -347,7 +355,7 @@ export function landFreeEnd(plan: Plan, id: string, to: Point, { within, touchin
   if ("corner" in joined) return { position: joined.corner, guides: [], join: { corner: joined.corner.id } };
   const others = [...plan.corners.values()].filter((corner) => corner.id !== id && corner.attachedTo !== own.id);
   const around: Around = { others: [...others, ...elsewhere.corners], lines: elsewhere.lines, ownAt: facesAt(plan, id) };
-  const { position, guides } = landAlong(plan, joined.wall, around, to, within);
+  const { position, guides } = landAlong(wallEnds(plan, joined.wall), around, to, within);
   return { position, guides, join: { wall: joined.wall, distance: distanceAlong(plan, wallOf(plan, joined.wall), position) } };
 }
 
@@ -399,15 +407,14 @@ const ANGLES: readonly Point[] = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: DIAGONAL,
 /** An angle attracts within about 3°, because a few pixels are hard to see at the end of a long wall. */
 const ANGLE_REACH = 0.05;
 
-/** The direction that attracts: right and 45° angles with the screen, and with the walls it starts from, or along a wall of another floor that it starts above. */
-function angleTowards(plan: Plan, { end, at }: Target, to: Point, within: number, lines: readonly Line[]): Point | undefined {
+/** The direction that attracts: right and 45° angles with the screen, and with the lines that it starts from, or along a wall of another floor that it starts above. */
+function angleTowards(at: Point, from: readonly Point[], to: Point, within: number, lines: readonly Line[]): Point | undefined {
   const by = subtract(to, at);
   const above = lines.filter(({ through, direction, left, right }) => {
     const off = dot(subtract(at, through), rightOf(direction));
     return off > -left - EXACTLY && off < right + EXACTLY;
   });
-  const beside = [...touchedBy(plan, end).walls].flatMap((id) => {
-    const along = directionOf(plan, wallOf(plan, id));
+  const beside = from.flatMap((along) => {
     const right = rightOf(along);
     return [along, right, unit(add(along, right)), unit(subtract(along, right))];
   });
@@ -422,13 +429,12 @@ function angleTowards(plan: Plan, { end, at }: Target, to: Point, within: number
 }
 
 /** Where a line reaches a wall, unless that is far from the pointer or past the ends of the wall. */
-function meetHost(plan: Plan, id: string, from: Point, direction: Point, to: Point, touching: number): Point | undefined {
-  const host = wallOf(plan, id);
-  const [start, end] = endsOf(plan, host);
-  const hit = meet(from, direction, start, directionOf(plan, host));
+function meetHost([start, end]: Ends, thickness: number, from: Point, direction: Point, to: Point, touching: number): Point | undefined {
+  const own = unit(subtract(end, start));
+  const hit = meet(from, direction, start, own);
   if (!hit || dot(subtract(hit, from), direction) <= 0) return undefined;
-  const along = distanceAlong(plan, host, hit);
-  const furthest = 2 * Math.max(touching, ANGLE_REACH * distance(from, to)) + host.thickness;
+  const along = dot(subtract(hit, start), own);
+  const furthest = 2 * Math.max(touching, ANGLE_REACH * distance(from, to)) + thickness;
   return along > STEP && along < distance(start, end) - STEP && distance(hit, to) < furthest ? hit : undefined;
 }
 
@@ -453,11 +459,16 @@ function joinUnder(plan: Plan, to: Point, touching: number, except: Touched): { 
     .filter((other) => !except.corners.has(other.id) && away(other) < touching)
     .sort((a, b) => away(a) - away(b));
   if (corner) return { corner };
+  const wall = wallUnder(plan, to, touching, except.walls)?.wall;
+  return wall === undefined ? undefined : { wall };
+}
 
+/** With how far it is outside the faces of the wall. Not at its ends, where nothing can be attached. */
+function wallUnder(plan: Plan, to: Point, touching: number, except: ReadonlySet<string> = new Set()): { readonly wall: string; readonly off: number } | undefined {
   let best: string | undefined;
   let least = touching;
   for (const wall of plan.walls.values()) {
-    if (except.walls.has(wall.id)) continue;
+    if (except.has(wall.id)) continue;
     const [start, end] = endsOf(plan, wall);
     const along = distanceAlong(plan, wall, to);
     if (along < STEP || along > distance(start, end) - STEP) continue;
@@ -466,5 +477,125 @@ function joinUnder(plan: Plan, to: Point, touching: number, except: Touched): { 
     const off = Math.max(0, side - right, -left - side);
     if (off < least) [best, least] = [wall.id, off];
   }
-  return best === undefined ? undefined : { wall: best };
+  return best === undefined ? undefined : { wall: best, off: least };
+}
+
+/** A place of a step, as add-step and move-step-point take it. */
+export type StepPlace = InputOf<"add-step">["points"][number];
+
+export interface StepTarget {
+  readonly place: StepPlace;
+  readonly at: Point;
+}
+
+/** What an end of a step would be attached to, and the line along which it goes there. */
+interface Hold {
+  readonly host: StepHost;
+  readonly ends: Ends;
+  readonly thickness: number;
+}
+
+/** The wall or the step under a point, or the nearest one within reach. A wall comes first when the point is in it. */
+function holdUnder(plan: Plan, to: Point, touching: number, itself?: string): Hold | undefined {
+  const wall = wallUnder(plan, to, touching);
+  let best: Hold | undefined = wall && { host: { wall: wall.wall }, ends: wallEnds(plan, wall.wall), thickness: wallOf(plan, wall.wall).thickness };
+  let least = wall?.off ?? touching;
+  for (const step of plan.steps.values()) {
+    if (step.id === itself) continue;
+    for (const { start, end } of linesOf(step)) {
+      const off = distanceToSegment(to, start, end);
+      if (off < least) [best, least] = [{ host: { step: step.id }, ends: [start, end], thickness: 0 }, off];
+    }
+  }
+  return best;
+}
+
+function placeOn(plan: Plan, { host }: Hold, at: Point): StepTarget {
+  return { place: "wall" in host ? { wall: host.wall, distance: distanceAlong(plan, wallOf(plan, host.wall), at) } : { step: host.step, ...pointOf(at) }, at };
+}
+
+const pointOf = ({ x, y }: Point): Point => ({ x, y });
+const freeAt = (at: Point): StepTarget => ({ place: pointOf(at), at });
+
+export const isAttached = ({ place }: StepTarget): boolean => "wall" in place || "step" in place;
+
+/** Corners and points of steps that attract the points of a step. Other floors don't. */
+const aroundStep = (plan: Plan, points: readonly Point[], itself?: string): Around => ({
+  others: [...plan.corners.values(), ...[...plan.steps.values()].filter(({ id }) => id !== itself).flatMap((step) => step.points), ...points],
+  lines: [],
+  ownAt: () => NO_FACES,
+});
+
+interface StepReach {
+  readonly within: number;
+  readonly touching: number;
+}
+
+/**
+ * Where to put the next point of a step that is being drawn, after the ones that it has: on a wall, on a step, on its own first point when it
+ * started away from both, or a new place. It is attracted to angles and alignments as a wall is.
+ */
+export function landStep(plan: Plan, to: Point, drawn: readonly StepTarget[], { within, touching }: StepReach): Landing<StepTarget> {
+  const [first, last] = [drawn[0], drawn.at(-1)];
+  if (first && drawn.length > 2 && !isAttached(first) && distance(to, first.at) < touching) return { position: first, guides: [] };
+  const hold = holdUnder(plan, to, touching);
+  const around = aroundStep(plan, drawn.slice(0, -1).map(({ at }) => at));
+  const direction = last && within > 0 ? angleTowards(last.at, startsAlong(plan, drawn), to, within, []) : undefined;
+  if (hold) {
+    const hit = last && direction && meetHost(hold.ends, hold.thickness, last.at, direction, to, touching);
+    const { position, guides } = hit ? { position: hit, guides: [{ through: last.at, direction }] } : landAlong(hold.ends, around, to, within);
+    return { position: placeOn(plan, hold, position), guides };
+  }
+  const { position, guides } = last && direction ? landOnLine(last.at, direction, around, to, within) : landLevel(around, to, within);
+  return { position: freeAt(position), guides };
+}
+
+/** The direction of what the last point is on, or of the line before it. */
+function startsAlong(plan: Plan, drawn: readonly StepTarget[]): readonly Point[] {
+  const [before, last] = [drawn.at(-2), drawn.at(-1)];
+  if (!last) return [];
+  if (before) return [directionOfLine({ start: before.at, end: last.at })];
+  const hold = isAttached(last) ? holdUnder(plan, last.at, EXACTLY) : undefined;
+  return hold ? [directionOfLine({ start: hold.ends[0], end: hold.ends[1] })] : [];
+}
+
+/** The point at a typed length. Inside a wall or on a step, it goes on in its direction up to where it can be attached. */
+export function stepPointAt(plan: Plan, from: Point, at: Point, drawn: readonly StepTarget[]): StepTarget {
+  const [first] = drawn;
+  if (first && drawn.length > 2 && !isAttached(first) && distance(at, first.at) < EXACTLY) return first;
+  const hold = holdUnder(plan, at, EXACTLY);
+  const hit = hold && meet(from, unit(subtract(at, from)), hold.ends[0], directionOfLine({ start: hold.ends[0], end: hold.ends[1] }));
+  const isNear = hit && distance(hit, at) <= hold.thickness + EXACTLY && distanceToSegment(hit, ...hold.ends) < EXACTLY;
+  return hold && isNear ? placeOn(plan, hold, hit) : freeAt(at);
+}
+
+/** How far to move a line of a step sideways: in line with something within reach, or whole centimetres. */
+export function landStepLine(plan: Plan, step: FloorStep, line: number, wanted: number, within: number): Landing<number> {
+  const held = linesOf(step)[line];
+  if (!held) return { position: 0, guides: [] };
+  const direction = directionOfLine(held);
+  const own = step.points.filter((p) => p !== held.start && p !== held.end);
+  const candidates = aroundStep(plan, own, step.id).others.map((point) => ({
+    value: dot(subtract(point, held.start), rightOf(direction)),
+    guide: { through: point, direction },
+  }));
+  const found = nearest(candidates, wanted, within);
+  return found ? { position: found.value, guides: [found.guide] } : { position: toStep(wanted), guides: [] };
+}
+
+/** Where a dragged point of a step lands. An end goes along the wall or step under it, or else along the one that holds it. */
+export function landStepPoint(plan: Plan, step: FloorStep, point: number, to: Point, { within, touching }: StepReach): Landing<StepTarget> {
+  const around = aroundStep(plan, step.points.filter((_, i) => i !== point), step.id);
+  const isFirst = point === 0;
+  const isEnd = !step.closed && (isFirst || point === step.points.length - 1);
+  const own = isEnd ? (isFirst ? step.from : step.to) : undefined;
+  const hold = isEnd ? holdUnder(plan, to, touching, step.id) : undefined;
+  if (hold) {
+    const { position, guides } = landAlong(hold.ends, around, to, within);
+    return { position: placeOn(plan, hold, position), guides };
+  }
+  // The command finds the nearest place on the step.
+  if (own && "step" in own) return { position: freeAt(to), guides: [] };
+  const { position, guides } = own ? landAlong(wallEnds(plan, own.wall), around, to, within) : landLevel(around, to, within);
+  return { position: freeAt(position), guides };
 }

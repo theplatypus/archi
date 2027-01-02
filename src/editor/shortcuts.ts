@@ -18,10 +18,11 @@ export function press(editor: Editor, pressed: Key): boolean {
   }
   if (!metaKey && !ctrlKey) {
     if (editor.isTypingLength) return pressLength(editor, pressed);
-    const { mode, selection, opening, piece } = editor.getState();
+    const { mode, selection, opening, piece, step } = editor.getState();
     if ((key !== "Delete" && key !== "Backspace") || mode.kind !== "idle") return false;
     if (piece !== undefined) editor.deletePiece();
     else if (opening !== undefined) editor.deleteOpening();
+    else if (step) editor.deleteStep();
     else if (selection.length > 0) editor.deleteWalls();
     else return false;
     return true;
@@ -49,7 +50,7 @@ function pressLength(editor: Editor, pressed: Key): boolean {
   const typed = lengthKey(pressed);
   if (typed !== undefined) editor.typeLength((text) => text + typed);
   else if (pressed.key === "Backspace") editor.typeLength((text) => text.slice(0, -1));
-  else if (pressed.key === "Enter") editor.placeEnd();
+  else if (pressed.key === "Enter") editor.enterLength();
   else return false;
   return true;
 }

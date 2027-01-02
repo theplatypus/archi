@@ -2,12 +2,9 @@ import { z } from "zod";
 import { withLevels, withSteps } from "../plan/computed";
 import { keepLevels } from "../plan/keep-levels";
 import { type Space, sideOfLine, spacesIn, storedIn, withHeight } from "../plan/levels";
-import { type FloorStep, LIMITS, type Level, type Plan, freeId } from "../plan/model";
+import { type FloorStep, LIMITS, type Level, type Plan, USUAL_STEP, freeId } from "../plan/model";
 import { stepProblem, staysInRoom } from "../plan/steps";
 import { type FloorGiven, type Outcome, defineCommand, id, idInUse, impossibleStep, levelHeight, placeOfStep, reachesCeiling, refusedFor, stepPlace, wrongStep } from "./command";
-
-/** How much higher the smaller side of a new step is, in millimetres. */
-const USUAL_STEP = 150;
 
 export const addStep = defineCommand({
   name: "add-step",

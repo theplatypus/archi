@@ -3,6 +3,7 @@
 // SC-007 of furniture: the same with 60 pieces too.
 // SC-009 of the chat: the same beside it.
 // SC-003 of several levels: the same with five such floors, and how soon another one is shown.
+// SC-003 of several levels: the same with ten steps.
 // SC-003 and SC-008 of the MCP server: the same with an assistant at work, and how soon its changes are on screen.
 import { type Page, expect } from "@playwright/test";
 import { connect, openArchi } from "./assistant";
@@ -89,7 +90,7 @@ async function timeDrag(page: Page, { from, to }: Pick<Drag, "from" | "to">, mea
   await page.mouse.move(...at(to), { steps: 60 });
   isOver = true;
   await others;
-  await expect(page.locator(".wall.selected, .opening.selected, .piece.selected")).toHaveCount(1);
+  await expect(page.locator(".wall.selected, .opening.selected, .piece.selected, .step-sign.selected")).toHaveCount(1);
   const times = await page.evaluate(() => (window as unknown as { times: number[] }).times);
   await page.mouse.up();
   return times;
@@ -133,6 +134,19 @@ async function openFloor(page: Page, name: string) {
   await showFloor(page, name);
   await expectFullPlan(page);
   await expect(page.locator(".other-floor")).toHaveCount(2);
+}
+
+// SC-003 of several levels: with ten steps, the slowest drags and that of a step.
+for (const { name, from, to } of [...furnishedDrags, { name: "a step", from: [825 - 500, 1_400], to: [825 - 500, 1_880] } satisfies Drag]) {
+  test(`${name}, in a furnished home with ten steps`, async ({ page }) => {
+    await page.goto(`${PAGE}?levels`);
+    await expectFullPlan(page);
+    await expect(page.locator(".step-sign")).toHaveCount(10);
+    await expect(page.locator(".piece")).toHaveCount(60);
+    const times = await timeDrag(page, { from, to });
+    expect(times.length).toBeGreaterThan(20);
+    expect(report(`${name}, in a furnished home with ten steps`, "movements", times)).toBeLessThan(LIMIT);
+  });
 }
 
 async function showFloor(page: Page, name: string) {

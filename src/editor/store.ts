@@ -1,6 +1,6 @@
 // What the screen shows, besides the plan itself: view, selection, open panel and current mode.
 // The plan changes only through the session, and the store follows it.
-import { type Call, type InputOf, type Opening, type FloorSession, type Home, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Step, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, findFloor, floorName, floorOf, nearestFloor, readProject, sameHome, waysOf, writeProject } from "../core";
+import { type Call, type InputOf, type Opening, type FloorSession, type Home, PIECE_KINDS, type Piece, type PieceKind, type PieceSize, type Plan, type Point, Session, type Shape, REASONS, type Step, type Transaction, type WallKind, type Ways, type WindowType, call, calledPiece, computed, findFloor, floorName, floorOf, levelAt, nearestFloor, readProject, sameHome, waysOf, writeProject } from "../core";
 import { Assistant, type Connection } from "./assistant";
 import { carryOn } from "./carry-on";
 import type { News } from "./changes";
@@ -10,9 +10,11 @@ import { type Drawing, aimWall, continueDrawing, startDrawing, typeLength } from
 import { type FloorSetting, type SettingFloor, floorAfter, placesElsewhere, planToFit, typeFloorSetting } from "./floors";
 import { type Link, noLink } from "./link";
 import { type Choices, type Dragging, type Grip, type Naming, type Refused, type SizeName, type Sizing, type Splitting, type Thickening, aimCut, drag, faceOf, grab, openSize, refusedBy, typeSize, typeThickness } from "./modes";
+import { type SettingLevel, stillLevel, typeHeight } from "./levels";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
 import { type Furnishing, type MovingPiece, type PieceGrip, type PiecePart, type PieceSetting, type PieceSizing, type SettingPiece, type Stretching, aimPiece, copyOf, dragPiece, grabPiece, openPieceSize, piecesAt, quarterTurn, resizePiece, startFurnishing, stretch, typePieceSetting, typePieceSize } from "./pieces";
 import type { Places } from "./snapping";
+import { type ChosenStep, type DrawingStep, type MovingStep, type StepGrip, type StepSizeName, type StepSizing, aimStep, continueStep, dragStep, grabStep, openStepSize, startStep, stillChosen, typeStepLength, typeStepSize } from "./steps";
 import { type Size, type View, fit } from "./view";
 
 /** Pixels within which something attracts. */
@@ -33,31 +35,35 @@ const NEWS_FOR = 4_000;
 /** The same for a message that offers to undo, which takes longer to read and to reach. */
 const OFFER_FOR = 8_000;
 
-/** The open category of the rail, the settings of what is selected or of the shown floor, or the assistant. */
-export type Panel = "build" | "furnish" | "settings" | "floor" | "assistant";
+/** The open category of the rail, the settings of what is selected, of a level or of the shown floor, or the assistant. */
+export type Panel = "build" | "furnish" | "settings" | "level" | "floor" | "assistant";
 
 /** What the user is in the middle of. Each gesture adds its own mode. */
-export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece | Stretching | PieceSizing | SettingPiece | SettingFloor;
+export type Mode = { readonly kind: "idle" } | Dragging | Sizing | Splitting | Drawing | Naming | Thickening | Placing | Sliding | Widening | OpeningSizing | SettingOpening | Furnishing | MovingPiece | Stretching | PieceSizing | SettingPiece | SettingFloor | DrawingStep | MovingStep | StepSizing | SettingLevel;
 
 /** What can be dragged. */
-export type Held = Grip | OpeningGrip | PieceGrip;
+export type Held = Grip | OpeningGrip | PieceGrip | StepGrip;
 
 const IDLE: Mode = { kind: "idle" };
 
-/** Undoing ends a chain of walls, and anything else in progress. A tool stays on. */
+/** Undoing ends a chain of walls or a step, and anything else in progress. A tool stays on. */
 function afterEdit(mode: Mode): Mode {
   if (mode.kind === "drawing") return startDrawing(mode.wallKind);
+  if (mode.kind === "drawing-step") return startStep();
   if (mode.kind === "furnishing") return startFurnishing(mode.pieceKind, mode.size);
   return mode.kind === "placing" ? startPlacing(mode.openingKind) : IDLE;
 }
 
 /** Whether something is held, or being drawn. Changes by an assistant wait for its end. */
 export const isGesture = (mode: Mode): boolean =>
-  mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "moving-piece" || mode.kind === "stretching" || (mode.kind === "drawing" && mode.start !== undefined);
+  mode.kind === "dragging" || mode.kind === "sliding" || mode.kind === "widening" || mode.kind === "moving-piece" || mode.kind === "stretching" || mode.kind === "moving-step" || isDrawingOn(mode);
 
-/** Typing in the settings of what is selected, or of the floor. Leaving the field keeps what is possible. */
-const isSetting = (mode: Mode): mode is Thickening | SettingOpening | SettingPiece | SettingFloor =>
-  mode.kind === "thickness" || mode.kind === "opening-setting" || mode.kind === "piece-setting" || mode.kind === "floor-setting";
+/** Whether a wall or a step has its start already. */
+const isDrawingOn = (mode: Mode): boolean => (mode.kind === "drawing" && mode.start !== undefined) || (mode.kind === "drawing-step" && mode.points.length > 0);
+
+/** Typing in the settings of what is selected, of a level or of the floor. Leaving the field keeps what is possible. */
+const isSetting = (mode: Mode): mode is Thickening | SettingOpening | SettingPiece | SettingFloor | SettingLevel =>
+  mode.kind === "thickness" || mode.kind === "opening-setting" || mode.kind === "piece-setting" || mode.kind === "floor-setting" || mode.kind === "level-setting";
 
 /** A dialog about the project. Never opens during a gesture. */
 export type Notice =
@@ -84,6 +90,10 @@ export interface EditorState {
   readonly opening: string | undefined;
   /** The selected piece of furniture. Never together with walls or an opening. */
   readonly piece: string | undefined;
+  /** The selected step and the line of it that was clicked. Never together with anything else that is selected. */
+  readonly step: ChosenStep | undefined;
+  /** A point in the selected level. The same. */
+  readonly level: Point | undefined;
   readonly panel: Panel | undefined;
   /** The one that is open in Furnish. Stays while the page is open. */
   readonly roomType: string | undefined;
@@ -112,7 +122,7 @@ export interface EditorState {
 export function shownPlan({ mode, plan }: EditorState): Plan {
   if ("preview" in mode) return mode.preview;
   if (mode.kind === "placing" || mode.kind === "furnishing") return mode.place?.preview ?? plan;
-  return (mode.kind === "drawing" && mode.next?.preview) || plan;
+  return ((mode.kind === "drawing" || mode.kind === "drawing-step") && mode.next?.preview) || plan;
 }
 
 /** The home with what is being typed in the settings of a floor, or the real one. */
@@ -133,7 +143,7 @@ export const projectName = ({ file }: EditorState): string => file?.name.replace
 /** What isn't there any more after a change by an assistant, even if something else has its id now. */
 export interface Gone {
   readonly floors: readonly string[];
-  /** Walls, openings and pieces of the floor that was shown. */
+  /** Walls, openings, pieces and steps of the floor that was shown. */
   readonly parts: readonly string[];
 }
 
@@ -173,6 +183,8 @@ export class Editor {
       selection: [],
       opening: undefined,
       piece: undefined,
+      step: undefined,
+      level: undefined,
       panel: undefined,
       roomType: undefined,
       snap: true,
@@ -307,15 +319,18 @@ export class Editor {
       return answer;
     }
     const { plan } = this.#floor;
-    const { mode, selection, opening, piece, view } = this.#state;
+    const { mode, selection, opening, piece, step, level: was, view } = this.#state;
+    const level = stillLevel(planBefore, plan, was);
     const reach = { ...this.#reaches(false), placing: PLACE_REACH / view.scale, turning: this.#pieceReach(false).turning };
     this.#set({
       home,
       plan,
-      mode: plan === planBefore && mode.kind !== "floor-setting" ? mode : carryOn(mode, { session: this.#floor, home: this.session, before: planBefore, gone, reach }),
+      mode: plan === planBefore && mode.kind !== "floor-setting" ? mode : carryOn(mode, { session: this.#floor, home: this.session, before: planBefore, gone, step: gone.includes(step?.id ?? "") ? undefined : stillChosen(plan, step), level, reach }),
       selection: selection.filter((wall) => plan.walls.has(wall) && !gone.includes(wall)),
       opening: opening !== undefined && plan.openings.has(opening) && !gone.includes(opening) ? opening : undefined,
       piece: piece !== undefined && plan.pieces.has(piece) && !gone.includes(piece) ? piece : undefined,
+      step: gone.includes(step?.id ?? "") ? undefined : stillChosen(plan, step),
+      level,
     });
     return answer;
   }
@@ -336,6 +351,30 @@ export class Editor {
     const under = piecesAt(this.#state.plan, at);
     const next = under[(under.findIndex(({ id }) => id === this.#state.piece) + 1) % under.length];
     if (next) this.#set({ selection: [], piece: next.id });
+  }
+
+  /** Selects a step, and the line of it that its distances are about. */
+  selectStep(id: string, line: number): void {
+    const step = stillChosen(this.#state.plan, { id, line });
+    if (step) this.#set({ selection: [], step });
+  }
+
+  /** Selects the level around a point of the plan, and opens its settings. */
+  openLevel(at: Point): void {
+    this.finishTyping();
+    // Another object each time, so that its field is ready again.
+    if (levelAt(this.#state.plan, at)) this.#set({ selection: [], level: { x: at.x, y: at.y }, panel: "level" });
+  }
+
+  closeLevel(): void {
+    this.finishTyping();
+    if (this.#state.panel === "level") this.#set({ panel: undefined });
+  }
+
+  /** Shows the selected level at a typed height. */
+  typeHeight(text: string): void {
+    const { level } = this.#state;
+    if (level) this.#set({ mode: typeHeight(this.#floor, level, text) });
   }
 
   toggleSnap(): void {
@@ -458,6 +497,11 @@ export class Editor {
     if (piece !== undefined) this.#ask(call("delete-pieces", { pieces: [piece] }));
   }
 
+  deleteStep(): void {
+    const { step } = this.#state;
+    if (step) this.#ask(call("delete-steps", { steps: [step.id] }));
+  }
+
   /** Turns the selected piece by a quarter to the right. A wall in the way moves it aside. */
   turnPiece(): void {
     this.#changePiece(quarterTurn);
@@ -578,6 +622,36 @@ export class Editor {
     else this.#set({ mode: startDrawing(kind), selection: [] });
   }
 
+  /** Takes the tool that draws a step, or puts it back. */
+  toggleDrawingStep(): void {
+    if (this.#state.mode.kind === "drawing-step") this.cancel();
+    else this.#set({ mode: startStep(), selection: [] });
+  }
+
+  /** Shows where a click would put the next point of a step. `freely` suspends snapping, not joining walls and steps. */
+  aimStep(at: Point, { freely = false } = {}): void {
+    const { mode } = this.#state;
+    if (mode.kind === "drawing-step") this.#set({ mode: aimStep(this.#floor, mode, at, this.#reaches(freely)) });
+  }
+
+  /**
+   * Places the next point of a step. On a wall, on a step or back at its start, that finishes it and ends the tool. The smaller level is then
+   * selected, with its height ready to be typed.
+   */
+  placeStepPoint(): void {
+    const { mode } = this.#state;
+    if (mode.kind !== "drawing-step") return;
+    if (!mode.next) {
+      this.#set({ mode: continueStep(mode) });
+      return;
+    }
+    const { step, level, transaction } = mode.next;
+    this.cancel();
+    this.#floor.run(transaction);
+    if (level) this.openLevel(level);
+    else this.selectStep(step, 0);
+  }
+
   /** Replaces the plan by a starting shape, as one step to undo. */
   startAgain(shape: Shape): void {
     this.cancel();
@@ -604,16 +678,22 @@ export class Editor {
     }
   }
 
-  /** Whether a wall has its start, so that digits, Backspace and Enter are for its length. */
+  /** Whether a wall or a step has its start, so that digits, Backspace and Enter are for its length. */
   get isTypingLength(): boolean {
-    const { mode } = this.#state;
-    return mode.kind === "drawing" && mode.start !== undefined;
+    return isDrawingOn(this.#state.mode);
   }
 
-  /** Changes the length typed for the wall being drawn. */
+  /** Places the end or the point at the typed length. */
+  enterLength(): void {
+    this.placeEnd();
+    this.placeStepPoint();
+  }
+
+  /** Changes the length typed for the wall or the line of a step being drawn. */
   typeLength(change: (typed: string) => string): void {
     const { mode } = this.#state;
     if (mode.kind === "drawing") this.#set({ mode: typeLength(this.#floor, mode, change(mode.typed)) });
+    if (mode.kind === "drawing-step") this.#set({ mode: typeStepLength(this.#floor, mode, change(mode.typed)) });
   }
 
   /** Opens the name of the room around a point of the plan. */
@@ -642,12 +722,14 @@ export class Editor {
     if (isSetting(this.#state.mode)) this.cancel();
   }
 
-  /** Starts dragging a wall, a corner, an opening or one of its edges, a piece or one of its handles, from a point of the plan. */
-  grab({ kind, id }: Held, at: Point): void {
-    const { plan } = this.#state;
+  /** Starts dragging a wall, a corner, an opening or one of its edges, a piece or one of its handles, or a line or point of a step, from a point of the plan. */
+  grab(held: Held, at: Point): void {
+    const { kind, id } = held;
+    const { plan, step } = this.#state;
     let mode: Mode | undefined;
     // It may have been deleted since it was pressed.
     if (kind === "wall" || kind === "corner") mode = (kind === "wall" ? plan.walls : plan.corners).has(id) ? grab(plan, { kind, id }, at) : undefined;
+    else if (kind === "step-line" || kind === "step-point") mode = grabStep(plan, held, at, step);
     else if (kind === "opening" || kind === "start-edge" || kind === "end-edge") mode = grabOpening(plan, { kind, id }, at);
     else mode = grabPiece(plan, { kind, id }, at);
     if (mode) this.#set({ mode });
@@ -660,6 +742,7 @@ export class Editor {
     if (mode.kind === "widening") this.#set({ mode: widen(this.#floor, mode, at) });
     if (mode.kind === "moving-piece") this.#set({ mode: dragPiece(this.#floor, mode, at, this.#pieceReach(freely)) });
     if (mode.kind === "stretching") this.#set({ mode: stretch(this.#floor, mode, at) ?? IDLE });
+    if (mode.kind === "moving-step") this.#set({ mode: dragStep(this.#floor, mode, at, this.#reaches(freely)) });
     if (mode.kind !== "sliding") return;
     const reach = { within: this.#reach(freely), leaving: LEAVE_REACH / view.scale, joining: CHANGE_REACH / view.scale };
     this.#set({ mode: slide(this.#floor, mode, at, reach) });
@@ -668,9 +751,10 @@ export class Editor {
   /** Ends the drag. The whole gesture is one step to undo. */
   drop(): void {
     const { mode } = this.#state;
-    if (mode.kind !== "dragging" && mode.kind !== "sliding" && mode.kind !== "widening" && mode.kind !== "moving-piece" && mode.kind !== "stretching") return;
+    if (mode.kind !== "dragging" && mode.kind !== "sliding" && mode.kind !== "widening" && mode.kind !== "moving-piece" && mode.kind !== "stretching" && mode.kind !== "moving-step") return;
     this.cancel();
     if (mode.transaction) this.#floor.run(mode.transaction);
+    if (mode.kind === "moving-step") this.selectStep(mode.grip.id, mode.line);
   }
 
   startSplitting(): void {
@@ -731,10 +815,22 @@ export class Editor {
     if (mode.kind === "piece-size") this.#set({ mode: typePieceSize(this.#floor, mode, text) });
   }
 
+  /** Opens the field of a distance between the selected line of a step and a wall. */
+  openStepSize(size: StepSizeName): void {
+    const { plan, step } = this.#state;
+    const mode = step && openStepSize(plan, step, size);
+    if (mode) this.#set({ mode });
+  }
+
+  typeStepSize(text: string): void {
+    const { mode } = this.#state;
+    if (mode.kind === "step-size") this.#set({ mode: typeStepSize(this.#floor, mode, text) });
+  }
+
   /** Applies the typed size as one step to undo. Does nothing while the length isn't possible. */
   applySize(): void {
     const { mode } = this.#state;
-    if ((mode.kind !== "sizing" && mode.kind !== "opening-size" && mode.kind !== "piece-size") || mode.reason) return;
+    if ((mode.kind !== "sizing" && mode.kind !== "opening-size" && mode.kind !== "piece-size" && mode.kind !== "step-size") || mode.reason) return;
     this.cancel();
     if (mode.transaction) this.#floor.run(mode.transaction);
   }
@@ -751,6 +847,10 @@ export class Editor {
     const { mode } = this.#state;
     if (mode.kind === "drawing" && mode.start) {
       this.#set({ mode: startDrawing(mode.wallKind) });
+      return;
+    }
+    if (mode.kind === "drawing-step" && mode.points.length > 0) {
+      this.#set({ mode: startStep() });
       return;
     }
     if (this.cancel()) return;
@@ -903,7 +1003,7 @@ export class Editor {
   #showHome(floor: string): void {
     const { home } = this.session;
     const { plan } = floorOf(home, floor);
-    const { mode: was, selection, opening, piece, floor: shown } = this.#state;
+    const { mode: was, plan: before, selection, opening, piece, step, level, floor: shown } = this.#state;
     this.#set({
       mode: afterEdit(was),
       home,
@@ -915,6 +1015,8 @@ export class Editor {
         selection: selection.filter((wall) => plan.walls.has(wall)),
         opening: opening !== undefined && plan.openings.has(opening) ? opening : undefined,
         piece: piece !== undefined && plan.pieces.has(piece) ? piece : undefined,
+        step: stillChosen(plan, step),
+        level: stillLevel(before, plan, level),
       }),
     });
   }
@@ -929,14 +1031,15 @@ export class Editor {
 
   #set(change: Partial<EditorState>): void {
     const { panel: was } = this.#state;
-    // Selecting walls, or nothing, leaves the opening and the piece.
-    const all = { ...this.#state, ...(change.selection ? { opening: undefined, piece: undefined } : {}), ...change };
+    // Selecting walls, or nothing, leaves everything else.
+    const all = { ...this.#state, ...(change.selection ? { opening: undefined, piece: undefined, step: undefined, level: undefined } : {}), ...change };
     // Undoing would take back something else than what the message says.
     const isOutdated = all.news?.undoes !== undefined && all.news.undoes !== this.session.history.done.at(-1);
     const next = isOutdated ? { ...all, news: undefined } : all;
     // The settings are those of an opening, a piece or a single wall.
     const hasSettings = next.opening !== undefined || next.piece !== undefined || next.selection.length === 1;
-    this.#state = next.panel === "settings" && !hasSettings ? { ...next, panel: undefined } : next;
+    const isEmpty = (next.panel === "settings" && !hasSettings) || (next.panel === "level" && !next.level);
+    this.#state = isEmpty ? { ...next, panel: undefined } : next;
     // An attempt to connect ends with its panel, unless it is that of the chat. The assistant then calls this again.
     const isOfChat = this.#state.chat.state !== "closed" && this.#state.chat.state !== "ended";
     if (!isOfChat && was === "assistant" && this.#state.panel !== was) this.assistant.closePanel();
