@@ -21,7 +21,7 @@ interface CoveringsProps {
 }
 
 /** The pieces and the openings to mark, each one once, whatever the reasons. */
-function markedIn(plan: Plan, ceiling: number) {
+export function markedIn(plan: Plan, ceiling: number) {
   const reasons: readonly { piece?: string; opening?: string }[] = [...coveringsIn(plan), ...tooTallIn({ plan, ceiling })];
   return {
     pieces: [...new Set(reasons.map(({ piece }) => piece))].flatMap((id) => plan.pieces.get(id ?? "") ?? []),
@@ -72,14 +72,17 @@ export function CoveringSigns({ plan, ceiling, view, selected }: CoveringsProps)
   return (
     <g className="coverings" aria-hidden="true">
       {signs.map(({ id, at }) => {
-        const { x, y } = toScreen(view, at);
-        return (
-          <g key={id} className="covering-sign" data-sign={id} transform={`translate(${x} ${y})`}>
-            <path d="M0-11 11.5 9H-11.5z" />
-            <path className="bang" d="M0-4v6M0 5.5v.5" />
-          </g>
-        );
+        return <CoveringSign key={id} id={id} at={toScreen(view, at)} />;
       })}
+    </g>
+  );
+}
+
+export function CoveringSign({ id, at: { x, y } }: { id: string; at: Point }) {
+  return (
+    <g className="covering-sign" data-sign={id} transform={`translate(${x} ${y})`}>
+      <path d="M0-11 11.5 9H-11.5z" />
+      <path className="bang" d="M0-4v6M0 5.5v.5" />
     </g>
   );
 }

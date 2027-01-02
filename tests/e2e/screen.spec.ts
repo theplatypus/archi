@@ -468,6 +468,93 @@ for (const font of ["", "Verdana"]) {
   });
 }
 
+/** The same for what 3D adds to the screen. */
+const SOLID = {
+  "the view bar": ["#view", ".view-bar", ["place", "backgroundColor", "borderRadius"]],
+  "its buttons": ["#view button", ".view-bar button"],
+  "its slider": ["#view input", ".view-bar input", ["place"]],
+  hint: ["#hint", ".hint"],
+  dialog: ["#prefs", ".preferences", ["backgroundColor", "borderRadius"]],
+  // Its weight is that of all titles of Archi.
+  "title of the dialog": ["#prefs h2", ".preferences h2", ["words", "place", "fontSize", "color"]],
+  "directions of turning": ["#prefs :is(legend, label, b, small, p)", ".preferences :is(legend, label, b, small, p)"],
+  "radio buttons": ["#prefs input", ".preferences input", ["place"]],
+  "button of the dialog": ["#prefs button", ".preferences button"],
+  "buttons beside a piece": ["#actions button", ".selection-toolbar button", ["words", "fontSize", "color", "backgroundColor", "borderRadius"]],
+} as const satisfies Record<string, readonly [mockup: string, archi: string, only?: readonly Look[]]>;
+
+for (const width of [1_440, 1_000, 760]) {
+  test(`in a window of ${width} pixels, 3D has its controls where the mockup has them`, async ({ page, context }) => {
+    // Two pages in 3D. Without a graphics card, as on GitHub's computers, that takes about 30 seconds.
+    test.slow();
+    test.skip(isOnline() && width < 800, "There, Archi asks for a larger window.");
+    const mockup = await context.newPage();
+    const both = [mockup, page];
+    for (const each of both) {
+      await each.setViewportSize({ width, height: width === 760 ? 600 : 900 });
+      await each.emulateMedia({ reducedMotion: "reduce" });
+    }
+    const room = await openRoom(page);
+    await mockup.goto(MOCKUP);
+    const press = async (name: RegExp) => {
+      for (const each of both) await each.getByRole("button", { name }).first().click();
+    };
+    const compare = async (when: string, parts: readonly (keyof typeof SOLID)[], rest = true) => {
+      if (rest) for (const each of both) await each.mouse.move(2, 2);
+      for (const part of parts) {
+        const [inMockup, inArchi, only] = SOLID[part] as readonly [string, string, (readonly Look[])?];
+        const [there, here] = await Promise.all([looksOf(mockup.locator(inMockup), only), looksOf(page.locator(inArchi), only)]);
+        expect(there.length, `${part}, ${when}, in the mockup`).toBeGreaterThan(0);
+        expect.soft(here, `${part}, ${when}`).toEqual(there);
+      }
+      expect.soft(await outOfReach(page), when).toEqual([]);
+    };
+    const bar = ["the view bar", "its buttons", "its slider"] as const;
+
+    await press(/^3D$/);
+    await compare("in 3D", bar);
+    await press(/^Go inside$/);
+    await compare("while choosing where to stand", bar);
+    // A little under the middle of the window is the floor of a room in both.
+    for (const each of both) await each.mouse.move(width / 2, width === 760 ? 300 : 500);
+    await expect(page.getByText("Click to stand here")).toBeVisible();
+    await compare("over a floor", ["hint"], false);
+    for (const each of both) {
+      await each.mouse.down();
+      await each.mouse.up();
+    }
+    await compare("inside", bar);
+    await press(/^Go out$/);
+    await compare("outside again", bar);
+
+    if (width > 800) {
+      // What was selected on the plan stays so, with its toolbar.
+      await press(/^Furnish$/);
+      await press(/^Bedroom$/);
+      await press(/^Wardrobe/);
+      await expect(page.locator(".view-bar").getByRole("button", { name: "2D" })).toHaveAttribute("aria-pressed", "true");
+      await room.move(5_000, 5_500);
+      await room.click(5_000, 5_500);
+      const at = (await mockup.evaluate("toS({ x: 500, y: 550 })")) as { x: number; y: number };
+      await mockup.mouse.move(at.x, at.y, { steps: 8 });
+      await mockup.mouse.click(at.x, at.y);
+      await press(/^Close$/);
+      await press(/^3D$/);
+      await compare("with a piece that is selected", [...bar, "buttons beside a piece"]);
+    }
+
+    await mockup.locator("[data-menu=settings]").evaluate((item: HTMLElement) => item.click());
+    await page.locator(".project-name").click();
+    await page.getByRole("menuitem", { name: "Settings…" }).click();
+    for (const part of ["dialog", "title of the dialog", "directions of turning", "radio buttons", "button of the dialog"] as const) {
+      const [inMockup, inArchi, only] = SOLID[part] as readonly [string, string, (readonly Look[])?];
+      const [there, here] = await Promise.all([looksOf(mockup.locator(inMockup), only), looksOf(page.locator(inArchi), only)]);
+      expect.soft(here, part).toEqual(there);
+    }
+    room.expectNoSurprise();
+  });
+}
+
 test.describe("in the smallest window", () => {
   test.use({ viewport: SMALLEST });
 
@@ -505,7 +592,7 @@ test.describe("in the smallest window", () => {
     }
     await page.keyboard.press("Escape");
     await page.locator(".project-name").click();
-    await expect(page.getByRole("menuitem")).toHaveCount(5);
+    await expect(page.getByRole("menuitem")).toHaveCount(6);
     expect(await page.locator(".menu").evaluate((menu) => menu.getBoundingClientRect().right <= innerWidth)).toBe(true);
     room.expectNoSurprise();
   });

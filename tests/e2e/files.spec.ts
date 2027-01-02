@@ -242,6 +242,33 @@ test.describe("with file access", () => {
     room.expectNoSurprise();
   });
 
+  // The 3D view: what is looked at is never written down.
+  test("a project that was looked at in 3D is the same file, offline", async ({ page, context }) => {
+    const room = await open(page);
+    await context.setOffline(true);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await room.put("Example.archi", example);
+    await room.pick("Example.archi");
+    await button("3D").click();
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(room.name).toHaveText("Example");
+    await expect(page.locator(".solid-marks")).toContainText("Bedroom");
+    await page.mouse.move(600, 400);
+    await page.mouse.down();
+    await page.mouse.move(700, 380, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.press("+");
+    await expect(room.unsaved).toHaveCount(0);
+    await room.pick("Copy.archi");
+    await page.keyboard.press("ControlOrMeta+Shift+s");
+    await expect(room.name).toHaveText("Copy");
+    expect(await room.read("Copy.archi")).toBe(await room.read("Example.archi"));
+    await button("2D").click();
+    await expect(room.unsaved).toHaveCount(0);
+    await expect(room.undo).toBeDisabled();
+    room.expectNoSurprise();
+  });
+
   test("3. opening or creating another project warns about unsaved changes first", async ({ page }) => {
     const room = await open(page);
     await room.put("Example.archi", example);

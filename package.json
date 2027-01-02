@@ -1,6 +1,6 @@
 {
   "name": "archi",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Draw, reshape and furnish a home",
   "author": "Nicolas Bloyet <nicolas.bloyet@gmail.com>",
   "license": "AGPL-3.0-only",
@@ -29,6 +29,7 @@
     "radix-ui": "1.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "three": "0.188.0",
     "ws": "8.23.4",
     "zod": "4.6.7"
   },
@@ -39,6 +40,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "@types/ws": "8.18.2",
     "@vitejs/plugin-react": "6.4.0",
     "fast-check": "5.0.1",

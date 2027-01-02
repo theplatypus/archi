@@ -108,13 +108,13 @@ function wallBehind(plan: Plan, piece: Piece, wanted: Point, turning: number): F
 const isSameAngle = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180) < SAME_ANGLE;
 
 /** A line that a side can lie on: its place on the axis, and the sides of the line where the piece may be. */
-interface Line {
+export interface Line {
   readonly at: number;
   readonly sides: readonly (1 | -1)[];
 }
 
 /** The faces of walls and the sides of pieces that are square to an axis, and level with the piece on the other one. */
-function linesAcross(plan: Plan, itself: string, axis: Point, other: Point, off: number, reaches: number): Line[] {
+export function linesAcross(plan: Plan, itself: string, axis: Point, other: Point, off: number, reaches: number): Line[] {
   const lines: Line[] = [];
   const isLevel = (places: readonly number[], margin: number) => off + reaches > Math.min(...places) - margin && off - reaches < Math.max(...places) + margin;
   for (const wall of plan.walls.values()) {
@@ -141,12 +141,13 @@ function linesAcross(plan: Plan, itself: string, axis: Point, other: Point, off:
 function nearestLine(lines: readonly Line[], wanted: number, half: number, within: number): { readonly at: number; readonly middle: number } | undefined {
   let best: { at: number; middle: number } | undefined;
   let least = within;
-  for (const { at, sides } of lines) {
-    for (const side of sides) {
-      const middle = at + side * half;
-      const away = Math.abs(middle - wanted);
-      if (away < least) [best, least] = [{ at, middle }, away];
-    }
+  for (const place of placesAt(lines, half)) {
+    const away = Math.abs(place.middle - wanted);
+    if (away < least) [best, least] = [place, away];
   }
   return best;
 }
+
+/** Where the middle of a piece has to be for one of its sides to lie on each line. */
+export const placesAt = (lines: readonly Line[], half: number): { readonly at: number; readonly middle: number }[] =>
+  lines.flatMap(({ at, sides }) => sides.map((side) => ({ at, middle: at + side * half })));

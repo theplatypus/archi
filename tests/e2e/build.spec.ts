@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { gzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
@@ -25,8 +26,17 @@ test("Archi is one file that opens from disk, offline", async ({ page, context }
   await context.setOffline(true);
   await page.goto(address);
   await expect(page.getByTitle("Total area")).toHaveText("80.0 m²");
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(page.locator(".solid-marks")).toContainText("80.0 m²");
   expect(others).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+// Visitors wait for the page for the web. The other one is opened from disk, and has the chat too.
+test("each page stays small when it is compressed", () => {
+  for (const [name, most] of [["online/page/index.html", 400_000], ["archi.html", 420_000]] as const) {
+    expect(gzipSync(readFileSync(resolve(folder, name))).length, name).toBeLessThan(most);
+  }
 });
 
 test("the file for Claude Desktop holds the tools and lists them", () => {
@@ -47,7 +57,8 @@ test("the page holds nothing of the tools for assistants", () => {
 
 test("each file holds the licence of Archi and those of the packages inside it, once", () => {
   const inside = {
-    "archi.html": ["react-dom", "@radix-ui/react-dialog", "zod"],
+    "archi.html": ["react-dom", "@radix-ui/react-dialog", "zod", "three"],
+    "online/page/index.html": ["react-dom", "zod", "three"],
     // The last ones come inside other packages.
     "archi-mcp.mjs": ["@modelcontextprotocol/server", "ws", "ajv", "fast-uri"],
     "archi-chat.mjs": ["@agentclientprotocol/codex-acp", "vscode-jsonrpc", "open", "diff"],

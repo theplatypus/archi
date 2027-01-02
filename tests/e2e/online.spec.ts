@@ -278,7 +278,7 @@ test("the browser asks before a plan with unsaved changes is left", async ({ pag
 test("there is no sign of the chat or Codex, nor of programs on this computer", async ({ page }) => {
   await page.goto(ONLINE);
   await page.locator(".project-name").click();
-  await expect(page.getByRole("menuitem")).toHaveText([/^New/, /^Open/, /^Save/, /^Save as/, "About Archi"]);
+  await expect(page.getByRole("menuitem")).toHaveText([/^New/, /^Open/, /^Save/, /^Save as/, "Settings…", "About Archi"]);
   await page.keyboard.press("Escape");
   await page.locator(".assistant").click();
   await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible();

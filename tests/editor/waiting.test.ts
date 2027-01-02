@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Result } from "../../src/bridge/messages";
 import { type Plan, call } from "../../src/core";
 import { Editor } from "../../src/editor/store";
-import { BOTTOM, RIGHT, TOP, rectangle, withOpening, OneFloor } from "../core/build";
+import { BOTTOM, RIGHT, TOP, rectangle, withOpening, withPiece, OneFloor } from "../core/build";
 import { FakeLink } from "./fake-link";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -12,7 +12,7 @@ afterEach(() => void vi.useRealTimers());
 const settled = () => vi.advanceTimersByTimeAsync(0);
 const smaller = { name: "move-wall", input: { wall: BOTTOM, distance: -500 } };
 
-function connected(plan: Plan = withOpening(rectangle, "o", TOP, 5_000, "door")) {
+function connected(plan: Plan = withPiece(withOpening(rectangle, "o", TOP, 5_000, "door"), "s", 5_000, 4_000, { kind: "sofa" })) {
   const link = new FakeLink();
   const editor = new Editor(new OneFloor(plan), undefined, undefined, link);
   editor.openAssistant();
@@ -48,6 +48,12 @@ const GESTURES: Record<string, (editor: Editor) => void> = {
   "widening a door": (editor) => {
     editor.grab({ kind: "end-edge", id: "o" }, { x: 5_450, y: 0 });
     editor.dragTo({ x: 5_900, y: 0 });
+  },
+  "pulling a piece in 3D": (editor) => {
+    editor.showSolid();
+    editor.selectPiece("s");
+    editor.grabArrow("width");
+    editor.pull(500, 0.05);
   },
   "drawing a wall from its start": (editor) => {
     editor.toggleDrawing("partition");

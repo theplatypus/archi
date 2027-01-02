@@ -111,6 +111,19 @@ test("an assistant draws a step and changes heights through the relay", async ({
   await expect(page.locator(".step-sign, .level")).toHaveCount(0);
 });
 
+test("a change through the relay is outlined in 3D, which stays open", async ({ page, relay }) => {
+  await page.goto(relay.address);
+  const { ask } = await connect(page, await relay.assistant());
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  const { version } = JSON.parse((await ask("describe-plan", {})).text) as { version: string };
+  const { failed, text } = await ask("place-piece", { version, kind: "sofa", place: { x: 5_000, y: 4_000 } });
+  expect(failed, text).toBe(false);
+  await expect(page.locator(".solid-marks .fresh")).toHaveCount(1);
+  await expect(page.getByRole("application", { name: /^3D view/ })).toBeVisible();
+  await button(page, /^Undo/).click();
+  await expect(page.locator(".solid-marks .fresh")).toHaveCount(0);
+});
+
 test("the approval says where the plan goes, and the user can refuse, or only let it look", async ({ page, relay }) => {
   await page.goto(relay.address);
   const assistant = await relay.assistant();

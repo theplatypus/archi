@@ -231,3 +231,37 @@ test("the keyboard stays in the chat when the field goes or its text is clicked,
   await page.keyboard.press("Tab");
   await expect(chat.getByRole("separator")).toBeFocused();
 });
+
+for (const size of WINDOWS) {
+  test(`3D makes room for the chat in a window of ${size.width} pixels, and nothing lies over anything else`, async ({ page, helper }) => {
+    helper();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize(size);
+    const { edge, chat, talk, errors } = await open(page);
+    await talk();
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    const solid = page.getByRole("application", { name: /^3D view/ });
+    const picture = solid.locator("canvas");
+    const expectBeside = async () => {
+      await expect
+        .poll(async () => {
+          const [space, all, its] = await Promise.all([solid, picture, chat].map((part) => part.boundingBox()));
+          return [space?.width, all?.width, (space?.x ?? NaN) + (space?.width ?? NaN)].map((value) => (value ?? NaN) - (its?.x ?? NaN));
+        })
+        .toEqual([0, 0, 0]);
+      for (const bar of [".top-bar", ".rail", ".view-bar"]) {
+        const [one, its] = await Promise.all([page.locator(bar).boundingBox(), chat.boundingBox()]);
+        expect((one?.x ?? NaN) + (one?.width ?? NaN), bar).toBeLessThanOrEqual(its?.x ?? NaN);
+        expect(one?.x, bar).toBeGreaterThanOrEqual(0);
+      }
+      expect(await outOfReach(page)).toEqual([]);
+    };
+    await expectBeside();
+    await edge.focus();
+    for (const key of ["ArrowLeft", "ArrowRight"]) {
+      for (let i = 0; i < 40; i++) await page.keyboard.press(key);
+      await expectBeside();
+    }
+    expect(errors).toEqual([]);
+  });
+}

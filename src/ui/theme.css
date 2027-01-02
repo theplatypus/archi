@@ -144,7 +144,9 @@ input:focus-visible {
   margin-left: 2px;
 }
 
-.top-bar .separator {
+.top-bar .separator,
+.view-bar .separator {
+  flex: none;
   width: 1px;
   height: 24px;
   margin: 0 6px;
@@ -391,6 +393,55 @@ input:focus-visible {
 
 .about li {
   margin: 6px 0;
+}
+
+.preferences h2 {
+  margin-bottom: 14px;
+}
+
+.preferences fieldset {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.preferences legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.preferences label {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+.preferences input {
+  margin: 3px 0 0;
+  accent-color: var(--ink);
+}
+
+.preferences b {
+  display: block;
+  font-weight: 500;
+}
+
+.preferences p {
+  margin-bottom: 10px;
+}
+
+.preferences .actions {
+  margin-top: 0;
+}
+
+.preferences .tool {
+  padding: 0 14px;
+}
+
+.preferences small {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .too-small .links {
@@ -1059,10 +1110,20 @@ input:focus-visible {
   transform: translateX(-50%);
 }
 
+.view-bar .tool {
+  white-space: nowrap;
+}
+
 .view-bar input {
   width: 150px;
   margin: 0 4px;
   accent-color: var(--ink);
+}
+
+@container workspace (max-width: 700px) {
+  .solid ~ .view-bar input {
+    width: 80px;
+  }
 }
 
 @container workspace (max-width: 540px) {
@@ -1087,6 +1148,116 @@ input:focus-visible {
   margin: 0 auto 3px;
   border: 1.5px solid var(--muted);
   border-top: 0;
+}
+
+/* 3D */
+.solid,
+.solid canvas,
+.solid-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.solid {
+  outline: 0;
+  touch-action: none;
+}
+
+.solid:focus-visible::after {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 2px var(--guide);
+  content: "";
+}
+
+.solid-marks {
+  pointer-events: none;
+}
+
+.solid-marks .chosen {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.solid-marks .landing {
+  fill: rgb(200 64 26 / 13%);
+  stroke: var(--mark);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.solid-marks .spot {
+  fill: rgb(11 128 128 / 19%);
+  stroke: var(--guide);
+  stroke-width: 2;
+}
+
+.solid-marks .guide {
+  stroke-width: 1.5;
+}
+
+.arrow path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.arrow .halo {
+  fill: none;
+  stroke: var(--sheet);
+  stroke-width: 7;
+}
+
+.arrow .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.arrow .head {
+  fill: var(--ink);
+}
+
+.arrow.lit .line {
+  stroke: var(--mark);
+}
+
+.arrow.lit .head {
+  fill: var(--mark);
+}
+
+.arrow text {
+  fill: var(--mark);
+  stroke: var(--sheet);
+  stroke-width: 4;
+  font-weight: 600;
+  font-size: 13px;
+  paint-order: stroke;
+  text-anchor: middle;
+}
+
+/* On the way to another viewpoint, nothing can stay beside what is selected. */
+.workspace:has(.solid.flying) .selection-toolbar {
+  visibility: hidden;
+}
+
+.nothing {
+  top: 42%;
+  left: 50%;
+  padding: 16px 20px;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.nothing p {
+  margin: 0 0 10px;
+}
+
+.nothing .tool {
+  padding: 0 12px;
 }
 
 /* Canvas */
