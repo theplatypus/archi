@@ -1,4 +1,6 @@
 // What an assistant sees and is told, with a real MCP client. The page is played by the test.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, test } from "vitest";
 import { type Result, largestMessage, version } from "../../src/bridge/messages";
@@ -56,6 +58,14 @@ describe("the list", () => {
     capability: "delete",
     inputSchema: { type: "object", properties: { colour: { type: "string" } }, required: ["colour"], additionalProperties: false },
   };
+
+  // The 3D view is only for people: assistants have and read what they had before it.
+  test("are as they were before the 3D view", async () => {
+    const before: unknown = JSON.parse(readFileSync(resolve(import.meta.dirname, "tools-before-3d.json"), "utf8"));
+    const { client } = await start();
+    const { tools } = await client.listTools();
+    expect({ instructions: client.getInstructions(), tools }).toEqual(before);
+  });
 
   test("has one tool per command, also for one that is added later, and those for several at once", async () => {
     const commands = [...listCommands(), added];

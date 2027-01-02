@@ -7,14 +7,18 @@ export function Locks({ plan, view, lit }: { plan: Plan; view: View; lit: string
     .filter((wall) => wall.locked)
     .map((wall) => {
       const { x, y } = toScreen(view, placeOf(plan, wall, view));
-      return (
-        <g key={wall.id} className={wall.id === lit ? "lock lit" : "lock"} transform={`translate(${x} ${y})`}>
-          <title>Locked wall</title>
-          <circle r={10} />
-          <path d="M-3.5-.5v-2a3.5 3.5 0 0 1 7 0v2M-5-.5h10v6h-10z" />
-        </g>
-      );
+      return <Padlock key={wall.id} at={{ x, y }} isLit={wall.id === lit} />;
     });
+}
+
+export function Padlock({ at: { x, y }, isLit }: { at: Point; isLit: boolean }) {
+  return (
+    <g className={isLit ? "lock lit" : "lock"} transform={`translate(${x} ${y})`}>
+      <title>Locked wall</title>
+      <circle r={10} />
+      <path d="M-3.5-.5v-2a3.5 3.5 0 0 1 7 0v2M-5-.5h10v6h-10z" />
+    </g>
+  );
 }
 
 /** In pixels along the wall, with some space around. The first also leaves the handles of an opening free. */

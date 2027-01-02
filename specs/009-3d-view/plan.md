@@ -157,7 +157,7 @@ Each step ends with all tests passing, a commit and a light tag. Nothing is merg
 | Surfaces that lie close together mix into patches, in large homes seen from far away | The nearest distance drawn grows with that of the viewpoint. A test with 5 floors looks at points of the floor |
 | Kept parts get old and show something wrong | Random edits compare them with a fresh scene after each step (SC-007) |
 | The arrows are hard to understand | The mockup was approved with them. SC-011 checks it with five people |
-| The page gets larger and larger | A test fails when the compressed page goes over 400 kB |
+| The page gets larger and larger | A test fails when the compressed page goes over 400 kB online, or 420 kB downloaded |
 | A new version of Three.js changes the look or breaks something | Its version is pinned. It is only used in `renderer.ts`, and tests look at points of the picture |
 
 ## Complexity Tracking

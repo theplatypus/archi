@@ -1,6 +1,10 @@
 // The 3D view, as it is drawn: that the browsers of these tests can draw in 3D at all, and that a home looks as its parts say.
 import { type Page, expect, test } from "@playwright/test";
-import { COLOURS, partsOfColour } from "../../src/editor/solid/colours";
+import { COLOURS } from "../../src/editor/solid/colours";
+import { movedBy, rotated, turnedBy, zoomedTo } from "../../src/editor/solid/viewpoint";
+import { BOTTOM, LEFT, TOP, partitioned, rectangle, without, withLevels, withOpening, withPiece, withStep } from "../core/build";
+import { openRoom } from "./plan-on-screen";
+import { colourOnScreen, expectColour, openSolid, rgb } from "./solid-on-screen";
 import type {} from "./solid-page";
 
 const BEHIND = [255, 255, 255];
@@ -49,26 +53,6 @@ function drawTriangle([red = 0, green = 0, blue = 0]: number[]) {
   return { inside: colourAt(20, 80), outside: colourAt(80, 20) };
 }
 
-/** The colour of a point as it is on screen. */
-async function colourOnScreen(page: Page, x: number, y: number): Promise<number[]> {
-  const picture = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
-  return page.evaluate(async (source) => {
-    const image = new Image();
-    image.src = source;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d");
-    context?.drawImage(image, 0, 0);
-    return Array.from(context?.getImageData(0, 0, 1, 1).data ?? []).slice(0, 3);
-  }, `data:image/png;base64,${picture.toString("base64")}`);
-}
-
-/** Computers round colours a little differently. */
-function expectColour(found: number[], wanted: number[]) {
-  expect(found).toHaveLength(3);
-  for (const [index, value] of found.entries()) expect(Math.abs(value - (wanted[index] ?? NaN)), `${found.join()} instead of ${wanted.join()}`).toBeLessThanOrEqual(3);
-}
-
 test("this browser draws with WebGL 2, and tests can look at the picture", async ({ page }) => {
   await page.goto("");
   const drawn = await page.evaluate(drawTriangle, TRIANGLE);
@@ -80,9 +64,8 @@ test("this browser draws with WebGL 2, and tests can look at the picture", async
 });
 
 const PAGE = "http://localhost:4180/tests/e2e/solid.html";
-const rgb = (colour: `#${string}`) => partsOfColour(colour).map((part) => part * 255);
 
-async function openSolid(page: Page, wanted = "") {
+async function openPage(page: Page, wanted = "") {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -104,7 +87,7 @@ const FROM_ABOVE = { turn: 0, tilt: 89.5 };
 const TOP_OF_WALL = [5_700, 2_500, 8_150] as const;
 
 test("a home is drawn in the colours of its parts", async ({ page }) => {
-  const errors = await openSolid(page);
+  const errors = await openPage(page);
   await page.evaluate((outside) => globalThis.solid?.draw({ outside }), FROM_ABOVE);
   await expectAt(page, TOP_OF_WALL, COLOURS.cut);
   // A place on the floor that no piece or open door is over.
@@ -120,7 +103,7 @@ test("a home is drawn in the colours of its parts", async ({ page }) => {
 });
 
 test("a wall that is selected is drawn again, and one in the way is seen through", async ({ page }) => {
-  const errors = await openSolid(page);
+  const errors = await openPage(page);
   const wall = await page.evaluate(() => globalThis.solid?.scene().parts.find(({ is, box }) => is === "wall" && box.from[2] >= 7_999 && box.to[0] - box.from[0] > 5_000)?.selects?.id ?? "none");
   await expectAt(page, TOP_OF_WALL, COLOURS.cut);
   await page.evaluate((id) => globalThis.solid?.draw({ shown: { walls: [id] } }), wall);
@@ -139,7 +122,7 @@ test("a wall that is selected is drawn again, and one in the way is seen through
 
 test("steps and floors below are drawn without errors, from every side", async ({ page }) => {
   for (const wanted of ["?levels", "?floors"]) {
-    const errors = await openSolid(page, wanted);
+    const errors = await openPage(page, wanted);
     for (const turn of [0, 90, 180, 270]) await page.evaluate((outside) => globalThis.solid?.draw({ outside }), { turn, tilt: 30 });
     expect(errors).toEqual([]);
   }
@@ -151,4 +134,350 @@ test("without WebGL 2, the renderer says so instead of failing", async ({ page }
   });
   await page.goto(PAGE);
   await expect(page).toHaveTitle("No 3D");
+});
+
+// From here on, all of Archi.
+
+/** Every kind of opening, and furniture at different heights. */
+const furnished = [
+  [(p: typeof rectangle) => withOpening(p, "w", TOP, 2_000)],
+  [(p: typeof rectangle) => withOpening(p, "d", "p", 4_000, "door")],
+  [(p: typeof rectangle) => withOpening(p, "o", LEFT, 4_000, "plain")],
+  [(p: typeof rectangle) => withPiece(p, "base", 7_000, 300, { kind: "base-cabinet" })],
+  [(p: typeof rectangle) => withPiece(p, "high", 7_000, 200, { kind: "wall-cabinet" })],
+].reduce((plan, [add]) => add?.(plan) ?? plan, partitioned());
+
+test.describe("the home in 3D", () => {
+  test("3D shows the whole floor from above at an angle, and 2D the plan as it was", async ({ page }) => {
+    const solid = await openSolid(page, furnished);
+    await expect(solid.button("3D")).toHaveAttribute("aria-pressed", "true");
+    await expect(solid.button("2D")).toHaveAttribute("aria-pressed", "false");
+    await expect(solid.view).toBeFocused();
+    await solid.expectSeen(solid.first);
+    for (const gone of [".canvas", ".scale", ".size", ".handle"]) await expect(page.locator(gone)).toHaveCount(0);
+    await expect(solid.button("Sizes")).toBeDisabled();
+    await solid.button("2D").click();
+    await expect(page.locator(".canvas")).toBeVisible();
+    await expect(solid.view).toHaveCount(0);
+    await expect(page.locator(".scale")).toBeVisible();
+    await expect(solid.button("Sizes")).toBeEnabled();
+    await expect(solid.room.undo).toBeDisabled();
+    solid.expectNoSurprise();
+  });
+
+  test("dragging turns, and moves with Shift or another button", async ({ page }) => {
+    const solid = await openSolid(page, partitioned());
+    const drag = async (by: { x: number; y: number }, button: "left" | "right" | "middle" = "left") => {
+      await page.mouse.move(700, 300);
+      await page.mouse.down({ button });
+      await page.mouse.move(700 + by.x, 300 + by.y, { steps: 6 });
+      await page.mouse.up({ button });
+    };
+    let from = solid.first;
+    await drag({ x: 120, y: -30 });
+    from = turnedBy(from, { x: 120, y: -30 }, "home-follows", solid.box());
+    await solid.expectSeen(from);
+    await page.keyboard.down("Shift");
+    await drag({ x: -60, y: 20 });
+    await page.keyboard.up("Shift");
+    from = movedBy(from, { x: -60, y: 20 }, solid.box());
+    await solid.expectSeen(from);
+    for (const button of ["right", "middle"] as const) {
+      await drag({ x: 40, y: 10 }, button);
+      from = movedBy(from, { x: 40, y: 10 }, solid.box());
+      await solid.expectSeen(from);
+    }
+    // Going to the plan and back keeps it.
+    await solid.button("2D").click();
+    await solid.button("3D").click();
+    await solid.expectSeen(from);
+    await solid.button("Fit").click();
+    await solid.expectSeen(solid.first);
+    await expect(solid.room.undo).toBeDisabled();
+    solid.expectNoSurprise();
+  });
+
+  test("the wheel, a pinch, two fingers, the buttons and the slider", async ({ page }) => {
+    const solid = await openSolid(page, partitioned());
+    const at = { x: 620, y: 420 };
+    await page.mouse.move(at.x, at.y);
+    let from = solid.first;
+    const zoomed = (factor: number, about?: typeof at) => (from = zoomedTo(from, from.scale * factor, solid.size, solid.box(), about));
+    await page.mouse.wheel(0, 120);
+    await solid.expectSeen(zoomed(Math.exp(-0.24), at));
+    await page.mouse.wheel(0, -120);
+    await solid.expectSeen(zoomed(Math.exp(0.24), at));
+    await page.mouse.wheel(30, 12);
+    from = movedBy(from, { x: -30, y: -12 }, solid.box());
+    await solid.expectSeen(from);
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, 10);
+    await page.keyboard.up("Control");
+    await solid.expectSeen(zoomed(Math.exp(-0.1), at));
+    await solid.button("Zoom out").click();
+    await solid.expectSeen(zoomed(1 / 1.25));
+    await solid.button("Zoom in").click();
+    await solid.expectSeen(zoomed(1.25));
+    // As far as it goes, and not further.
+    const slider = page.getByRole("slider", { name: "Zoom" });
+    await slider.focus();
+    await page.keyboard.press("Home");
+    await expect(slider).toHaveAttribute("aria-valuetext", "5 pixels per metre");
+    await expect(solid.button("Zoom out")).toBeDisabled();
+    await page.keyboard.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext", "300 pixels per metre");
+    await expect(solid.button("Zoom in")).toBeDisabled();
+    solid.expectNoSurprise();
+  });
+
+  test("the keyboard turns, tilts, moves and zooms", async ({ page }) => {
+    const solid = await openSolid(page, partitioned());
+    const slider = page.getByRole("slider", { name: "Zoom" });
+    await page.keyboard.press("+");
+    await expect(slider).toHaveAttribute("aria-valuetext", `${Math.round(solid.first.scale * 1_250)} pixels per metre`);
+    await page.keyboard.press("-");
+    await expect(slider).toHaveAttribute("aria-valuetext", `${Math.round(solid.first.scale * 1_000)} pixels per metre`);
+    const picture = () => page.screenshot({ clip: { x: 300, y: 100, width: 700, height: 500 } });
+    const seen = [await picture()];
+    for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Shift+ArrowLeft", "Shift+ArrowUp"]) {
+      await page.keyboard.press(key, { delay: 150 });
+      const now = await picture();
+      expect(seen.some((before) => before.equals(now)), key).toBe(false);
+      seen.push(now);
+      // It stops when the key is let go.
+      expect((await picture()).equals(now), key).toBe(true);
+    }
+    // As far down as it goes: straight from above. Left alone, turning is exact.
+    await solid.button("Fit").click();
+    await solid.view.focus();
+    await page.keyboard.press("ArrowUp", { delay: 1_500 });
+    await solid.expectSeen(rotated(solid.first, { turn: 0, tilt: 90 }, solid.box()));
+    solid.expectNoSurprise();
+  });
+
+  test("turns the other way when the user prefers that, also after reloading", async ({ page }) => {
+    const solid = await openSolid(page, partitioned());
+    await page.locator(".project-name").click();
+    await page.getByRole("menuitem", { name: "Settings…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await expect(dialog.getByRole("radio", { name: /^The home follows/ })).toBeChecked();
+    await dialog.getByRole("radio", { name: /^The viewpoint follows/ }).check();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator(".project-name")).toBeFocused();
+    const drag = async () => {
+      await page.mouse.move(700, 300);
+      await page.mouse.down();
+      await page.mouse.move(790, 280, { steps: 4 });
+      await page.mouse.up();
+    };
+    await drag();
+    const other = turnedBy(solid.first, { x: 90, y: -20 }, "viewpoint-follows", solid.box());
+    expect(other.turn).toBeLessThan(solid.first.turn);
+    await solid.expectSeen(other);
+    await page.reload();
+    await page.locator(".project-name").click();
+    await page.getByRole("menuitem", { name: "Settings…" }).click();
+    await expect(dialog.getByRole("radio", { name: /^The viewpoint follows/ })).toBeChecked();
+    for (const close of [() => page.keyboard.press("Escape"), () => page.mouse.click(20, 600)]) {
+      await expect(dialog.getByRole("button", { name: "Close" })).toBeInViewport();
+      await close();
+      await expect(dialog).toHaveCount(0);
+      await page.locator(".project-name").click();
+      await page.getByRole("menuitem", { name: "Settings…" }).click();
+    }
+    await page.keyboard.press("Escape");
+    solid.expectNoSurprise();
+  });
+
+  test("walls have real holes, and levels lie at their height", async ({ page }) => {
+    const stepped = withLevels(withStep(withOpening(rectangle, "w", TOP, 3_000), "t", [[5_000, 0], [5_000, 8_000]], TOP, BOTTOM), [7_000, 4_000, 300]);
+    const solid = await openSolid(page, stepped);
+    // The sides of the wall around the window have one colour, and glass another.
+    const at = (x: number, up: number) => solid.at(solid.first, [x, up, 0]);
+    const [beside, glass, above, under] = await Promise.all([at(1_500, 1_500), at(2_700, 1_500), at(3_000, 2_300), at(3_000, 500)].map(async ({ x, y }) => ({ x, y }))).then(async (places) => {
+      const colours: number[][] = [];
+      for (const { x, y } of places) colours.push(await colourOnScreen(page, x, y));
+      return colours;
+    });
+    if (!beside || !glass || !above || !under) throw new Error("Nothing was seen.");
+    expectColour(above, beside);
+    expectColour(under, beside);
+    expect(Math.abs((glass[0] ?? 0) - (beside[0] ?? 0))).toBeGreaterThan(20);
+    await solid.expectAt(solid.first, [2_000, 0, 5_500], COLOURS.floor);
+    await solid.expectAt(solid.first, [8_000, 300, 5_500], COLOURS.floor);
+    solid.expectNoSurprise();
+  });
+
+  test("rooms have their names, where nothing hides them", async ({ page }) => {
+    const solid = await openSolid(page, { ...partitioned(), rooms: [{ x: 7_000, y: 4_000, name: "Kitchen" }] });
+    const names = page.locator(".solid-marks .room");
+    await expect(names).toHaveCount(2);
+    await expect(names.filter({ hasText: "Kitchen" })).toContainText("m²");
+    // From nearly the height of the floor, there are none.
+    await solid.view.focus();
+    await page.keyboard.press("ArrowDown", { delay: 900 });
+    await expect(names).toHaveCount(0);
+    solid.expectNoSurprise();
+  });
+
+  test("an empty floor says so, and leads back", async ({ page }) => {
+    const nothing = [TOP, "w2", BOTTOM, LEFT].reduce((plan, wall) => without(plan, wall), rectangle);
+    const solid = await openSolid(page, { ...nothing, corners: new Map() });
+    await expect(page.getByText("There is nothing to see in 3D yet.")).toBeVisible();
+    await solid.button("Back to the plan").click();
+    await expect(page.locator(".canvas")).toBeVisible();
+    solid.expectNoSurprise();
+  });
+
+  test("tilts out of the plan, and then stands still", async ({ page }) => {
+    const solid = await openSolid(page, partitioned(), { isStill: false });
+    await expect(page.locator(".solid-marks")).toBeVisible();
+    await solid.expectSeen(solid.first);
+    solid.expectNoSurprise();
+  });
+});
+
+test.describe("changing something in 3D", () => {
+  const given = withLevels(
+    withStep(withPiece(withPiece(withOpening(withOpening(rectangle, "w", TOP, 2_500), "d", LEFT, 5_000, "door"), "tall", 5_500, 300, { height: 2_600 }), "cover", 2_500, 320, { kind: "wardrobe", width: 1_000, height: 1_200 }), "t", [[7_500, 0], [7_500, 8_000]], TOP, BOTTOM),
+    [9_000, 4_000, 300],
+  );
+
+  async function open(page: Page) {
+    const solid = await openSolid(page, given);
+    const field = (name: string) => page.getByRole("textbox", { name: `${name} in centimetres`, exact: true });
+    return {
+      ...solid,
+      toolbar: page.locator(".selection-toolbar"),
+      field,
+      click: async (place: readonly [number, number, number]) => {
+        const { x, y } = solid.at(solid.first, place);
+        await page.mouse.click(x, y);
+      },
+      /** Without the toolbar, which changes its colours under the pointer. */
+      picture: () => page.screenshot({ clip: { x: 360, y: 80, width: 600, height: 560 }, style: ".selection-toolbar { visibility: hidden }" }),
+    };
+  }
+
+  test("1, 2 and 3. a piece follows its height while it is typed, and one undo takes it back", async ({ page }) => {
+    const solid = await open(page);
+    await solid.click([5_500, 1_500, 600]);
+    await expect(solid.toolbar).toHaveAccessibleName("Selected wardrobe");
+    await expect(page.locator(".size, .handle, .size-field")).toHaveCount(0);
+    await solid.toolbar.getByRole("button", { name: "Settings" }).click();
+    const before = await solid.picture();
+    await solid.field("Height").fill("100");
+    await expect.poll(async () => (await solid.picture()).equals(before)).toBe(false);
+    const typed = await solid.picture();
+    await solid.field("Height").press("Enter");
+    expect((await solid.picture()).equals(typed)).toBe(true);
+    await solid.room.undo.click();
+    await expect.poll(async () => (await solid.picture()).equals(before)).toBe(true);
+    await expect(solid.room.undo).toBeDisabled();
+    // What isn't possible is refused as on the plan.
+    await solid.field("Height").fill("0");
+    await expect(solid.field("Height")).toHaveAttribute("aria-invalid", "true");
+    await page.keyboard.press("Escape");
+    await expect(solid.room.undo).toBeDisabled();
+    solid.expectNoSurprise();
+  });
+
+  test("walls, openings and floors are set in 3D, and dragging them only turns the view", async ({ page }) => {
+    const solid = await open(page);
+    await solid.click([1_000, 2_500, 0]);
+    await expect(solid.toolbar).toHaveAccessibleName("Selected wall");
+    await solid.expectAt(solid.first, [1_000, 2_500, 0], COLOURS.chosen.ink);
+    await solid.click([2_750, 1_700, 0]);
+    await expect(solid.toolbar).toHaveAccessibleName("Selected window");
+    await expect(page.locator(".solid-marks .chosen")).toHaveCount(1);
+    await solid.toolbar.getByRole("button", { name: "Settings" }).click();
+    await solid.field("Height above the floor").fill("50");
+    await solid.field("Height above the floor").press("Enter");
+    await expect(solid.room.undo).toBeEnabled();
+    await solid.room.undo.click();
+    await expect(solid.room.undo).toBeDisabled();
+    await page.locator(".floor-name").click();
+    await page.getByText("Settings of Ground floor").click();
+    await solid.field("Ceiling height").fill("300");
+    await solid.field("Ceiling height").press("Enter");
+    await expect(solid.room.undo).toBeEnabled();
+    await solid.room.undo.click();
+    for (const place of [[1_000, 2_500, 0], [2_750, 1_700, 0], [5_500, 1_500, 600]] as const) {
+      await solid.button("Fit").click();
+      const { x, y } = solid.at(solid.first, place);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 60, y + 10, { steps: 4 });
+      await page.mouse.up();
+      await solid.expectSeen(turnedBy(solid.first, { x: 60, y: 10 }, "home-follows", solid.box()), given);
+    }
+    await expect(solid.room.undo).toBeDisabled();
+    solid.expectNoSurprise();
+  });
+
+  test("4. what is selected stays so in both views", async ({ page }) => {
+    const solid = await open(page);
+    await solid.click([5_500, 1_500, 600]);
+    await solid.button("2D").click();
+    await expect(page.locator(".piece.selected")).toHaveCount(1);
+    // A level can only be selected on the plan, and is outlined in 3D.
+    await page.keyboard.press("Escape");
+    await solid.room.click(8_700, 6_500);
+    await expect(solid.toolbar).toHaveCount(0);
+    await page.locator(".level").last().click();
+    await solid.button("3D").click();
+    await expect(page.locator(".solid-marks .chosen")).toHaveCount(1);
+    await expect(solid.field("Height")).toBeVisible();
+    solid.expectNoSurprise();
+  });
+
+  test("5. what covers a window or is too tall has its sign", async ({ page }) => {
+    const solid = await open(page);
+    const signs = () => page.locator(".solid-marks .covering-sign").evaluateAll((all) => all.map((sign) => sign.getAttribute("data-sign") ?? "").toSorted((a, b) => a.localeCompare(b)));
+    expect(await signs()).toEqual(["cover", "tall", "w"]);
+    solid.expectNoSurprise();
+  });
+
+  test("6. a tool shows the plan, ready to place something", async ({ page }) => {
+    const solid = await open(page);
+    await solid.button("Build").click();
+    await expect(solid.view).toBeVisible();
+    await page.getByRole("button", { name: /^Door(?! settings)/ }).click();
+    await expect(page.locator(".canvas")).toBeVisible();
+    await solid.room.click(8_000, 100);
+    await expect(page.locator(".opening")).toHaveCount(3);
+    solid.expectNoSurprise();
+  });
+});
+
+test.describe("without 3D", () => {
+  const noMore = "3D stopped working in this browser. Your plan is still here";
+
+  test("a browser that can't show it says so, and everything else works", async ({ page }) => {
+    await page.addInitScript(() => {
+      const usual = Reflect.get(HTMLCanvasElement.prototype, "getContext") as (...given: unknown[]) => unknown;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) {
+        return kind.startsWith("webgl") ? null : Reflect.apply(usual, this, [kind, ...more]);
+      } as HTMLCanvasElement["getContext"];
+    });
+    const room = await openRoom(page);
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    await expect(page.locator(".news")).toHaveText("This browser can’t show 3D. Everything else works");
+    await expect(page.getByRole("button", { name: "2D", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await room.click(5_000, -150);
+    await expect(room.selected).toHaveCount(1);
+    room.expectNoSurprise();
+  });
+
+  test("graphics that are lost lead back to the plan, and the next click tries again", async ({ page }) => {
+    const solid = await openSolid(page, partitioned());
+    const lose = () => page.locator(".solid canvas").evaluate((canvas: HTMLCanvasElement) => canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext());
+    await lose();
+    await expect(page.locator(".news")).toHaveText(noMore);
+    await expect(page.locator(".canvas")).toBeVisible();
+    await solid.button("3D").click();
+    await solid.expectSeen(solid.first);
+    await solid.button("2D").click();
+    solid.room.expectNoSurprise();
+  });
 });

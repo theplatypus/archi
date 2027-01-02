@@ -18,6 +18,7 @@ export function TopBar() {
   const { done, undone } = useSyncExternalStore(editor.subscribe, () => editor.session.history);
   const snap = useEditorState((state) => state.snap);
   const allSizes = useEditorState((state) => state.allSizes);
+  const isSolid = useEditorState((state) => state.shows === "solid");
   const { totalArea } = computed(useEditorState(shownPlan));
   return (
     <Toolbar.Root className="card top-bar" aria-label="Project">
@@ -45,6 +46,7 @@ export function TopBar() {
         className="tool"
         aria-label="Sizes"
         aria-pressed={allSizes}
+        disabled={isSolid}
         title="Show every size, or only those of the selected wall"
         onClick={() => editor.toggleSizes()}
       >

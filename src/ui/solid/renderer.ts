@@ -47,6 +47,7 @@ export function createRenderer<Part extends Shape>(canvas: HTMLCanvasElement, ba
   scene.background = new Color().setRGB(...background);
   const camera = new Camera();
   camera.matrixAutoUpdate = camera.matrixWorldAutoUpdate = false;
+  let size = { width: 0, height: 0, density: 0 };
   const shown = new Map<Part, Partial<Record<Kind, Thing>>>();
 
   const remove = (things: Partial<Record<Kind, Thing>>) => {
@@ -83,8 +84,12 @@ export function createRenderer<Part extends Shape>(canvas: HTMLCanvasElement, ba
       for (const part of parts) if (!shown.has(part)) add(part);
     },
     draw({ view, projection, width, height, density }, opacityOf) {
-      renderer.setPixelRatio(density);
-      renderer.setSize(width, height, false);
+      // Setting the same size again would make a new picture each time.
+      if (width !== size.width || height !== size.height || density !== size.density) {
+        size = { width, height, density };
+        renderer.setPixelRatio(density);
+        renderer.setSize(width, height, false);
+      }
       camera.matrixWorldInverse.fromArray(view);
       camera.projectionMatrix.fromArray(projection);
       for (const [part, things] of shown) {

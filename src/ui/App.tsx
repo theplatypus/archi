@@ -25,10 +25,11 @@ import { SizeField } from "./selection/SizeField";
 import { StepSizeField } from "./selection/StepSizeField";
 import { StepToolbar } from "./selection/StepToolbar";
 import { WallToolbar } from "./selection/WallToolbar";
+import { SolidView } from "./solid/SolidView";
 import { ProjectDialogs } from "./top-bar/ProjectDialogs";
 import { TooSmall } from "./TooSmall";
 import { TopBar } from "./top-bar/TopBar";
-import { EditorContext } from "./useEditor";
+import { EditorContext, useEditorState } from "./useEditor";
 import { Scale } from "./view-bar/Scale";
 import { ViewBar } from "./view-bar/ViewBar";
 import "./theme.css";
@@ -48,6 +49,7 @@ export function App({ editor }: { editor: Editor }) {
 }
 
 function Workspace({ editor }: { editor: Editor }) {
+  const shows = useEditorState((state) => state.shows);
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       // Already used, for example by Escape closing a menu.
@@ -85,7 +87,7 @@ function Workspace({ editor }: { editor: Editor }) {
   return (
     <>
       <div className="workspace">
-        <Canvas />
+        {shows === "plan" ? <Canvas /> : <SolidView />}
         <TopBar />
         <Rail />
         <BuildPanel />

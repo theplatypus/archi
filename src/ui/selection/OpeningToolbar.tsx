@@ -5,6 +5,7 @@ import { Icon, type IconName } from "../Icon";
 import { useEditor, useEditorState } from "../useEditor";
 import { HEIGHT, besideOpening } from "./place";
 import { useLeftEdge } from "./useLeftEdge";
+import { useSolidPlace } from "./useSolidPlace";
 
 const NAMES = { door: "Door", window: "Window", plain: "Opening" } as const;
 
@@ -20,6 +21,7 @@ export function OpeningToolbar() {
   const view = useEditorState((state) => state.view);
   const size = useEditorState((state) => state.size);
   const leftEdge = useLeftEdge();
+  const placeIt = useSolidPlace();
   const panel = useEditorState((state) => state.panel);
   const opening = useEditorState((state) => state.plan.openings.get(state.opening ?? ""));
   const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "opening-setting" || mode.kind === "floor-setting");
@@ -37,7 +39,8 @@ export function OpeningToolbar() {
     flips.push({ name, icon: across, run: () => editor.flipSide() });
   }
   const width = (flips.length + 2) * BUTTON + EDGES;
-  const place = besideOpening(plan, opening, view, size, leftEdge, { along: opening.at, width, height: HEIGHT });
+  const place = placeIt(width, leftEdge, () => besideOpening(plan, opening, view, size, leftEdge, { along: opening.at, width, height: HEIGHT }));
+  if (!place) return null;
   const kind = NAMES[opening.kind];
   return (
     <Toolbar.Root className="card selection-toolbar" aria-label={`Selected ${kind.toLowerCase()}`} style={{ left: place.x, top: place.y }}>

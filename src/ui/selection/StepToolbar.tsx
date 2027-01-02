@@ -22,7 +22,7 @@ export function StepToolbar() {
   const size = useEditorState((state) => state.size);
   const leftEdge = useLeftEdge();
   const refused = useEditorState((state) => state.refused);
-  const isShown = useEditorState(({ mode }) => mode.kind === "idle" || mode.kind === "floor-setting");
+  const isShown = useEditorState(({ mode, shows }) => shows === "plan" && (mode.kind === "idle" || mode.kind === "floor-setting"));
   const step = plan.steps.get(chosen?.id ?? "");
   const line = step && linesOf(step)[chosen?.line ?? 0];
   if (!chosen || !line || !isShown) return null;

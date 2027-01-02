@@ -1,6 +1,6 @@
 // The viewpoint from outside: what it may be, how it moves, and where the home is on screen. See "Viewpoint" in data-model.md of the 3D view.
 import type { Point } from "../../core";
-import type { Size } from "../view";
+import { type Size, type View, toPlan } from "../view";
 import type { Box, Place } from "./shapes";
 
 export interface Outside {
@@ -73,11 +73,39 @@ export function directionsOf(turn: number, tilt: number): Pick<Camera, "ahead" |
   };
 }
 
-export function cameraOutside({ turn, tilt, about, scale }: Outside, size: Size): Camera {
-  const directions = directionsOf(turn, tilt);
+/** A camera by its angles, so that there is something between two of them. */
+export interface Pose extends Pick<Camera, "eye" | "focal" | "middle">, Pick<Outside, "turn" | "tilt"> {}
+
+export const cameraFrom = ({ turn, tilt, eye, focal, middle }: Pose, size: Size): Camera => ({ ...directionsOf(turn, tilt), eye, focal, middle, size });
+
+export function poseOutside({ turn, tilt, about, scale }: Outside, size: Size): Pose {
   const focal = FOCAL * size.height;
-  return { ...directions, eye: plus(about, times(directions.ahead, -focal / scale)), focal, middle: freeIn(size).middle, size };
+  return { turn, tilt, eye: plus(about, times(directionsOf(turn, tilt).ahead, -focal / scale)), focal, middle: freeIn(size).middle };
 }
+
+/** Straight above what the plan shows, and as large. */
+export function poseOverPlan(view: View, size: Size): Pose {
+  const { middle } = freeIn(size);
+  const { x, y } = toPlan(view, middle);
+  const focal = FOCAL * size.height;
+  return { turn: 0, tilt: 89.9, eye: [x, focal / view.scale, y], focal, middle };
+}
+
+/** On the way from one to the other, by `part` from 0 to 1. Starts and ends slowly, and turns the shorter way. */
+export function between(from: Pose, to: Pose, part: number): Pose {
+  const k = part * part * (3 - 2 * part);
+  const mixed = (a: number, b: number) => a + (b - a) * k;
+  const turn = ((((to.turn - from.turn) % 360) + 540) % 360) - 180;
+  return {
+    turn: from.turn + turn * k,
+    tilt: mixed(from.tilt, to.tilt),
+    eye: [mixed(from.eye[0], to.eye[0]), mixed(from.eye[1], to.eye[1]), mixed(from.eye[2], to.eye[2])],
+    focal: mixed(from.focal, to.focal),
+    middle: { x: mixed(from.middle.x, to.middle.x), y: mixed(from.middle.y, to.middle.y) },
+  };
+}
+
+export const cameraOutside = (outside: Outside, size: Size): Camera => cameraFrom(poseOutside(outside, size), size);
 
 /** On screen, in pixels, and how far ahead it is. Behind the eye, that is below 0. */
 export function toScreen({ eye, ahead, right, up, focal, middle }: Camera, place: Place): Point & { readonly far: number } {
@@ -136,8 +164,12 @@ export const followed = (outside: Outside, home: Box, size: Size): Outside => (o
 /** Turned and tilted by a drag of so many pixels. The near side of the home goes along with the pointer, or the other way. */
 export function turnedBy(outside: Outside, by: Point, turning: Turning, home: Box): Outside {
   const way = turning === "home-follows" ? 1 : -1;
-  return within({ ...outside, turn: outside.turn + way * by.x * PER_PIXEL.turn, tilt: outside.tilt + way * by.y * PER_PIXEL.tilt, fitted: false }, home);
+  return rotated(outside, { turn: way * by.x * PER_PIXEL.turn, tilt: way * by.y * PER_PIXEL.tilt }, home);
 }
+
+/** Turned and tilted by so many degrees. */
+export const rotated = (outside: Outside, by: Pick<Outside, "turn" | "tilt">, home: Box): Outside =>
+  within({ ...outside, turn: outside.turn + by.turn, tilt: outside.tilt + by.tilt, fitted: false }, home);
 
 /** The home goes along with the pointer, by so many pixels. */
 export const movedBy = (outside: Outside, by: Point, home: Box): Outside => within({ ...shifted(outside, by, 0.3), fitted: false }, home);

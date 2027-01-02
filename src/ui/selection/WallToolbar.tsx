@@ -7,6 +7,7 @@ import { FLOOR_GAPS } from "../canvas/OtherFloors";
 import { useEditor, useEditorState } from "../useEditor";
 import { HEIGHT, keepInside } from "./place";
 import { useLeftEdge } from "./useLeftEdge";
+import { useSolidPlace } from "./useSolidPlace";
 
 export function WallToolbar() {
   const editor = useEditor();
@@ -14,6 +15,7 @@ export function WallToolbar() {
   const view = useEditorState((state) => state.view);
   const size = useEditorState((state) => state.size);
   const leftEdge = useLeftEdge();
+  const placeIt = useSolidPlace();
   const selection = useEditorState((state) => state.selection);
   const panel = useEditorState((state) => state.panel);
   const refused = useEditorState((state) => state.refused);
@@ -21,9 +23,10 @@ export function WallToolbar() {
   const [first] = selection;
   if (first === undefined || !isShown) return null;
   const isLocked = selection.every((wall) => plan.walls.get(wall)?.locked);
-  const { x, y } = placeBy(plan, first, view, size, leftEdge);
+  const place = placeIt(WIDTH, leftEdge, () => placeBy(plan, first, view, size, leftEdge));
+  if (!place) return null;
   return (
-    <Toolbar.Root className="card selection-toolbar" aria-label="Selected wall" aria-describedby={FLOOR_GAPS} style={{ left: x, top: y }}>
+    <Toolbar.Root className="card selection-toolbar" aria-label="Selected wall" aria-describedby={FLOOR_GAPS} style={{ left: place.x, top: place.y }}>
       <Toolbar.Button
         className="tool"
         aria-label="Wall settings"

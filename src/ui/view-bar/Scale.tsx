@@ -9,7 +9,10 @@ const LENGTHS = [
 
 export function Scale() {
   const scale = useEditorState((state) => state.view.scale);
+  const isPlan = useEditorState((state) => state.shows === "plan");
   const { length, label } = LENGTHS.find((choice) => choice.length * scale <= LONGEST) ?? LENGTHS[2];
+  // In 3D, what is further away is smaller.
+  if (!isPlan) return null;
   return (
     <div className="scale">
       <i style={{ width: length * scale }} />

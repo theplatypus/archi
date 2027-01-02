@@ -144,7 +144,9 @@ input:focus-visible {
   margin-left: 2px;
 }
 
-.top-bar .separator {
+.top-bar .separator,
+.view-bar .separator {
+  flex: none;
   width: 1px;
   height: 24px;
   margin: 0 6px;
@@ -391,6 +393,35 @@ input:focus-visible {
 
 .about li {
   margin: 6px 0;
+}
+
+.preferences fieldset {
+  margin: 14px 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.preferences legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.preferences label {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+.preferences input {
+  margin: 3px 0 0;
+  accent-color: var(--ink);
+}
+
+.preferences small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .too-small .links {
@@ -1087,6 +1118,60 @@ input:focus-visible {
   margin: 0 auto 3px;
   border: 1.5px solid var(--muted);
   border-top: 0;
+}
+
+/* 3D */
+.solid,
+.solid canvas,
+.solid-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.solid {
+  outline: 0;
+  touch-action: none;
+}
+
+.solid:focus-visible::after {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 2px var(--guide);
+  content: "";
+}
+
+.solid-marks {
+  pointer-events: none;
+}
+
+.solid-marks .chosen {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+/* On the way to another viewpoint, nothing can stay beside what is selected. */
+.workspace:has(.solid.flying) .selection-toolbar {
+  visibility: hidden;
+}
+
+.nothing {
+  top: 42%;
+  left: 50%;
+  padding: 16px 20px;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.nothing p {
+  margin: 0 0 10px;
+}
+
+.nothing .tool {
+  padding: 0 12px;
 }
 
 /* Canvas */

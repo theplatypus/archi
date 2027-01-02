@@ -2,7 +2,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import type { Box, Place } from "../../../src/editor/solid/shapes";
-import { FIRST, OUTSIDE_LIMITS, type Outside, atHeight, cameraOutside, fitOutside, followed, matricesOf, movedBy, toScreen, turnedBy, within, zoomedTo } from "../../../src/editor/solid/viewpoint";
+import { FIRST, OUTSIDE_LIMITS, type Outside, atHeight, between, cameraFrom, cameraOutside, fitOutside, followed, matricesOf, movedBy, poseOutside, poseOverPlan, toScreen, turnedBy, within, zoomedTo } from "../../../src/editor/solid/viewpoint";
 
 const home: Box = { from: [-300, 0, -300], to: [10_300, 2_500, 8_300] };
 const size = { width: 1_440, height: 900 };
@@ -150,4 +150,38 @@ test("the nearest distance that is drawn grows with that of the viewpoint", () =
   expect(all).toEqual(all.toSorted((a, b) => a - b));
   expect(all[0]).toBeGreaterThanOrEqual(119.9);
   expect(all.at(-1)).toBeGreaterThan(200_000);
+});
+
+describe("the way from the plan to 3D", () => {
+  const view = { scale: 0.08, x: 300, y: 100 };
+  const over = poseOverPlan(view, size);
+  const goal = poseOutside(first, size);
+
+  test("starts where the plan is, as large", () => {
+    const camera = cameraFrom(over, size);
+    for (const [x, , y] of corners) {
+      const seen = toScreen(camera, [x, 0, y]);
+      expect(Math.hypot(seen.x - (x * view.scale + view.x), seen.y - (y * view.scale + view.y))).toBeLessThan(3);
+    }
+  });
+
+  test("ends at the viewpoint, and never jumps", () => {
+    expect(between(over, goal, 0)).toEqual(over);
+    const last = between(over, goal, 1);
+    expect(last.turn).toBeCloseTo(goal.turn);
+    for (const i of [0, 1, 2] as const) expect(last.eye[i]).toBeCloseTo(goal.eye[i], 6);
+    let before = cameraFrom(over, size);
+    for (let i = 1; i <= 60; i++) {
+      const now = cameraFrom(between(over, goal, i / 60), size);
+      const [a, b] = [toScreen(before, [5_000, 0, 4_000]), toScreen(now, [5_000, 0, 4_000])];
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(60);
+      before = now;
+    }
+  });
+
+  test("turns the shorter way", () => {
+    for (const [from, to, half] of [[350, 10, 360], [10, 350, 0], [0, 720, 0], [-170, 170, -180]] as const) {
+      expect(between({ ...over, turn: from }, { ...goal, turn: to }, 0.5).turn).toBeCloseTo(half);
+    }
+  });
 });

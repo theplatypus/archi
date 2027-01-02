@@ -13,7 +13,11 @@ import { type Choices, type Dragging, type Grip, type Naming, type Refused, type
 import { type LevelSetting, type SettingLevel, onlyLevel, ownCeiling, stillLevel, typeLevelSetting } from "./levels";
 import { type OpeningChoices, type OpeningGrip, type OpeningKind, type OpeningPart, type OpeningSetting, type OpeningSizing, type Placing, type SettingOpening, type Sliding, type Widening, aimOpening, grabOpening, openOpeningSize, slide, startPlacing, typeOpeningSize, typeSetting, widen } from "./openings";
 import { type Furnishing, type MovingPiece, type PieceGrip, type PiecePart, type PieceSetting, type PieceSizing, type SettingPiece, type Stretching, aimPiece, copyOf, dragPiece, grabPiece, openPieceSize, piecesAt, quarterTurn, resizePiece, startFurnishing, stretch, typePieceSetting, typePieceSize } from "./pieces";
+import { type Preferences, keepPreferences, readPreferences } from "./preferences";
 import type { Places } from "./snapping";
+import { type Scene, type Shown, sceneOf } from "./solid/scene";
+import type { Box } from "./solid/shapes";
+import { type Outside, fitOutside, followed } from "./solid/viewpoint";
 import { type ChosenStep, type DrawingStep, type MovingStep, type StepGrip, type StepSizeName, type StepSizing, aimStep, continueStep, dragStep, grabStep, openStepSize, startStep, stillChosen, typeStepLength, typeStepSize } from "./steps";
 import { type Size, type View, fit } from "./view";
 
@@ -87,6 +91,12 @@ export interface EditorState {
   readonly view: View;
   /** True until the view is moved or zoomed. A fitted plan stays fitted when the workspace changes size. */
   readonly fitted: boolean;
+  /** What the canvas shows: the plan, or the home in 3D. Like all of the view, it is neither saved nor undone. */
+  readonly shows: "plan" | "solid";
+  /** The viewpoint in 3D. Missing until it is needed for this project. */
+  readonly outside: Outside | undefined;
+  /** What this user prefers in every project. */
+  readonly preferences: Preferences;
   /** The selected walls. */
   readonly selection: readonly string[];
   /** The selected door, window or plain opening. Never together with walls. */
@@ -142,7 +152,6 @@ export const hasUnsavedChanges = ({ home, saved }: EditorState): boolean => !sam
 
 export const projectName = ({ file }: EditorState): string => file?.name.replace(/\.archi$/i, "") ?? "Untitled";
 
-/** `tell` hears of every change of the conversation. */
 /** What isn't there any more after a change by an assistant, even if something else has its id now. */
 export interface Gone {
   readonly floors: readonly string[];
@@ -150,6 +159,21 @@ export interface Gone {
   readonly parts: readonly string[];
 }
 
+/** What 3D shows of this state. */
+const solidOf = (state: EditorState): Shown => ({
+  home: shownHome(state),
+  floor: state.floor,
+  plan: shownPlan(state),
+  ceiling: shownCeiling(state),
+  walls: state.selection,
+  opening: state.opening,
+  piece: state.piece,
+});
+
+/** For what needs the plan to point at. */
+const ON_PLAN = { shows: "plan" } as const;
+
+/** `tell` hears of every change of the conversation. */
 export type MakeChat = (assistant: Assistant, tell: (conversation: Conversation) => void) => Chat;
 
 type OpeningChange = Omit<InputOf<"set-opening">, "opening">;
@@ -165,6 +189,8 @@ export class Editor {
   #refusedTimer: ReturnType<typeof setTimeout> | undefined;
   #newsTimer: ReturnType<typeof setTimeout> | undefined;
   #told = 0;
+  /** The last one, whose parts are used again. */
+  #solid: { readonly shown: Shown; readonly scene: Scene } | undefined;
   #state: EditorState;
   readonly #listeners = new Set<() => void>();
 
@@ -183,6 +209,9 @@ export class Editor {
       size,
       view: fit(planToFit(home, home.ground), size),
       fitted: true,
+      shows: "plan",
+      outside: undefined,
+      preferences: readPreferences(),
       selection: [],
       opening: undefined,
       piece: undefined,
@@ -239,9 +268,47 @@ export class Editor {
     this.#set({ view: change(this.#state.view), fitted: false });
   }
 
+  /** Shows all of the plan, or of the home in 3D. */
   fit(): void {
-    const { home, floor, size } = this.#state;
-    this.#set({ view: fit(planToFit(home, floor), size), fitted: true });
+    const { home, floor, size, shows } = this.#state;
+    if (shows === "plan") this.#set({ view: fit(planToFit(home, floor), size), fitted: true });
+    else this.#set({ outside: undefined });
+  }
+
+  /** Shows the home in 3D. What is unfinished ends as with Escape, and a typed setting is kept. */
+  showSolid(): void {
+    if (this.#state.shows === "solid") return;
+    this.finishTyping();
+    this.cancel();
+    this.#set({ shows: "solid" });
+  }
+
+  showPlan(): void {
+    this.#set(ON_PLAN);
+  }
+
+  /** Back to the plan, because this browser can't show 3D or has stopped doing so. */
+  giveUpSolid(why: string): void {
+    this.showPlan();
+    this.announce(why);
+  }
+
+  /** What 3D shows now, also of what is being typed or pulled. */
+  get scene(): Scene {
+    return this.#sceneOf(this.#state);
+  }
+
+  /** Moves the viewpoint in 3D. */
+  lookFrom(change: (outside: Outside, home: Box, size: Size) => Outside): void {
+    const { outside, size, shows } = this.#state;
+    if (outside && shows === "solid") this.#set({ outside: change(outside, this.scene.box, size) });
+  }
+
+  /** Keeps what the user prefers, for all projects. */
+  prefer(change: Partial<Preferences>): void {
+    const preferences = { ...this.#state.preferences, ...change };
+    keepPreferences(preferences);
+    this.#set({ preferences });
   }
 
   /** Shows another floor, at the same zoom and place. What is being typed is kept if it is possible. */
@@ -347,6 +414,10 @@ export class Editor {
     const under = piecesAt(this.#state.plan, at);
     const [highest] = under;
     if (highest && !under.some(({ id }) => id === this.#state.piece)) this.#set({ selection: [], piece: highest.id });
+  }
+
+  selectPiece(piece: string): void {
+    if (this.#state.plan.pieces.has(piece)) this.#set({ selection: [], piece });
   }
 
   /** Goes from the selected piece to the next one below it at this point, then to the highest again. */
@@ -592,7 +663,7 @@ export class Editor {
   togglePlacing(kind: OpeningKind): void {
     const { mode } = this.#state;
     if (mode.kind === "placing" && mode.openingKind === kind) this.cancel();
-    else this.#set({ mode: startPlacing(kind), selection: [] });
+    else this.#set({ ...ON_PLAN, mode: startPlacing(kind), selection: [] });
   }
 
   /** Shows the opening that a click would add. `freely` suspends the attraction to the middle. */
@@ -616,7 +687,7 @@ export class Editor {
     const { mode } = this.#state;
     const isHeld = mode.kind === "furnishing" && mode.pieceKind === kind && mode.size.join() === size.join();
     if (isHeld) this.cancel();
-    else this.#set({ mode: startFurnishing(kind, size), selection: [] });
+    else this.#set({ ...ON_PLAN, mode: startFurnishing(kind, size), selection: [] });
   }
 
   /** Shows the piece that a click would add. `freely` stops it from turning to walls and lining up. */
@@ -638,13 +709,13 @@ export class Editor {
   toggleDrawing(kind: WallKind): void {
     const { mode } = this.#state;
     if (mode.kind === "drawing" && mode.wallKind === kind) this.cancel();
-    else this.#set({ mode: startDrawing(kind), selection: [] });
+    else this.#set({ ...ON_PLAN, mode: startDrawing(kind), selection: [] });
   }
 
   /** Takes the tool that draws a step, or puts it back. */
   toggleDrawingStep(): void {
     if (this.#state.mode.kind === "drawing-step") this.cancel();
-    else this.#set({ mode: startStep(), selection: [] });
+    else this.#set({ ...ON_PLAN, mode: startStep(), selection: [] });
   }
 
   /** Shows where a click would put the next point of a step. `freely` suspends snapping, not joining walls and steps. */
@@ -675,8 +746,8 @@ export class Editor {
   startAgain(shape: Shape): void {
     this.cancel();
     this.#floor.run({ commands: [call("start-plan", { shape })], origin: { kind: "user" } });
-    this.select([]);
-    this.fit();
+    const { home, floor, size } = this.#state;
+    this.#set({ selection: [], view: fit(planToFit(home, floor), size), fitted: true, outside: undefined });
   }
 
   /** Shows where a click would put the end of a wall. `freely` suspends snapping, not joining corners and walls. */
@@ -718,7 +789,7 @@ export class Editor {
   /** Opens the name of the room around a point of the plan. */
   openName(at: Point): void {
     const room = roomNamedAt(this.#state.plan, at);
-    if (room) this.#set({ mode: { kind: "naming", at, text: room.name ?? "" }, selection: [] });
+    if (room) this.#set({ ...ON_PLAN, mode: { kind: "naming", at, text: room.name ?? "" }, selection: [] });
   }
 
   typeName(text: string): void {
@@ -779,7 +850,7 @@ export class Editor {
   startSplitting(): void {
     const { plan, selection } = this.#state;
     const lock = selection.find((wall) => plan.walls.get(wall)?.locked);
-    if (lock === undefined) this.#set({ mode: { kind: "splitting", guides: [] } });
+    if (lock === undefined) this.#set({ ...ON_PLAN, mode: { kind: "splitting", guides: [] } });
     else this.#refuse({ reason: REASONS.locked, lock });
   }
 
@@ -981,7 +1052,7 @@ export class Editor {
     const { plan } = floorOf(home, home.ground);
     const view = fit(planToFit(home, home.ground), this.#state.size);
     const panel = this.#state.panel === "assistant" ? "assistant" : undefined;
-    this.#set({ mode: IDLE, home, floor: home.ground, plan, saved: home, file, selection: [], panel, notice: undefined, news: undefined, view, fitted: true });
+    this.#set({ mode: IDLE, home, floor: home.ground, plan, saved: home, file, selection: [], panel, notice: undefined, news: undefined, view, fitted: true, outside: undefined });
   }
 
   /** Runs a command from a button or a shortcut, and shows for a moment why it isn't possible. */
@@ -1048,6 +1119,23 @@ export class Editor {
     this.#chat?.follow(assistant, hasLeft);
   }
 
+  #sceneOf(state: EditorState): Scene {
+    const shown = solidOf(state);
+    const last = this.#solid;
+    const isSame = last && (Object.keys(shown) as (keyof Shown)[]).every((key) => shown[key] === last.shown[key]);
+    if (!isSame) this.#solid = { shown, scene: sceneOf(shown, last?.scene) };
+    return this.#solid?.scene ?? sceneOf(shown);
+  }
+
+  /** In 3D, there is always a viewpoint. It follows the size of the workspace and the floor that is shown. */
+  #withViewpoint(next: EditorState): EditorState {
+    const { shows, floor, size } = this.#state;
+    const isSame = next.outside !== undefined && shows === "solid" && next.floor === floor && next.size.width === size.width && next.size.height === size.height;
+    if (next.shows === "plan" || isSame) return next;
+    const { box } = this.#sceneOf(next);
+    return { ...next, outside: next.outside ? followed(next.outside, box, next.size) : fitOutside(box, next.size) };
+  }
+
   #set(change: Partial<EditorState>): void {
     const { panel: was } = this.#state;
     // Selecting walls, or nothing, leaves everything else.
@@ -1058,7 +1146,7 @@ export class Editor {
     // The settings are those of an opening, a piece or a single wall.
     const hasSettings = next.opening !== undefined || next.piece !== undefined || next.selection.length === 1;
     const isEmpty = (next.panel === "settings" && !hasSettings) || (next.panel === "level" && !next.level);
-    this.#state = isEmpty ? { ...next, panel: undefined } : next;
+    this.#state = this.#withViewpoint(isEmpty ? { ...next, panel: undefined } : next);
     // An attempt to connect ends with its panel, unless it is that of the chat. The assistant then calls this again.
     const isOfChat = this.#state.chat.state !== "closed" && this.#state.chat.state !== "ended";
     if (!isOfChat && was === "assistant" && this.#state.panel !== was) this.assistant.closePanel();

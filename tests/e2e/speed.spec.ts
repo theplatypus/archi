@@ -4,6 +4,7 @@
 // SC-009 of the chat: the same beside it.
 // SC-003 of several levels: the same with five such floors, and how soon another one is shown.
 // SC-003 of several levels: the same with ten steps.
+// SC-005 of the 3D view: how soon it is there, and that it turns without a break.
 // SC-003 and SC-008 of the MCP server: the same with an assistant at work, and how soon its changes are on screen.
 import { type Page, expect } from "@playwright/test";
 import { connect, openArchi } from "./assistant";
@@ -63,7 +64,26 @@ async function timeDrag(page: Page, { from, to }: Pick<Drag, "from" | "to">, mea
   const [x = 0, y = 0, scale = 1] = (view?.match(/-?[\d.]+/g) ?? []).map(Number);
   const at = ([px, py]: readonly [number, number]) => [px * scale + x, py * scale + y] as const;
 
-  await page.evaluate(() => {
+  await listenForMovements(page);
+  await page.mouse.move(...at(from));
+  await page.mouse.down();
+  // The drag begins after a few pixels.
+  await page.mouse.move(...at([from[0] + (to[0] - from[0]) / 10, from[1] + (to[1] - from[1]) / 10]));
+  await page.evaluate(() => ((window as unknown as { times: number[] }).times.length = 0));
+  let isOver = false;
+  const others = meanwhile?.(() => isOver);
+  await page.mouse.move(...at(to), { steps: 60 });
+  isOver = true;
+  await others;
+  await expect(page.locator(".wall.selected, .opening.selected, .piece.selected, .step-sign.selected")).toHaveCount(1);
+  const times = await page.evaluate(() => (window as unknown as { times: number[] }).times);
+  await page.mouse.up();
+  return times;
+}
+
+/** Keeps how long each movement with the button down took to be on screen. */
+const listenForMovements = (page: Page) =>
+  page.evaluate(() => {
     const times: number[] = [];
     Object.assign(window, { times });
     window.addEventListener(
@@ -80,17 +100,15 @@ async function timeDrag(page: Page, { from, to }: Pick<Drag, "from" | "to">, mea
       { capture: true },
     );
   });
-  await page.mouse.move(...at(from));
+
+/** Like `timeDrag`, between two points of the window in 3D. */
+async function timeMovements(page: Page, { from, to }: Pick<Drag, "from" | "to">) {
+  await listenForMovements(page);
+  await page.mouse.move(...from);
   await page.mouse.down();
-  // The drag begins after a few pixels.
-  await page.mouse.move(...at([from[0] + (to[0] - from[0]) / 10, from[1] + (to[1] - from[1]) / 10]));
+  await page.mouse.move(from[0] + (to[0] - from[0]) / 10, from[1] + (to[1] - from[1]) / 10);
   await page.evaluate(() => ((window as unknown as { times: number[] }).times.length = 0));
-  let isOver = false;
-  const others = meanwhile?.(() => isOver);
-  await page.mouse.move(...at(to), { steps: 60 });
-  isOver = true;
-  await others;
-  await expect(page.locator(".wall.selected, .opening.selected, .piece.selected, .step-sign.selected")).toHaveCount(1);
+  await page.mouse.move(...to, { steps: 60 });
   const times = await page.evaluate(() => (window as unknown as { times: number[] }).times);
   await page.mouse.up();
   return times;
@@ -188,6 +206,48 @@ test("another of five floors is shown within 200 ms", async ({ page }) => {
     await expect(page.locator(".floor-name")).toHaveText(i % 2 ? "Floor 1" : "Floor 2");
   }
   expect(report("another of five floors", "changes of floor", times)).toBeLessThan(process.env["GITHUB_ACTIONS"] ? 800 : 200);
+});
+
+// SC-005 of the 3D view. The first time includes starting the graphics and making all shapes.
+test("a full home is there in 3D within a second, each time", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`${PAGE}?levels`);
+  await expectFullPlan(page);
+  const times: number[] = [];
+  for (let i = 0; i < 10; i++) {
+    times.push(
+      await page.getByRole("button", { name: "3D", exact: true }).evaluate(
+        (button: HTMLElement) =>
+          new Promise<number>((done) => {
+            const start = performance.now();
+            button.click();
+            requestAnimationFrame(() => {
+              const canvas = document.querySelector<HTMLCanvasElement>(".solid canvas");
+              // Waits for the graphics card.
+              canvas?.getContext("webgl2")?.readPixels(0, 0, 1, 1, WebGL2RenderingContext.RGBA, WebGL2RenderingContext.UNSIGNED_BYTE, new Uint8Array(4));
+              const { port1, port2 } = new MessageChannel();
+              port1.onmessage = () => done(canvas ? performance.now() - start : Number.NaN);
+              port2.postMessage(undefined);
+            });
+          }),
+      ),
+    );
+    await expect(page.locator(".solid-marks")).toBeVisible();
+    await page.getByRole("button", { name: "2D", exact: true }).click();
+  }
+  console.log(`speed, 3D for the first time: ${times[0]?.toFixed(0)} ms`);
+  report("3D", "times", times);
+  expect(Math.max(...times)).toBeLessThan(process.env["GITHUB_ACTIONS"] ? 4_000 : 1_000);
+});
+
+test("turning a full home in 3D", async ({ page }) => {
+  await page.goto(`${PAGE}?levels`);
+  await expectFullPlan(page);
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(page.locator(".solid-marks")).toBeVisible();
+  const times = await timeMovements(page, { from: [400, 300], to: [1_000, 420] });
+  expect(times.length).toBeGreaterThan(20);
+  expect(report("turning a full home in 3D", "movements", times)).toBeLessThan(LIMIT);
 });
 
 // SC-009 of the chat. The width changes how much of the plan is drawn, and what the chat costs doesn't depend on the agent.

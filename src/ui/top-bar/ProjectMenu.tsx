@@ -5,6 +5,7 @@ import { ONLINE } from "../../online";
 import { About } from "../About";
 import { Icon } from "../Icon";
 import { shortcut } from "../shortcut";
+import { Settings } from "./Settings";
 import { useEditor, useEditorState } from "../useEditor";
 
 export function ProjectMenu() {
@@ -13,6 +14,7 @@ export function ProjectMenu() {
   const isUnsaved = useEditorState(hasUnsavedChanges);
   const trigger = useRef<HTMLButtonElement>(null);
   const [isAboutOpen, setAboutOpen] = useState(false);
+  const [areSettingsOpen, setSettingsOpen] = useState(false);
   // New has no shortcut, because the browser keeps that one for itself.
   const items = [
     { text: "New", run: () => editor.newProject() },
@@ -38,13 +40,12 @@ export function ProjectMenu() {
             </DropdownMenu.Item>
           ))}
           <DropdownMenu.Separator className="separator" />
-          {ONLINE ? (
-            <DropdownMenu.Item onSelect={() => setAboutOpen(true)}>About Archi</DropdownMenu.Item>
-          ) : (
-            <DropdownMenu.Item onSelect={() => editor.openAssistant()}>Connect an assistant</DropdownMenu.Item>
-          )}
+          {!ONLINE && <DropdownMenu.Item onSelect={() => editor.openAssistant()}>Connect an assistant</DropdownMenu.Item>}
+          <DropdownMenu.Item onSelect={() => setSettingsOpen(true)}>Settings…</DropdownMenu.Item>
+          {ONLINE && <DropdownMenu.Item onSelect={() => setAboutOpen(true)}>About Archi</DropdownMenu.Item>}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
+      <Settings isOpen={areSettingsOpen} onClose={() => setSettingsOpen(false)} onClosed={() => trigger.current?.focus()} />
       {ONLINE && <About isOpen={isAboutOpen} onClose={() => setAboutOpen(false)} onClosed={() => trigger.current?.focus()} />}
     </DropdownMenu.Root>
   );
