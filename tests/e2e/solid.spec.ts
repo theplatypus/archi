@@ -1,8 +1,9 @@
 // The 3D view, as it is drawn: that the browsers of these tests can draw in 3D at all, and that a home looks as its parts say.
 import { type Page, expect, test } from "@playwright/test";
 import { COLOURS } from "../../src/editor/solid/colours";
-import { movedBy, rotated, turnedBy, zoomedTo } from "../../src/editor/solid/viewpoint";
-import { BOTTOM, LEFT, TOP, partitioned, rectangle, without, withLevels, withOpening, withPiece, withStep } from "../core/build";
+import { type Outside, movedBy, rotated, turnedBy, zoomedTo } from "../../src/editor/solid/viewpoint";
+import type { Plan } from "../../src/core";
+import { BOTTOM, LEFT, TOP, homeWith, partitioned, rectangle, without, withLevels, withOpening, withPiece, withStep } from "../core/build";
 import { openRoom } from "./plan-on-screen";
 import { colourOnScreen, expectColour, openSolid, rgb } from "./solid-on-screen";
 import type {} from "./solid-page";
@@ -238,12 +239,12 @@ test.describe("the home in 3D", () => {
     await page.keyboard.press("-");
     await expect(slider).toHaveAttribute("aria-valuetext", `${Math.round(solid.first.scale * 1_000)} pixels per metre`);
     const picture = () => page.screenshot({ clip: { x: 300, y: 100, width: 700, height: 500 } });
-    const seen = [await picture()];
+    let before = await picture();
     for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Shift+ArrowLeft", "Shift+ArrowUp"]) {
       await page.keyboard.press(key, { delay: 150 });
       const now = await picture();
-      expect(seen.some((before) => before.equals(now)), key).toBe(false);
-      seen.push(now);
+      expect(before.equals(now), key).toBe(false);
+      before = now;
       // It stops when the key is let go.
       expect((await picture()).equals(now), key).toBe(true);
     }
@@ -333,6 +334,138 @@ test.describe("the home in 3D", () => {
     const solid = await openSolid(page, partitioned(), { isStill: false });
     await expect(page.locator(".solid-marks")).toBeVisible();
     await solid.expectSeen(solid.first);
+    solid.expectNoSurprise();
+  });
+});
+
+test.describe("a home with several floors", () => {
+  /** The left half of the usual floor, so that the one below sticks out on the right. */
+  const half: Plan = { ...rectangle, corners: new Map([...rectangle.corners].map(([id, corner]) => [id, { ...corner, x: corner.x / 2 }])) };
+  const heights = { s1: 2_200, s2: 2_700, s3: 2_500 } as Record<string, number>;
+  const usual = homeWith([partitioned(), withPiece(rectangle, "r", 8_000, 4_000, { kind: "wardrobe" }), half], { ground: "s2" });
+  const house = { ...usual, floors: usual.floors.map((floor, i) => ({ ...floor, name: ["Basement", "Ground floor", "Upstairs"][i] ?? "", ceiling: heights[floor.id] ?? 0 })) };
+
+  async function open(page: Page) {
+    const solid = await openSolid(page, house);
+    const name = page.locator(".floor-name");
+    const list = page.getByRole("dialog", { name: "Floors of this home" });
+    return {
+      ...solid,
+      /** That the ground floor is closed by its slab beside the upper one, and its front wall ends at this height. */
+      expectUnder: async (outside: Outside, lies: number) => {
+        await solid.expectAt(outside, [7_000, -6, 4_000], COLOURS.slab);
+        const colourAt = async (up: number) => {
+          const { x, y } = solid.at(outside, [7_000, up, 8_151]);
+          return (await colourOnScreen(page, x, y)).join();
+        };
+        const wall = await colourAt(lies + 1_200);
+        expect(await colourAt(lies + 120)).toBe(wall);
+        expect(await colourAt(lies - 250)).not.toBe(wall);
+      },
+      choose: async (floor: string) => {
+        await name.click();
+        await list.locator(".floor-row").filter({ hasText: floor }).first().click();
+        await expect(name).toHaveAttribute("aria-label", `Floor: ${floor}`);
+        // Otherwise it can lie over what is looked at.
+        await page.keyboard.press("Escape");
+        await expect(list).toHaveCount(0);
+      },
+    };
+  }
+
+  test("1 and 2. the upper floor stands on the ground floor, which alone is open from above", async ({ page }) => {
+    const solid = await open(page);
+    await solid.expectAt(solid.first, [7_000, 0, 6_000], COLOURS.floor);
+    await solid.choose("Upstairs");
+    const above = solid.show("s3");
+    await solid.expectAt(above, [3_500, 0, 5_000], COLOURS.floor);
+    // Its floor lies as high as the settings of the ground floor say, which sticks out on the right.
+    const lies = -2_700 - (house.floors[1]?.thickness ?? 0);
+    await solid.expectUnder(above, lies);
+    // Fit shows both.
+    expect(solid.box().from[1]).toBe(lies);
+    await solid.button("Zoom in").click();
+    await solid.button("Fit").click();
+    await solid.expectUnder(above, lies);
+    await solid.choose("Ground floor");
+    await solid.expectAt(solid.show("s2"), [3_500, 0, 5_000], COLOURS.floor);
+    await solid.expectAt(solid.show("s2"), [7_000, 0, 6_000], COLOURS.floor);
+    solid.expectNoSurprise();
+  });
+
+  test("3. another ceiling height moves the floors above", async ({ page }) => {
+    const solid = await open(page);
+    await page.locator(".floor-name").click();
+    await page.getByRole("button", { name: "Settings of Ground floor" }).click();
+    const field = page.getByRole("textbox", { name: "Ceiling height in centimetres", exact: true });
+    await field.fill("350");
+    await field.press("Enter");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await solid.choose("Upstairs");
+    const now = { ...house, floors: house.floors.map((floor) => (floor.id === "s2" ? { ...floor, ceiling: 3_500 } : floor)) };
+    const above = solid.show("s3", now);
+    await solid.expectUnder(above, -3_500 - (house.floors[1]?.thickness ?? 0));
+    solid.expectNoSurprise();
+  });
+
+  test("4. nothing hides a basement, and it is hidden from the ground floor", async ({ page }) => {
+    const solid = await open(page);
+    expect(solid.box().from[1]).toBe(0);
+    await solid.choose("Basement");
+    const under = solid.show("s1");
+    await solid.expectAt(under, [7_000, 0, 5_500], COLOURS.floor);
+    await solid.expectAt(under, [2_000, 0, 5_500], COLOURS.floor);
+    solid.expectNoSurprise();
+  });
+
+  test("nothing of the floors below can be selected, and clicking there selects nothing", async ({ page }) => {
+    const solid = await open(page);
+    await solid.choose("Upstairs");
+    const above = solid.show("s3");
+    const click = async (place: readonly [number, number, number]) => {
+      const { x, y } = solid.at(above, place);
+      await page.mouse.click(x, y);
+    };
+    const toolbar = page.locator(".selection-toolbar");
+    const lies = -2_700 - (house.floors[1]?.thickness ?? 0);
+    // The wall at the back, first here and then below.
+    await click([1_500, 1_500, 35]);
+    await expect(toolbar).toHaveCount(1);
+    for (const place of [[7_000, -6, 4_000], [8_000, lies + 1_200, 8_151]] as const) {
+      await click(place);
+      await expect(toolbar, place.join()).toHaveCount(0);
+      await click([1_500, 1_500, 35]);
+      await expect(toolbar).toHaveCount(1);
+    }
+    solid.expectNoSurprise();
+  });
+
+  test("from far away, floors and the slabs under them don't mix", async ({ page }) => {
+    const solid = await open(page);
+    await solid.choose("Upstairs");
+    let now = solid.show("s3");
+    for (let i = 0; i < 8; i++) await solid.button("Zoom out").click();
+    for (let i = 0; i < 8; i++) now = zoomedTo(now, now.scale / 1.25, solid.size, solid.box());
+    // Away from the walls that are seen through.
+    for (let i = 0; i < 4; i++) {
+      for (const x of [3_000, 3_500, 4_000]) for (const y of [2_500, 4_000, 5_500]) await solid.expectAt(now, [x, 0, y], COLOURS.floor, 6);
+      await page.mouse.move(300, 300);
+      await page.mouse.down();
+      await page.mouse.move(360, 310, { steps: 2 });
+      await page.mouse.up();
+      now = turnedBy(now, { x: 60, y: 10 }, "home-follows", solid.box());
+    }
+    solid.expectNoSurprise();
+  });
+
+  test("an empty floor over others shows those", async ({ page }) => {
+    const empty: Plan = { ...rectangle, walls: new Map(), corners: new Map() };
+    const solid = await openSolid(page, homeWith([rectangle, empty]));
+    await page.locator(".floor-name").click();
+    await page.locator(".floor-row").filter({ hasText: "Floor 1" }).first().click();
+    await solid.expectAt(solid.show("s2"), [5_000, -6, 3_000], COLOURS.slab);
+    await expect(page.getByText("There is nothing to see in 3D yet.")).toHaveCount(0);
     solid.expectNoSurprise();
   });
 });

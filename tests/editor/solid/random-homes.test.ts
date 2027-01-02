@@ -1,7 +1,7 @@
 // The scene of any home is that home, to a millimetre. See SC-003 in spec.md of the 3D view.
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { type Floor, type Home, type Point, Session, computed, directionsOf, distanceToSegment, edgesOf, underPiece } from "../../../src/core";
+import { type Floor, type Home, type Point, Session, computed, directionsOf, distanceToSegment, edgesOf, floorOf, underPiece } from "../../../src/core";
 import { placesOn } from "../../../src/editor/openings";
 import { levelsOf } from "../../../src/editor/solid/levels";
 import { type Scene, sceneOf } from "../../../src/editor/solid/scene";
@@ -11,7 +11,13 @@ import { homeWith } from "../../core/build";
 import { areaOf, hits, looking, partOf, partsOf, placesIn, shownOf, trianglesOf } from "./reading";
 
 const user = { kind: "user" } as const;
-const homes = fc.array(fc.constantFrom(...plans), { minLength: 1, maxLength: 3 }).map((some) => homeWith(some, { ground: `s${some.length}` }));
+const homes = fc.array(fc.constantFrom(...plans), { minLength: 1, maxLength: 3 }).chain((some) =>
+  // Each floor with its own ceiling and thickness, and any of them as the ground floor.
+  fc.tuple(fc.nat(), fc.array(fc.tuple(fc.integer({ min: 200, max: 400 }), fc.integer({ min: 10, max: 60 })), { minLength: some.length, maxLength: some.length })).map(([ground, sizes]) => {
+    const home = homeWith(some, { ground: `s${(ground % some.length) + 1}` });
+    return { ...home, floors: home.floors.map((floor, i) => ({ ...floor, ceiling: (sizes[i]?.[0] ?? 250) * 10, thickness: (sizes[i]?.[1] ?? 30) * 10 })) };
+  }),
+);
 
 const isNear = (a: Place, b: Place) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 1;
 const areaIn = (points: readonly Point[]) => points.reduce((sum, a, i) => { const b = points[(i + 1) % points.length] ?? a; return sum + (a.x * b.y - a.y * b.x) / 2; }, 0);
@@ -104,6 +110,35 @@ function expectHome(scene: Scene, { plan, ceiling }: Floor, seen: { walls: numbe
   }
 }
 
+/** Each floor lies under the slab and the walls of the next one. Gives how many are there. */
+function expectBelow(scene: Scene, home: Home, shown: string): number {
+  const ids = home.floors.map(({ id }) => id);
+  const [at, ground] = [ids.indexOf(shown), ids.indexOf(home.ground)];
+  const wanted = ids.filter((_, i) => i < at && (at < ground || i >= ground)).toReversed();
+  expect(partsOf(scene, "below").map(({ key }) => key)).toEqual(wanted.map((id) => `below ${id}`));
+  let lies = 0;
+  let above = levelsOf(floorOf(home, shown).plan).lowest;
+  let lowest = above;
+  for (const id of wanted) {
+    const floor = home.floors[ids.indexOf(id)];
+    if (!floor) throw new Error(`There is no floor ${id}.`);
+    lies -= floor.ceiling + floor.thickness;
+    const part = partOf(scene, `below ${id}`);
+    for (const shape of [part.faces, part.glass]) if (!shape.places.every(Number.isFinite)) throw new Error(`${part.key} has no proper numbers.`);
+    // Its floors are where they have to be, and nothing of its walls comes through the floor above.
+    const own = levelsOf(floor.plan);
+    const ups = placesIn(part.faces, part.origin).map(([, up]) => up);
+    for (const { height } of own.all) expect(ups.some((up) => Math.abs(up - lies - height) < 1)).toBe(true);
+    // Unless a level of it is higher than its own ceiling, or a piece is.
+    if (floor.plan.pieces.size === 0 && ups.length > 0 && own.all.every(({ height }) => height < floor.ceiling)) expect(part.box.to[1]).toBeLessThanOrEqual(above + 0.5);
+    above = lies + own.lowest;
+    lowest = Math.min(lowest, above);
+  }
+  expect(scene.box.from[1]).toBeLessThanOrEqual(lowest + 1);
+  expect(scene.ground).toBeLessThan(lowest);
+  return wanted.length;
+}
+
 /** A part that is used again has to be what it would be if it were made now. */
 function expectSame(kept: Scene, fresh: Scene) {
   expect(kept.parts.map(({ key }) => key)).toEqual(fresh.parts.map(({ key }) => key));
@@ -120,7 +155,7 @@ function expectSame(kept: Scene, fresh: Scene) {
 }
 
 test("1,000 random homes are drawn as they are, also when parts are used again", { timeout: 120_000 }, async () => {
-  const seen = { walls: 0, openings: 0, pieces: 0, levels: 0, kept: 0, made: 0 };
+  const seen = { walls: 0, openings: 0, pieces: 0, levels: 0, below: 0, kept: 0, made: 0 };
   const acted = nothingSeen();
   await fc.assert(
     fc.property(homes, fc.array(anyHomeAction, { minLength: 3, maxLength: 20 }), fc.nat(), (start, actions, which) => {
@@ -137,6 +172,7 @@ test("1,000 random homes are drawn as they are, also when parts are used again",
         if (isLast) {
           expectSame(scene, sceneOf(shown));
           expectHome(scene, floor, seen);
+          seen.below += expectBelow(scene, home, floor.id);
         }
         before = scene;
       };
@@ -165,6 +201,6 @@ test("1,000 random homes are drawn as they are, also when parts are used again",
     { numRuns: 1_000 },
   );
   // All of it was really there.
-  expect(Math.min(seen.walls, seen.openings, seen.pieces, seen.levels)).toBeGreaterThan(300);
+  expect(Math.min(seen.walls, seen.openings, seen.pieces, seen.levels, seen.below)).toBeGreaterThan(300);
   expect(seen.kept).toBeGreaterThan(seen.made);
 });

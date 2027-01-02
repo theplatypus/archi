@@ -93,6 +93,19 @@ describe("floors", () => {
     expect(changedIn(first, sceneOf(shownOf(next, "s2"), first))).toEqual(["piece a"]);
   });
 
+  test("below stay while anything of the shown one is edited, and its ceiling moves what lies over it", () => {
+    const first = sceneOf(shownOf(home, "s3"));
+    const edits: Partial<Home["floors"][number]>[] = [{ plan: withOpening(partitioned(), "o", TOP, 2_000) }, { ceiling: 2_800 }, { name: "Attic" }, { thickness: 500 }];
+    for (const edit of edits) {
+      const next: Home = { ...home, floors: home.floors.map((floor) => (floor.id === "s3" ? { ...floor, ...edit } : floor)) };
+      expect(changedIn(first, sceneOf(shownOf(next, "s3"), first)).filter((key) => key.startsWith("below"))).toEqual([]);
+    }
+    const higher: Home = { ...home, floors: home.floors.map((floor) => (floor.id === "s1" ? { ...floor, ceiling: 3_000 } : floor)) };
+    const then = sceneOf(shownOf(higher, "s3"), first);
+    expect(changedIn(first, then).filter((key) => key.startsWith("below"))).toEqual(["below s1"]);
+    expect(then.box.from[1]).toBe(first.box.from[1] - 500);
+  });
+
   test("below make room for a sunken part", () => {
     const sunken = withLevels(withStep(rectangle, "t", [[4_000, 0], [4_000, 8_000]], TOP, BOTTOM), [7_000, 4_000, -600]);
     const scene = sceneOf(shownOf(homeWith([rectangle, sunken]), "s2"));

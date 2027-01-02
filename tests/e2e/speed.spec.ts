@@ -241,38 +241,86 @@ test("a full home is there in 3D within a second, each time", async ({ page }) =
   expect(Math.max(...times)).toBeLessThan(process.env["GITHUB_ACTIONS"] ? 4_000 : 1_000);
 });
 
-test("turning a full home in 3D", async ({ page }) => {
+/** The highest of five floors stands on four others. */
+async function openTower(page: Page) {
+  await page.goto(`${PAGE}?floors=up`);
+  await expectFullPlan(page);
+  await page.locator(".floor-name").click();
+  await page.locator(".floor-row").filter({ hasText: "Floor 4" }).first().click();
+  await expect(page.locator(".floor-name")).toHaveText("Floor 4");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expectFullPlan(page);
+}
+
+async function openLevels(page: Page) {
   await page.goto(`${PAGE}?levels`);
   await expectFullPlan(page);
-  await page.getByRole("button", { name: "3D", exact: true }).click();
-  await expect(page.locator(".solid-marks")).toBeVisible();
-  const times = await timeMovements(page, { from: [400, 300], to: [1_000, 420] });
-  expect(times.length).toBeGreaterThan(20);
-  expect(report("turning a full home in 3D", "movements", times)).toBeLessThan(LIMIT);
-});
-
-// SC-005 of the 3D view: pulling a piece, also where there is no place for it.
-for (const [name, by] of [["across its room", [0.5, 0.5]], ["against a wall", [3, 3]]] as const) {
-  test(`pulling a piece ${name} in 3D, in a full home`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto(`${PAGE}?levels`);
-    await expectFullPlan(page);
-    const at = await page.locator(".piece").first().boundingBox();
-    if (!at) throw new Error("There is no piece.");
-    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-    await expect(page.locator(".piece.selected")).toHaveCount(1);
-    await page.getByRole("button", { name: "3D", exact: true }).click();
-    const places = (await page.locator('[data-arrow="depth"] .head').getAttribute("d"))?.match(/[\d.]+/g)?.map(Number) ?? [];
-    const [x = 0, y = 0] = places;
-    const line = (await page.locator('[data-arrow="depth"] .line').getAttribute("d"))?.match(/[\d.]+/g)?.map(Number) ?? [];
-    const [fromX = 0, fromY = 0] = line;
-    const times = await timeMovements(page, { from: [x, y], to: [x + (x - fromX) * by[0], y + (y - fromY) * by[1]] }, async () => {
-      await expect(page.locator("[data-arrow]")).toHaveCount(1);
-    });
-    expect(times.length).toBeGreaterThan(20);
-    expect(report(`pulling a piece ${name} in 3D`, "movements", times)).toBeLessThan(LIMIT);
-  });
 }
+
+// SC-005 of the 3D view: turning, and pulling a piece, also where there is no place for it. SC-006: the same with five floors.
+for (const [home, open] of [["a full home", openLevels], ["five floors", openTower]] as const) {
+  test(`turning ${home} in 3D`, async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    await expect(page.locator(".solid-marks")).toBeVisible();
+    const times = await timeMovements(page, { from: [400, 300], to: [1_000, 420] });
+    expect(times.length).toBeGreaterThan(20);
+    expect(report(`turning ${home} in 3D`, "movements", times)).toBeLessThan(LIMIT);
+  });
+
+  for (const [name, by] of [["across its room", [0.5, 0.5]], ["against a wall", [3, 3]]] as const) {
+    test(`pulling a piece ${name} in 3D, in ${home}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await open(page);
+      const at = await page.locator(".piece").first().boundingBox();
+      if (!at) throw new Error("There is no piece.");
+      await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      await expect(page.locator(".piece.selected")).toHaveCount(1);
+      await page.getByRole("button", { name: "3D", exact: true }).click();
+      const placesIn = async (part: string) => (await page.locator(`[data-arrow="depth"] ${part}`).getAttribute("d"))?.match(/[\d.]+/g)?.map(Number) ?? [];
+      const [x = 0, y = 0] = await placesIn(".head");
+      const [fromX = 0, fromY = 0] = await placesIn(".line");
+      const times = await timeMovements(page, { from: [x, y], to: [x + (x - fromX) * by[0], y + (y - fromY) * by[1]] }, async () => {
+        await expect(page.locator("[data-arrow]")).toHaveCount(1);
+      });
+      expect(times.length).toBeGreaterThan(20);
+      expect(report(`pulling a piece ${name} in 3D, in ${home}`, "movements", times)).toBeLessThan(LIMIT);
+    });
+  }
+}
+
+test("typing the height of a piece in 3D, in five floors", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openTower(page);
+  const at = await page.locator(".piece").first().boundingBox();
+  if (!at) throw new Error("There is no piece.");
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await page.locator(".selection-toolbar").getByRole("button", { name: "Settings" }).click();
+  const field = page.getByRole("textbox", { name: "Height in centimetres", exact: true });
+  const times: number[] = [];
+  for (let i = 0; i < 30; i++) {
+    times.push(
+      await field.evaluate(
+        (input: HTMLInputElement, text) =>
+          new Promise<number>((done) => {
+            const start = performance.now();
+            // As React notices it.
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, text);
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            requestAnimationFrame(() => {
+              const { port1, port2 } = new MessageChannel();
+              port1.onmessage = () => done(performance.now() - start);
+              port2.postMessage(undefined);
+            });
+          }),
+        String(60 + i),
+      ),
+    );
+  }
+  expect(report("typing a height in 3D, in five floors", "changes", times)).toBeLessThan(LIMIT);
+});
 
 // SC-009 of the chat. The width changes how much of the plan is drawn, and what the chat costs doesn't depend on the agent.
 for (const [size, key] of [

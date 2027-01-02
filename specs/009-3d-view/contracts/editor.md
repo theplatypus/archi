@@ -78,7 +78,7 @@ The 3D view is announced as "3D view", with its keys. What is selected is announ
 | --- | --- |
 | The browser can't show 3D | This browser can't show 3D. Everything else works |
 | It stopped | 3D stopped working in this browser. Your plan is still here |
-| Nothing on the floor | There is nothing to see in 3D yet. |
+| Nothing on the floor, nor on one shown below it | There is nothing to see in 3D yet. |
 | Choosing a place, over a room | Click to stand here. Esc to cancel |
 | Choosing a place, elsewhere | Point at the floor of a room |
 | No place while pulling | No space here for the sofa |

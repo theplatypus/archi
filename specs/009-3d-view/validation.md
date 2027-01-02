@@ -85,3 +85,17 @@ Both are replayed by giving seed and path to `fc.assert` in `tests/core/random-e
 A pointer that can't reach the line, such as beyond the horizon, is tested without a screen only.
 
 **The project owner hasn't tried how pulling feels yet (T070).** Work went on because they asked for the next steps while they were away. Stories 4 to 6 don't build on pulling.
+
+## Several floors (phase 6, 2027-01-02)
+
+The floors below, their slabs and the ground were built in phase 2, and Fit already used all of them. What was new here: tests, and one correction. On an empty floor over others, 3D said that there was nothing to see, although the others were shown.
+
+| Check | Result |
+| --- | --- |
+| 1,000 random homes, with floors of different heights and any of them as the ground floor | The right floors are shown, each as high as the ceilings and slabs say |
+| `solid.spec.ts` and `solid-furniture.spec.ts`, in Chrome and Edge | Passed, after one test of the keyboard was corrected: turning to the left and back sometimes led to exactly the first picture |
+| Turning the highest of 5 floors with 50 walls, 30 openings and 60 pieces each | 95% of the movements on screen within 19 ms, all within 20 ms |
+| Pulling a piece there, and against a wall | 95% within 18 ms, all within 30 ms |
+| Typing the height of a piece there | All within 16 ms |
+
+Nothing had to be left out for speed. This was measured on the computer of the project, and not yet on an ordinary laptop (T077).

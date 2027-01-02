@@ -182,15 +182,15 @@ changed.
 
 ### Tests
 
-- [ ] T071 [P] [US4] Extend `tests/editor/solid/scene.test.ts` and `tests/editor/solid/random-homes.test.ts` with several floors: which are shown from each, how high they lie, slabs, the ground, a sunken part that reaches into the floor below, and a floor below that stays one unchanged part while another is edited (FR-010)
-- [ ] T072 [US4] Add the four acceptance scenarios to `tests/e2e/solid.spec.ts`, with Fit on all shown floors, a basement that nothing hides, floors below that can't be clicked, and points of the floor seen from far away that show no patches
-- [ ] T073 [P] [US4] Measure turning, changing and pulling with 5 floors of 50 walls, 30 openings and 60 pieces in `tests/e2e/speed.spec.ts` (SC-006)
+- [x] T071 [P] [US4] Extend `tests/editor/solid/scene.test.ts` and `tests/editor/solid/random-homes.test.ts` with several floors: which are shown from each, how high they lie, slabs, the ground, a sunken part that reaches into the floor below, and a floor below that stays one unchanged part while another is edited (FR-010)
+- [x] T072 [US4] Add the four acceptance scenarios to `tests/e2e/solid.spec.ts`, with Fit on all shown floors, a basement that nothing hides, floors below that can't be clicked, and points of the floor seen from far away that show no patches
+- [x] T073 [P] [US4] Measure turning, changing and pulling with 5 floors of 50 walls, 30 openings and 60 pieces in `tests/e2e/speed.spec.ts` (SC-006)
 
 ### Implementation
 
-- [ ] T074 [US4] Add the floors below, each as one part in grey, their slabs and the ground to `src/editor/solid/scene.ts` (FR-010). Built with T023 already: check it against the mockup, with T071 and T075
-- [ ] T075 [US4] Use all shown floors for Fit, the limits and the nearest distance in `src/editor/solid/viewpoint.ts` (FR-012, FR-014)
-- [ ] T076 [US4] Bring T073 within the limits where it isn't: first fewer edges on the floors below in `src/editor/solid/scene.ts`, then normal resolution while turning in `src/ui/solid/SolidView.tsx`. Record the times in `specs/009-3d-view/validation.md`
+- [x] T074 [US4] Add the floors below, each as one part in grey, their slabs and the ground to `src/editor/solid/scene.ts` (FR-010). Built with T023 already: check it against the mockup, with T071 and T075
+- [x] T075 [US4] Use all shown floors for Fit, the limits and the nearest distance in `src/editor/solid/viewpoint.ts` (FR-012, FR-014)
+- [x] T076 [US4] Bring T073 within the limits where it isn't: first fewer edges on the floors below in `src/editor/solid/scene.ts`, then normal resolution while turning in `src/ui/solid/SolidView.tsx`. Record the times in `specs/009-3d-view/validation.md`
 - [ ] T077 [US4] (project owner) Run the speed tests on an ordinary laptop that is some years old, on battery, and note the times in `specs/009-3d-view/validation.md` (SC-006)
 
 **Checkpoint**: A whole house can be seen, and is smooth on an ordinary laptop.

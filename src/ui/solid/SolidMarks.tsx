@@ -26,16 +26,17 @@ export function SolidMarks({ picture }: { picture: Picture }) {
   const progress = useSyncExternalStore(picture.subscribe, picture.progress);
   const sight = sightIn(editor, progress);
   if (!sight) return null;
-  if (sight.plan.walls.size === 0 && sight.plan.pieces.size === 0) return <Nothing />;
+  // On an empty floor over others, those can be seen.
+  if (sight.plan.walls.size === 0 && sight.plan.pieces.size === 0 && !sight.scene.parts.some(({ is }) => is === "below")) return <Nothing />;
   if (progress.isFlying) return null;
   return (
     <>
       <svg className="solid-marks">
-      {(state.outside?.tilt ?? 0) >= LOWEST_NAMED && <Names sight={sight} />}
-      <Chosen sight={sight} state={state} />
-      <Signs sight={sight} lit={lockInTheWay(state)} />
-      <Arrows picture={picture} camera={sight.camera} />
-    </svg>
+        {(state.outside?.tilt ?? 0) >= LOWEST_NAMED && <Names sight={sight} />}
+        <Chosen sight={sight} state={state} />
+        <Signs sight={sight} lit={lockInTheWay(state)} />
+        <Arrows picture={picture} camera={sight.camera} />
+      </svg>
       <PullHint />
     </>
   );
